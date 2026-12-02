@@ -54,7 +54,7 @@ GPL-3.0-or-later; see `LICENSE`.
 
 - [TinyFugue](https://tf.tcp.com/~hawkeye/tf/), copyright Ken Keys and contributors (GPL-2.0-or-later), is the
   program wpmu is compatible with; wpmu is not affiliated with its authors. TinyFugue's standard library and manual
-  are embedded unmodified in `gtflib/tf/` (see `gtflib/TF-NOTICE.md`) and keep their own copyright notices; the
+  are embedded unmodified by the shared engine module, `waypointmu/lang/tf/tflib` (see its `TF-NOTICE.md`) and keep their own copyright notices; the
   scripting engine itself does not contain them. `/help copyright` shows wpmu's notice first, then TinyFugue's.
 - The [PCRE2](https://www.pcre.org/) project, whose regexp semantics the engine's `pcre`
   package follows.

@@ -3,6 +3,8 @@
 go.work
 go.work.sum
 /gtf
+/wpmu
+/main
 /vtdump
 .claude/
 

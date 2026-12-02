@@ -14,7 +14,7 @@ import (
 )
 
 // helpData holds what /help reads: gtf's own topics (Markdown files under help/topics, embedded in the binary) and the bundled TinyFugue manual
-// (tf-help, an unmodified copy in makehelp format: "&topic" header lines, a body, repeat; see gtflib/TF-NOTICE.md). gtf's topics win; a topic only
+// (tf-help, an unmodified copy in makehelp format: "&topic" header lines, a body, repeat; see waypointmu lang/tf/tflib/TF-NOTICE.md). gtf's topics win; a topic only
 // the TinyFugue manual has is shown with a line saying where it comes from.
 type helpData struct {
 	loaded bool

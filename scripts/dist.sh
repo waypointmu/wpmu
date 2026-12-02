@@ -46,10 +46,12 @@ CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" GOARM="$arm" go build -trimpath \
   -ldflags "-s -w $vflag" \
   -o "$stage/$d/bin/wpmu" ./cmd/wpmu
 
-cp -R gtflib/tf "$stage/$d/lib/wpmu/tf"
+tflib="$(go list -m -f '{{.Dir}}' github.com/itsnotyoutoday/waypointmu)/lang/tf/tflib"
+cp -R "$tflib/tf" "$stage/$d/lib/wpmu/tf"
 cp -R gtflib/wpmu "$stage/$d/lib/wpmu/wpmu"
 cp -R gtflib/wpmu "$stage/$d/lib/wpmu/gtf"
-cp gtflib/TF-NOTICE.md "$stage/$d/lib/wpmu/TF-NOTICE.md"
+cp "$tflib/TF-NOTICE.md" "$stage/$d/lib/wpmu/TF-NOTICE.md"
+chmod -R u+w "$stage/$d/lib/wpmu"  # the module cache is read-only
 mkdir -p "$stage/$d/lib/wpmu/docs"
 cp docs/*.md "$stage/$d/lib/wpmu/docs/"
 cp README.md LICENSE install.sh "$stage/$d/"

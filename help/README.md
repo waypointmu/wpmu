@@ -47,5 +47,5 @@ review the diff, commit and push.
 
 ## The bundled TinyFugue manual
 
-`gtflib/tf/tf-help` is an unmodified copy of TinyFugue's manual (see `gtflib/TF-NOTICE.md`). `/help` consults it after these topics and says so.
+`tf-help` (in the waypointmu module, `lang/tf/tflib/tf/`) is an unmodified copy of TinyFugue's manual (see `TF-NOTICE.md` there). `/help` consults it after these topics and says so.
 It is not part of these topics and its text must not be edited or copied here.

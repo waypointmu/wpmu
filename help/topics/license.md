@@ -19,7 +19,7 @@ wpmu also ships two things that belong to TinyFugue's authors, unmodified:
 * the **standard library** (`stdlib.tf` and the other `.tf` files), which wpmu loads at startup;
 * the **manual** (`tf-help`), which `/help` consults after wpmu's own topics, and always says so when it shows text from it.
 
-Both are Copyright (C) 1993-2007 Ken Keys and contributors and are distributed under the GNU General Public License, version 2 or later, the same family of license as wpmu. `/help copyright` shows TinyFugue's own copyright notice. In the source tree the file `gtflib/TF-NOTICE.md` records the same.
+Both are Copyright (C) 1993-2007 Ken Keys and contributors and are distributed under the GNU General Public License, version 2 or later, the same family of license as wpmu. `/help copyright` shows TinyFugue's own copyright notice. In the source, `lang/tf/tflib/TF-NOTICE.md` in the waypointmu module records the same.
 
 ## Other people's work in wpmu
 

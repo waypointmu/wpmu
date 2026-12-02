@@ -40,13 +40,13 @@ internal/cmcpui/     CMCP cell renderer: a bound screen tree (cmcp core `pack`) 
                      operation of the widgets, themes (plain + empire accents); no protocol logic (docs/CMCP.md)
 internal/layout/     panel/layout system: templates, bindings, widgets, layout engine -> cell grids
 help/                wpmu's own documentation: one Markdown file per topic (topics/), the plain-text renderer behind /help and the wiki generator; see help/README.md
-gtflib/              embedded TF library: the unmodified real tf library (gtflib/tf/) and wpmu-only scripts (gtflib/wpmu/layout.tf, gtflib/wpmu/layouts/*.layout)
+gtflib/              wpmu-only scripts embedded on top of the TinyFugue library (which comes from waypointmu/lang/tf/tflib) (gtflib/wpmu/layout.tf, gtflib/wpmu/layouts/*.layout)
 docs/                this file, PROTOCOLS.md, LAYOUTS.md, COMMAND-STATUS.md
 scripts/             compare_tf.py (screen diff vs real tf), e2e_evennia.py, env.sh
 ```
 
 TinyFugue's unmodified standard library and manual (`lib/tf/*.tf`: stdlib.tf, kbbind.tf, tfstatus.tf,
-tf-help, ..., copyright their authors, notices intact) are embedded in `gtflib/tf/` (the scripting engine does not contain it; the
+tf-help, ..., copyright their authors, notices intact) are embedded by the shared engine module, `github.com/itsnotyoutoday/waypointmu/lang/tf/tflib` (the scripting engine does not contain it; the
 engine's tests compare against a real tf build instead); `gtflib/wpmu/` holds only what is new
 in wpmu and is loaded on top of it.
 

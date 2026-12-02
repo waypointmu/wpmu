@@ -25,7 +25,7 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/wpmu/gtflib"
+	"github.com/itsnotyoutoday/waypointmu/lang/tf/tflib"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
 )
@@ -217,7 +217,7 @@ func (c *Client) libraryDir() (string, error) {
 	if d, rec, ok := installedLib(c.cfg.HomeDir); ok && rec.Version == Version {
 		return filepath.Join(d, "tf"), nil // the installed library, for this exact version
 	}
-	return gtflib.TFCacheDir()
+	return tflib.CacheDir("wpmu")
 }
 
 // setupLibDir finds (and if need be extracts) the tf library directory and
