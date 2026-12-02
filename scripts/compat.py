@@ -104,11 +104,12 @@ def run(binary, case, timeout):
                          env=env, cwd=d, start_new_session=True)
     os.close(s)
     end = time.time() + timeout
+    tail = b''  # the last of what the client wrote to its terminal, shown if it hangs
     while p.poll() is None and time.time() < end:
         r, _, _ = select.select([m], [], [], 0.1)
         if r:
             try:
-                os.read(m, 65536)
+                tail = (tail + os.read(m, 65536))[-4096:]
             except OSError:
                 break
     timed_out = p.poll() is None
@@ -122,6 +123,9 @@ def run(binary, case, timeout):
         text += ''.join(l + '\n' for l in game.log)
     if timed_out:
         text += '<timeout>\n'
+        # not part of the compared output: printed so a hang on CI can be diagnosed
+        sys.stderr.write('--- %s timed out after %ss; last terminal output:\n%s\n---\n' % (
+            os.path.basename(case), timeout, tail.decode('utf-8', 'replace')))
     shutil.rmtree(d, ignore_errors=True)
     return text
 
