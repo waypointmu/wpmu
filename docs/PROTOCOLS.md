@@ -1,6 +1,6 @@
 # Network protocols
 
-`internal/net` is a self-contained transport + protocol stack. It knows nothing
+`waypointmu/net` is a self-contained transport + protocol stack. It knows nothing
 about the interpreter or the UI.
 
 ```go
@@ -23,11 +23,11 @@ c.SendLine("look"); c.Resize(120, 40); c.SendProto("gmcp", "Core.Ping", nil)
 * Option negotiation follows the RFC 1143 Q method (no loops); unknown options are
   refused (`WONT`/`DONT`).
 
-## Plugins (`internal/net/proto/<name>`)
+## Plugins (`waypointmu/net/proto/<name>`)
 
 A protocol is one package implementing `telnet.Handler` and registering itself in
 `init()`; adding one is the new package plus one blank-import line in
-`internal/net/conn.go`.
+`waypointmu/net/conn.go`.
 
 | package | option | behaviour |
 |---------|--------|-----------|
@@ -45,7 +45,7 @@ MXP is not implemented.
 
 ## Testing
 
-`internal/net/nettest` pairs a `Conn` with a scripted server on a loopback socket:
+`waypointmu/net/nettest` pairs a `Conn` with a scripted server on a loopback socket:
 
 ```go
 rw, srv := nettest.Pair(t)
@@ -54,7 +54,7 @@ srv.Send(nettest.IAC(telnet.DO, telnet.OptNAWS))
 srv.Expect(nettest.IAC(telnet.WILL, telnet.OptNAWS), nettest.SB(telnet.OptNAWS, 0, 80, 0, 24))
 ```
 
-`internal/net/conn_test.go` covers IAC escaping, NAWS (and resize), TTYPE/MTTS cycling,
+`waypointmu/net/conn_test.go` covers IAC escaping, NAWS (and resize), TTYPE/MTTS cycling,
 ECHO on/off, GA/EOR prompts, unhandled subnegotiations, CHARSET, Latin-1/invalid UTF-8,
 split multibyte sequences, MCCP2, GMCP (both directions), MSDP/MSSP and close.
 

@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/wpmu/internal/net/nettest"
-	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
+	"github.com/itsnotyoutoday/waypointmu/net/nettest"
+	"github.com/itsnotyoutoday/waypointmu/net/telnet"
 )
 
 // /localecho negotiates TELNET ECHO as tf does: off sends IAC DO ECHO, on sends IAC DONT ECHO, and the engine's echo

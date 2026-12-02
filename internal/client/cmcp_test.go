@@ -18,7 +18,7 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
 	"github.com/itsnotyoutoday/gtfparser"
-	gnet "github.com/itsnotyoutoday/wpmu/internal/net"
+	gnet "github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 )
 

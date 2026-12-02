@@ -16,14 +16,16 @@ cmd/helpwiki/        developer tool: build the GitHub wiki pages from the help t
 internal/client/     application wiring: sessions (one per world connection), event routing
                      net<->interpreter<->ui, implements the engine's host interfaces
 internal/client/data per-session store of GMCP/MSDP/MSSP data (gmcp:Char.Vitals.hp ...)
-internal/net/        transports (tcp, tls) and Conn, which yields typed events; no knowledge of
+The connection stack now lives in the shared engine module github.com/itsnotyoutoday/waypointmu
+(net/...), imported only by internal/client:
+waypointmu/net/     transports (tcp, tls) and Conn, which yields typed events; no knowledge of
                      the interpreter or the UI
-internal/net/telnet  the telnet state machine (RFC 1143 Q method) + the plugin registry
-internal/net/proto/  one package per protocol extension, each self-registering:
+waypointmu/net/telnet the telnet state machine (RFC 1143 Q method) + the plugin registry
+waypointmu/net/proto/  one package per protocol extension, each self-registering:
                      ttype (TTYPE/MTTS), naws, charset, eor, sga (SGA+ECHO), mccp2, gmcp, msdp, mssp
-internal/net/tlsmigrate vendored crypto/tls that can export/import a live TLS session (for /restart; see RESTART.md)
+waypointmu/net/tlsmigrate vendored crypto/tls that can export/import a live TLS session (for /restart; see RESTART.md)
 internal/handoff     the versioned state file /restart leaves for the next process (envelope only)
-internal/net/nettest fake-server harness: scripts telnet negotiations byte for byte
+waypointmu/net/nettest fake-server harness: scripts telnet negotiations byte for byte
 internal/ui/         terminal UI: raw tty, compositor, scrollback, wrapping, more-pager, input
                      window, status line, panels
 internal/ui/vt       small VT100/ANSI screen model used by tests (and by scripts/compare_tf.py)
@@ -51,12 +53,11 @@ in wpmu and is loaded on top of it.
 
 ```
 cmd/wpmu          -> internal/client, gtflib
-internal/client  -> internal/ui, internal/net(/...), internal/layout, internal/cmcpui, internal/update, internal/handoff, help, gtflib, the engine module
+internal/client  -> internal/ui, github.com/itsnotyoutoday/waypointmu/net(/...), internal/layout, internal/cmcpui, internal/update, internal/handoff, help, gtflib, the engine module
 internal/handoff -> nothing internal
-internal/client  -> internal/ui, internal/net(/...), internal/layout, internal/squatter(/...), help, gtflib, the engine module
+internal/client  -> internal/ui, github.com/itsnotyoutoday/waypointmu/net(/...), internal/layout, internal/squatter(/...), help, gtflib, the engine module
 internal/squatter -> itself only (no wpmu package, no engine)
 internal/ui      -> internal/layout
-internal/net     -> internal/net/... only
 internal/layout  -> nothing internal
 internal/cmcpui  -> internal/layout
 internal/update  -> nothing internal

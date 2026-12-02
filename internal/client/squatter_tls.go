@@ -11,8 +11,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/itsnotyoutoday/wpmu/internal/net/tlsmigrate"
-	ftls "github.com/itsnotyoutoday/wpmu/internal/net/tlsmigrate/tls"
+	"github.com/itsnotyoutoday/waypointmu/net/tlsmigrate"
+	ftls "github.com/itsnotyoutoday/waypointmu/net/tlsmigrate/tls"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter"
 )
 

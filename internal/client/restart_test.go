@@ -19,8 +19,8 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/wpmu/internal/net/nettest"
-	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
+	"github.com/itsnotyoutoday/waypointmu/net/nettest"
+	"github.com/itsnotyoutoday/waypointmu/net/telnet"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
 	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 )

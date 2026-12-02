@@ -286,7 +286,7 @@ screen.
   at a clean point and hand over its unread bytes, half-received message, undispatched message and unwritten frames with its
   identity; the server side of WebSocket is `wire/wsconn.go` (a small RFC 6455 implementation, because a library's read-ahead
   buffers cannot be exported). TLS comes from `Options.TLS` (`TLSMigrator`, implemented in `internal/client/squatter_tls.go` with
-  `internal/net/tlsmigrate`; this package imports no wpmu package). A client that cannot be carried reconnects and resumes.
+  `waypointmu/net/tlsmigrate`; this package imports no wpmu package). A client that cannot be carried reconnects and resumes.
 * `ReloadNotice()` sends `server.restarting` to clients that are not carried.
 
 What is carried per client: id (so the extension's `cid` stays valid), device, role, hello extensions, the sessions it follows,

@@ -92,7 +92,7 @@ why and starts fresh (the connections are lost, the inherited descriptors are cl
 
 ## TLS
 
-TLS sessions are carried, using squatClientDaemon's `tlsmigrate`, copied into `internal/net/tlsmigrate` (a
+TLS sessions are carried, using squatClientDaemon's `tlsmigrate`, copied into `waypointmu/net/tlsmigrate` (a
 vendored `crypto/tls` from Go 1.24 with a small patch that exports and imports the record-layer state: traffic
 secrets or keys/IVs, sequence numbers, undecrypted and decrypted-but-unread bytes). The copy is the author's
 own GPL-3.0-or-later package plus the Go BSD-licensed vendored tree (its LICENSE/NOTICE/PATENTS are kept);
@@ -188,7 +188,7 @@ entries after it (tested: no gap, no duplicate, numbers continue).
 
 **Connections (when everything goes right).** The squatter's HTTP/WebSocket server is its own (`internal/squatter/wire`: a
 small RFC 6455 implementation instead of a library, because a library keeps bytes it has read ahead in private buffers) and its
-TLS is the vendored one of `internal/net/tlsmigrate` (the client gives it to the squatter through `squatter.TLSMigrator`;
+TLS is the vendored one of `waypointmu/net/tlsmigrate` (the client gives it to the squatter through `squatter.TLSMigrator`;
 `internal/squatter` imports no wpmu package). `/restart` then:
 
 1. **Quiesce** (`RestartQuiesce`): the listener stops accepting (its socket is duplicated first, so connections that arrive
@@ -223,8 +223,8 @@ state file.
 
 * `internal/handoff`: round trip, 0600/0700, deletion, version rules, corruption (truncated, bit flip, bad
   magic), world-readable refusal.
-* `internal/net/telnet`: the stream is cut at **every byte position** (including inside a zlib stream and a
-  subnegotiation), snapshot to JSON, restore, compare with the uninterrupted run. `internal/net`: TCP
+* `waypointmu/net/telnet`: the stream is cut at **every byte position** (including inside a zlib stream and a
+  subnegotiation), snapshot to JSON, restore, compare with the uninterrupted run. `waypointmu/net`: TCP
   mid-line + mid-MCCP2, TTYPE cycle continuity, TLS 1.3 and 1.2-GCM through the real transport, CBC refusal.
 * `internal/ui`: screen round trip (attributes, wide characters, pager), the parked key reader loses no key.
 * `internal/client/restart*_test.go`: (in-process, the exec replaced by a hook that builds the new client from

@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/net/nettest"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
-	"github.com/itsnotyoutoday/wpmu/internal/net/nettest"
 	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 )
 

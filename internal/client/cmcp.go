@@ -11,7 +11,7 @@ package client
 import (
 	"encoding/json"
 	"fmt"
-	gmcpproto "github.com/itsnotyoutoday/wpmu/internal/net/proto/gmcp"
+	gmcpproto "github.com/itsnotyoutoday/waypointmu/net/proto/gmcp"
 	"os"
 	"path/filepath"
 	"sort"
@@ -24,7 +24,7 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
 	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
+	"github.com/itsnotyoutoday/waypointmu/net/telnet"
 )
 
 // cmcpEnabled is the %cmcp setting (default on; "off", "0", "no" disable).

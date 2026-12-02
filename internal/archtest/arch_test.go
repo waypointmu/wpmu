@@ -19,12 +19,16 @@ import (
 const mod = "github.com/itsnotyoutoday/wpmu"
 const engine = "github.com/itsnotyoutoday/gtfparser"
 
+// core is the shared WaypointMU engine module (its net/... connection stack lives there now).
+const core = "github.com/itsnotyoutoday/waypointmu"
+
 // rule says which internal packages (by prefix, relative to the module) a
 // package group may import, and whether it may import the engine module.
 type rule struct {
 	prefix string   // package directory prefix this applies to
 	allow  []string // allowed module-relative import prefixes (self always allowed)
 	engine bool
+	core   bool // may import the waypointmu module
 }
 
 var rules = []rule{
@@ -32,11 +36,10 @@ var rules = []rule{
 	{prefix: "cmd/wpmu", allow: []string{"internal/client", "gtflib"}},
 	{prefix: "cmd/vtdump", allow: []string{"internal/ui/vt"}},
 	{prefix: "cmd/helpwiki", allow: []string{"help"}}, // builds the GitHub wiki pages from the help topics
-	{prefix: "internal/client", allow: []string{"internal/ui", "internal/net", "internal/layout", "internal/cmcpui", "internal/update", "internal/handoff", "internal/squatter", "help", "gtflib"}, engine: true},
+	{prefix: "internal/client", allow: []string{"internal/ui", "internal/layout", "internal/cmcpui", "internal/update", "internal/handoff", "internal/squatter", "help", "gtflib"}, engine: true, core: true},
 	{prefix: "internal/handoff", allow: nil},
 	{prefix: "internal/squatter", allow: nil}, // the squatter daemon: no gtf package, no engine; only internal/client imports it
 	{prefix: "internal/ui", allow: []string{"internal/layout"}},
-	{prefix: "internal/net", allow: []string{"internal/net"}},
 	{prefix: "internal/layout", allow: nil},
 	{prefix: "internal/cmcpui", allow: []string{"internal/layout"}}, // CMCP cell renderer: bound screen tree -> cells (the core module is external)
 	{prefix: "internal/update", allow: nil},                         // releases, checksums, replacing the binary and library; no gtf imports
@@ -105,6 +108,10 @@ func TestImportDirections(t *testing.T) {
 			case path == engine || strings.HasPrefix(path, engine+"/"):
 				if !r.engine {
 					t.Errorf("%s imports the engine (%s); only internal/client may", p, path)
+				}
+			case path == core || strings.HasPrefix(path, core+"/"):
+				if !r.core {
+					t.Errorf("%s imports the waypointmu module (%s); only internal/client may", p, path)
 				}
 			case strings.HasPrefix(path, mod+"/"):
 				target := strings.TrimPrefix(path, mod+"/")
