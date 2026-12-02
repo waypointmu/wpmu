@@ -79,6 +79,11 @@ type Host interface {
 	Hook(event string, args ...string)
 	SetVars(vars map[string]string) // the read-only status variables
 	Notice(text string)             // a line for the local user
+	// HeadJoined and HeadLeft report a peer as a display (a remote head) to the engine's head
+	// registry: id is stable for the connection, role is the device role ("owner", "admin",
+	// "operator", "viewer").
+	HeadJoined(id, device, name, role string)
+	HeadLeft(id, reason string)
 }
 
 // Options configures New.

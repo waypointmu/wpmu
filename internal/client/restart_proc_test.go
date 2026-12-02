@@ -29,6 +29,9 @@ func TestMain(m *testing.M) {
 	if os.Getenv("GTF_TEST_HELPER") == "client" {
 		os.Exit(helperClient())
 	}
+	if os.Getenv("GTF_TEST_HELPER") == "headless" { // headless_test.go: the real `wpmu --headless`
+		os.Exit(Main(strings.Fields(os.Getenv("GTF_TEST_ARGS"))))
+	}
 	os.Exit(m.Run())
 }
 

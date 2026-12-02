@@ -82,8 +82,16 @@ reader, SIGWINCH and the render debounce only `Post` closures to it, so the UI, 
 interpreter need no locks.
 
 - `Post` never blocks; `Do` waits for the loop, and called on the loop it runs inline.
-- Each connection's reader feeds a bounded `core.Inbox` (512 events). When it is full the reader stops
-  taking events, which stops it reading the socket: a flooding game is slowed at TCP, not buffered.
+- Each connection's reader feeds a bounded inbox through `waypointmu/session.Pump` (512 events). When it
+  is full the reader stops taking events, which stops it reading the socket: a flooding game is slowed
+  at TCP, not buffered.
+- Each connection's writes (text, GMCP/MSDP, NAWS, `/localecho`'s DO/DONT ECHO) go through one
+  `waypointmu/session.Writer`, in order, on its own goroutine: a game that stops reading never blocks
+  the loop, and a full queue (4096 writes) ends that connection. `/restart` flushes it before pausing.
+- The displays are heads in a `waypointmu/head.Hub` (`internal/client/heads.go`): the terminal is the
+  local head (none with `--headless`), every squatter peer a remote head. In this step the hub is the
+  registry (who is attached, roles, hook points); output still reaches the terminal from the screens
+  and the peers through `internal/squatter`, until forwarding moves into the hub with SWP `ext.head`.
 - The interpreter's `/repeat` and `/quote` timers are a loop timer re-armed after every piece of work.
 - Slow work (update checks and installs, CMCP pack and definition downloads) runs on `core.Async`
   network workers; the result is posted back to the loop.

@@ -11,20 +11,24 @@ import (
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
 )
 
-const usage = `usage: gtf [-L<dir>] [-f[file]] [-c<cmd>] [-nlq] [-v] [<world> | <host> <port>]
+const usage = `usage: wpmu [--headless] [-L<dir>] [-f[file]] [-c<cmd>] [-nlq] [-v] [<world> | <host> <port>]
+  --headless  run with no terminal: the rc (or -f<file>) script, squatter as configured, output
+              logged under ~/.wpmu/logs; stops on SIGINT or SIGTERM (or /quit)
   -L<dir>   use <dir> as the tf library directory (default: the embedded copy)
   -f        do not load the personal config file (.tfrc)
+  -f<file>  load <file> instead of the personal config
   -c<cmd>   execute <cmd> at startup (repeatable)
   -n        no automatic connection
   -l        no automatic login
   -q        quiet login
   -v        show the version
-       gtf --update [-y] [-channel=stable|prerelease]   check for (or with -y install) a newer gtf`
+       wpmu --update [-y] [-channel=stable|prerelease]   check for (or with -y install) a newer wpmu`
 
 // Main is the program entry point (cmd/gtf is only a call to it). It returns
 // the process exit status.
 func Main(args []string) int {
 	cfg := Config{Interactive: true}
+	headless := false
 	var rest []string
 	for i := 0; i < len(args); i++ {
 		a := args[i]
@@ -53,8 +57,11 @@ func Main(args []string) int {
 				v = args[i]
 			}
 			cfg.Commands = append(cfg.Commands, v)
+		case a == "--headless":
+			headless = true
 		case strings.HasPrefix(a, "-f"):
 			cfg.NoRC = true
+			cfg.RCFile = strings.TrimPrefix(a, "-f")
 		case strings.HasPrefix(a, "-") && len(a) > 1 && strings.Trim(a[1:], "nlq") == "":
 			for _, ch := range a[1:] {
 				switch ch {
@@ -93,6 +100,9 @@ func Main(args []string) int {
 			closeInherited(spec.FDs)
 			restoration = nil
 		}
+	}
+	if headless {
+		return runHeadless(cfg, restoration)
 	}
 	if !ui.IsTerminal() {
 		fmt.Fprintln(os.Stderr, "wpmu: standard input and output must be a terminal")

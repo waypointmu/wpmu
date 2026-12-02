@@ -251,6 +251,66 @@ replay default 2000, maximum 20000 entries, chunks of 500 entries / 256 KiB; 5 f
 address per 5 minutes; pairing code 8 characters, single use; ping every 20 s, pong within 60 s;
 `squatter_max_clients`, `squatter_max_sessions`, `squatter_scrollback` as above.
 
+## Headless: wpmu as a service
+
+`wpmu --headless` runs with no terminal: the rc file (or `-f<file>`, which loads that file instead of
+the rc, as tf does) runs as usual, so a script with `/set squatter=on` makes wpmu the always-on session
+holder SquatClient and other heads attach to. It replaces squatterd and tf-squatterd.
+
+- No terminal and no local head; the game is told a 100x40 window until a head attaches
+  (`squatter_naws` decides as usual).
+- Everything the screens would show is logged with tf's `/log -g` to `~/.wpmu/logs/output.log`; the
+  process log (start, stop, signals) is `~/.wpmu/logs/headless.log`. Pairing codes are never logged:
+  pair from an attached head, or with `/pair` in a session you can see.
+- SIGINT and SIGTERM stop it cleanly, as `/quit` does; `/restart` works as in the terminal.
+
+```
+wpmu --headless -n -f$HOME/squat.tf
+```
+
+A minimal `squat.tf`:
+
+```
+/set squatter=on
+/set squatter_bind=127.0.0.1
+/connect nexus
+```
+
+**macOS (launchd)**, `~/Library/LaunchAgents/net.waypointmu.wpmu.plist`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>net.waypointmu.wpmu</string>
+  <key>ProgramArguments</key><array>
+    <string>/usr/local/bin/wpmu</string><string>--headless</string><string>-f/Users/you/squat.tf</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+</dict></plist>
+```
+
+`launchctl load ~/Library/LaunchAgents/net.waypointmu.wpmu.plist`
+
+**Linux (systemd user service)**, `~/.config/systemd/user/wpmu.service`:
+
+```ini
+[Unit]
+Description=wpmu headless (WaypointMU squatter)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/wpmu --headless -f%h/squat.tf
+Restart=on-failure
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=default.target
+```
+
+`systemctl --user enable --now wpmu`
+
 ## Code layout
 
 ```

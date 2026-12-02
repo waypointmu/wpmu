@@ -32,6 +32,7 @@ type fakeHost struct {
 	hooks   []string
 	vars    map[string]string
 	notices []string
+	heads   []string // HeadJoined / HeadLeft, in order
 	execs   []string
 	db      *fakeDB
 	saves   int
@@ -121,6 +122,16 @@ func (h *fakeHost) SetVars(v map[string]string) {
 	h.mu.Unlock()
 }
 func (h *fakeHost) Notice(t string) { h.mu.Lock(); h.notices = append(h.notices, t); h.mu.Unlock() }
+func (h *fakeHost) HeadJoined(id, device, name, role string) {
+	h.mu.Lock()
+	h.heads = append(h.heads, "+"+id+" "+role)
+	h.mu.Unlock()
+}
+func (h *fakeHost) HeadLeft(id, reason string) {
+	h.mu.Lock()
+	h.heads = append(h.heads, "-"+id)
+	h.mu.Unlock()
+}
 func (h *fakeHost) get(f func()) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

@@ -72,8 +72,9 @@ func (b *backend) PeerJoined(p wire.Peer) []proto.SessionInfo {
 	s.pmu.Unlock()
 	fresh := s.noteJoin(p)
 	name, dev := p.DeviceName(), p.DeviceID()
-	_ = dev
+	hid := "swp:" + cidOf(p)
 	s.host.Post(func() {
+		s.host.HeadJoined(hid, dev, name, role)
 		if fresh {
 			s.host.Hook("SQUAT_PAIR", name, role)
 		}
@@ -101,7 +102,11 @@ func (b *backend) PeerLeft(p wire.Peer) {
 	}
 	s.peerGone(g, was)
 	name, role := p.DeviceName(), roleName(p)
-	s.host.Post(func() { s.host.Hook("SQUAT_DISCONNECT", name, role) })
+	hid := "swp:" + cidOf(p)
+	s.host.Post(func() {
+		s.host.HeadLeft(hid, "disconnected")
+		s.host.Hook("SQUAT_DISCONNECT", name, role)
+	})
 	s.publishLater()
 }
 

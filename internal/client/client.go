@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/head"
 	"github.com/itsnotyoutoday/waypointmu/lang/tf"
 	"github.com/itsnotyoutoday/waypointmu/lang/tf/tflib"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
@@ -41,14 +42,17 @@ type Config struct {
 	HomeDir string // default os.UserHomeDir
 	// NoUpdateCheck turns off the startup look for a newer gtf (tests, embedding).
 	NoUpdateCheck bool
-	NoRC          bool // -f: do not load the personal config
-	NoLogin       bool // -l
-	NoAuto        bool // -n: no autoconnect
-	Quiet         bool // -q
-	Commands      []string
-	World         string // world (or host port) to connect at startup
-	Dialer        Dialer // nil: real network
-	Now           func() time.Time
+	// Headless: no terminal and no local head (wpmu --headless); the terminal is a sink.
+	Headless bool
+	NoRC     bool   // -f: do not load the personal config
+	RCFile   string // -f<file>: load this file instead of the personal config (as tf does)
+	NoLogin  bool   // -l
+	NoAuto   bool   // -n: no autoconnect
+	Quiet    bool   // -q
+	Commands []string
+	World    string // world (or host port) to connect at startup
+	Dialer   Dialer // nil: real network
+	Now      func() time.Time
 	// Interactive says whether a human is at the terminal (enables visual).
 	Interactive bool
 
@@ -79,6 +83,7 @@ type Client struct {
 	in          *gtfparser.Interp
 	host        *tf.Host // the interpreter's host (waypointmu lang/tf); this client implements tf.Client
 	run         *engine
+	heads       *head.Hub // the attached displays (heads.go)
 	ui          *ui.UI
 	base        *ui.Screen
 
@@ -166,6 +171,7 @@ func New(cfg Config) (*Client, error) {
 		c.inWarn = false
 	}
 	c.run = newEngine(in) // the loop starts at the end of New; work posted before then waits
+	c.newHeads()
 	in.Input().OnChange = c.scheduleRender
 	c.ui.Ed = in.Input()
 	in.EnableHookEvents("GMCP", "GMCP_LOGIN", "MSDP", "SQUAT_CONNECT", "SQUAT_DISCONNECT", "SQUAT_PAIR")
@@ -207,7 +213,7 @@ func (c *Client) Close() {
 	if c.closed.CompareAndSwap(false, true) {
 		func() { // the squatter writes status variables: stop it on the engine goroutine
 			defer func() { recover() }()
-			c.run.Do(func(*gtfparser.Interp) { c.sq.stop() })
+			c.run.Do(func(*gtfparser.Interp) { c.sq.stop(); c.heads.Close() })
 		}()
 		for _, s := range c.order {
 			s.close()
@@ -282,7 +288,12 @@ func (c *Client) loadLibrary() error {
 	}
 	// wpmu additions (layout.tf etc.) sit on top of the real library
 	c.loadGtfLib()
-	if !c.cfg.NoRC {
+	if c.cfg.RCFile != "" {
+		if err := c.in.LoadFile(c.cfg.RCFile); err != nil {
+			c.echoLine("% " + c.cfg.RCFile + ": " + err.Error())
+		}
+		c.runStartupMacro()
+	} else if !c.cfg.NoRC {
 		c.loadRC()
 		c.runStartupMacro()
 	}
