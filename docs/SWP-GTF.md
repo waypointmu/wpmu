@@ -108,7 +108,7 @@ traffic and no `world.changed`. This is tested with a plain and an extension pee
   only; plain peers keep today's unlimited behaviour), `gtf.view` 10/20, `gtf.typing` 5/5 (excess dropped
   silently), `resize` 5/10, `world.*` edits 5/10. Excess is answered `rate_limited` except typing.
   Frame size limits are SWP's (1 MiB frame, 64 KiB `send`).
-* Nothing blocks wpmu's engine goroutine: requests that need the engine wait for it with a 30 s limit
+* Nothing blocks wpmu's loop: requests that need the engine wait for it with a 30 s limit
   (`internal` error after that); a slow peer is dropped alone (SWP).
 * **Peer-authored code runs under the owner's execution policy.** Everything that executes text that came
   from a peer (a `send` of a `/command` by an admin, `tf.exec`, and in the future `macro.put`) is subject

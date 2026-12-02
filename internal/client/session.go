@@ -9,11 +9,11 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/core"
 	gnet "github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
 	"github.com/itsnotyoutoday/wpmu/internal/client/data"
@@ -56,11 +56,10 @@ type Session struct {
 	moreFed     gtfparser.MoreState
 	moreFedName string // the world name it was given under ("" = never fed)
 
-	// events from the connection wait here for the client goroutine (see pump);
-	// a restart drains them synchronously once the connection is paused.
-	inboxMu  sync.Mutex
-	inbox    []gnet.Event
-	queued   bool          // a drain is posted to the client goroutine
+	// events from the connection wait here for the loop (see pump); the inbox is bounded, so a
+	// flooding game is slowed at the socket (TCP backpressure) instead of piling up in memory.
+	// A restart flushes it synchronously once the connection is paused.
+	inq      *core.Inbox[gnet.Event]
 	pausedCh chan struct{} // the pump has seen the connection's Paused event
 	// restartEnd says why this session cannot be carried across /restart ("" = it can)
 	restartEnd string
@@ -197,7 +196,7 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 			if !c.cfg.NoLogin && !o.NoLogin && w.Character != "" && w.Password != "" && loginOn(c.in.Var("login")) {
 				c.withWorld(s, func() { c.in.FireHookArgs("LOGIN", w.Name, w.Character, w.Password) })
 			}
-			go c.pump(s, conn)
+			c.startPump(s, conn)
 		})
 	}()
 	return nil
@@ -268,10 +267,25 @@ func (c *Client) setEnv(conn *gnet.Conn) {
 	})
 }
 
-// pump forwards connection events to the client goroutine. They are queued in
-// the session's inbox and a single drain is posted, so that a restart (which
-// runs on that goroutine and cannot wait for the queue) can process what is
-// in flight itself: see Restart.
+// inboxCap is how many connection events wait for the loop before the reader stops taking more.
+const inboxCap = 512
+
+// startPump gives s its inbox and starts forwarding conn's events to the loop. Call it on the loop.
+func (c *Client) startPump(s *Session, conn *gnet.Conn) {
+	s.inq = core.NewInbox(c.run.loop, nextSource(), inboxCap, func(batch []gnet.Event) {
+		for _, ev := range batch {
+			c.onNet(s, ev)
+			c.afterTask()
+		}
+		c.run.rearm()
+	})
+	go c.pump(s, conn)
+}
+
+// pump forwards connection events to the loop through the session's inbox. When the inbox is full
+// it waits for the loop to take them, which stops it reading the connection (backpressure). A
+// restart, which runs on the loop and cannot wait for a queued batch, flushes the inbox itself:
+// see Restart.
 func (c *Client) pump(s *Session, conn *gnet.Conn) {
 	for ev := range conn.Events() {
 		if _, ok := ev.(gnet.Paused); ok {
@@ -281,31 +295,22 @@ func (c *Client) pump(s *Session, conn *gnet.Conn) {
 			}
 			continue
 		}
-		s.inboxMu.Lock()
-		s.inbox = append(s.inbox, ev)
-		post := !s.queued
-		s.queued = true
-		s.inboxMu.Unlock()
-		if post {
-			c.Post(func(*gtfparser.Interp) { c.drain(s) })
+		if !s.inq.Put(ev) {
+			select {
+			case <-s.inq.Ready():
+			case <-c.done:
+				for range conn.Events() { // the client is gone: let the connection finish
+				}
+				return
+			}
 		}
 	}
 }
 
-// drain processes the events a session's connection has delivered so far.
+// drain processes the events a session's connection has delivered so far, now (on the loop).
 func (c *Client) drain(s *Session) {
-	for {
-		s.inboxMu.Lock()
-		if len(s.inbox) == 0 {
-			s.queued = false
-			s.inboxMu.Unlock()
-			return
-		}
-		ev := s.inbox[0]
-		s.inbox = s.inbox[1:]
-		s.inboxMu.Unlock()
-		c.onNet(s, ev)
-		c.afterTask()
+	if s.inq != nil {
+		s.inq.Flush()
 	}
 }
 

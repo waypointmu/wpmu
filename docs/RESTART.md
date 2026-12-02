@@ -20,7 +20,7 @@ func (c *Client) Restart(force bool) error    // does not return on success; *Re
                                               // means the restart was abandoned and nothing changed
 ```
 
-`Restart` blocks the client goroutine until the new binary has reported ready (default 10 s;
+`Restart` holds the client's loop until the new binary has reported ready (default 10 s;
 `WPMU_RESTART_TIMEOUT`, e.g. `1.5s` or `2`, overrides it; `Config.RestartTimeout` sets it in code).
 
 ## Mechanism
@@ -33,7 +33,8 @@ TinyFugue's own `/restart`) but rehearses first, which keeps the daemon's rollba
 1. **Quiesce** (old process). The key reader is parked (`ui.TTY.Pause`: a `select(2)` reader that has no key
    in hand while parked, so keys typed during the handover are delivered later, not lost). Every carried
    socket's reader is stopped (`net.Conn.Pause`; for TLS a read deadline, which keeps the session intact),
-   the events already read are processed (`Session.drain`, so nothing is in flight), partial-line timers are
+   the events already read are processed (the session's inbox is flushed on the loop, also while waiting
+   for the reader to stop, so a reader held back by a full inbox can see its pause; nothing is in flight), partial-line timers are
    stopped, extra sections are quiesced.
 2. **Save**: the state file (0600, in `~/.wpmu/restart-<pid>.state`, directory 0700) and one duplicate
    descriptor per carried socket. Exporting is non-destructive.

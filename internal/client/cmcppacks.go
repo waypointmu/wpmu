@@ -25,7 +25,6 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/theme"
-	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/wpmu/internal/cmcpui"
 )
 
@@ -247,19 +246,18 @@ func (c *Client) packFetch(s *Session, j *packJob) {
 		a := u.Welcome.Assets
 		f := fetch.NewFetcher(c.fetchPolicy(s, a))
 		blob := fetch.BlobFor(fetch.Origin{Origin: a.Origin, Base: a.Base}, j.ref)
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), fetch.PackTotal)
+		asyncNet(c.run, func(ctx context.Context) ([]byte, error) {
+			ctx, cancel := context.WithTimeout(ctx, fetch.PackTotal)
 			defer cancel()
-			raw, err := f.Fetch(ctx, blob)
-			c.Post(func(*gtfparser.Interp) {
-				if err != nil {
-					c.packFailed(s, j, err.Error())
-				} else {
-					c.packInstall(s, j, raw, true)
-				}
-				c.afterTask()
-			})
-		}()
+			return f.Fetch(ctx, blob)
+		}, func(raw []byte, err error) {
+			if err != nil {
+				c.packFailed(s, j, err.Error())
+			} else {
+				c.packInstall(s, j, raw, true)
+			}
+			c.afterTask()
+		})
 	default:
 		c.packFailed(s, j, "no way to fetch (not inline, no origin)")
 	}
@@ -316,22 +314,21 @@ func (c *Client) cmcpDefFetch(s *Session, b fetch.Blob) {
 		a = w.Assets
 	}
 	f := fetch.NewFetcher(c.fetchPolicy(s, a))
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), fetch.PackTotal)
+	asyncNet(c.run, func(ctx context.Context) ([]byte, error) {
+		ctx, cancel := context.WithTimeout(ctx, fetch.PackTotal)
 		defer cancel()
-		raw, err := f.Fetch(ctx, b)
-		c.Post(func(*gtfparser.Interp) {
-			if s.cm != nil {
-				if err != nil {
-					s.cm.DefinitionFailed(c.cfg.Now(), err.Error())
-				} else {
-					s.cm.DefinitionAvailable(c.cfg.Now(), raw)
-				}
-				c.cmcpPump(s)
+		return f.Fetch(ctx, b)
+	}, func(raw []byte, err error) {
+		if s.cm != nil {
+			if err != nil {
+				s.cm.DefinitionFailed(c.cfg.Now(), err.Error())
+			} else {
+				s.cm.DefinitionAvailable(c.cfg.Now(), raw)
 			}
-			c.afterTask()
-		})
-	}()
+			c.cmcpPump(s)
+		}
+		c.afterTask()
+	})
 }
 
 // cmcpDefApplied stores a verified definition in the pack cache under its own kind, and fetches the

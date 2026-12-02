@@ -76,7 +76,7 @@ type Client struct {
 	// experimental vector sprites (/sprite): rendered-cell cache
 	spriteCache *raster.Cache
 	in          *gtfparser.Interp
-	run         *gtfparser.Runner
+	run         *engine
 	ui          *ui.UI
 	base        *ui.Screen
 
@@ -160,6 +160,7 @@ func New(cfg Config) (*Client, error) {
 		c.echoLine("% " + s)
 		c.inWarn = false
 	}
+	c.run = newEngine(in) // the loop starts at the end of New; work posted before then waits
 	in.Input().OnChange = c.scheduleRender
 	c.ui.Ed = in.Input()
 	in.EnableHookEvents("GMCP", "GMCP_LOGIN", "MSDP", "SQUAT_CONNECT", "SQUAT_DISCONNECT", "SQUAT_PAIR")
@@ -172,7 +173,7 @@ func New(cfg Config) (*Client, error) {
 	} else if err := c.loadLibrary(); err != nil {
 		c.echoLine("% " + err.Error())
 	}
-	c.run = gtfparser.NewRunner(in)
+	c.run.start()
 	c.scheduleRender()
 	return c, nil
 }
@@ -468,7 +469,7 @@ func (c *Client) afterTask() {
 // scheduleRender coalesces repaints: the screen is redrawn a few ms after
 // the last change so bursts of output cost one repaint.
 func (c *Client) scheduleRender() {
-	if c.run == nil {
+	if c.run == nil || !c.run.started.Load() { // still in New: the first repaint comes after start
 		return
 	}
 	c.renderMu.Lock()

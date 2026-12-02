@@ -74,9 +74,19 @@ on a violation, on a package directory that is not in this table, and on a
 
 ## Runtime model
 
-Everything runs on the engine `Runner`'s goroutine (an actor). Socket readers,
-the keyboard reader, SIGWINCH, timers and the render debounce only `Post` closures
-to it, so the UI, the sessions and the interpreter need no locks.
+Everything runs on one loop goroutine (an actor): waypointmu's `core.Loop`, wrapped for the
+interpreter by `internal/client/engine.go` (waypointmu docs/design/02-concurrency.md). The keyboard
+reader, SIGWINCH and the render debounce only `Post` closures to it, so the UI, the sessions and the
+interpreter need no locks.
+
+- `Post` never blocks; `Do` waits for the loop, and called on the loop it runs inline.
+- Each connection's reader feeds a bounded `core.Inbox` (512 events). When it is full the reader stops
+  taking events, which stops it reading the socket: a flooding game is slowed at TCP, not buffered.
+- The interpreter's `/repeat` and `/quote` timers are a loop timer re-armed after every piece of work.
+- Slow work (update checks and installs, CMCP pack and definition downloads) runs on `core.Async`
+  network workers; the result is posted back to the loop.
+- `/restart` still runs on the loop from start to finish: it quiesces everything and snapshots the
+  state, so nothing else may run meanwhile (see RESTART.md).
 
 ```
 tty bytes ──► client.onKeys ──► in.KeyPressed (engine: bindings, kbbind.tf, /dokey, input buffer)
@@ -154,7 +164,7 @@ only then execs; any failure before the exec rolls everything back. `Client.Rest
 `squatter=on` makes wpmu serve SquatClient from inside the process (docs/SQUATTER.md). The listener and
 the wire protocol run on their own goroutines; they never touch the interpreter: the squatter calls the
 `squatter.Host` interface, implemented in `internal/client/squatter.go`, whose `Do`/`Post` run closures on
-the engine Runner's goroutine. The other direction is the tap: every line added to a world's `ui.Screen`
+the loop. The other direction is the tap: every line added to a world's `ui.Screen`
 (`Screen.Tap`, called by `UI.AddLine`) is converted to spans and handed to the squatter, which keeps a
 seq-stamped ring per session for replay; connection state changes, prompts, GMCP/MSDP and local sends are
 reported the same way (`squatOpen`, `squatConnected`, `squatEnded`, `squatPrompt`, `squatLocalEcho`).

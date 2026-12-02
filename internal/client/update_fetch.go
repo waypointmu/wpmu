@@ -59,13 +59,20 @@ func (c *Client) cmdUpdate(in *gtfparser.Interp, args string) gtfparser.Value {
 		return gtfparser.Int(0)
 	}
 	c.echoLine("% Checking for updates ...")
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	type ran struct {
+		res update.Result
+		out string
+	}
+	asyncNet(c.run, func(ctx context.Context) (ran, error) {
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 		defer cancel()
 		var out strings.Builder
 		res, err := u.Run(ctx, s.UpdateChannel, a.install, &out)
-		c.Post(func(*gtfparser.Interp) {
-			for _, ln := range strings.Split(strings.TrimRight(out.String(), "\n"), "\n") {
+		return ran{res, out.String()}, err
+	}, func(r ran, err error) {
+		res := r.res
+		{
+			for _, ln := range strings.Split(strings.TrimRight(r.out, "\n"), "\n") {
 				if ln != "" {
 					c.echoLine("% " + ln)
 				}
@@ -94,8 +101,8 @@ func (c *Client) cmdUpdate(in *gtfparser.Interp, args string) gtfparser.Value {
 				}
 			}
 			c.afterTask()
-		})
-	}()
+		}
+	})
 	return gtfparser.Int(1)
 }
 
@@ -130,19 +137,25 @@ func (c *Client) startUpdateCheck() {
 		return
 	}
 	u := newUpdater(home)
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	asyncNet(c.run, func(ctx context.Context) (update.Result, error) {
+		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
 		res, _, err := u.Check(ctx, s.UpdateChannel)
+		if ctx.Err() != nil {
+			return res, ctx.Err() // cancelled (the client closed): not a check, nothing recorded
+		}
 		next := update.State{LastCheck: time.Now().UnixMilli()}
 		if err == nil && res.Newer {
 			next.Available = res.Latest
 		}
 		_ = next.Save(statePath)
+		return res, err
+	}, func(res update.Result, err error) {
 		if err == nil && res.Newer && st.Available != res.Latest {
-			c.Post(func(*gtfparser.Interp) { notice(res.Latest); c.afterTask() })
+			notice(res.Latest)
+			c.afterTask()
 		}
-	}()
+	})
 }
 
 // RunUpdateCLI implements "wpmu --update [-y] [-channel=...]": it needs no terminal.

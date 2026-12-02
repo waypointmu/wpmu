@@ -236,10 +236,8 @@ func (c *Client) Restart(force bool) (err error) {
 		}
 		sess := s
 		rb.add(func() { sess.conn.Resume() })
-		select {
-		case <-s.pausedCh:
-		case <-time.After(3 * time.Second):
-			return fmt.Errorf("%s: the connection did not stop in time", s.World.Name)
+		if err = c.waitPaused(s, 3*time.Second); err != nil {
+			return err
 		}
 		c.drain(s) // what the reader had delivered before it stopped
 		if s.pendTimer != nil {
@@ -426,3 +424,22 @@ func (c *Client) cmdRestart(in *gtfparser.Interp, args string) gtfparser.Value {
 // ErrExecDone is what a Config.RestartExec hook returns to say "the new
 // process has taken over" (the real exec never returns).
 var ErrExecDone = errors.New("restart: exec done")
+
+// waitPaused waits on the loop for s's reader to report that it stopped. The reader may be waiting
+// for room in a full inbox before it can see the pause, so the inbox is flushed while waiting.
+func (c *Client) waitPaused(s *Session, limit time.Duration) error {
+	deadline := time.NewTimer(limit)
+	defer deadline.Stop()
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case <-s.pausedCh:
+			return nil
+		case <-tick.C:
+			c.drain(s)
+		case <-deadline.C:
+			return fmt.Errorf("%s: the connection did not stop in time", s.World.Name)
+		}
+	}
+}
