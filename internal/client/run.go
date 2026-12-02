@@ -120,6 +120,7 @@ func Main(args []string) int {
 	}
 	defer tty.Close()
 	cfg.Term = tty
+	cfg.ProbeTerminal = true
 	cfg.Keys = tty.Input()
 	cfg.Resized = tty.Resized
 	cfg.Suspend = tty.Suspend

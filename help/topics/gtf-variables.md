@@ -42,6 +42,23 @@ These are TinyFugue variables that wpmu reads and obeys. wpmu looks at them each
 
 At startup wpmu sets `wrapsize` to the width of your terminal minus one and `visual` on. If you resize the window it follows.
 
+## Terminal
+
+wpmu finds out what your terminal can do: first from the environment (`TERM`, `COLORTERM`, `TERM_PROGRAM`, tmux and screen, `NO_COLOR`, `WPMU_COLOR`), then by asking the terminal itself with one batch of queries at startup. It asks again when the window is resized and when the terminal regains focus (for example after re-attaching tmux from another terminal), and it follows light/dark theme switches when the terminal reports them. The replies never reach the input line or the game. These variables override what it finds; they are unset (auto) until you `/set` them, usually in your rc file. A bad value is reported with a `%` line and the previous setting is kept.
+
+| variable | values | meaning |
+|---|---|---|
+| `color_depth` | auto, mono, 16, 256, 24 | colours wpmu draws with. 24 is true colour; 256 and 16 pick the nearest colour by eye (OKLab). mono draws attributes only. auto detects it; `NO_COLOR` means mono |
+| `mouse` | auto, on, off | mouse reports for CMCP screens. auto is on except under GNU screen. While it is on, use Shift-drag (Option-drag on macOS) to select text |
+| `images` | auto, kitty, sixel, halfblock, off | how pictures are drawn (for later use: wpmu draws none yet) |
+| `links` | auto, on, off | clickable links (OSC 8) where the terminal supports them (for later use) |
+| `term_probe` | on, off | ask the terminal what it supports. off uses the environment only |
+| `theme` | auto, dark, light | whether the terminal background is dark or light. auto follows the terminal |
+
+The depth decides what the game is told too: the terminal type wpmu sends reports true colour when the depth is 24.
+
+Inside tmux, true colour needs `set -as terminal-features ',*:RGB'` in `~/.tmux.conf`, and CMCP screen clicks need `set -g mouse on`.
+
 ## Other places to look
 
 * `/set` with no arguments lists every variable, and `/listvar` searches them.

@@ -503,8 +503,7 @@ func (c *Client) restoreSession(r *Restoration, rec sessionRec, wasFg bool) erro
 		conn.Env().Do(func(e *telnet.EnvInfo) {
 			e.TermName = strings.ToLower(envOr("TERM", "xterm"))
 			e.Color256 = strings.Contains(e.TermName, "256") || c.ui.Depth >= 256
-			ct := envOr("COLORTERM", "")
-			e.TrueColor = strings.Contains(ct, "truecolor") || strings.Contains(ct, "24bit")
+			e.TrueColor = c.trueColor()
 			e.ClientName, e.ClientVer = WireName, Version
 		})
 		if st.Cols != c.ui.W || st.Rows != c.ui.H {

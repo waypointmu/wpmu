@@ -40,7 +40,7 @@ var rules = []rule{
 	{prefix: "internal/handoff", allow: nil},
 	{prefix: "internal/squatter", allow: nil, core: true}, // the squatter daemon glue: no wpmu package, no engine; the protocol is waypointmu/swp; only internal/client imports it
 	{prefix: "internal/ui", allow: []string{"internal/layout"}},
-	{prefix: "internal/layout", allow: nil},
+	{prefix: "internal/layout", allow: nil, core: true},             // colour reduction comes from waypointmu/display
 	{prefix: "internal/cmcpui", allow: []string{"internal/layout"}}, // CMCP cell renderer: bound screen tree -> cells (the core module is external)
 	{prefix: "internal/update", allow: nil},                         // releases, checksums, replacing the binary and library; no gtf imports
 	{prefix: "help", allow: nil},                                    // gtf's own documentation: Markdown topics, the /help renderer and the wiki generator; no gtf package, no engine
@@ -111,7 +111,7 @@ func TestImportDirections(t *testing.T) {
 				}
 			case path == core || strings.HasPrefix(path, core+"/"):
 				if !r.core {
-					t.Errorf("%s imports the waypointmu module (%s); only internal/client and internal/squatter may", p, path)
+					t.Errorf("%s imports the waypointmu module (%s); only internal/client, internal/squatter and internal/layout may", p, path)
 				}
 			case strings.HasPrefix(path, mod+"/"):
 				target := strings.TrimPrefix(path, mod+"/")

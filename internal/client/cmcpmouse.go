@@ -74,7 +74,7 @@ func (c *Client) mouseEvent(b, x, y int) {
 
 // setMouse switches terminal mouse reporting; it is on only while a CMCP screen is shown.
 func (c *Client) setMouse(on bool) {
-	if on && strings.EqualFold(strings.TrimSpace(c.in.Var("cmcp_mouse")), "off") {
+	if on && (strings.EqualFold(strings.TrimSpace(c.in.Var("cmcp_mouse")), "off") || !c.mouseAllowed()) {
 		on = false
 	}
 	if on == c.mouseOn {

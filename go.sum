@@ -6,6 +6,8 @@ github.com/itsnotyoutoday/gtfparser v0.0.13 h1:KQmFFk9AfLVpTw44D29MZTfHN/LP9rmzB
 github.com/itsnotyoutoday/gtfparser v0.0.13/go.mod h1:hEgn5xkOFqtna4Vf2A/HS1XvcSUep/dFddjUH2slacM=
 github.com/itsnotyoutoday/waypointmu v0.0.16 h1:Vrgiab4BioayDXOdqN8KRxa0ENsWv5/yXQHGYLFcWVU=
 github.com/itsnotyoutoday/waypointmu v0.0.16/go.mod h1:9/gXNswnGgqWoB7NHZnGG6kAFgoOUbYG4+odQXu20dQ=
+github.com/itsnotyoutoday/waypointmu v0.0.18 h1:0Vh/pjDJ+qz2SrHCLX3X74/9FxMsnJMa7enM++qd4iY=
+github.com/itsnotyoutoday/waypointmu v0.0.18/go.mod h1:9/gXNswnGgqWoB7NHZnGG6kAFgoOUbYG4+odQXu20dQ=
 golang.org/x/crypto v0.33.0 h1:IOBPskki6Lysi0lo9qQvbxiQ+FvsCC/YWOecCHAixus=
 golang.org/x/crypto v0.33.0/go.mod h1:bVdXmD7IV/4GdElGPozy6U7lWdRXA4qyRVGJV57uQ5M=
 golang.org/x/image v0.24.0 h1:AN7zRgVsbvmTfNyqIbbOraYL8mSwcKncEj8ofjgzcMQ=

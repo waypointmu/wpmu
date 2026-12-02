@@ -57,6 +57,10 @@ type Config struct {
 	Now      func() time.Time
 	// Interactive says whether a human is at the terminal (enables visual).
 	Interactive bool
+	// ProbeTerminal: Term is a real terminal, so detect what it can do (environment, then a probe of
+	// the terminal itself; docs/design/04-widget-display-standard.md, section 10). Off in tests,
+	// headless and embedding.
+	ProbeTerminal bool
 
 	// Restore, when set, starts the client from the state a /restart left
 	// (see LoadRestoration): no library, no rc file, no startup commands or
@@ -102,6 +106,7 @@ type Client struct {
 	help          *helpData
 	sq            *squatState       // the squatter daemon (squatter.go); inert unless squatter=on
 	sl            scriptLimitsState // script limits from /set (scriptlimits.go)
+	term          termState         // terminal detection and the local head's display record (termdetect.go)
 	gm            *gmcp.State       // the engine's GMCP layer (gmcplayer.go)
 	ws            worldsetState     // per-world settings, /worldset (worldset.go)
 	cmcpWanted    atomic.Bool       // %cmcp as of the last connect (read by the dialer goroutine)
@@ -178,6 +183,7 @@ func New(cfg Config) (*Client, error) {
 	}
 	c.run = newEngine(in) // the loop starts at the end of New; work posted before then waits
 	c.newHeads()
+	c.termInit()
 	in.Input().OnChange = c.scheduleRender
 	c.ui.Ed = in.Input()
 	in.EnableHookEvents("GMCP", "GMCP_LOGIN", "MSDP", "SQUAT_CONNECT", "SQUAT_DISCONNECT", "SQUAT_PAIR")
@@ -368,7 +374,13 @@ func (c *Client) loadRC() {
 func (c *Client) Start() {
 	if c.restored != nil {
 		c.startRestored()
-		c.Post(func(*gtfparser.Interp) { c.squatCheck(); c.scriptLimitsCheck(); c.cmcpAfterRestore(); c.afterTask() }) // the restored variables say whether to listen
+		c.Post(func(*gtfparser.Interp) {
+			c.squatCheck()
+			c.scriptLimitsCheck()
+			c.termCheck()
+			c.cmcpAfterRestore()
+			c.afterTask()
+		}) // the restored variables say whether to listen
 	} else {
 		c.Post(func(in *gtfparser.Interp) {
 			for _, cmd := range c.cfg.Commands {
@@ -376,6 +388,7 @@ func (c *Client) Start() {
 			}
 			c.squatCheck() // the rc file and -c commands have set the squatter variables by now
 			c.scriptLimitsCheck()
+			c.termCheck()
 			if w := c.cfg.World; w != "" && !c.cfg.NoAuto {
 				in.Exec("/connect " + w)
 			}
@@ -407,7 +420,13 @@ func (c *Client) pollLoop() {
 		case <-c.done:
 			return
 		case <-t.C:
-			c.Post(func(*gtfparser.Interp) { c.pollPanels(); c.squatCheck(); c.scriptLimitsCheck(); c.cmcpClock() })
+			c.Post(func(*gtfparser.Interp) {
+				c.pollPanels()
+				c.squatCheck()
+				c.scriptLimitsCheck()
+				c.termCheck()
+				c.cmcpClock()
+			})
 		}
 	}
 }
@@ -446,7 +465,12 @@ func (c *Client) readKeys() {
 		n, err := c.cfg.Keys.Read(buf)
 		if n > 0 {
 			b := append([]byte(nil), buf[:n]...)
-			c.Post(func(in *gtfparser.Interp) { c.onKeys(string(b)); c.afterTask() })
+			c.Post(func(in *gtfparser.Interp) {
+				if s := c.termFilter(string(b)); s != "" {
+					c.onKeys(s)
+				}
+				c.afterTask()
+			})
 		}
 		if err != nil {
 			c.Post(func(in *gtfparser.Interp) { c.quit() })
@@ -473,6 +497,7 @@ func (c *Client) onResize() {
 		}
 	}
 	c.in.FireHook("RESIZE", fmt.Sprintf("%d %d", c.ui.W, c.ui.H))
+	c.termResize()
 }
 
 func (c *Client) quit() {
@@ -488,6 +513,7 @@ func (c *Client) afterTask() {
 	}
 	c.squatCheck()
 	c.scriptLimitsCheck()
+	c.termCheck()
 	c.checkLayoutDeps()
 	c.scheduleRender()
 }

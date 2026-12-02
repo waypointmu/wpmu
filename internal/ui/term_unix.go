@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -26,6 +27,7 @@ type TTY struct {
 	orig    *unix.Termios // the settings to restore (not the raw ones)
 	keys    *keyReader
 	mouse   bool
+	reports string // focus (1004) and theme (2031) report modes that are on, as the enabling sequence
 	winch   chan os.Signal
 	Resized chan struct{}
 }
@@ -103,12 +105,15 @@ func (t *TTY) Input() io.Reader { return t.keys }
 // Suspend restores the terminal, stops the process (SIGTSTP) and re-enters
 // raw mode when it continues.
 func (t *TTY) Suspend() {
-	t.out.Write([]byte(mouseOff)) // never leave the shell in mouse mode
+	t.out.Write([]byte(mouseOff + reportsOff)) // never leave the shell in mouse or report mode
 	unix.IoctlSetTermios(int(t.in.Fd()), ioctlWriteTermios, t.orig)
 	syscall.Kill(syscall.Getpid(), syscall.SIGSTOP)
 	term.MakeRaw(int(t.in.Fd()))
 	if t.mouse {
 		t.out.Write([]byte(mouseOn))
+	}
+	if t.reports != "" {
+		t.out.Write([]byte(t.reports))
 	}
 }
 
@@ -132,9 +137,29 @@ func (t *TTY) SetMouse(on bool) {
 	}
 }
 
+// Focus (1004) and theme (2031) reports, enabled when the probe found the terminal supports them.
+const reportsOff = "\x1b[?1004l\x1b[?2031l"
+
+// SetReports turns focus-in/out and light/dark theme reports on or off. Close and Suspend turn them off.
+func (t *TTY) SetReports(focus, theme bool) {
+	var on, off strings.Builder
+	if focus {
+		on.WriteString("\x1b[?1004h")
+	} else {
+		off.WriteString("\x1b[?1004l")
+	}
+	if theme {
+		on.WriteString("\x1b[?2031h")
+	} else {
+		off.WriteString("\x1b[?2031l")
+	}
+	t.reports = on.String()
+	t.out.Write([]byte(off.String() + on.String()))
+}
+
 // Close restores the terminal.
 func (t *TTY) Close() error {
-	t.out.Write([]byte(mouseOff)) // whatever happened, the terminal is left out of mouse mode
+	t.out.Write([]byte(mouseOff + reportsOff)) // whatever happened, the terminal is left out of mouse and report modes
 	signal.Stop(t.winch)
 	return unix.IoctlSetTermios(int(t.in.Fd()), ioctlWriteTermios, t.orig)
 }

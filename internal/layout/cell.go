@@ -8,7 +8,10 @@
 package layout
 
 import (
+	"sync"
+
 	"fmt"
+	"github.com/itsnotyoutoday/waypointmu/display"
 	"strconv"
 	"strings"
 )
@@ -139,79 +142,59 @@ func ParseColor(s string) (Color, error) {
 	return Color{}, fmt.Errorf("unknown color %q", s)
 }
 
-// Depth is a terminal's color capability.
+// Depth is a terminal's color capability. The values are the number of colours, the same as
+// waypointmu/display's Depth constants.
 type Depth int
 
 const (
-	Depth16   Depth = 16
-	Depth256  Depth = 256
-	DepthTrue Depth = 1 << 24
+	DepthMono Depth = display.DepthMono // NO_COLOR or /set color_depth=mono: attributes only
+	Depth16   Depth = display.Depth16
+	Depth256  Depth = display.Depth256
+	DepthTrue Depth = display.Depth24
 )
+
+// quant reduces colours for 256- and 16-colour terminals: OKLab nearest (waypointmu/display), with
+// the terminal's own 0-15 when it reported them. Shared by every renderer, so it is locked.
+var quant = struct {
+	sync.Mutex
+	q *display.Quantizer
+}{q: display.NewQuantizer(nil)}
+
+// SetPalette16 tells the quantiser the terminal's real colours 0-15 (from the OSC 4 probe), or nil
+// for the standard palette.
+func SetPalette16(p *[16]display.RGB) {
+	q := display.NewQuantizer(p)
+	quant.Lock()
+	quant.q = q
+	quant.Unlock()
+}
 
 // Quantize reduces a color to what the terminal can show.
 func (c Color) Quantize(d Depth) Color {
+	if d <= DepthMono {
+		return Color{}
+	}
 	switch c.Kind {
 	case RGB:
 		if d >= DepthTrue {
 			return c
 		}
-		idx := rgbTo256(c.R, c.G, c.B)
+		rgb := display.RGB{R: c.R, G: c.G, B: c.B}
+		quant.Lock()
+		defer quant.Unlock()
 		if d >= Depth256 {
-			return Color{Kind: Indexed, N: idx}
+			return Color{Kind: Indexed, N: quant.q.To256(rgb)}
 		}
-		return Color{Kind: ANSI, N: indexTo16(idx)}
+		return Color{Kind: ANSI, N: quant.q.To16(rgb)}
 	case Indexed:
 		if d >= Depth256 || c.N < 16 {
 			return c
 		}
-		return Color{Kind: ANSI, N: indexTo16(c.N)}
+		quant.Lock()
+		defer quant.Unlock()
+		return Color{Kind: ANSI, N: quant.q.To16(display.Xterm256(int(c.N)))}
 	}
 	return c
-}
-
-func rgbTo256(r, g, b uint8) uint8 {
-	if r == g && g == b {
-		if r < 8 {
-			return 16
-		}
-		if r > 248 {
-			return 231
-		}
-		return uint8(232 + (int(r)-8)*24/247)
-	}
-	q := func(v uint8) int { return (int(v)*5 + 127) / 255 }
-	return uint8(16 + 36*q(r) + 6*q(g) + q(b))
-}
-
-func indexTo16(n uint8) uint8 {
-	if n < 16 {
-		return n
-	}
-	if n >= 232 {
-		if n < 244 {
-			return 0
-		}
-		return 7
-	}
-	n -= 16
-	r, g, b := int(n/36), int(n/6%6), int(n%6)
-	idx := uint8(0)
-	if r >= 3 {
-		idx |= 1
-	}
-	if g >= 3 {
-		idx |= 2
-	}
-	if b >= 3 {
-		idx |= 4
-	}
-	if r > 3 || g > 3 || b > 3 {
-		idx |= 8
-	}
-	if idx == 0 && (r > 0 || g > 0 || b > 0) {
-		idx = 8
-	}
-	return idx
 }
 
 // SGR returns the escape sequence selecting a (always starting from reset).
