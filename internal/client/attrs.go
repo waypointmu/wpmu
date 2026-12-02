@@ -5,6 +5,7 @@ package client
 
 import (
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/lang/tf"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
 )
@@ -12,19 +13,8 @@ import (
 // Attribute rendering. The engine owns tf's attribute model (gtfparser.Attr,
 // AttrString, ParseAttrs); the client only maps it onto terminal cells.
 
-// attrCtx is the engine's attribute context built from this interpreter's
-// %hiliteattr, %error_attr, %warning_attr and %info_attr.
-func (c *Client) attrCtx() gtfparser.AttrCtx {
-	get := func(name string) gtfparser.Attr {
-		if v := c.in.Var(name); v != "" {
-			if a, err := c.in.ParseAttrs(v); err == nil {
-				return a
-			}
-		}
-		return 0
-	}
-	return gtfparser.AttrCtx{Hilite: get("hiliteattr"), Error: get("error_attr"), Warning: get("warning_attr"), Info: get("info_attr")}
-}
+// attrCtx is the interpreter's attribute context (waypointmu lang/tf).
+func (c *Client) attrCtx() gtfparser.AttrCtx { return tf.AttrCtx(c.in) }
 
 func colorOf(n int) layout.Color {
 	if n < 16 {

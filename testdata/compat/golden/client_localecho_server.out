@@ -1,0 +1,7 @@
+connected localecho returned 1
+after-off-request localecho returned 1
+after-off-answer localecho returned 0
+after-on-request localecho returned 1
+after-on-answer localecho returned 1
+server got DO ECHO
+server got DONT ECHO

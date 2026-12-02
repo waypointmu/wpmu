@@ -14,7 +14,9 @@ cmd/wpmu/             main only: flags -> client.Main. No logic.
 cmd/vtdump/          developer tool: render a captured byte stream through internal/ui/vt
 cmd/helpwiki/        developer tool: build the GitHub wiki pages from the help topics (writes files only)
 internal/client/     application wiring: sessions (one per world connection), event routing
-                     net<->interpreter<->ui, implements the engine's host interfaces
+                     net<->interpreter<->ui. The interpreter's host is waypointmu's lang/tf.Host
+                     (the TF decisions: hook-message placement, /dc, the socket list, Notify);
+                     internal/client implements its tf.Client primitives (hosts.go)
 internal/client/data per-session store of GMCP/MSDP/MSSP data (gmcp:Char.Vitals.hp ...)
 The connection stack now lives in the shared engine module github.com/itsnotyoutoday/waypointmu
 (net/...), imported only by internal/client; the squatter wire protocol is waypointmu/swp/...,

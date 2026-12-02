@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/lang/tf"
 	"github.com/itsnotyoutoday/waypointmu/lang/tf/tflib"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
@@ -76,6 +77,7 @@ type Client struct {
 	// experimental vector sprites (/sprite): rendered-cell cache
 	spriteCache *raster.Cache
 	in          *gtfparser.Interp
+	host        *tf.Host // the interpreter's host (waypointmu lang/tf); this client implements tf.Client
 	run         *engine
 	ui          *ui.UI
 	base        *ui.Screen
@@ -146,7 +148,9 @@ func New(cfg Config) (*Client, error) {
 	c.help = &helpData{}
 	c.sq = newSquatState(c)
 
-	in := gtfparser.New(c, gtfparser.WithoutEnvironment())
+	c.host = tf.NewHost(c)
+	in := gtfparser.New(c.host, gtfparser.WithoutEnvironment())
+	c.host.Attach(in)
 	c.in = in
 	// what /features reports: the capabilities gtf really has (the engine reports only what a client declares)
 	for _, f := range []string{"256colors", "IPv6", "MCCPv2", "ssl"} {

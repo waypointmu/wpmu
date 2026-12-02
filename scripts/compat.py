@@ -9,21 +9,87 @@ difference fails the gate unless the case is listed in testdata/compat/deviation
   scripts/compat.py --record --bin /path/to/gtf-dc4b40a   # write goldens
   scripts/compat.py --bin ./wpmu                          # check against goldens
 """
-import argparse, difflib, os, pty, select, shutil, signal, subprocess, sys, tempfile, time
+import argparse, difflib, os, pty, select, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CDIR = os.path.join(ROOT, 'testdata', 'compat')
+
+
+IAC, DONT, DO, WONT, WILL = 255, 254, 253, 252, 251
+NAMES = {DONT: 'DONT', DO: 'DO', WONT: 'WONT', WILL: 'WILL'}
+
+
+class FakeGame:
+    """A scripted telnet game for cases that start with ';;compat-server'. It greets, agrees to
+    every ECHO request (DO ECHO -> WILL ECHO, DONT ECHO -> WONT ECHO), refuses every other option,
+    and logs the ECHO requests it received so the gate checks what the client sent."""
+
+    def __init__(self):
+        self.sock = socket.socket()
+        self.sock.bind(('127.0.0.1', 0))
+        self.sock.listen(1)
+        self.port = self.sock.getsockname()[1]
+        self.log = []
+        threading.Thread(target=self.serve, daemon=True).start()
+
+    def serve(self):
+        try:
+            c, _ = self.sock.accept()
+        except OSError:
+            return
+        c.sendall(b'Welcome to the fake game.\r\n')
+        buf = b''
+        while True:
+            try:
+                data = c.recv(4096)
+            except OSError:
+                return
+            if not data:
+                return
+            buf += data
+            while True:
+                i = buf.find(bytes([IAC]))
+                if i < 0 or len(buf) < i + 2:
+                    buf = buf[i:] if i >= 0 else b''
+                    break
+                cmd = buf[i + 1]
+                if cmd in NAMES:
+                    if len(buf) < i + 3:
+                        buf = buf[i:]
+                        break
+                    opt = buf[i + 2]
+                    buf = buf[i + 3:]
+                    if opt == 1:
+                        self.log.append('server got %s ECHO' % NAMES[cmd])
+                        if cmd == DO:
+                            c.sendall(bytes([IAC, WILL, 1]))
+                        elif cmd == DONT:
+                            c.sendall(bytes([IAC, WONT, 1]))
+                    elif cmd == DO:
+                        c.sendall(bytes([IAC, WONT, opt]))
+                    elif cmd == WILL:
+                        c.sendall(bytes([IAC, DONT, opt]))
+                else:
+                    buf = buf[i + 2:]
+
+    def close(self):
+        self.sock.close()
 
 
 def run(binary, case, timeout):
     d = tempfile.mkdtemp(prefix='compat-')
     home, out, src = os.path.join(d, 'home'), os.path.join(d, 'out'), os.path.join(d, 'case.tf')
     os.mkdir(home)
+    body = open(case).read()
+    game = FakeGame() if body.startswith(';;compat-server') else None
     with open(src, 'w') as f:
         f.write('/test _o := tfopen("%s", "w")\n' % out)
         f.write('/def -i echo = /test tfwrite(_o, {*})\n/def -i E = /test tfwrite(_o, {1})\n')
-        f.write(open(case).read())
-        f.write('\n/test tfclose(_o)\n/quit\n')
+        if game:
+            f.write('/set compat_port=%d\n' % game.port)
+        f.write(body)
+        if not game:  # a server case ends itself (its steps run on timers)
+            f.write('\n/test tfclose(_o)\n/quit\n')
     env = {k: v for k, v in os.environ.items() if not k.startswith(('GTF_', 'WPMU_', 'TF'))}
     env.update(HOME=home, TERM='xterm-256color', COLUMNS='100', LINES='30', LANG='en_US.UTF-8',
                TZ='UTC', XDG_CONFIG_HOME=os.path.join(home, '.config'))
@@ -50,6 +116,9 @@ def run(binary, case, timeout):
         p.wait()
     os.close(m)
     text = open(out, errors='replace').read() if os.path.exists(out) else '<no output>\n'
+    if game:
+        game.close()
+        text += ''.join(l + '\n' for l in game.log)
     if timed_out:
         text += '<timeout>\n'
     shutil.rmtree(d, ignore_errors=True)
