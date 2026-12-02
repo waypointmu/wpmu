@@ -1,0 +1,86 @@
+--- input and movement
+[|] pt=0 len=0
+[hello world foo|] pt=15 len=15
+[hello| world foo] pt=5 len=15
+[hello world foo|] pt=15 len=15
+[|hello world foo] pt=0 len=15
+[hello XY|world foo] pt=8 len=17
+[heab|o XYworld foo] pt=4 len=17
+[heabo XYworld fo12345|] pt=21 len=21
+--- kbdel
+d=1
+[h|bo XYworld fo12345] pt=1 len=19
+d=1
+[h|] pt=1 len=1
+d=0
+[|] pt=0 len=0
+d=0
+[|] pt=0 len=0
+d=0
+[|] pt=0 len=0
+--- words
+wr(0)=3 wl=0
+wr(2)=3 wl=0
+wr(3)=11 wl=0
+wr(4)=11 wl=0
+wr(8)=11 wl=4
+wr(12)=16 wl=4
+wr(16)=21 wl=13
+wr(27)=29 wl=25
+wr(40)=31 wl=28
+wr(8)=11 wl=4
+wr(16)=21 wl=13
+wr=3 wl=0
+wr=11 wl=4
+--- match
+m(0)=30
+m(3)=30
+m(17)=30
+m(19)=30
+m(21)=30
+m(22)=30
+m(25)=24
+m(26)=24
+m(29)=27
+m(30)=22
+m(40)=-1
+m=30
+--- chars
+back=5 4 0 fwd=6 6
+back=0 fwd=3 4
+back=1 0 fwd=4 5
+--- dokey
+[one two three |] pt=14 len=14
+[one two |] pt=8 len=8
+[one |] pt=4 len=4
+[|one ] pt=0 len=4
+[|ne ] pt=0 len=3
+[n|e ] pt=1 len=3
+[|ne ] pt=0 len=3
+[ne| ] pt=2 len=3
+[|ne ] pt=0 len=3
+[ne |] pt=3 len=3
+[ne|] pt=2 len=2
+[|] pt=0 len=0
+[|] pt=0 len=0
+[again |] pt=6 len=6
+[|] pt=0 len=0
+[|] pt=0 len=0
+[|] pt=0 len=0
+[|] pt=0 len=0
+--- kbnum
+[abcdefg|] pt=7 len=7
+[ab|g] pt=2 len=3
+[abg|] pt=3 len=3
+[a|bg] pt=1 len=3
+[aZZ|bg] pt=3 len=5
+--- history
+[|] pt=0 len=0
+--- kbnum words
+[aa bb| cc dd ee] pt=5 len=14
+[aa |bb cc dd ee] pt=3 len=14
+[|aa bb cc dd ee] pt=0 len=14
+[aa bb | ee] pt=6 len=9
+[aa bb |] pt=6 len=6
+[aa |] pt=3 len=3
+--- page keys without output

@@ -1,0 +1,29 @@
+yes:foo1
+yes:foo2
+yes:bar1
+no:foo1
+no:foo2
+yes:bar1
+-e % No trigger on abc*.
+[wtest1]
+[wtest1 wtest2 wtest3]
+[]
+[/test addworld("wtest2", "tiny", "example.org", "1234", "mychar", "mypass")]
+[wtest2 wtest3]
+[wtest3]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+0
+

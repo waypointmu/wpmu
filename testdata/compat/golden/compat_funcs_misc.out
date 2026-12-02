@@ -1,0 +1,13 @@
+[1] [1] [0] [0]
+done
+-e % No trigger on zap.
+done
+1 1 1
+zap
+[801]
+0
+only once
+ok
+0 1 1
+0
+1710504000 1971-01-01 00:00:00 Fri Mar 15 075 24 PM 12

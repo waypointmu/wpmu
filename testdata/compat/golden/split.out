@@ -1,0 +1,9 @@
+a %; /echo b
+c
+d
+e
+f
+g
+h
+[$(/echo i %; /echo j)]
+x=%{x}

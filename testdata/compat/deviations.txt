@@ -1,0 +1,4 @@
+# Cases whose output intentionally differs from the baseline (gtf at dc4b40a).
+# One per line: <case name> <reason>. A deviation whose output matches again is reported as stale.
+client_identity  the program is named WaypointMU (wpmu) instead of GoTinyFugue (gtf): rename, docs/design/00-overview.md Names
+native_lib_load  the client's own library files load from wpmu/ instead of gtf/ (gtf/ stays as a compatibility path for /load): rename

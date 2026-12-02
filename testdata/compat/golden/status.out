@@ -1,0 +1,56 @@
+sf0=[@more:8:rB :1 @world :1 @read:6 :1 @active:11 :1 @log:5 :1 @mail:6 :1 insert:6 :1 kbnum:4 :1 @clock:5]
+sf1=[]
+sf9=[]
+w @more=8
+sfv=@more:8:rB :1 @world :1 @read:6 :1 @active:11 :1 @log:5 :1 @mail:6 :1 insert:6 :1 kbnum:4 :1 @clock:5
+h=1
+sf0=[foo:5:rB bar:-3 "lit"]
+sf1=[baz:4:Cred]
+sf1=[baz:4:Cred :1 baz:4:Cred]
+sfv=foo:5:rB bar:-3 "lit"
+sf0=[@clock:5 :2 @world]
+sf0=[@clock:5 :2 @world:4:B]
+sf0=[@clock:5]
+sf0=[@clock:5]
+sf0=[@clock:5]
+sf0=[@clock:5]
+sf0=[x:3:urB y:4:Ccyan z:-0:gB]
+sf0=[x:3 y w:7]
+sf0=[x:3 y w:7]
+sf0=[@more:8:rB :1 @world :1 @read:6 :1 @active:11 :1 @log:5 :1 @mail:6 :1 insert:6 :1 kbnum:4 :1 @clock:5]
+sf0=[@more:8:rB :1 @world :1 @read:6 :1 @active:11 :1 @log:5 :1 insert:6 :1 kbnum:4 :1 @clock:5]
+sf0=[@world :1 @read:6 :1 @active:11 :1 @log:5 :1 insert:6 :1 kbnum:4 :1 @clock:5]
+sf0=[@world :1 @read:6 :1 @active:11 :1 @log:5 :1 insert:6 :1 kbnum:4]
+sf0=[@read:6 :1 @active:11 :1 @log:5 :1 insert:6 :1 kbnum:4]
+sf0=[]
+sf0=[foo:3 :1 foo:3]
+sf0=[bar :1 foo:3 :1 foo:3]
+sf0=[bar :1 foo:3 :3 zed:4 :1 foo:3]
+sf0=[bar :1 zz:4 foo:3 :3 zed:4 :1 foo:3]
+--- return values
+sf0=[x:1 y]
+--- variable
+sf0=[aa:3 bb :2 "cc"]
+v=aa:3 bb :2 "cc"
+v=dd:4
+sf0=[dd:4]
+v=dd:4
+sf0=[]
+--- height and rows
+sf0=[r0a:2]
+sf1=[baz:4:Cred :1 baz:4:Cred :1 r1a:2 :1 r1b:3]
+sf2=[r2a:5:Cred,Cbgblue]
+sf1=[baz:4:Cred :1 baz:4:Cred :1 r1b:3]
+sf2=[r2a:6:uB]
+sf0=[r0a:2]
+sf0=["a b" "it's:9"]
+sf0=["q":3]
+sf0=["x\"y\\z"]
+--- attrs
+sf0=["x\"y\\z"]
+sf0=[a:1]
+sf0=[a:-1 b:-0 c:2 d:-3]
+--- defaults
+sf0=[@more:8:rB :1 @world :1 @read:6 :1 @active:11 :1 @log:5 :1 @mail:6 :1 insert:6 :1 kbnum:4 :1 @clock:5]
+sf0=[q:3]
+sf0=[@more:8:rB :1 @world :1 @read:6 :1 @active:11 :1 @log:5 :1 @mail:6 :1 insert:6 :1 kbnum:4 :1 @clock:5]

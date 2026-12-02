@@ -1,0 +1,21 @@
+loading-a
+libs=[ __TFLIB__/tfstatus.tf __TFLIB__/kbbind.tf __TFLIB__/kbfunc.tf __TFLIB__/complete.tf __TFLIB__/lisp.tf __TFLIB__/world-q.tf __TFLIB__/stack-q.tf __TFLIB__/textencode.tf __TFLIB__/at.tf gtf/identity.tf gtf/layout.tf gtf/squatcap.tf gtf/startup.tf gtfnl_a.tf]
+loading-b
+loading-b
+libs=[ __TFLIB__/tfstatus.tf __TFLIB__/kbbind.tf __TFLIB__/kbfunc.tf __TFLIB__/complete.tf __TFLIB__/lisp.tf __TFLIB__/world-q.tf __TFLIB__/stack-q.tf __TFLIB__/textencode.tf __TFLIB__/at.tf gtf/identity.tf gtf/layout.tf gtf/squatcap.tf gtf/startup.tf gtfnl_a.tf gtfnl_b.tf]
+--1
+-e % Entering cat mode.  Type "." to end.
+cat-one/echo cat-two
+--2
+-ep % Entering paste mode.  Type "@{B}/endpaste@{n}" or "@{B}.@{n}" to end, or "@{B}/abort@{n}" to abort.
+--3
+--4
+- /echo pasted-one
+- /echo pasted-two
+- /echo pasted-three
+--5
+--6
+--7
+--8
+--9
+done

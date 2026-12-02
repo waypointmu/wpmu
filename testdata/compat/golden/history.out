@@ -1,0 +1,115 @@
+--a
+[l3 foo]
+[l4 d]
+[--]
+[l7 foo]
+[l8 h]
+[--]
+[l10 foo]
+[l11 k]
+--b
+[l2 b]
+[l3 foo]
+[--]
+[l6 f]
+[l7 foo]
+[--]
+[l9 i]
+[l10 foo]
+--c
+[l2 b]
+[l3 foo]
+[l4 d]
+[--]
+[l6 f]
+[l7 foo]
+[l8 h]
+[l9 i]
+[l10 foo]
+[l11 k]
+--d
+[l6 f]
+[l7 foo]
+[l8 h]
+[l9 i]
+[l10 foo]
+[l11 k]
+--e
+--f
+[l1 a]
+[l2 b]
+[l4 d]
+[l5 e]
+--g
+[l9 i]
+[l11 k]
+--h
+[l3 foo]
+[l4 d]
+[l5 e]
+[l6 f]
+[l7 foo]
+[l8 h]
+[l9 i]
+[l10 foo]
+[l11 k]
+--i
+--j
+[l7 foo]
+--k
+[l3 foo]
+[l4 d]
+[l5 e]
+--l
+--m
+[l1 a]
+[l2 b]
+--n
+--o
+[l6 f]
+[l7 foo]
+[l10 foo]
+--p
+[l2 b]
+[l3 foo]
+--q
+[l1 a]
+[l2 b]
+[l3 foo]
+[l4 d]
+[l5 e]
+[l6 f]
+[l7 foo]
+[l8 h]
+[l9 i]
+[l10 foo]
+[l11 k]
+--r
+--s
+[l1 a]
+[l2 b]
+[l3 foo]
+[l4 d]
+[l5 e]
+[l6 f]
+[l7 foo]
+[l8 h]
+[l9 i]
+[l10 foo]
+[l11 k]
+--v
+[l5 e]
+--w
+[l3 foo]
+[l7 foo]
+[l10 foo]
+--x
+[l3 foo]
+[l6 f]
+[l7 foo]
+--z
+[2: l2 b]
+[3: l3 foo]
+--za
+[2: l2 b]
+[3: l3 foo]

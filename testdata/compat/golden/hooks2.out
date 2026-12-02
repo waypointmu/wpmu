@@ -1,0 +1,12 @@
+quiet send hook [hello world]
+quiet send hook [hello world]
+send hook [hello world]
+fall [hello world]
+glob [hello world]
+quiet send hook [hello world]
+send hook [hello world]
+-- hook argument text is the whole sent line
+re P1=[anything] P2=[here]
+quiet send hook [anything here]
+send hook [anything here]
+-- hook off sends normally

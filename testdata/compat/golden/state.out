@@ -1,0 +1,77 @@
+--limit
+r=0
+r=0
+r=0
+r=1
+r=1
+r=1
+r=1
+r=1
+r=0
+r=0
+--features
+r=1
+r=0
+r=1
+r=1
+--watch
+[% watchdog disabled.]
+[% watchdog enabled, searching for 3 out of 6 lines]
+[% watchdog enabled.]
+[% watchdog disabled.]
+[% watchdog disabled.]
+[% watchdog enabled, searching for 3 out of 6 lines]
+[% watchdog disabled.]
+[% watchname disabled.]
+[% watchname enabled, searching for 4 out of 5 lines]
+[% watchname enabled, searching for 2 out of 3 lines]
+[% watchname disabled.]
+[% watchname enabled, searching for 2 out of 3 lines]
+[% watchname disabled.]
+[% watchdog enabled, searching for 0 out of 0 lines]
+[% watchdog disabled.]
+[off][off]
+--streams
+[HANDLE MODE FLUSH NAME]
+[     1   w    on  /v<out>]
+[HANDLE MODE FLUSH NAME]
+[     1   w    on  /v<out>]
+[     2   w    on  /tmp/gtf_st_1.txt]
+[     3   r        /dev/null]
+[     4   a    on  /tmp/gtf_st_1.txt]
+[HANDLE MODE FLUSH NAME]
+[     1   w    on  /v<out>]
+[     2   w    on  /tmp/gtf_st_1.txt]
+[     4   a    on  /tmp/gtf_st_1.txt]
+[HANDLE MODE FLUSH NAME]
+[     1   w    on  /v<out>]
+--macros
+n=0
+[/def m1 = /echo one]
+[/def -p1 -mglob -t'abc*' m2 = /echo two]
+[/def -Fp5 -mregexp -t'x(y)' m3 = /echo three]
+[/def -p1 -mglob -h'CONNECT w*' m4 = /echo four]
+[/def m6 ]
+[/def m7 = /echo seven %{1}]
+[/def -p1 -ag -n3 -mglob -t'zz*' m8 = /echo eight]
+[/def -w'foo' -mglob -T'tiny' m10 = /echo ten]
+[/def -aB m11 ]
+[/def -E'1 == 1' m12 = /echo twelve]
+[/def -q m13 = /echo thirteen]
+[/def -p3 -hRESIZE m14 ]
+[/def -aB m15 = /echo 15]
+--
+[/def m1 = /echo one]
+[/def -p1 -mglob -t'abc*' m2 = /echo two]
+[/def -Fp5 -mregexp -t'x(y)' m3 = /echo three]
+[/def -p1 -mglob -h'CONNECT w*' m4 = /echo four]
+[/def m6 ]
+[/def m7 = /echo seven %{1}]
+[/def -p1 -ag -n3 -mglob -t'zz*' m8 = /echo eight]
+[/def -w'foo' -mglob -T'tiny' m10 = /echo ten]
+[/def -aB m11 ]
+[/def -E'1 == 1' m12 = /echo twelve]
+[/def -q m13 = /echo thirteen]
+[/def -p3 -hRESIZE m14 ]
+[/def -aB m15 = /echo 15]
+[/def m1 = /echo one]

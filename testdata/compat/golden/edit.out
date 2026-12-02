@@ -1,0 +1,40 @@
+original
+r=794
+changed
+r=795
+[% 795: /def -p9 -mglob -t'abc*' e2 = /echo trig %*]
+r=795
+[% 795: /def -p9 -mglob -t'def*' e2 = /echo newtrig]
+r=796
+[% 796: /def -p1 -hDISCONNECT e3 = /echo hook]
+r=797
+[% 797: /def -p1 -mregexp -t'x(y)z' e4 = /echo re]
+r=797
+[% 797: /def -p1 -mregexp -t'a(b)' e4 = /echo re]
+r=798
+[% 798: /def -Fp1 -n5 -mglob -t'q*' e5 = /echo shots]
+[% 798: /def -Fp1 -n5 -mglob -t'q*' e5 = /echo shots]
+r=795
+[% 795: /def -p9 -mglob -t'def*' -q e2 = /echo newtrig]
+r=0
+r=0
+r=0
+r=0
+r=0
+r=0
+--undefn
+[% 801: u1 ]
+[% 802: u2 ]
+[% 803: u3 ]
+[% 804: un ]
+r=1
+[% 801: u1 ]
+[% 803: u3 ]
+[% 804: un ]
+r=0
+r=0
+r=0
+r=0
+r=2
+[% 804: un ]
+[% 805: un2 ]

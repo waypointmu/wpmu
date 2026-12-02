@@ -1,0 +1,2 @@
+[% 792: /def -i -b'^X^A' kb_test = /echo bound]
+binding_gone=1

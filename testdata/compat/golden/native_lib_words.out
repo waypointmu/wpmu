@@ -1,0 +1,44 @@
+first=[a] [] [x]
+rest=[b c] [] [] [b   c]
+last=[c] [z] []
+nth=[b] [a] [c] [] []
+escape=[it\'s a "test"  ok] [] [] [\abc\abc] [a\*b\?c]
+replace=[bbnbnb] [bXXXXa split] []
+split=[k][v w]
+split=[k][v]
+split=[key   value here][]
+split=[][v]
+split=[nothing][]
+func=[x y] [q r] [2] [b]
+tg=1
+tg=0
+expr=[12] [5] [0]
+not0=1
+not1=0
+not5=0
+for-1
+for-2
+for-3
+[-1]
+[0]
+[1]
+
+
+
+
+isvar=[]
+isvar-none=0
+isvar-yes=1
+ismacro-yes=33
+ismacro-no=0
+ismacro-fn=[49] [0] [49] [0]
+vercmp=[0] [-1] [1] [17]
+-e % vercmp: Bad version format "x"
+-e % vercmp: Bad version format "5.0"
+vercmp-bad=[-2] [-2]
+rand=[0] [5]
+7
+3
+inside
+pi=3.14159265358979 e=2.71828182845905
+time=[20:43]

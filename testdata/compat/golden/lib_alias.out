@@ -1,0 +1,14 @@
+yes:~alias_body_hi
+yes:~alias_call_hi
+no:~alias_body_nope
+hello a b c
+hello
+[x] [y] [x y z]
+[x] [] [x]
+no:~alias_body_hi
+no:~alias_call_hi
+-e - % unalias: "hi": no such alias
+-e - % unalias: "nosuch": no such alias
+no:~alias_body_two
+no:~alias_call_two
+/alias one /echo only one

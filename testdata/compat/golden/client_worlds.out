@@ -1,0 +1,6 @@
+[NAME                TYPE           HOST                                                        PORT]
+[alpha               tiny           host.invalid                                                4201]
+[beta                               host2.invalid                                               4202]
+[NAME                TYPE           HOST                                                        PORT]
+[alpha               tiny           host.invalid                                                4201]
+world_count=0

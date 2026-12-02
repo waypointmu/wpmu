@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""wpmu compatibility gate.
+
+Runs TF case files through a client binary (wpmu, or the baseline gtf) inside a pty and
+compares what the cases echo with golden outputs recorded from the baseline: gtf at
+commit dc4b40a, the client as it was when the WaypointMU overhaul started. Any
+difference fails the gate unless the case is listed in testdata/compat/deviations.txt.
+
+  scripts/compat.py --record --bin /path/to/gtf-dc4b40a   # write goldens
+  scripts/compat.py --bin ./wpmu                          # check against goldens
+"""
+import argparse, difflib, os, pty, select, shutil, signal, subprocess, sys, tempfile, time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CDIR = os.path.join(ROOT, 'testdata', 'compat')
+
+
+def run(binary, case, timeout):
+    d = tempfile.mkdtemp(prefix='compat-')
+    home, out, src = os.path.join(d, 'home'), os.path.join(d, 'out'), os.path.join(d, 'case.tf')
+    os.mkdir(home)
+    with open(src, 'w') as f:
+        f.write('/test _o := tfopen("%s", "w")\n' % out)
+        f.write('/def -i echo = /test tfwrite(_o, {*})\n/def -i E = /test tfwrite(_o, {1})\n')
+        f.write(open(case).read())
+        f.write('\n/test tfclose(_o)\n/quit\n')
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('GTF_', 'WPMU_', 'TF'))}
+    env.update(HOME=home, TERM='xterm-256color', COLUMNS='100', LINES='30', LANG='en_US.UTF-8',
+               TZ='UTC', XDG_CONFIG_HOME=os.path.join(home, '.config'))
+    m, s = pty.openpty()
+    try:
+        import fcntl, struct, termios
+        fcntl.ioctl(s, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 100, 0, 0))
+    except Exception:
+        pass
+    p = subprocess.Popen([binary, '-n', '-c', '/load ' + src], stdin=s, stdout=s, stderr=s,
+                         env=env, cwd=d, start_new_session=True)
+    os.close(s)
+    end = time.time() + timeout
+    while p.poll() is None and time.time() < end:
+        r, _, _ = select.select([m], [], [], 0.1)
+        if r:
+            try:
+                os.read(m, 65536)
+            except OSError:
+                break
+    timed_out = p.poll() is None
+    if timed_out:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.wait()
+    os.close(m)
+    text = open(out, errors='replace').read() if os.path.exists(out) else '<no output>\n'
+    if timed_out:
+        text += '<timeout>\n'
+    shutil.rmtree(d, ignore_errors=True)
+    return text
+
+
+def deviations():
+    p = os.path.join(CDIR, 'deviations.txt')
+    names = {}
+    if os.path.exists(p):
+        for line in open(p):
+            line = line.strip()
+            if line and not line.startswith('#'):
+                name, _, why = line.partition(' ')
+                names[name] = why.strip()
+    return names
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--bin', required=True, help='client binary to run')
+    ap.add_argument('--record', action='store_true', help='write goldens from --bin (the baseline)')
+    ap.add_argument('--timeout', type=float, default=20)
+    ap.add_argument('cases', nargs='*', help='case files (default: testdata/compat/cases/*.tf)')
+    a = ap.parse_args()
+    cases = a.cases or sorted(os.path.join(CDIR, 'cases', f) for f in os.listdir(os.path.join(CDIR, 'cases')) if f.endswith('.tf'))
+    gdir = os.path.join(CDIR, 'golden')
+    os.makedirs(gdir, exist_ok=True)
+    dev = deviations()
+    bad = ok = known = 0
+    for c in cases:
+        name = os.path.splitext(os.path.basename(c))[0]
+        got = run(os.path.abspath(a.bin), c, a.timeout)
+        gp = os.path.join(gdir, name + '.out')
+        if a.record:
+            open(gp, 'w').write(got)
+            continue
+        if not os.path.exists(gp):
+            bad += 1
+            print('MISSING golden', name)
+            continue
+        want = open(gp).read()
+        if got == want:
+            if name in dev:
+                print('STALE deviation (output now matches):', name)
+            ok += 1
+            continue
+        if name in dev:
+            known += 1
+            print('DEVIATION', name, '-', dev[name])
+            continue
+        bad += 1
+        print('DIFF', name)
+        sys.stdout.writelines(difflib.unified_diff(want.splitlines(True), got.splitlines(True), 'baseline', 'wpmu'))
+    if a.record:
+        print('recorded %d goldens' % len(cases))
+        return 0
+    print('%d match, %d documented deviations, %d unexpected' % (ok, known, bad))
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

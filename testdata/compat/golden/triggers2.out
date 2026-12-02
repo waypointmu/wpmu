@@ -1,0 +1,43 @@
+-- fall-thru ordering
+f5
+f4
+g4
+-- result count
+quiet ran
+-- priority 0 loses to 1; a negative priority becomes the default 1
+pzm2
+pz0
+-- one shots and n shots
+o1 ran
+o3 ran
+o3 ran
+o3 ran
+0
+0
+-- probability
+always
+-- conditions
+cond one
+cond fallback two
+-- -E does not stop lower priority
+lo
+-- self undef and redefine in a trigger
+sd ran
+ch1
+ch2 defined during search
+ch1
+ch2 defined during search
+-- trigger arguments
+[ta] [args] [one] [args one two three] [4]
+[re1] P0=bob@example.com P1=bob P2=example P3=com PL=[] PR=[]
+P1=[] P2=[c] PL=[] PR=[]
+-- nested trigger sees its own and outer regs
+outer abc
+inner xyz
+-- match styles
+simple matched
+substr matched
+regexp matched
+-- unnamed macro triggers
+unnamed ran #821
+-- empty body

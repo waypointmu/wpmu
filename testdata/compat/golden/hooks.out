@@ -1,0 +1,66 @@
+-- CONNECT mud1
+h2 [mud1]
+h1 [mud1]
+hall
+-- connect tiny
+h3 [tiny]
+h1 [tiny]
+hall
+-- DISCONNECT mud closed
+h4 P1=[mud1]
+hall
+-- a different event
+hall
+-- bad event
+-- result is the count of non-quiet macros
+1
+-- priority and fall-thru
+kf5
+k4
+-- shots
+hall
+process shot
+process shot
+hall
+-- hook flag
+more hook
+-- /hook command
+hall
+sighup hook
+hall
+usr1 foo foobar
+hall
+hall
+usr2/term x
+hall
+usr2/term y
+-- /list formats
+[% 807: /def -p1 -hCONNECT|DISCONNECT lh1 ]
+[% 807: (hook) CONNECT|DISCONNECT lh1 ]
+[% 808: /def -p1 -mregexp -h'WORLD x y' lh2 ]
+[% 809: /def -p1 -hWORLD lh3 = /echo x]
+[% 796: /def -Fp0 -hACTIVITY|BAMF|BGTEXT|BGTRIG|CONFAIL|CONFLICT|CONNECT|DISCONNECT|ICONFAIL|KILL|LOAD|LOADFAIL|LOG|LOGIN|MAIL|MORE|NOMACRO|PENDING|PREACTIVITY|PROCESS|PROMPT|PROXY|REDEF|RESIZE|SEND|SHADOW|SHELL|SIGHUP|SIGTERM|SIGUSR1|SIGUSR2|WORLD hall = /echo hall]
+[% 811: /def -Fp7 -c50 -n3 -hRESIZE lh4 = /echo rz4]
+[% 811: (hook) RESIZE lh4 ]
+[% 811: /def -Fp7 -c50 -n3 -hRESIZE lh4 = /echo rz4]
+[% 811: /def -Fp7 -c50 -n3 -hRESIZE lh4 = /echo rz4]
+-- REDEF and CONFLICT hooks run from /def
+redef: macro rdm
+hall
+redef: macro rdm
+hall
+conflict: gag
+hall
+conflict: Gag
+hall
+redef: macro gag
+hall
+-- NOMACRO hook
+nomacro: nosuchcommandxyz
+hall
+-- hook with attributes and -E
+hall
+send hook foo
+hall
+-- max_hook
+off

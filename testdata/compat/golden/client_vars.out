@@ -1,0 +1,6 @@
+wrapsize=70
+wrapspace=4
+hiliteattr=BCred
+visual=on isize=3 matching=glob more=off
+emulation=ansi_attr meta_esc=nonprint bg_output=on
+has_tfcompat=1

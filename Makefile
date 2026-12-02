@@ -3,7 +3,7 @@
 VERSION ?= $(shell cat VERSION)
 LDFLAGS := -s -w
 
-.PHONY: all build run test vet fmt wiki helpcheck dist dist-all packages clean
+.PHONY: all build run test vet fmt wiki helpcheck compat dist dist-all packages clean
 
 all: build
 
@@ -19,6 +19,10 @@ test:
 
 vet:
 	go vet ./...
+
+# the compatibility gate: wpmu against goldens recorded from gtf at dc4b40a (testdata/compat/README.md)
+compat: build
+	python3 scripts/compat.py --bin ./wpmu
 
 fmt:
 	gofmt -w cmd internal gtflib help

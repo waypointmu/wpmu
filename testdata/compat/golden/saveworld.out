@@ -1,0 +1,40 @@
+r=5
+[/test addworld("default", "", "", "", "me", "pw")]
+[/test addworld("foo", "tiny", "host.example", "4000", "bob", "sekret")]
+[/test addworld("bar", "")]
+[/test addworld("baz", "lp", "h2", "23", "", "", "mf", "xe", "src")]
+[/test addworld("Qux", "diku", "q.example", "5555", "a'b", "c d", "", "p")]
+[/test addworld("bar", "")]
+[/test addworld("baz", "lp", "h2", "23", "", "", "mf", "xe", "src")]
+[/test addworld("default", "", "", "", "me", "pw")]
+[/test addworld("foo", "tiny", "host.example", "4000", "bob", "sekret")]
+[/test addworld("Qux", "diku", "q.example", "5555", "a'b", "c d", "", "p")]
+r=5
+[/test addworld("default", "", "", "", "me", "pw")]
+[/test addworld("foo", "tiny", "host.example", "4000", "bob", "sekret")]
+[/test addworld("bar", "")]
+[/test addworld("baz", "lp", "h2", "23", "", "", "mf", "xe", "src")]
+[/test addworld("Qux", "diku", "q.example", "5555", "a'b", "c d", "", "p")]
+[/test addworld("default", "", "", "", "me", "pw")]
+[/test addworld("foo", "tiny", "host.example", "4000", "bob", "sekret")]
+[/test addworld("bar", "")]
+[/test addworld("baz", "lp", "h2", "23", "", "", "mf", "xe", "src")]
+[/test addworld("Qux", "diku", "q.example", "5555", "a'b", "c d", "", "p")]
+r=0
+r=0
+r=5
+[/test addworld("default", "", "", "", "me", "pw")]
+[/test addworld("foo", "tiny", "host.example", "4000", "bob", "sekret")]
+[/test addworld("bar", "")]
+[/test addworld("baz", "lp", "h2", "23", "", "", "mf", "xe", "src")]
+[/test addworld("Qux", "diku", "q.example", "5555", "a'b", "c d", "", "p")]
+--conn
+r=0
+r=0
+r=1
+r=0
+r=0
+r=2
+r=0
+r=0
+r=000

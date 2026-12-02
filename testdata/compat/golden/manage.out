@@ -1,0 +1,14 @@
+[% 794: /def foo = /echo hi %1]
+[% 794: foo ]
+[% 795: /def -p3 -n2 -mglob -t'abc*' bar = /echo bar]
+[% 796: /def -Fp1 -aB -mregexp -t'x(y)z' baz = /echo baz]
+[% 797: /def -p1 -mglob -h'CONNECT w*' hk = /echo hk]
+[% 798: /def -i invis = /echo hidden]
+[sigfigs]
+[/set borg=on]
+[/set myvar=hello world]
+[myvar]
+1
+1
+0
+[% 800: /def foo = /echo again]

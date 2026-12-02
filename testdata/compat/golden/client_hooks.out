@@ -1,0 +1,5 @@
+[% 792: /def -i -p1 -hCONNECT hk_conn = /echo connected %1]
+[% 793: /def -i -p1 -hDISCONNECT hk_disc = /echo disconnected %1]
+[% 794: /def -i -p1 -hSEND hk_send = /echo sending %*]
+[% 792: /def -i -p1 -hCONNECT hk_conn = /echo connected %1]
+[% 794: /def -i -p1 -hSEND hk_send = /echo sending %*]

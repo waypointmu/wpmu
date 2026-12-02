@@ -1,0 +1,47 @@
+-- /gag /hilite /trig family
+[% 793: /def -p0 -ag -mglob -t'gagged one' ]
+[% 794: /def -p0 -ah -mglob -t'hilited one' ]
+[% 795: /def -p5 -ag -mglob -t'gag pri five' ]
+[% 796: /def -p3 -ah -mglob -t'hilite pri three' ]
+[% 797: /def -p0 -mglob -t'trig plain' = /echo trig plain ran]
+[% 798: /def -p7 -mglob -t'trigp pat' = /echo trigp ran]
+[% 799: /def -p0 -c50 -mglob -t'trigc pat' = /echo trigc ran]
+[% 800: /def -p4 -c25 -mglob -t'trigpc pat' = /echo trigpc ran]
+trig plain ran
+trigp ran
+-- patterns and bodies with spaces and equals
+[% 801: /def -p0 -mglob -t'spaced   pattern' = /echo spaced body]
+spaced body
+[% 802: /def -p0 -mglob -t'pat' = with = equals]
+glob star
+-- /trig with the matching variable
+rx 42
+-- partial
+[% 805: /def -Fp0 -P0h -t'bolded' ]
+-- /hook forms
+c2 mud1
+c1
+-- /undeft /untrig /nogag /nohilite /unhook
+3244
+-e % No trigger on del2.
+811
+-e % No trigger on del2.
+811
+-e % No trigger on nohiliteme.
+[% 813: /def -p0 -ah -mglob -t'nohiliteme' ]
+-e % No hook on MORE.
+-- /purge
+818
+0
+1640
+819
+0
+-- /undefn and numbers
+4118
+-- /undef several and missing
+0
+-- reserved and illegal names
+828
+829
+-- leading dash names
+-- keyword case

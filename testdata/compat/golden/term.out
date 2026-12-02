@@ -1,0 +1,29 @@
+keycode up=[[A]
+keycode bs=[]
+keycode unk=[]
+keycode f1=[]
+morepaused=0
+morepaused w=0
+moresize=0
+moresize n=0
+moresize ln=0
+moresize bad=0
+moresize w=0
+morescroll=0
+morescroll-=0
+nactive=0
+nactive w=0
+prompt=0
+fake_recv=0
+fake_recv w=0
+fake_recv bad=0
+beep=off
+beep=on
+beep=off
+--- status vars
+sh=1 sp=_ sa=[]
+sp=x
+--- /input kbnum and sub
+[aaab|]
+kbnum=[]
+[^A]

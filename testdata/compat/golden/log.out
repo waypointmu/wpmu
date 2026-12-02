@@ -1,0 +1,31 @@
+nlog=0
+[% Logging disabled.]
+nlog=1
+[% Logging global output to /tmp/gtf_lg_g.txt]
+nlog=5
+[% Logging input to /tmp/gtf_lg_i.txt]
+[% Logging local output to /tmp/gtf_lg_l.txt]
+[% Logging global output to /tmp/gtf_lg_g.txt]
+[% Logging world hw output to /tmp/gtf_lg_w.txt]
+[% Logging world hx output to /tmp/gtf_lg_x.txt]
+nlog=5
+[% Logging input to /tmp/gtf_lg_i.txt]
+[% Logging local output to /tmp/gtf_lg_l.txt]
+[% Logging global output to /tmp/gtf_lg_g2.txt]
+[% Logging world hw output to /tmp/gtf_lg_w.txt]
+[% Logging world hx output to /tmp/gtf_lg_x.txt]
+nlog=4
+[% Logging input to /tmp/gtf_lg_i.txt]
+[% Logging local output to /tmp/gtf_lg_l.txt]
+[% Logging global output to /tmp/gtf_lg_g2.txt]
+[% Logging world hx output to /tmp/gtf_lg_x.txt]
+nlog=2
+[% Logging global output to /tmp/gtf_lg_g2.txt]
+[% Logging world hx output to /tmp/gtf_lg_x.txt]
+nlog=0
+[% Logging disabled.]
+r=0
+nlog=0
+[% Logging global output to /tmp/gtf_lg_dflt.txt]
+[% Logging global output to /tmp/gtf_lg_dflt.txt]
+nlog=0

@@ -1,0 +1,24 @@
+[% 792: (trig 0) 'ut' ub (0) ]
+[% 793: (hook 0) KILL uh (0) ]
+[% 794: uc (0) ]
+called
+called
+called
+trig
+trig
+hook
+both
+both
+both
+called
+1
+[% 792: (trig 2) 'ut' ub (0) ]
+[% 793: (hook 1) KILL uh (0) ]
+[% 794: uc (4) ]
+[% 795: (trig 1) 'both' (hook 2) MORE ubh (0) ]
+[% 796: (bind 0) '^Xu' ukey (0) ]
+[% 795: (trig) 'both' (hook) MORE ubh ]
+-- one-shot macros called by name are not consumed
+once ran
+once ran
+[% 797: once (2) ]

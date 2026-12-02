@@ -43,6 +43,10 @@ normal dependency (pinned in `go.mod`). To work on both repositories at once, a 
 (`use ( . ../gtfparser )` with a sibling checkout) gives one compile with engine edits seen immediately. Any change
 the client needs in the scripting engine is made in the engine repository, not here.
 
+## Compatibility gate
+
+wpmu must behave like gtf at commit `dc4b40a`, the client as it was when the WaypointMU overhaul started. `make compat` runs every case in `testdata/compat/cases` and compares it with goldens recorded from that baseline; intended differences are listed in `testdata/compat/deviations.txt`. See `testdata/compat/README.md`.
+
 ## License and credits
 
 Copyright (C) 2026 Rick Bird. WaypointMU is free software, licensed

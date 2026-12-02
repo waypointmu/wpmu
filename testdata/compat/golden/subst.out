@@ -1,0 +1,15 @@
+[hello] [hello] [one] [one two three] [3] [one] [two]
+[hello] [hello] [] [] [0] [] []
+[two three] [three] [three] [three] [two] [one two] [one two]
+[dflt] [fallback] [hello]
+[given] [fallback] [hello]
+100% $x \ q
+3 hello 5
+/echo [%{v}] [%v] [%{1}] [%{*}] [%{#}] [%1] [%2]
+h h
+local local
+42
+a
+b
+"spaced   out"
+ex A

@@ -1,0 +1,103 @@
+--a
+[first line]
+[old line]
+[second line foo]
+[third foo line]
+--b
+[1: first line]
+[2: old line]
+[3: second line foo]
+[5: third foo line]
+--c
+[second line foo]
+[third foo line]
+--d
+[third foo line]
+--e
+[second line foo]
+[third foo line]
+--f
+[2026 first line]
+[2001 old line]
+[2026 second line foo]
+[2026 third foo line]
+--g
+[x2026 second line foo]
+[x2026 third foo line]
+--h
+--i
+[first line]
+[old line]
+--j
+[first line]
+[old line]
+[second line foo]
+[gagged line]
+[third foo line]
+--k
+[first line]
+[old line]
+[second line foo]
+[third foo line]
+--l
+[1: first line]
+[2: old line]
+[3: second line foo]
+[4: gagged line]
+[5: third foo line]
+--m
+[first line]
+[old line]
+[second line foo]
+[third foo line]
+--n
+[second line foo]
+--o
+[second line foo]
+[gagged line]
+--p
+--q
+--r
+--s
+--t
+--u
+--v
+--w
+--x
+--y
+[% world history capacity is 1000 lines.]
+[% world history capacity changed to 3 lines.]
+[% world history capacity is 3 lines.]
+[second line foo]
+[third foo line]
+[% world history capacity is 1000 lines.]
+[% local history capacity is 100 lines.]
+[% input history capacity is 100 lines.]
+[% global history capacity is 1000 lines.]
+[% global history capacity changed to 50 lines.]
+[% global history capacity is 50 lines.]
+[% world history capacity is 10 lines.]
+[% world history capacity is 10 lines.]
+[% world history capacity changed to 4 lines.]
+[4: a4]
+[5: a5]
+[6: a6]
+[7: a7]
+[5: a5]
+[6: a6]
+[7: a7]
+[8: a8]
+[6: a6]
+[7: a7]
+[a7]
+[a8]
+[one]
+[two]
+[three]
+[]
+[1: one]
+[2: two]
+[3: three]
+[4: ]
+[0]
+[bold and @at]

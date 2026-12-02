@@ -1,0 +1,253 @@
+-- -an
+[% 792: /def -p1 -mglob -t'x0' at0 ]
+[% 792: (trig) 'x0' at0 ]
+-- -ax
+[% 793: /def -p1 -ax -mglob -t'x1' at1 ]
+[% 793: 'x1' at1 ]
+-- -ag
+[% 794: /def -p1 -ag -mglob -t'x2' at2 ]
+[% 794: (gag) 'x2' at2 ]
+-- -aG
+[% 795: /def -p1 -aG -mglob -t'x3' at3 ]
+[% 795: (nohistory) (trig) 'x3' at3 ]
+-- -aL
+[% 796: /def -p1 -aL -mglob -t'x4' at4 ]
+[% 796: (nolog) (trig) 'x4' at4 ]
+-- -aA
+[% 797: /def -p1 -aA -mglob -t'x5' at5 ]
+[% 797: (trig) 'x5' at5 ]
+-- -au
+[% 798: /def -p1 -au -mglob -t'x6' at6 ]
+[% 798: (underline) 'x6' at6 ]
+-- -ar
+[% 799: /def -p1 -ar -mglob -t'x7' at7 ]
+[% 799: (reverse) 'x7' at7 ]
+-- -af
+[% 800: /def -p1 -mglob -t'x8' at8 ]
+[% 800: (trig) 'x8' at8 ]
+-- -ai
+[% 801: /def -p1 -ai -mglob -t'x9' at9 ]
+[% 801: (italic) 'x9' at9 ]
+-- -ad
+[% 802: /def -p1 -mglob -t'x10' at10 ]
+[% 802: (trig) 'x10' at10 ]
+-- -aB
+[% 803: /def -p1 -aB -mglob -t'x11' at11 ]
+[% 803: (bold) 'x11' at11 ]
+-- -ab
+[% 804: /def -p1 -ab -mglob -t'x12' at12 ]
+[% 804: (trig) 'x12' at12 ]
+-- -ah
+[% 805: /def -p1 -aB -mglob -t'x13' at13 ]
+[% 805: (bold) 'x13' at13 ]
+-- -aE
+[% 806: /def -p1 -aCred -mglob -t'x14' at14 ]
+[% 806: (red) 'x14' at14 ]
+-- -aW
+[% 807: /def -p1 -au -mglob -t'x15' at15 ]
+[% 807: (underline) 'x15' at15 ]
+-- -aI
+[% 808: /def -p1 -aCgreen -mglob -t'x16' at16 ]
+[% 808: (green) 'x16' at16 ]
+-- -aCred
+[% 809: /def -p1 -aCred -mglob -t'x17' at17 ]
+[% 809: (red) 'x17' at17 ]
+-- -aCbgblue
+[% 810: /def -p1 -aCbgblue -mglob -t'x18' at18 ]
+[% 810: (bgblue) 'x18' at18 ]
+-- -aCred,Cbgblue
+[% 811: /def -p1 -aCred,Cbgblue -mglob -t'x19' at19 ]
+[% 811: (red) (bgblue) 'x19' at19 ]
+-- -aCbgredCblue
+-- -aCbrightred
+[% 812: /def -p1 -aCbrightred -mglob -t'x21' at21 ]
+[% 812: (brightred) 'x21' at21 ]
+-- -aCgray
+[% 813: /def -p1 -aCgray -mglob -t'x22' at22 ]
+[% 813: (gray) 'x22' at22 ]
+-- -aCrgb123
+[% 814: /def -p1 -aCrgb123 -mglob -t'x23' at23 ]
+[% 814: (rgb123) 'x23' at23 ]
+-- -aCgray5
+[% 815: /def -p1 -aCgray5 -mglob -t'x24' at24 ]
+[% 815: (gray5) 'x24' at24 ]
+-- -aC100
+[% 816: /def -p1 -aCrgb220 -mglob -t'x25' at25 ]
+[% 816: (rgb220) 'x25' at25 ]
+-- -aCbg255
+[% 817: /def -p1 -aCbggray23 -mglob -t'x26' at26 ]
+[% 817: (bggray23) 'x26' at26 ]
+-- -aCwhite,Cbgblack
+[% 818: /def -p1 -aCwhite,Cbgblack -mglob -t'x27' at27 ]
+[% 818: (white) (bgblack) 'x27' at27 ]
+-- -aBuC9
+[% 819: /def -p1 -auBCbrightred -mglob -t'x28' at28 ]
+[% 819: (underline) (bold) (brightred) 'x28' at28 ]
+-- -axB
+[% 820: /def -p1 -axB -mglob -t'x29' at29 ]
+[% 820: (bold) 'x29' at29 ]
+-- -anB
+[% 821: /def -p1 -aB -mglob -t'x30' at30 ]
+[% 821: (bold) 'x30' at30 ]
+-- -agB
+[% 822: /def -p1 -agB -mglob -t'x31' at31 ]
+[% 822: (gag) 'x31' at31 ]
+-- -aGLA
+[% 823: /def -p1 -aGLA -mglob -t'x32' at32 ]
+[% 823: (nohistory) (nolog) (trig) 'x32' at32 ]
+-- -aCred,Cgreen
+[% 824: /def -p1 -aCgreen -mglob -t'x33' at33 ]
+[% 824: (green) 'x33' at33 ]
+-- -aCbgred,Cbggreen
+[% 825: /def -p1 -aCbggreen -mglob -t'x34' at34 ]
+[% 825: (bggreen) 'x34' at34 ]
+-- -aCRED
+[% 826: /def -p1 -aCred -mglob -t'x35' at35 ]
+[% 826: (red) 'x35' at35 ]
+-- -aBCBLUE
+[% 827: /def -p1 -aBCblue -mglob -t'x36' at36 ]
+[% 827: (bold) (blue) 'x36' at36 ]
+-- -ahu
+[% 828: /def -p1 -auB -mglob -t'x37' at37 ]
+[% 828: (underline) (bold) 'x37' at37 ]
+-- -aubrh
+[% 829: /def -p1 -aurBb -mglob -t'x38' at38 ]
+[% 829: (underline) (reverse) (bold) (bell) 'x38' at38 ]
+-- -aCbrightwhite,Cbgbrightred
+[% 830: /def -p1 -aCbrightwhite,Cbgbrightred -mglob -t'x39' at39 ]
+[% 830: (brightwhite) (bgbrightred) 'x39' at39 ]
+-- -aC0
+[% 831: /def -p1 -aCblack -mglob -t'x40' at40 ]
+[% 831: (black) 'x40' at40 ]
+-- -aCbg0
+[% 832: /def -p1 -aCbgblack -mglob -t'x41' at41 ]
+[% 832: (bgblack) 'x41' at41 ]
+-- -aC255
+[% 833: /def -p1 -aCgray23 -mglob -t'x42' at42 ]
+[% 833: (gray23) 'x42' at42 ]
+-- -aCgray23
+[% 834: /def -p1 -aCgray23 -mglob -t'x43' at43 ]
+[% 834: (gray23) 'x43' at43 ]
+-- -aCrgb555
+[% 835: /def -p1 -aCrgb555 -mglob -t'x44' at44 ]
+[% 835: (rgb555) 'x44' at44 ]
+-- -aQ
+-- -aCnosuch
+-- -aCbgnosuch
+-- -aC256
+-- -au,B,r
+[% 836: /def -p1 -aurB -mglob -t'x49' at49 ]
+[% 836: (underline) (reverse) (bold) 'x49' at49 ]
+-- -auBrb
+[% 837: /def -p1 -aurBb -mglob -t'x50' at50 ]
+[% 837: (underline) (reverse) (bold) (bell) 'x50' at50 ]
+-- -anxg
+[% 838: /def -p1 -axg -mglob -t'x51' at51 ]
+[% 838: (gag) 'x51' at51 ]
+-- attribute variables are expanded when the macro is defined
+[% 839: /def -p1 -auB -mglob -t'ev' ev1 ]
+[% 840: /def -p1 -au -mglob -t'ev' ev2 ]
+-- partial hilites
+-- -P1B;2u
+[% 841: /def -p1 -P1B;2u -t'(a)(b)' pa0 ]
+[% 841: (partial) '(a)(b)' pa0 ]
+-- -PBu
+[% 842: /def -p1 -P0uB -t'(a)(b)' pa1 ]
+[% 842: (partial) '(a)(b)' pa1 ]
+-- -P0Cred
+[% 843: /def -p1 -P0Cred -t'(a)(b)' pa2 ]
+[% 843: (partial) '(a)(b)' pa2 ]
+-- -P0x
+[% 844: /def -p1 -P0x -t'(a)(b)' pa3 ]
+[% 844: (partial) '(a)(b)' pa3 ]
+-- -P1Cred;1Cgreen
+[% 845: /def -p1 -P1Cred;1Cgreen -t'(a)(b)' pa4 ]
+[% 845: (partial) '(a)(b)' pa4 ]
+-- -P2;1B
+[% 846: /def -p1 -P2;1B -t'(a)(b)' pa5 ]
+[% 846: (partial) '(a)(b)' pa5 ]
+-- -P1B;;2u
+[% 847: /def -p1 -P1B;2u -t'(a)(b)' pa6 ]
+[% 847: (partial) '(a)(b)' pa6 ]
+-- -P1n
+[% 848: /def -p1 -P1 -t'(a)(b)' pa7 ]
+[% 848: (partial) '(a)(b)' pa7 ]
+-- -P1xCblue
+[% 849: /def -p1 -P1xCblue -t'(a)(b)' pa8 ]
+[% 849: (partial) '(a)(b)' pa8 ]
+-- -P3B
+-- -PL
+-- -PR
+-- -PLu
+-- -PRr
+-- -P-1B
+-- -PxB
+[% 850: /def -p1 -P0xB -t'(a)(b)' pa15 ]
+[% 850: (partial) '(a)(b)' pa15 ]
+-- -P1B;2
+[% 851: /def -p1 -P1B;2 -t'(a)(b)' pa16 ]
+[% 851: (partial) '(a)(b)' pa16 ]
+-- -P1Q
+-- -P conflicts
+-- -A match attributes
+[% 852: /def -p1 -Ag -mglob -t'z' ma1 ]
+[% 852: (trig) 'z' ma1 ]
+-- /list -a and -P selection
+-- list -aB sel1
+[% 853: (bold) 'sel1' sel1 ]
+-- list -aB sel2
+-- list -aB sel3
+[% 855: (underline) (bold) 'sel3' sel3 ]
+-- list -aB sel4
+-- list -aB sel5
+-- list -aB sel6
+-- list -au sel1
+-- list -au sel2
+[% 854: (underline) 'sel2' sel2 ]
+-- list -au sel3
+[% 855: (underline) (bold) 'sel3' sel3 ]
+-- list -au sel4
+-- list -au sel5
+-- list -au sel6
+-- list -aBu sel1
+[% 853: (bold) 'sel1' sel1 ]
+-- list -aBu sel2
+[% 854: (underline) 'sel2' sel2 ]
+-- list -aBu sel3
+[% 855: (underline) (bold) 'sel3' sel3 ]
+-- list -aBu sel4
+-- list -aBu sel5
+-- list -aBu sel6
+-- list -aCred sel1
+-- list -aCred sel2
+-- list -aCred sel3
+-- list -aCred sel4
+[% 856: (red) 'sel4' sel4 ]
+-- list -aCred sel5
+-- list -aCred sel6
+-- list -aCblue sel1
+-- list -aCblue sel2
+-- list -aCblue sel3
+-- list -aCblue sel4
+-- list -aCblue sel5
+-- list -aCblue sel6
+-- list -aCbgred sel1
+-- list -aCbgred sel2
+-- list -aCbgred sel3
+-- list -aCbgred sel4
+-- list -aCbgred sel5
+[% 857: (bgred) 'sel5' sel5 ]
+-- list -aCbgred sel6
+-- list -an sel1
+-- list -an sel2
+-- list -an sel3
+-- list -an sel4
+-- list -an sel5
+-- list -an sel6
+[% 858: (trig) 'sel6' sel6 ]
+-- list -ag sel1
+-- list -ag sel2
+-- list -ag sel3
+-- list -ag sel4
+-- list -ag sel5
+-- list -ag sel6

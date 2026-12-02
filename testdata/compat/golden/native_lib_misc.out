@@ -1,0 +1,13 @@
+prompt=0
+prompt-a=0
+prompt-p=0
+substitute=0
+substitute-ap=0
+fn=[0] [0]
+shadowed=[b] [b]
+undefed=[]
+redefined-same=[a]
+shadow-rest=[c]
+ismacro-rest=[0]
+escape-fn=[a\'b]
+list-has-tr1=[% 795: /def -p1 -mglob -t'x*' tr1 = /echo trig %*]

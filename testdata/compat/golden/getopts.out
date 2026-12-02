@@ -1,0 +1,6 @@
+a=1 b=1 n=5 s=can't stop rest=[whiz = bang biff]
+a=1 b=1 n=5 s= rest=[whiz]
+a=1 b=1 n=7 s=x y rest=[rest here]
+a= b= n= s= rest=[no options]
+[1] [foo]
+[0] [foo]

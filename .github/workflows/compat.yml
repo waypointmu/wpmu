@@ -1,0 +1,27 @@
+name: compat
+
+# The compatibility gate: wpmu must print what gtf at dc4b40a printed for every case in
+# testdata/compat/cases, apart from the documented deviations (testdata/compat/README.md).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: make compat

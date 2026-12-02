@@ -1,0 +1,18 @@
+[hello world] [] [11] [11]
+0
+26
+
+hello worldhello world foo
+hello
+ worldhello world foo
+0
+16
+6
+4
+hel| worldhello world foo
+hela|bc def ghi worldhello world foo
+one TWO| threehelabc def ghi worldhello world foo
+one Twoone| two three threehelabc def ghi worldhello world foo
+one| TwooneONE TWO two three threehelabc def ghi worldhello world foo
+onae|bcdef TwooneONE TWO two three threehelabc def ghi worldhello world foo
+on|aea   b    cbcdef TwooneONE TWO two three threehelabc def ghi worldhello world foo

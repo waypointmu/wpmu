@@ -1,0 +1,39 @@
+lp=on
+lp=off
+lp=on
+borg=on
+reply-sets-borg=off
+quiet=on
+noquiet=off
+login=on
+nologin=off
+nowrap=off
+wrap=on size=40
+wrap=off
+wrap=on
+wrap=on size=0
+insert=on
+bamf=on
+bamf=old
+background=on
+clearfull=on
+cleardone=on
+quitdone=on
+sockmload=on
+sub=full
+sub=off
+isize=3
+ptime=5.0
+wrapspace=4
+redef=off
+redef=on
+more=off
+-e % "More" paging enabled.  Use TAB to scroll.
+more=on
+lp-after-empty=[on]
+borg-after-empty=[on]
+[]
+borg-after-bare=[on]
+act=[% 794: /def -p0 -mglob -t'foo bar' ]
+shadow-lp on
+lp=on
