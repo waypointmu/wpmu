@@ -50,4 +50,4 @@
 /rr 3 3
 /runtime /echo inside
 /T /echo pi=%pi e=%e
-/T /echo time=[$(/time %Y)]
+/T /echo time_ok=$[regmatch("^[0-9][0-9]:[0-9][0-9]$$", $(/time %Y))]
