@@ -17,7 +17,8 @@ internal/client/     application wiring: sessions (one per world connection), ev
                      net<->interpreter<->ui, implements the engine's host interfaces
 internal/client/data per-session store of GMCP/MSDP/MSSP data (gmcp:Char.Vitals.hp ...)
 The connection stack now lives in the shared engine module github.com/itsnotyoutoday/waypointmu
-(net/...), imported only by internal/client:
+(net/...), imported only by internal/client; the squatter wire protocol is waypointmu/swp/...,
+imported by internal/client and internal/squatter:
 waypointmu/net/     transports (tcp, tls) and Conn, which yields typed events; no knowledge of
                      the interpreter or the UI
 waypointmu/net/telnet the telnet state machine (RFC 1143 Q method) + the plugin registry
@@ -31,10 +32,10 @@ internal/ui/         terminal UI: raw tty, compositor, scrollback, wrapping, mor
 internal/ui/vt       small VT100/ANSI screen model used by tests (and by scripts/compare_tf.py)
 internal/update/     self-update: GitHub releases lookup, checksums, atomic replacement of the binary and
                      library directory, install record (used by /update and wpmu --update)
-internal/squatter/   squatter daemon + tf bridge built into wpmu (SquatClient pairs with it); one wpmu-specific
-                     package plus copies of the reference wire/auth/tlsutil/proto/scrollback packages
-                     as subdirectories; imports nothing from wpmu; only internal/client imports it
-                     (docs/SQUATTER.md)
+internal/squatter/   squatter daemon + tf bridge built into wpmu (SquatClient pairs with it); the wpmu-specific
+                     glue only: the protocol packages (wire/auth/proto/scrollback/tlsutil) are
+                     github.com/itsnotyoutoday/waypointmu/swp/...; imports nothing from wpmu; only
+                     internal/client imports it (docs/SQUATTER.md)
 internal/cmcpui/     CMCP cell renderer: a bound screen tree (cmcp core `pack`) -> a grid of truecolor cells, keyboard
                      operation of the widgets, themes (plain + empire accents); no protocol logic (docs/CMCP.md)
 internal/layout/     panel/layout system: templates, bindings, widgets, layout engine -> cell grids
@@ -55,8 +56,8 @@ in wpmu and is loaded on top of it.
 cmd/wpmu          -> internal/client, gtflib
 internal/client  -> internal/ui, github.com/itsnotyoutoday/waypointmu/net(/...), internal/layout, internal/cmcpui, internal/update, internal/handoff, help, gtflib, the engine module
 internal/handoff -> nothing internal
-internal/client  -> internal/ui, github.com/itsnotyoutoday/waypointmu/net(/...), internal/layout, internal/squatter(/...), help, gtflib, the engine module
-internal/squatter -> itself only (no wpmu package, no engine)
+internal/client  -> internal/ui, github.com/itsnotyoutoday/waypointmu/{net,swp}(/...), internal/layout, internal/squatter, help, gtflib, the engine module
+internal/squatter -> github.com/itsnotyoutoday/waypointmu/swp/... only (no wpmu package, no engine)
 internal/ui      -> internal/layout
 internal/layout  -> nothing internal
 internal/cmcpui  -> internal/layout

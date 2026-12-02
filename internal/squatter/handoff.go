@@ -23,9 +23,9 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/scrollback"
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/wire"
+	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/itsnotyoutoday/waypointmu/swp/scrollback"
+	"github.com/itsnotyoutoday/waypointmu/swp/wire"
 )
 
 // stateVersion is the version of the Export format. Adding optional members never changes it; a

@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/auth"
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/wire"
+	"github.com/itsnotyoutoday/waypointmu/swp/auth"
+	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/itsnotyoutoday/waypointmu/swp/wire"
 )
 
 // fakeHost stands in for gtf: one goroutine plays the engine (Do and Post run there).

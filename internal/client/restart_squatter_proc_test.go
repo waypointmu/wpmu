@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/auth"
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/wire"
+	"github.com/itsnotyoutoday/waypointmu/swp/auth"
+	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/itsnotyoutoday/waypointmu/swp/wire"
 )
 
 func (p *proc) match(re *regexp.Regexp) string {

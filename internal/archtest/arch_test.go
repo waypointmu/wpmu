@@ -38,7 +38,7 @@ var rules = []rule{
 	{prefix: "cmd/helpwiki", allow: []string{"help"}}, // builds the GitHub wiki pages from the help topics
 	{prefix: "internal/client", allow: []string{"internal/ui", "internal/layout", "internal/cmcpui", "internal/update", "internal/handoff", "internal/squatter", "help", "gtflib"}, engine: true, core: true},
 	{prefix: "internal/handoff", allow: nil},
-	{prefix: "internal/squatter", allow: nil}, // the squatter daemon: no gtf package, no engine; only internal/client imports it
+	{prefix: "internal/squatter", allow: nil, core: true}, // the squatter daemon glue: no wpmu package, no engine; the protocol is waypointmu/swp; only internal/client imports it
 	{prefix: "internal/ui", allow: []string{"internal/layout"}},
 	{prefix: "internal/layout", allow: nil},
 	{prefix: "internal/cmcpui", allow: []string{"internal/layout"}}, // CMCP cell renderer: bound screen tree -> cells (the core module is external)
@@ -111,7 +111,7 @@ func TestImportDirections(t *testing.T) {
 				}
 			case path == core || strings.HasPrefix(path, core+"/"):
 				if !r.core {
-					t.Errorf("%s imports the waypointmu module (%s); only internal/client may", p, path)
+					t.Errorf("%s imports the waypointmu module (%s); only internal/client and internal/squatter may", p, path)
 				}
 			case strings.HasPrefix(path, mod+"/"):
 				target := strings.TrimPrefix(path, mod+"/")

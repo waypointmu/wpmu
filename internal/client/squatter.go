@@ -16,9 +16,9 @@ import (
 	"sync"
 
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter"
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
 )
 

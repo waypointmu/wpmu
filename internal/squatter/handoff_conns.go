@@ -28,7 +28,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/wire"
+	"github.com/itsnotyoutoday/waypointmu/swp/wire"
 )
 
 // connsVersion is the version of ConnsState (optional additions do not change it).

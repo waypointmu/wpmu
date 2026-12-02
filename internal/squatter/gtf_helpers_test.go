@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/auth"
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/wire"
+	"github.com/itsnotyoutoday/waypointmu/swp/auth"
+	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/itsnotyoutoday/waypointmu/swp/wire"
 )
 
 // fakeDB is a world database with revisions, standing in for the engine's.

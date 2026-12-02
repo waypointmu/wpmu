@@ -255,18 +255,16 @@ address per 5 minutes; pairing code 8 characters, single use; ping every 20 s, p
 
 ```
 internal/squatter/            the wpmu-specific daemon (config, listener, sessions, backend, TFSP subset, handoff)
-internal/squatter/{wire,auth,tlsutil,proto,scrollback}
-                              COPIES of the reference packages from github.com/itsnotyoutoday/squatClientDaemon
-                              pkg/ (same author, GPL-3.0-or-later, SPDX headers kept); import paths rewritten.
-                              scrollback has one addition, Store.Seed, for state handoff.
+github.com/itsnotyoutoday/waypointmu/swp/{wire,auth,tlsutil,proto,scrollback}
+                              the protocol packages, in the shared engine module (moved there from
+                              internal/squatter). scrollback has Store.Seed for state handoff.
 internal/client/squatter.go   the glue: variables, squatter.Host, taps, /squatter, /pair
-internal/client/squatter_test.go, internal/squatter/*_test.go
+internal/client/squatter_test.go, internal/squatter/*_test.go (protocol tests live in waypointmu/swp)
 ```
 
-Decision: the five small, self-contained packages are **copied** rather than depending on the
-whole reference module (which carries a TinyFugue bridge, Lua, a TLS fork and more wpmu does not need).
-To resync, copy the files again and re-apply the import rewrite and `Seed`. `internal/squatter`
-imports no wpmu package and no engine (enforced by `internal/archtest`); only `internal/client` imports
+The protocol packages used to be copied from squatClientDaemon; they now live once, in
+github.com/itsnotyoutoday/waypointmu/swp (see its README for squatClientDaemon differences still to port).
+`internal/squatter` imports no wpmu package and no engine (enforced by `internal/archtest`); only `internal/client` imports
 it. The squatter reaches wpmu through the `squatter.Host` interface (`Do`/`Post` plus the operations
 it needs); `internal/ui.Screen.Tap` is the one hook in the UI that mirrors every line added to a world's
 screen.

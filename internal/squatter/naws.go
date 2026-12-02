@@ -6,7 +6,7 @@ package squatter
 import (
 	"time"
 
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
+	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 )
 
 // The terminal width the game is told (NAWS) when several clients are attached. Lines travel

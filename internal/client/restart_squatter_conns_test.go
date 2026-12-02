@@ -16,10 +16,10 @@ import (
 	"testing"
 
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/swp/auth"
+	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/itsnotyoutoday/waypointmu/swp/wire"
 	"github.com/itsnotyoutoday/wpmu/internal/handoff"
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/auth"
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
-	"github.com/itsnotyoutoday/wpmu/internal/squatter/wire"
 )
 
 // tape records, in order, every line and sequence number a peer receives, across the whole test.
