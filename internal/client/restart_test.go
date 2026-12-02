@@ -136,6 +136,10 @@ func (r *rig) doProbe(req ProbeRequest) error {
 
 func (r *rig) doExec(exe string, argv, env []string) error {
 	spec := dupFDs(r.t, env)
+	// exec replaces the old program before the new one runs: its listener and the sockets it did not
+	// pass on are closed first (Go opens them close-on-exec). Abandon before starting the new client,
+	// or the new one can find the old squatter port still bound.
+	r.a.Abandon()
 	lr, err := LoadRestoration(*spec)
 	if err != nil {
 		r.t.Errorf("new process: %v", err)
@@ -152,7 +156,6 @@ func (r *rig) doExec(exe string, argv, env []string) error {
 	r.b = b
 	r.mu.Unlock()
 	b.Start()
-	r.a.Abandon()
 	return ErrExecDone
 }
 
