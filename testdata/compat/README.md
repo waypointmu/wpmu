@@ -14,3 +14,7 @@ scripts/compat.py --record --bin /tmp/gtf-base/gtf
 ```
 
 Each case runs in a pty with an isolated HOME, `-n` (no autoconnect), the client's own embedded TF library, and output captured through `tfwrite`, the same way gtfparser's `scripts/difftest.py` does.
+
+## Scratch files
+
+Cases write scratch files under `/tmp/`. `scripts/compat.py` gives every run its own directory and maps `/tmp/` in the case to it (and back in the output), so two gate runs at once do not interfere and goldens stay the same everywhere.

@@ -80,7 +80,12 @@ def run(binary, case, timeout):
     d = tempfile.mkdtemp(prefix='compat-')
     home, out, src = os.path.join(d, 'home'), os.path.join(d, 'out'), os.path.join(d, 'case.tf')
     os.mkdir(home)
-    body = open(case).read()
+    # Cases write their scratch files under /tmp/. Each run gets its own directory instead, so
+    # two gate runs at once cannot clobber each other's files; output naming it is mapped back
+    # to /tmp/, so goldens stay the same on every machine.
+    scratch = os.path.join(d, 'tmp')
+    os.mkdir(scratch)
+    body = open(case).read().replace('/tmp/', scratch + '/')
     game = FakeGame() if body.startswith(';;compat-server') else None
     with open(src, 'w') as f:
         f.write('/test _o := tfopen("%s", "w")\n' % out)
@@ -118,6 +123,7 @@ def run(binary, case, timeout):
         p.wait()
     os.close(m)
     text = open(out, errors='replace').read() if os.path.exists(out) else '<no output>\n'
+    text = text.replace(scratch + '/', '/tmp/')
     if game:
         game.close()
         text += ''.join(l + '\n' for l in game.log)
