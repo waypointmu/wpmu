@@ -85,8 +85,8 @@ func (f *screenFixture) hit(cid string) {
 // A hit on our ship (cid self) shows on the screen aboard: in a manned console the frame jitters, in a room with no screen of its
 // own the edge flashes; a hit on another contact does nothing.
 func TestCmcpHitShowsInConsoleAndRoom(t *testing.T) {
-	clock := fixedNow
-	nowFn = func() time.Time { return clock }
+	clock := &testClock{t: fixedNow}
+	nowFn = clock.Now
 	defer func() { nowFn = func() time.Time { return fixedNow } }()
 	// a console: some cell of the picture outside the text pane differs while the shake lasts
 	f := newScreenFixtureSetup(t, 120, 40, t.TempDir(), nil, "/set cmcp_layout=stacked")
@@ -98,7 +98,7 @@ func TestCmcpHitShowsInConsoleAndRoom(t *testing.T) {
 	rest := grab()
 	f.hit("some-other-ship")
 	time.Sleep(200 * time.Millisecond)
-	clock = clock.Add(10 * time.Millisecond)
+	clock.Add(10 * time.Millisecond)
 	f.render()
 	for i, c := range grab() {
 		if c != rest[i] {
@@ -108,7 +108,7 @@ func TestCmcpHitShowsInConsoleAndRoom(t *testing.T) {
 	f.hit("self")
 	moved, flashed := false, false
 	cmEventually(t, "console shakes", func() bool {
-		clock = clock.Add(10 * time.Millisecond)
+		clock.Add(10 * time.Millisecond)
 		f.render()
 		for i, c := range grab() {
 			if c != rest[i] {

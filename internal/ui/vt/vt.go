@@ -10,6 +10,7 @@ package vt
 import (
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 )
 
@@ -21,6 +22,8 @@ type Cell struct {
 
 // Screen is an emulated terminal.
 type Screen struct {
+	mu *sync.Mutex // the writer (a client's loop) and a test reading the screen run on different goroutines
+
 	W, H           int
 	cells          [][]Cell
 	X, Y           int // cursor, 0-based
@@ -46,7 +49,7 @@ const (
 
 // New makes a blank w x h screen.
 func New(w, h int) *Screen {
-	s := &Screen{W: w, H: h, top: 0, bot: h - 1}
+	s := &Screen{mu: new(sync.Mutex), W: w, H: h, top: 0, bot: h - 1}
 	s.cells = make([][]Cell, h)
 	for i := range s.cells {
 		s.cells[i] = s.blankRow()
@@ -64,6 +67,8 @@ func (s *Screen) blankRow() []Cell {
 
 // Resize changes the screen size, keeping the top-left contents.
 func (s *Screen) Resize(w, h int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	n := New(w, h)
 	for y := 0; y < h && y < s.H; y++ {
 		for x := 0; x < w && x < s.W; x++ {
@@ -72,11 +77,16 @@ func (s *Screen) Resize(w, h int) {
 	}
 	n.X, n.Y = min(s.X, w-1), min(s.Y, h-1)
 	n.attr = s.attr
-	*s = *n
+	n.mu = s.mu
+	n.Bell, n.AppCursor = s.Bell, s.AppCursor
+	s.W, s.H, s.cells, s.X, s.Y, s.top, s.bot, s.attr = n.W, n.H, n.cells, n.X, n.Y, n.top, n.bot, n.attr
+	s.wrapPending, s.savedX, s.savedY, s.state, s.csi, s.pend = false, 0, 0, stGround, nil, nil
 }
 
 // Write feeds terminal output.
 func (s *Screen) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	n0 := len(p)
 	if len(s.pend) > 0 {
 		p = append(s.pend, p...)
@@ -423,6 +433,12 @@ func dropPrefix(l []string, p string) []string {
 
 // Row returns row y as text with trailing blanks trimmed.
 func (s *Screen) Row(y int) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.row(y)
+}
+
+func (s *Screen) row(y int) string {
 	var b strings.Builder
 	for _, c := range s.cells[y] {
 		b.WriteRune(c.R)
@@ -432,16 +448,24 @@ func (s *Screen) Row(y int) string {
 
 // Lines returns all rows (trailing blanks trimmed).
 func (s *Screen) Lines() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.lines()
+}
+
+func (s *Screen) lines() []string {
 	out := make([]string, s.H)
 	for y := range out {
-		out[y] = s.Row(y)
+		out[y] = s.row(y)
 	}
 	return out
 }
 
 // Text is Lines joined by newlines with trailing empty rows removed.
 func (s *Screen) Text() string {
-	l := s.Lines()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l := s.lines()
 	for len(l) > 0 && l[len(l)-1] == "" {
 		l = l[:len(l)-1]
 	}
@@ -449,10 +473,16 @@ func (s *Screen) Text() string {
 }
 
 // CellAt returns the cell at x,y (0-based).
-func (s *Screen) CellAt(x, y int) Cell { return s.cells[y][x] }
+func (s *Screen) CellAt(x, y int) Cell {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cells[y][x]
+}
 
 // AttrRow summarizes the attributes on row y ("0-4:1 5-9:7").
 func (s *Screen) AttrRow(y int) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	var parts []string
 	start := 0
 	for x := 1; x <= s.W; x++ {
@@ -467,13 +497,19 @@ func (s *Screen) AttrRow(y int) string {
 }
 
 // Size makes a Screen usable as a ui.Terminal.
-func (s *Screen) Size() (int, int) { return s.W, s.H }
+func (s *Screen) Size() (int, int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.W, s.H
+}
 
 // Dump renders the screen with a row-number gutter and the cursor position.
 func (s *Screen) Dump() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	var b strings.Builder
 	for y := 0; y < s.H; y++ {
-		b.WriteString(strconv.Itoa(y+1) + "\t|" + s.Row(y) + "\n")
+		b.WriteString(strconv.Itoa(y+1) + "\t|" + s.row(y) + "\n")
 	}
 	b.WriteString("cursor: row " + strconv.Itoa(s.Y+1) + " col " + strconv.Itoa(s.X+1) + "\n")
 	return b.String()

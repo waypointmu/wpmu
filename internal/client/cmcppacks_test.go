@@ -277,11 +277,11 @@ func TestCmcpPackDefaultAlways(t *testing.T) {
 // The notice line (top row, every theme): "Downloading ..." is replaced in place by "Downloaded ...",
 // which lingers about 5.5 s, then goes; a failure lingers 8 s.
 func TestCmcpNoticeLine(t *testing.T) {
-	clock := fixedNow
-	nowFn = func() time.Time { return clock }
+	clock := &testClock{t: fixedNow}
+	nowFn = clock.Now
 	defer func() { nowFn = func() time.Time { return fixedNow } }()
 	for _, th := range []string{"tng", "romulan", "ferengi"} {
-		clock = fixedNow
+		clock.Set(fixedNow)
 		f := newScreenFixture(t, 120, 40)
 		f.console("std.sensors", "science", func(c *msg.Console) { c.Ship.Theme = th })
 		post := func(key, text string, k cmcpui.NoticeKind) {
@@ -290,19 +290,19 @@ func TestCmcpNoticeLine(t *testing.T) {
 		}
 		post("pack:x", "Downloading Romulan theme pack...", cmcpui.NoticeProgress)
 		f.contain(t, "Downloading Romulan theme pack...")
-		clock = clock.Add(3 * time.Second)
+		clock.Add(3 * time.Second)
 		post("pack:x", "Downloaded Romulan theme pack", cmcpui.NoticeDone)
 		f.contain(t, "Downloaded Romulan theme pack")
 		f.lack(t, "Downloading Romulan")
 		f.dump("notice-" + th)
-		clock = clock.Add(6 * time.Second)
+		clock.Add(6 * time.Second)
 		f.render()
 		f.lack(t, "Downloaded Romulan theme pack")
 		post("pack:y", "Could not get X theme pack: bad hash", cmcpui.NoticeFail)
-		clock = clock.Add(7 * time.Second)
+		clock.Add(7 * time.Second)
 		f.render()
 		f.contain(t, "Could not get X theme pack")
-		clock = clock.Add(2 * time.Second)
+		clock.Add(2 * time.Second)
 		f.render()
 		f.lack(t, "Could not get X theme pack")
 	}

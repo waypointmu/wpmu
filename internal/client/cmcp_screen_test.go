@@ -334,6 +334,16 @@ func (f *screenFixture) console(screen, console string, mutate func(*msg.Console
 
 var fixedNow = time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 
+// testClock is a clock a test moves while the client's loop reads it.
+type testClock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *testClock) Now() time.Time      { c.mu.Lock(); defer c.mu.Unlock(); return c.t }
+func (c *testClock) Add(d time.Duration) { c.mu.Lock(); c.t = c.t.Add(d); c.mu.Unlock() }
+func (c *testClock) Set(t time.Time)     { c.mu.Lock(); c.t = t; c.mu.Unlock() }
+
 // nowFn is the clients' clock in these tests: fixed, unless a test moves it.
 var nowFn = func() time.Time { return fixedNow }
 
@@ -791,8 +801,8 @@ func TestCmcpRedAlertRecolours(t *testing.T) {
 // The LOG toggle animates: the text pane's rows step through whole-cell frames over ~200 ms (a clock the
 // test moves), land exactly on the expanded size, and step back; the input line works meanwhile.
 func TestCmcpLogToggleAnimates(t *testing.T) {
-	clock := fixedNow
-	nowFn = func() time.Time { return clock }
+	clock := &testClock{t: fixedNow}
+	nowFn = clock.Now
 	defer func() { nowFn = func() time.Time { return fixedNow } }()
 	f := newScreenFixtureSetup(t, 120, 40, t.TempDir(), nil, "/set cmcp_layout=stacked")
 	f.console("std.damage", "operations", nil)
@@ -800,7 +810,7 @@ func TestCmcpLogToggleAnimates(t *testing.T) {
 	f.keys("\x1bOR") // F3
 	var seen []int
 	for i := 0; i < 8; i++ {
-		clock = clock.Add(50 * time.Millisecond)
+		clock.Add(50 * time.Millisecond)
 		f.render()
 		r, _, _ := f.pane()
 		seen = append(seen, r.H)
@@ -1009,8 +1019,8 @@ func TestCmcpEmpireSkinsDiffer(t *testing.T) {
 // The red-alert pulse: the alert roles are bright for 500 ms and dim for 500 ms (1 s period); steady
 // with the pulse off or motion off; a redraw is not needed between flips.
 func TestCmcpAlertPulsePhases(t *testing.T) {
-	clock := fixedNow
-	nowFn = func() time.Time { return clock }
+	clock := &testClock{t: fixedNow}
+	nowFn = clock.Now
 	defer func() { nowFn = func() time.Time { return fixedNow } }()
 	// the total brightness of the red-ish cells of the top band
 	sample := func(f *screenFixture) (c layout.Color) {
@@ -1027,14 +1037,14 @@ func TestCmcpAlertPulsePhases(t *testing.T) {
 		return layout.Color{Kind: layout.RGB, R: uint8(sum / 4096), G: uint8(sum / 16), B: uint8(sum)}
 	}
 	run := func(setup ...string) (on, dim layout.Color, f *screenFixture) {
-		clock = fixedNow
+		clock.Set(fixedNow)
 		f = newScreenFixtureSetup(t, 120, 40, t.TempDir(), nil, setup...)
 		f.docs["Space.Ship.Status"].(map[string]any)["alert"] = "red"
 		f.console("std.sensors", "science", nil)
 		f.render()
 		on = sample(f)
 		f.dump("pulse-on")
-		clock = clock.Add(600 * time.Millisecond)
+		clock.Add(600 * time.Millisecond)
 		f.render()
 		dim = sample(f)
 		f.dump("pulse-dim")
@@ -1109,8 +1119,8 @@ func TestCmcpAlertAmbientUnderRecolourOff(t *testing.T) {
 // The hit shake (spec 6.18, cell): a hit on the player's own ship moves the frame and the widgets one
 // cell along the hit axis for 100 ms steps; the text pane and the hint row never move; it settles.
 func TestCmcpHitShake(t *testing.T) {
-	clock := fixedNow
-	nowFn = func() time.Time { return clock }
+	clock := &testClock{t: fixedNow}
+	nowFn = clock.Now
 	defer func() { nowFn = func() time.Time { return fixedNow } }()
 	f := newScreenFixtureSetup(t, 120, 40, t.TempDir(), nil, "/set cmcp_layout=stacked")
 	f.console("std.damage", "operations", nil)
@@ -1126,7 +1136,7 @@ func TestCmcpHitShake(t *testing.T) {
 	f.d.gm().write(b)
 	moved := false
 	cmEventually(t, "shaking", func() bool {
-		clock = clock.Add(10 * time.Millisecond)
+		clock.Add(10 * time.Millisecond)
 		f.render()
 		cur, _, _ := grab()
 		for i := range cur {
@@ -1141,16 +1151,16 @@ func TestCmcpHitShake(t *testing.T) {
 		}
 		return moved
 	})
-	clock = clock.Add(2 * time.Second)
+	clock.Add(2 * time.Second)
 	f.render()
 	active := true
-	f.c.Do(func(*gtfparser.Interp) { active = f.c.fg.cm.Shake(clock).Active })
+	f.c.Do(func(*gtfparser.Interp) { active = f.c.fg.cm.Shake(clock.Now()).Active })
 	if active {
 		t.Fatal("the shake did not end")
 	}
 	// settled: two renders in a row are the same picture (no offset left over)
 	a1, _, _ := grab()
-	clock = clock.Add(time.Millisecond)
+	clock.Add(time.Millisecond)
 	f.render()
 	a2, _, _ := grab()
 	same := 0
