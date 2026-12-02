@@ -36,8 +36,7 @@ Then `/update` checks for a newer version and `/update -y` installs it. See `doc
     go build -o wpmu ./cmd/wpmu      # or: make build / make run
 
 wpmu imports the shared engine module github.com/itsnotyoutoday/waypointmu (its connection stack is
-`waypointmu/net`). Until waypointmu is tagged, go.mod points at a sibling checkout with
-`replace github.com/itsnotyoutoday/waypointmu => ../waypointmu`, so clone both side by side.
+`waypointmu/net`) at a tagged release. To change both at once, use a `go.work` listing both checkouts.
 
 The scripting engine is a separate module, [gtfparser](https://github.com/itsnotyoutoday/gtfparser), pulled in as a
 normal dependency (pinned in `go.mod`). To work on both repositories at once, a git-ignored `go.work`
