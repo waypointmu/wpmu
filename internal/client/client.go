@@ -95,6 +95,7 @@ type Client struct {
 	cmWidthPref   int         // the remembered text width (prefs.json)
 	cmWidthLoaded bool
 	wheelHold     bool       // the player scrolled back with the wheel or PgUp: keep it there even with `more` off
+	nawsWrap      int        // the wrap column the games were last told (NAWS); a /set wrapsize that changes it re-sends NAWS
 	mouseOn       bool       // terminal mouse reporting is on (a CMCP screen is up)
 	cmPacks       *cmcpPacks // CMCP layout packs: cache, consent (cmcppacks.go)
 	// squatter plumbing (squatter.go): command output capture for tf.exec, what kind of line is
@@ -420,7 +421,7 @@ func (c *Client) onResize() {
 		// squatter_naws=local (or no squatter): the game is told the size of this terminal at once; with
 		// the other policies the squatter decides, debounced (squatter.go, naws.go)
 		for _, s := range c.order {
-			s.resize(c.ui.W, c.ui.H)
+			s.resize(c.wrapCols(), c.ui.H)
 		}
 	}
 	c.in.FireHook("RESIZE", fmt.Sprintf("%d %d", c.ui.W, c.ui.H))
@@ -493,6 +494,14 @@ func (c *Client) syncUI() {
 	u.Wrap.Size = ts.WrapSize
 	u.Wrap.Space = ts.WrapSpace
 	u.Wrap.Punct = ts.WrapPunct
+	if w := c.wrapCols(); w != c.nawsWrap {
+		c.nawsWrap = w
+		if !(c.sq != nil && c.sq.active()) { // with a squatter, it decides the width (squatter_naws)
+			for _, s := range c.order {
+				s.resize(w, c.ui.H)
+			}
+		}
+	}
 	for _, s := range c.screens() {
 		s.More = ts.More
 		if !ts.More && s.Paused && !(c.wheelHold && s == c.ui.Scr) {

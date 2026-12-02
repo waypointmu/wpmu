@@ -23,9 +23,21 @@ import (
 // nawsCols is the width to tell the game of s: gtf's own terminal, or what squatter_naws decides.
 func (c *Client) nawsCols(s *Session) int {
 	if c.sq != nil && c.sq.active() && s.squatID != "" {
-		return c.sq.sq.SessionCols(s.squatID, c.ui.W)
+		return c.sq.sq.SessionCols(s.squatID, c.wrapCols())
 	}
-	return c.ui.W
+	return c.wrapCols()
+}
+
+// wrapCols is the column gtf wraps game output at: wrapsize when it is set and narrower than the
+// terminal (tf's default is the width minus one, so the cursor never lands in the last column), else
+// the terminal width. NAWS reports this, not the terminal width: a game that pads lines to its NAWS
+// width (pictures, tables) would otherwise have every full line wrapped one column early.
+func (c *Client) wrapCols() int {
+	w := c.ui.W
+	if ws := c.in.TermSettings().WrapSize; ws > 0 && ws < w {
+		w = ws
+	}
+	return max(w, 1)
 }
 
 // squatLocalView reports the foreground world to the squatter (presence).

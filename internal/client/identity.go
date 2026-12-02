@@ -52,8 +52,7 @@ func VersionVar() string {
 
 // CopyrightLine is the second banner line.
 func CopyrightLine() string {
-	return "Copyright (C) " + Year + " " + Holder + ". Compatible with TinyFugue " +
-		TFVersion + " (Copyright (C) 1993-2007 Ken Keys)."
+	return "Copyright (C) " + Year + " " + Holder + ". Compatible with TinyFugue " + TFVersion + "."
 }
 
 // EngineVersion reports the linked gtfparser module version, if known.

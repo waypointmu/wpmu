@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/gtf/internal/layout"
+	"github.com/itsnotyoutoday/gtf/internal/net/telnet"
 	"github.com/itsnotyoutoday/gtf/internal/ui"
 	"github.com/itsnotyoutoday/gtfparser"
 )
@@ -445,8 +446,16 @@ func (c *Client) Notify(e gtfparser.Event) {
 			c.ui.Beep()
 		}
 	case "localecho":
-		// the engine already recorded the setting; a real telnet client
-		// would negotiate ECHO here
+		// TELNET ECHO negotiation, as tf does it. The engine recorded the request as the new state; the state is what the
+		// server agreed to, so put it back to that and let the server's answer (OptionChange) change it.
+		var world string
+		if len(e.Args) > 0 {
+			world = e.Args[0]
+		}
+		if s := c.sessionOf(world); s != nil && s.conn != nil {
+			s.conn.RequestEcho(len(e.Args) > 1 && e.Args[1] == "on")
+			c.in.SetLocalEcho(s.World.Name, !s.conn.Enabled(telnet.OptEcho, telnet.Them))
+		}
 	case "suspend":
 		if c.cfg.Suspend == nil {
 			c.echoLine("% /suspend: not supported by this terminal")

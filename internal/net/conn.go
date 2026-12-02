@@ -17,6 +17,7 @@ import (
 	// Every protocol extension registers itself; adding one is one new
 	// package under internal/net/proto plus one line here.
 	_ "github.com/itsnotyoutoday/gtf/internal/net/proto/charset"
+	_ "github.com/itsnotyoutoday/gtf/internal/net/proto/newenv"
 	_ "github.com/itsnotyoutoday/gtf/internal/net/proto/eor"
 	_ "github.com/itsnotyoutoday/gtf/internal/net/proto/gmcp"
 	_ "github.com/itsnotyoutoday/gtf/internal/net/proto/mccp2"
@@ -234,6 +235,15 @@ func (c *Conn) SendProto(proto, name string, value any) error {
 		return errors.New(proto + ": protocol not available")
 	}
 	return s.Send(c.m.Session(), name, value)
+}
+
+// RequestEcho is TinyFugue's /localecho: local=true asks the server to stop echoing (IAC DONT ECHO), local=false asks it
+// to echo (IAC DO ECHO, as at a password prompt). The option changes when the server answers (an OptionChange event).
+func (c *Conn) RequestEcho(local bool) {
+	if c.raw {
+		return
+	}
+	c.m.Session().Request(telnet.OptEcho, telnet.Them, !local)
 }
 
 // Enabled reports whether an option is on for a side.

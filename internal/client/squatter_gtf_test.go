@@ -295,9 +295,9 @@ func TestGTFNAWSThroughTheClient(t *testing.T) {
 		return n
 	}
 	var local int
-	c.Do(func(*gtfparser.Interp) { local = c.ui.W })
+	c.Do(func(*gtfparser.Interp) { local = c.wrapCols() }) // NAWS reports the column gtf wraps at
 	if cols() != local {
-		t.Fatalf("cols %d, terminal %d", cols(), local)
+		t.Fatalf("cols %d, wrap column %d", cols(), local)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

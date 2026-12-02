@@ -264,7 +264,6 @@ func (c *Client) setEnv(conn *gnet.Conn) {
 		e.Color256 = strings.Contains(e.TermName, "256") || c.ui.Depth >= 256
 		ct := envOr("COLORTERM", "")
 		e.TrueColor = strings.Contains(ct, "truecolor") || strings.Contains(ct, "24bit")
-		e.Cols, e.Rows = c.ui.W, c.ui.H
 		e.ClientName, e.ClientVer = "GTF", Version
 	})
 }
