@@ -209,7 +209,7 @@ func (c *canvas) bar(x, y, w int, frac float64, fill, empty layout.Attr) {
 	full := frac * float64(w)
 	n := int(full)
 	part := int((full - float64(n)) * 8)
-	for i := 0; i < w; i++ {
+	for i := range w {
 		switch {
 		case i < n:
 			c.put(x+i, y, '█', fill)
@@ -256,7 +256,7 @@ func (b *braille) line(x0, y0, x1, y1 int, col layout.Color) {
 		sy = -1
 	}
 	e := dx + dy
-	for i := 0; i < 4096; i++ {
+	for range 4096 {
 		b.dot(x0, y0, col)
 		if x0 == x1 && y0 == y1 {
 			return
@@ -275,7 +275,7 @@ func (b *braille) line(x0, y0, x1, y1 int, col layout.Color) {
 
 func (b *braille) circle(cx, cy, rx, ry float64, col layout.Color) {
 	n := int(math.Max(24, (rx+ry)*3))
-	for i := 0; i < n; i++ {
+	for i := range n {
 		a := 2 * math.Pi * float64(i) / float64(n)
 		b.dot(int(math.Round(cx+rx*math.Cos(a))), int(math.Round(cy+ry*math.Sin(a))), col)
 	}

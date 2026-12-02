@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -385,8 +386,8 @@ func (c *Client) cmcpStatusV2(u *session.UI) []string {
 		}
 		l = append(l, fmt.Sprintf("%% scope %s: %s", n, o))
 	}
-	for i := len(u.Stack2) - 1; i >= 0; i-- {
-		e := u.Stack2[i]
+	for _, e := range slices.Backward(u.Stack2) {
+
 		mark := " "
 		if e.Active {
 			mark = "*"

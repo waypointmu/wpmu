@@ -96,7 +96,7 @@ type radarContact struct {
 // parseContacts reads "id:bearing:range:type;id:bearing:range:type;...".
 func parseContacts(s string) []radarContact {
 	var out []radarContact
-	for _, rec := range strings.Split(s, ";") {
+	for rec := range strings.SplitSeq(s, ";") {
 		f := strings.Split(strings.TrimSpace(rec), ":")
 		if len(f) < 3 {
 			continue
@@ -283,8 +283,8 @@ func RenderRadar(o RadarOpts) *CellBlock {
 		}
 	}
 	blk := &CellBlock{W: w, H: h, Cells: make([]Cell, w*h)}
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+	for y := range h {
+		for x := range w {
 			i := y*w + x
 			if oc, ok := over[i]; ok {
 				oc.A.BG = o.BG

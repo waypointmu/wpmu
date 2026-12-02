@@ -9,6 +9,7 @@ package squatter
 
 import (
 	"encoding/json"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -281,7 +282,7 @@ func (s *Squatter) presenceLocked() []presEntry {
 	for id := range s.peers {
 		ids = append(ids, id)
 	}
-	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	slices.Sort(ids)
 	for _, id := range ids {
 		pi := s.peers[id]
 		e := presEntry{CID: strconv.FormatUint(id, 10), Device: pi.p.DeviceID(), Name: pi.p.DeviceName(), Role: pi.role, Since: pi.joined.UnixMilli()}

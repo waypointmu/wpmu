@@ -323,11 +323,8 @@ func (u *UI) compose() (*grid, int, int) {
 	s := u.Scr
 	s.rewrap(main.W, u.Wrap)
 	// output window: bottom-aligned physical lines [vis-n, vis)
-	n := min(s.vis-u.hideAll, main.H)
-	if n < 0 {
-		n = 0
-	}
-	for i := 0; i < n; i++ {
+	n := max(min(s.vis-u.hideAll, main.H), 0)
+	for i := range n {
 		line := s.SB.Phys(s.vis - n + i)
 		g.putLine(main.X, main.Y+main.H-n+i, main.W, line)
 	}

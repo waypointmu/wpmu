@@ -8,6 +8,7 @@ import (
 	"crypto/ed25519"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -118,10 +119,8 @@ func readUntil(t *testing.T, pc *wire.Client, pred func(string) bool) []string {
 		case ev := <-pc.Events():
 			ls := peerLines([]wire.Event{ev})
 			all = append(all, ls...)
-			for _, l := range ls {
-				if pred(l) {
-					return all
-				}
+			if slices.ContainsFunc(ls, pred) {
+				return all
 			}
 		case <-deadline:
 			t.Fatalf("timed out; lines so far: %q", all)
@@ -130,12 +129,7 @@ func readUntil(t *testing.T, pc *wire.Client, pred func(string) bool) []string {
 }
 
 func contains(ls []string, want string) bool {
-	for _, l := range ls {
-		if l == want {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(ls, want)
 }
 
 func TestSquatterEndToEnd(t *testing.T) {

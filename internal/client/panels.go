@@ -69,34 +69,34 @@ func (p *panelState) Resolve(ref string) (any, bool) {
 	if c == nil {
 		return nil, false
 	}
-	i := strings.IndexByte(ref, ':')
-	if i < 0 {
+	before, after, ok := strings.Cut(ref, ":")
+	if !ok {
 		return nil, false
 	}
-	switch ref[:i] {
+	switch before {
 	case "gmcp", "msdp", "mssp":
 		if c.fg == nil {
 			return nil, false
 		}
 		return c.fg.store.Resolve(ref)
 	case "canvas":
-		if cv, ok := p.canvases[ref[i+1:]]; ok {
+		if cv, ok := p.canvases[after]; ok {
 			return cv, true
 		}
 		return nil, false
 	case "sprite":
-		if b, ok := p.sprites[ref[i+1:]]; ok {
+		if b, ok := p.sprites[after]; ok {
 			return b, true
 		}
 		return nil, false
 	case "var":
-		name := ref[i+1:]
+		name := after
 		if v, ok := p.varValue(name); ok {
 			return v, true
 		}
 		return nil, false
 	case "expr":
-		v, err := c.in.EvalExpr(ref[i+1:])
+		v, err := c.in.EvalExpr(after)
 		if err != nil {
 			return nil, false
 		}

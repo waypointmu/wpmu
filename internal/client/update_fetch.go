@@ -72,7 +72,7 @@ func (c *Client) cmdUpdate(in *gtfparser.Interp, args string) gtfparser.Value {
 	}, func(r ran, err error) {
 		res := r.res
 		{
-			for _, ln := range strings.Split(strings.TrimRight(r.out, "\n"), "\n") {
+			for ln := range strings.SplitSeq(strings.TrimRight(r.out, "\n"), "\n") {
 				if ln != "" {
 					c.echoLine("% " + ln)
 				}

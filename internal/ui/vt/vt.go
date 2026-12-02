@@ -228,7 +228,7 @@ func params(p string) []int {
 		return []int{0}
 	}
 	var out []int
-	for _, f := range strings.Split(p, ";") {
+	for f := range strings.SplitSeq(p, ";") {
 		n, err := strconv.Atoi(f)
 		if err != nil {
 			n = 0
@@ -353,7 +353,7 @@ func (s *Screen) clear(y, x0, x1 int) {
 func (s *Screen) sgr(a []int) {
 	cur := map[int]bool{}
 	var extra []string
-	for _, f := range strings.Fields(s.attr) {
+	for f := range strings.FieldsSeq(s.attr) {
 		if v, err := strconv.Atoi(f); err == nil {
 			cur[v] = true
 		} else {

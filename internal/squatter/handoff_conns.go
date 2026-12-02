@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"runtime"
@@ -309,9 +310,7 @@ func (s *Squatter) exportPeerBackend(id uint64) json.RawMessage {
 			sort.Strings(gs.Attached)
 			if len(g.widths) > 0 {
 				gs.Widths = map[string]int{}
-				for k, v := range g.widths {
-					gs.Widths[k] = v
-				}
+				maps.Copy(gs.Widths, g.widths)
 			}
 			if len(g.lastInput) > 0 {
 				gs.LastInput = map[string]int64{}
@@ -364,9 +363,7 @@ func (b *backend) AdoptPeer(p wire.Peer, data json.RawMessage) error {
 		for _, id := range g.Attached {
 			pg.attached[id] = true
 		}
-		for k, v := range g.Widths {
-			pg.widths[k] = v
-		}
+		maps.Copy(pg.widths, g.Widths)
 		for k, v := range g.LastInput {
 			pg.lastInput[k] = time.UnixMilli(v)
 		}

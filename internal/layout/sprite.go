@@ -39,8 +39,8 @@ func (c *Canvas) BlitRGBA(x, y, w, h int, pix []uint8) {
 	if w <= 0 || h <= 0 || len(pix) < w*h*4 {
 		return
 	}
-	for j := 0; j < h; j++ {
-		for i := 0; i < w; i++ {
+	for j := range h {
+		for i := range w {
 			p := pix[(j*w+i)*4 : (j*w+i)*4+4]
 			a := int(p[3])
 			if a == 0 {

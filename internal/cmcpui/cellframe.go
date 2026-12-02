@@ -4,6 +4,8 @@
 package cmcpui
 
 import (
+	"maps"
+
 	"github.com/itsnotyoutoday/cmcp/sdks/go/cellglyph"
 	"math"
 	"strings"
@@ -107,7 +109,7 @@ func (d *drawer) cellFrame() {
 			}
 			switch edge {
 			case "top", "bottom":
-				for r := 0; r < size; r++ {
+				for r := range size {
 					y := r + used[edge]
 					if edge == "bottom" {
 						y = h - 1 - r - used[edge]
@@ -130,7 +132,7 @@ func (d *drawer) cellFrame() {
 					}
 				}
 			default:
-				for r := 0; r < size; r++ {
+				for r := range size {
 					x := r + used[edge]
 					if edge == "right" {
 						x = w - 1 - r
@@ -250,9 +252,7 @@ func (d *drawer) cellFrame() {
 // themeVars are the closed template names of 19.5.
 func (d *drawer) themeVars() map[string]any {
 	v := map[string]any{}
-	for k, x := range d.env.Vars {
-		v[k] = x
-	}
+	maps.Copy(v, d.env.Vars)
 	if _, ok := v["title"]; !ok {
 		v["title"] = d.env.Title
 	}
@@ -601,7 +601,7 @@ func (d *drawer) cellBand(o map[string]any, skip int) {
 		col := th.edgeTheme().role(jstr(m, "role"))
 		txt, _ := theme.Render(m["text"], d.themeVars())
 		rs := []rune(clean(txt))
-		for r := 0; r < rows; r++ {
+		for r := range rows {
 			y := r + skip
 			if jstr(o, "edge") == "bottom" {
 				y = h - 1 - r - skip

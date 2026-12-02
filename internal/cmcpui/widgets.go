@@ -422,7 +422,7 @@ func (d *drawer) graph(b *pack.BoundNode, r Rect) {
 		x := r.X + r.W - len(hist) + i
 		lv := (val - lo) / (hi - lo) * float64(h*8)
 		lv = math.Max(0, math.Min(float64(h*8), lv))
-		for row := 0; row < h; row++ {
+		for row := range h {
 			cellLv := int(lv) - (h-1-row)*8
 			ch := blocks[max(0, min(8, cellLv))]
 			if ch != ' ' {
@@ -565,7 +565,7 @@ func (d *drawer) slider(b *pack.BoundNode, r Rect, foc bool) {
 		k = focused(k)
 	}
 	d.c.put(x, r.Y, '◀', a)
-	for i := 0; i < tw2; i++ {
+	for i := range tw2 {
 		if i == pos {
 			d.c.put(x+1+i, r.Y, '●', k)
 		} else {
@@ -643,7 +643,7 @@ func (c *canvas) gradBar(x, y, w int, frac float64, from, to, track, bg layout.C
 	full := frac * float64(w)
 	n := int(full)
 	part := int((full - float64(n)) * 8)
-	for i := 0; i < w; i++ {
+	for i := range w {
 		col := layout.Lerp(from, to, float64(i)/float64(max(w-1, 1)))
 		switch {
 		case i < n:

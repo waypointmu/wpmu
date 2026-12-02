@@ -109,7 +109,7 @@ func (c *Client) cmcpAmbientFrame(s *Session, u *session.UI, cs *cmcpScr, now ti
 	a := layout.Attr{FG: col, BG: layout.Color{Kind: layout.RGB}}
 	// the glow: a coloured border round the output area (a strip above and below, a bar on each side); the text sits inside it
 	for _, y := range []int{1, h - 2} {
-		for x := 0; x < w; x++ {
+		for x := range w {
 			g.Set(x, y, layout.Cell{R: '▀', A: a})
 		}
 	}

@@ -48,8 +48,7 @@ func (b *backend) HandleExt(p wire.Peer, t, reqID string, raw []byte) (bool, err
 	case wire.TExec:
 		go func() {
 			if err := b.tfExec(p, reqID, raw); err != nil {
-				var pe *wire.ProtoError
-				if errors.As(err, &pe) {
+				if pe, ok := errors.AsType[*wire.ProtoError](err); ok {
 					p.Send(wire.NewError(reqID, pe.Code, pe.Message))
 				} else {
 					p.Send(wire.NewError(reqID, proto.ErrInternal, "internal error"))

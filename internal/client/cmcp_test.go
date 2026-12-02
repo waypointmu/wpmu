@@ -132,7 +132,7 @@ func (g *cmcpGame) servePack(f frame.Frame) {
 	}
 	const chunk = 8192
 	parts := (len(raw) + chunk - 1) / chunk
-	for i := 0; i < parts; i++ {
+	for i := range parts {
 		end := min(len(raw), (i+1)*chunk)
 		b, err := frame.Encode("Cobra.Pack.Data", msg.PackData{ID: m.ID, Version: m.Version, SHA256: m.SHA256, Part: i + 1, Parts: parts, Data: base64.StdEncoding.EncodeToString(raw[i*chunk : end])})
 		if err != nil {
@@ -178,7 +178,7 @@ func newCmcpTest(t *testing.T, cfg session.ServerConfig) (*Client, *vt.Screen, *
 
 func cmEventually(t *testing.T, what string, f func() bool) {
 	t.Helper()
-	for i := 0; i < 300; i++ {
+	for range 300 {
 		if f() {
 			return
 		}

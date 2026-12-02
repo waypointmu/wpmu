@@ -152,7 +152,7 @@ func expandHome(p, home string) string {
 // parseValueMap reads "id=0.5,other=1".
 func parseValueMap(s string) (map[string]float64, error) {
 	m := map[string]float64{}
-	for _, part := range strings.Split(s, ",") {
+	for part := range strings.SplitSeq(s, ",") {
 		if part == "" {
 			continue
 		}

@@ -657,7 +657,7 @@ func TestCmcpKeyboardMnemonicAndSlider(t *testing.T) {
 	f.console("std.power", "", nil)
 	f.keys(kTab)
 	// walk to the slider and adjust it with the arrows and +/-
-	for i := 0; i < 30; i++ {
+	for range 30 {
 		var kind string
 		f.c.Do(func(*gtfparser.Interp) {
 			for _, it := range f.c.fg.cs.frame.Items {
@@ -809,7 +809,7 @@ func TestCmcpLogToggleAnimates(t *testing.T) {
 	r0, _, h := f.pane()
 	f.keys("\x1bOR") // F3
 	var seen []int
-	for i := 0; i < 8; i++ {
+	for range 8 {
 		clock.Add(50 * time.Millisecond)
 		f.render()
 		r, _, _ := f.pane()
@@ -892,7 +892,7 @@ func TestCmcpFocusWalkthrough(t *testing.T) {
 	}
 	var names []string
 	f.keys(kTab)
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		n := f.focusName()
 		names = append(names, n)
 		if n == "" {
@@ -1294,7 +1294,7 @@ func TestCmcpWheelScrollsHistoryInRoom(t *testing.T) {
 	f.unman()
 	f.pushRoom(200, "Main Corridor")
 	cmEventually(t, "shiproom", func() bool { id, _ := f.screenState(); return id == "std.shiproom" })
-	for i := 0; i < 120; i++ {
+	for i := range 120 {
 		exec(f.c, fmt.Sprintf("/echo history line %03d", i))
 	}
 	f.render()
@@ -1348,7 +1348,7 @@ func TestCmcpWheelScrollsHistoryInRoom(t *testing.T) {
 func TestCmcpPageKeysScrollHistory(t *testing.T) {
 	f := newScreenFixture(t, 120, 40)
 	f.console("std.operations", "", nil)
-	for i := 0; i < 120; i++ {
+	for i := range 120 {
 		exec(f.c, fmt.Sprintf("/echo history line %03d", i))
 	}
 	f.render()

@@ -77,7 +77,7 @@ func walk(root map[string]any, path string) (any, bool) {
 	if path == "" {
 		return v, true
 	}
-	for _, seg := range strings.Split(path, ".") {
+	for seg := range strings.SplitSeq(path, ".") {
 		switch x := v.(type) {
 		case map[string]any:
 			nv, ok := x[seg]
@@ -107,19 +107,19 @@ func walk(root map[string]any, path string) (any, bool) {
 // Resolve looks up "gmcp:Path", "msdp:Path" or "mssp:Path" (the scheme is
 // required). Arrays are indexed from 0.
 func (s *Store) Resolve(ref string) (any, bool) {
-	i := strings.IndexByte(ref, ':')
-	if i < 0 {
+	before, after, ok := strings.Cut(ref, ":")
+	if !ok {
 		return nil, false
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	switch ref[:i] {
+	switch before {
 	case "gmcp":
-		return walk(s.gmcp, ref[i+1:])
+		return walk(s.gmcp, after)
 	case "msdp":
-		return walk(s.msdp, ref[i+1:])
+		return walk(s.msdp, after)
 	case "mssp":
-		return walk(s.mssp, ref[i+1:])
+		return walk(s.mssp, after)
 	}
 	return nil, false
 }

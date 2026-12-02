@@ -86,7 +86,7 @@ func (d *tlsDialer) Dial(ctx context.Context, w World, tr *DialTrace) (*gnet.Con
 }
 
 func (d *tlsDialer) server(n int) *tls.Conn {
-	for i := 0; i < 300; i++ {
+	for range 300 {
 		d.mu.Lock()
 		if len(d.conns) >= n {
 			c := d.conns[n-1]

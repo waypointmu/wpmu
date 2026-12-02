@@ -92,7 +92,7 @@ func DecodeCells(ls LineState, table []layout.Attr) ([]layout.Cell, error) {
 		if n < 0 || pos+n > len(cells) || ai < 0 || ai >= len(table) {
 			return nil, errors.New("ui: invalid attribute runs")
 		}
-		for j := 0; j < n; j++ {
+		for j := range n {
 			cells[pos+j].A = table[ai]
 		}
 		pos += n

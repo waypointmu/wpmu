@@ -77,7 +77,7 @@ type style struct {
 func parseAttr(a string) style {
 	def := style{fg: ansi16[7], bg: color.RGBA{0, 0, 0, 255}}
 	st := def
-	for _, f := range strings.Fields(a) {
+	for f := range strings.FieldsSeq(a) {
 		if k := strings.IndexByte(f, '='); k > 0 {
 			tag, val := f[:k], f[k+1:]
 			var c color.RGBA
@@ -173,7 +173,7 @@ func writePNG(s *vt.Screen, path string) error {
 				fill(img, px+cw/2, py, px+cw, py+ch, st.fg)
 			case blockBits(r, quadrantRunes[:]) >= 0:
 				bits := blockBits(r, quadrantRunes[:])
-				for i := 0; i < 4; i++ {
+				for i := range 4 {
 					if bits&(1<<i) != 0 {
 						qx, qy := i%2, i/2
 						fill(img, px+qx*cw/2, py+qy*ch/2, px+(qx+1)*cw/2, py+(qy+1)*ch/2, st.fg)
@@ -181,7 +181,7 @@ func writePNG(s *vt.Screen, path string) error {
 				}
 			case r >= 0x1fb00 && r <= 0x1fb3b:
 				bits := sextantBits(r)
-				for i := 0; i < 6; i++ {
+				for i := range 6 {
 					if bits&(1<<i) != 0 {
 						qx, qy := i%2, i/2
 						fill(img, px+qx*cw/2, py+qy*ch/3, px+(qx+1)*cw/2, py+(qy+1)*ch/3, st.fg)

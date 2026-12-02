@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -133,11 +134,11 @@ func parseTopic(file, src string) (*Topic, error) {
 		return nil, fmt.Errorf("no front matter (the file must start with ---)")
 	}
 	rest := src[4:]
-	end := strings.Index(rest, "\n---\n")
-	if end < 0 {
+	before, after, ok := strings.Cut(rest, "\n---\n")
+	if !ok {
 		return nil, fmt.Errorf("front matter is not closed with ---")
 	}
-	for _, l := range strings.Split(rest[:end], "\n") {
+	for l := range strings.SplitSeq(before, "\n") {
 		l = strings.TrimSpace(l)
 		if l == "" || strings.HasPrefix(l, "#") {
 			continue
@@ -159,7 +160,7 @@ func parseTopic(file, src string) (*Topic, error) {
 			}
 			t.Order = n
 		case "topics":
-			for _, n := range strings.Split(v, ",") {
+			for n := range strings.SplitSeq(v, ",") {
 				if n = strings.ToLower(strings.TrimSpace(n)); n != "" {
 					t.Names = append(t.Names, n)
 				}
@@ -178,7 +179,7 @@ func parseTopic(file, src string) (*Topic, error) {
 	if t.Section == "" {
 		return nil, fmt.Errorf("no section")
 	}
-	t.Body = strings.TrimLeft(rest[end+5:], "\n")
+	t.Body = strings.TrimLeft(after, "\n")
 	for _, n := range []string{strings.ToLower(file), strings.ToLower(t.Title)} {
 		if !contains(t.Names, n) {
 			t.Names = append(t.Names, n)
@@ -196,12 +197,7 @@ func isNo(v string) bool {
 }
 
 func contains(l []string, s string) bool {
-	for _, x := range l {
-		if x == s {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(l, s)
 }
 
 var (

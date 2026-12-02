@@ -5,6 +5,7 @@ package cmcpui
 
 import (
 	"fmt"
+	"maps"
 
 	"github.com/itsnotyoutoday/cmcp/sdks/go/pulse"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
@@ -31,9 +32,7 @@ func (t Theme) pulsed(depth float64) Theme {
 	bg := hexOf(t.Token("color.bg"))
 	out := t
 	out.Roles = map[string]string{}
-	for k, v := range t.Roles {
-		out.Roles[k] = v
-	}
+	maps.Copy(out.Roles, t.Roles)
 	dim := map[string]string{}
 	for _, r := range []string{"r", "x"} {
 		if v, ok := t.Roles[r]; ok {

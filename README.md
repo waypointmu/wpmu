@@ -33,6 +33,8 @@ Then `/update` checks for a newer version and `/update -y` installs it. See `doc
 
 ## Building
 
+Needs Go 1.27 or newer.
+
     go build -o wpmu ./cmd/wpmu      # or: make build / make run
 
 wpmu imports the shared engine module github.com/itsnotyoutoday/waypointmu (its connection stack is

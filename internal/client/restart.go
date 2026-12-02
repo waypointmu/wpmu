@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -171,8 +172,8 @@ type undo []func()
 
 func (u *undo) add(f func()) { *u = append(*u, f) }
 func (u undo) run() {
-	for i := len(u) - 1; i >= 0; i-- {
-		u[i]()
+	for _, v := range slices.Backward(u) {
+		v()
 	}
 }
 
@@ -391,7 +392,7 @@ type ProbeRequest struct {
 // cmdRestart is /restart [-f] [-n].
 func (c *Client) cmdRestart(in *gtfparser.Interp, args string) gtfparser.Value {
 	force, planOnly := false, false
-	for _, a := range strings.Fields(args) {
+	for a := range strings.FieldsSeq(args) {
 		switch a {
 		case "-f":
 			force = true
@@ -404,14 +405,13 @@ func (c *Client) cmdRestart(in *gtfparser.Interp, args string) gtfparser.Value {
 	}
 	plan := c.RestartPlan()
 	if planOnly {
-		for _, ln := range strings.Split(plan.String(), "\n") {
+		for ln := range strings.SplitSeq(plan.String(), "\n") {
 			in.Host.Echo("% /restart: " + ln)
 		}
 		return gtfparser.Int(1)
 	}
 	if err := c.Restart(force); err != nil {
-		var ref *RestartRefused
-		if errors.As(err, &ref) {
+		if ref, ok := errors.AsType[*RestartRefused](err); ok {
 			in.Host.Echo("% /restart: refused: " + err.Error())
 			for _, it := range ref.Plan.Ends {
 				in.Host.Echo("%   would end: " + it.Name + ": " + it.Reason)

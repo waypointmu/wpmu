@@ -61,7 +61,7 @@ func (p *AnsiParser) Parse(s string) []layout.Cell {
 			}
 		case c == '\t':
 			n := tab - col%tab
-			for k := 0; k < n; k++ {
+			for range n {
 				out = append(out, layout.Cell{R: ' ', A: p.Cur})
 			}
 			col += n

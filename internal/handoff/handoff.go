@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 )
 
@@ -118,10 +119,8 @@ type Bundle struct {
 // Section returns a section the reader knows.
 func (b *Bundle) Section(name string) (Section, bool) {
 	s, ok := b.File.Sections[name]
-	for _, sk := range b.Skipped {
-		if sk == name {
-			return Section{}, false
-		}
+	if slices.Contains(b.Skipped, name) {
+		return Section{}, false
 	}
 	return s, ok
 }

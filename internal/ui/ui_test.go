@@ -97,7 +97,7 @@ func TestPanelDocksAndRestores(t *testing.T) {
 		t.Fatalf("panel must span the output rows only\n%s", scr.Dump())
 	}
 	found := false
-	for y := 0; y < 24; y++ {
+	for y := range 24 {
 		if strings.Contains(scr.Row(y), "a long line of text") && strings.Index(scr.Row(y), "a long") >= 20 {
 			found = true
 		}

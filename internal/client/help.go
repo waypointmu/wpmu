@@ -94,10 +94,7 @@ const tfHelpNote = "% (from the bundled TinyFugue manual, not wpmu's own help; w
 
 // helpWidth is the width gtf's own topics are wrapped to: the window, but never wider than 78 so the text stays readable.
 func (c *Client) helpWidth() int {
-	w := c.ui.W - 1
-	if w > 78 {
-		w = 78
-	}
+	w := min(c.ui.W-1, 78)
 	return w
 }
 

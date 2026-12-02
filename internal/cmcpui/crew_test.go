@@ -140,7 +140,7 @@ func TestHoldButtonNeedsThreePresses(t *testing.T) {
 		t.Fatalf("third press: %+v", r)
 	}
 	// too slow: the count starts over
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		Dispatch(f, st, key, true, now.Add(10*time.Second+time.Duration(i)*time.Second))
 	}
 	if r := Dispatch(f, st, key, true, now.Add(13*time.Second)); len(r.Events) != 0 {

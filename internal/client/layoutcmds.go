@@ -404,7 +404,7 @@ func (c *Client) cmdLayout(in *gtfparser.Interp, args string) gtfparser.Value {
 		return gtfparser.Int(1)
 	case "show":
 		if l := ps.layouts[ps.activeName(c)]; l != nil {
-			for _, ln := range strings.Split(strings.TrimRight(layoutScript(l), "\n"), "\n") {
+			for ln := range strings.SplitSeq(strings.TrimRight(layoutScript(l), "\n"), "\n") {
 				in.Host.Echo(ln)
 			}
 		}

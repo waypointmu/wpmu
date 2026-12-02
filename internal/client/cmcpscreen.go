@@ -16,6 +16,7 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/textport"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/theme"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -224,8 +225,8 @@ func cmcpPanes(u *session.UI) []session.PaneView {
 			out = append(out, p)
 		}
 	}
-	for i := len(u.Stack2) - 1; i >= 0; i-- {
-		e := u.Stack2[i]
+	for _, e := range slices.Backward(u.Stack2) {
+
 		if e.Active || seen[e.Key] || strings.HasPrefix(e.EffectiveLayout, "by:") || e.EffectiveLayout == "" {
 			continue
 		}
@@ -324,12 +325,7 @@ func hasTextportNode(n *pack.Node) bool {
 	if n.Widget == "textport" {
 		return true
 	}
-	for _, k := range n.Children {
-		if hasTextportNode(k) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(n.Children, hasTextportNode)
 }
 
 // cmcpMenuEntry is one line of gtf's screen menu: the core's screens, then the pane contexts.
@@ -851,8 +847,7 @@ func (c *Client) cmcpKeys(raw string) bool {
 	for _, ev := range r.Events {
 		if ev.Nav != "" {
 			err := c.cmcpShowMenu(s, ev.Nav)
-			var se *session.ScreenError
-			if errors.As(err, &se) {
+			if se, ok := errors.AsType[*session.ScreenError](err); ok {
 				title := ev.Nav
 				for _, o := range s.cm.UI().Screens {
 					if o.ID == ev.Nav {
@@ -1362,7 +1357,7 @@ func (c *Client) cmcpWithHint(f *cmcpui.Frame, cs *cmcpScr, note string, nk cmcp
 		case cmcpui.NoticeFail:
 			na.BG = layout.Color{R: 255, G: 90, B: 80, Kind: layout.RGB}
 		}
-		for x := 0; x < w; x++ {
+		for x := range w {
 			g.Set(x, 0, layout.Cell{R: ' ', A: na})
 		}
 		for i, r := range []rune(" " + note) {
@@ -1373,7 +1368,7 @@ func (c *Client) cmcpWithHint(f *cmcpui.Frame, cs *cmcpScr, note string, nk cmcp
 		}
 	}
 	y := h - 1
-	for x := 0; x < w; x++ {
+	for x := range w {
 		g.Set(x, y, layout.Cell{R: ' ', A: a})
 	}
 	for i, r := range []rune(" " + txt) {

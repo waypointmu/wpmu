@@ -148,7 +148,7 @@ func (c *Ctx) bar(cur, max float64, kw map[string]string) {
 	ea := Attr{FG: emptyCol, BG: bg}
 	ga, gb, grad := gradientColors(kw["gradient"])
 	used := 0
-	for i := 0; i < full; i++ {
+	for i := range full {
 		if grad { // the ramp spans the whole bar, so a half-full bar shows the first half of it
 			fa.FG = lerpColor(ga, gb, float64(i)/float64(maxInt(width-1, 1)))
 		}

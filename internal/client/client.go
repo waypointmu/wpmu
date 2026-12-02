@@ -699,7 +699,7 @@ func (c *Client) echoLine(text string) {
 }
 
 func (c *Client) echoTo(scr *ui.Screen, attrs, text string) {
-	for _, ln := range strings.Split(strings.TrimRight(text, "\n"), "\n") {
+	for ln := range strings.SplitSeq(strings.TrimRight(text, "\n"), "\n") {
 		cells := c.attrsCells(ln, attrs)
 		if c.addLine(scr, cells) {
 			continue

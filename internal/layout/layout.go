@@ -346,10 +346,7 @@ func (l *Layout) Compute(w, h int, r Resolver) Frame {
 			pw := p.W.resolve(w)
 			if pw < 0 {
 				l.measure(p, r, rem.W)
-				pw = p.cols + 2*bd
-				if pw > w*40/100 {
-					pw = w * 40 / 100
-				}
+				pw = min(p.cols+2*bd, w*40/100)
 			}
 			if pw < 2*bd+1 || rem.W-pw < l.MinMain {
 				continue
@@ -366,10 +363,7 @@ func (l *Layout) Compute(w, h int, r Resolver) Frame {
 			ph := p.H.resolve(h)
 			if ph < 0 {
 				l.measure(p, r, rem.W-2*bd)
-				ph = p.lines + 2*bd
-				if ph > h/3 {
-					ph = h / 3
-				}
+				ph = min(p.lines+2*bd, h/3)
 			}
 			if ph < 2*bd+1 || rem.H-ph < 3 {
 				continue

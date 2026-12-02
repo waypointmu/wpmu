@@ -31,7 +31,7 @@ type Template struct {
 	nodes []tnode
 }
 
-type tnode interface{}
+type tnode any
 
 type tLit string
 type tRef struct {
@@ -425,7 +425,7 @@ func Path(v any, path string) (any, bool) {
 	if path == "" {
 		return v, true
 	}
-	for _, seg := range strings.Split(path, ".") {
+	for seg := range strings.SplitSeq(path, ".") {
 		switch x := v.(type) {
 		case map[string]any:
 			nv, ok := x[seg]

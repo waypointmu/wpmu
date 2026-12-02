@@ -415,8 +415,7 @@ func TestRestartPlanAndRefusal(t *testing.T) {
 		t.Fatalf("%+v", plan)
 	}
 	err := r.restart(false)
-	var ref *RestartRefused
-	if !errors.As(err, &ref) {
+	if _, ok := errors.AsType[*RestartRefused](err); !ok {
 		t.Fatalf("err = %v", err)
 	}
 	// /restart -n prints the plan and does nothing

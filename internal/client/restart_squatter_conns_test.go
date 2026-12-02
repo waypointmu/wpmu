@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -71,12 +72,7 @@ func (tp *tape) add(ev wire.Event) {
 func (tp *tape) has(line string) bool {
 	tp.mu.Lock()
 	defer tp.mu.Unlock()
-	for _, l := range tp.lines {
-		if l == line {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(tp.lines, line)
 }
 
 func (tp *tape) snapshot() ([]uint64, []string) {
@@ -180,7 +176,7 @@ func TestRestartKeepsSquatterClientsConnected(t *testing.T) {
 			wg.Add(2)
 			go func() { // the game talks to the peers
 				defer wg.Done()
-				for i := 0; i < nGame; i++ {
+				for i := range nGame {
 					if i == 20 {
 						close(started)
 					}
@@ -189,7 +185,7 @@ func TestRestartKeepsSquatterClientsConnected(t *testing.T) {
 			}()
 			go func() { // the peer talks to the game
 				defer wg.Done()
-				for i := 0; i < nPeer; i++ {
+				for i := range nPeer {
 					if err := pc.Send(bg(t), id, fmt.Sprintf("s%03d", i)); err != nil {
 						t.Errorf("send %d: %v", i, err)
 						return
@@ -233,10 +229,10 @@ func TestRestartKeepsSquatterClientsConnected(t *testing.T) {
 				t.Fatalf("first seq %d", seqs[0])
 			}
 			var wantM, wantS []string
-			for i := 0; i < nGame; i++ {
+			for i := range nGame {
 				wantM = append(wantM, fmt.Sprintf("m%03d", i))
 			}
-			for i := 0; i < nPeer; i++ {
+			for i := range nPeer {
 				wantS = append(wantS, fmt.Sprintf("s%03d", i))
 			}
 			if got := withPrefix(lines, "game:", "m"); strings.Join(got, ",") != strings.Join(wantM, ",") {
@@ -289,7 +285,6 @@ func TestRestartAbandonedKeepsSquatterClientsAndListener(t *testing.T) {
 			f.Sections[secSquatter] = sec
 		},
 	} {
-		mut := mut
 		r.probe = func(req ProbeRequest) error {
 			r.mutate(req.StatePath, mut)
 			return r.rehearse(req)

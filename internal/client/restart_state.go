@@ -281,7 +281,7 @@ func RestoreSpecFromEnv(env []string) (*RestoreSpec, error) {
 	}
 	spec := &RestoreSpec{Path: path, ReadyFD: -1}
 	if v, ok := get(envFDs); ok && v != "" {
-		for _, p := range strings.Split(v, ",") {
+		for p := range strings.SplitSeq(v, ",") {
 			n, err := strconv.Atoi(p)
 			if err != nil || n < 3 {
 				return nil, fmt.Errorf("bad %s", envFDs)
@@ -515,7 +515,7 @@ func (c *Client) restoreSession(r *Restoration, rec sessionRec, wasFg bool) erro
 
 func (c *Client) restorePanels(ps panelsSection) error {
 	for _, lr := range ps.Layouts {
-		for _, ln := range strings.Split(lr.Script, "\n") {
+		for ln := range strings.SplitSeq(lr.Script, "\n") {
 			if strings.TrimSpace(ln) != "" {
 				c.in.Exec(ln)
 			}

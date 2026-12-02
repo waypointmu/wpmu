@@ -26,7 +26,7 @@ type Link struct {
 func Links(body string) []Link {
 	var out []Link
 	inCode := false
-	for _, l := range strings.Split(body, "\n") {
+	for l := range strings.SplitSeq(body, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(l), "```") {
 			inCode = !inCode
 			continue

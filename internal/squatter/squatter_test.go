@@ -8,6 +8,7 @@ import (
 	"crypto/ed25519"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"strconv"
 	"strings"
@@ -116,9 +117,7 @@ func (h *fakeHost) Hook(ev string, a ...string) {
 }
 func (h *fakeHost) SetVars(v map[string]string) {
 	h.mu.Lock()
-	for k, x := range v {
-		h.vars[k] = x
-	}
+	maps.Copy(h.vars, v)
 	h.mu.Unlock()
 }
 func (h *fakeHost) Notice(t string) { h.mu.Lock(); h.notices = append(h.notices, t); h.mu.Unlock() }
@@ -373,7 +372,7 @@ func TestPairingListAttachReplayAndSend(t *testing.T) {
 func TestRefusedUnpairedWrongCodeAndRateLimit(t *testing.T) {
 	r := newRig(t, nil)
 	key, _ := auth.GenerateKey()
-	for i := 0; i < auth.MaxFailures; i++ {
+	for i := range auth.MaxFailures {
 		_, err := r.dial(key, "", "stranger")
 		var pe *wire.ProtoError
 		if !errors.As(err, &pe) || pe.Code != proto.ErrAuthFailed {
@@ -763,7 +762,7 @@ func TestListenErrorAndPlainWSRules(t *testing.T) {
 
 func TestLimits(t *testing.T) {
 	r := newRig(t, func(c *Config) { c.MaxClients = 2; c.MaxSessions = 3; c.Scrollback = 100 })
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		id := r.open("w" + strconv.Itoa(i))
 		r.h.Do(func() { r.sq.SessionEnded(id, proto.EndRemoteClosed, "") })
 	}

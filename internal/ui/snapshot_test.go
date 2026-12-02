@@ -15,7 +15,7 @@ func TestScreenStateRoundTrip(t *testing.T) {
 	scr := NewScreen("w", 100)
 	red := layout.Attr{FG: layout.Color{Kind: layout.ANSI, N: 1}, Bold: true}
 	scr.rewrap(20, WrapConfig{Wrap: true, Space: 2})
-	for i := 0; i < 30; i++ {
+	for range 30 {
 		cells := PlainCells("line number that is long enough to wrap around", layout.Attr{})
 		for j := 5; j < 10; j++ {
 			cells[j].A = red

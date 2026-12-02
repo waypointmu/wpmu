@@ -275,10 +275,7 @@ const (
 // ClampTextWidth keeps a wanted output width within the limits for an area innerW columns wide (the
 // width does not count the pane's border). The note says why it moved, "" when it did not.
 func ClampTextWidth(innerW, want int) (int, string) {
-	maxCols := innerW - MinWidgetCols - 3
-	if maxCols < MinTextCols {
-		maxCols = MinTextCols
-	}
+	maxCols := max(innerW-MinWidgetCols-3, MinTextCols)
 	switch {
 	case want > maxCols:
 		return maxCols, fmt.Sprintf("Text width is at its widest here (%d columns): the widgets need %d", maxCols, MinWidgetCols)

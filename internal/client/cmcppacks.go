@@ -272,7 +272,7 @@ func (c *Client) fetchPolicy(s *Session, a *msg.Assets) fetch.Policy {
 	if a != nil {
 		pol.Announced = a.Origin
 	}
-	for _, o := range strings.Fields(c.in.Var("cmcp_origins")) {
+	for o := range strings.FieldsSeq(c.in.Var("cmcp_origins")) {
 		pol.AllowedOrigins[strings.ToLower(o)] = true
 	}
 	return pol

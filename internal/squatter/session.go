@@ -6,6 +6,7 @@ package squatter
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 	"sync"
@@ -417,12 +418,8 @@ func (ss *session) snapshotLocked(reqID string) wire.StateMsg {
 	_, last := ss.store.Bounds()
 	m := wire.StateMsg{V: proto.Version, T: wire.TState, ReqID: reqID, Session: ss.id, AsOf: last,
 		Gmcp: make(map[string]json.RawMessage, len(ss.gmcpLatest)), Msdp: make(map[string]any, len(ss.msdpLatest))}
-	for k, v := range ss.gmcpLatest {
-		m.Gmcp[k] = v
-	}
-	for k, v := range ss.msdpLatest {
-		m.Msdp[k] = v
-	}
+	maps.Copy(m.Gmcp, ss.gmcpLatest)
+	maps.Copy(m.Msdp, ss.msdpLatest)
 	return m
 }
 

@@ -102,10 +102,7 @@ func (e *engine) rearm() {
 	if e.armed {
 		e.loop.Stop(e.timer)
 	}
-	d := next.Sub(e.loop.Clock().Now())
-	if d < 0 {
-		d = 0
-	}
+	d := max(next.Sub(e.loop.Clock().Now()), 0)
 	e.timerAt, e.armed = next, true
 	e.timer = e.loop.After(d, func() {
 		e.armed = false

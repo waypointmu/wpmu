@@ -94,7 +94,7 @@ func TestRenderTextLinksListsTablesAndCode(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, txt)
 		}
 	}
-	for _, line := range strings.Split(txt, "\n") {
+	for line := range strings.SplitSeq(txt, "\n") {
 		if len([]rune(line)) > 40+4 {
 			t.Errorf("line wider than the window: %q", line)
 		}

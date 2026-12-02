@@ -200,17 +200,17 @@ func (c *Canvas) Poly(pts []float64, col Color, a float64) {
 		return
 	}
 	minY, maxY := pts[1], pts[1]
-	for i := 0; i < n; i++ {
+	for i := range n {
 		minY, maxY = math.Min(minY, pts[2*i+1]), math.Max(maxY, pts[2*i+1])
 	}
 	for y := int(math.Floor(minY)); y <= int(math.Ceil(maxY)); y++ {
 		// sample three sub-scanlines per pixel row for soft top/bottom edges
 		var cover [4096]float64
 		wmax := 0
-		for sub := 0; sub < 3; sub++ {
+		for sub := range 3 {
 			sy := float64(y) + (float64(sub)+0.5)/3
 			var xs []float64
-			for i := 0; i < n; i++ {
+			for i := range n {
 				x1, y1 := pts[2*i], pts[2*i+1]
 				x2, y2 := pts[2*((i+1)%n)], pts[2*((i+1)%n)+1]
 				if (y1 <= sy && y2 > sy) || (y2 <= sy && y1 > sy) {
@@ -257,7 +257,7 @@ func (c *Canvas) Stars(x, y, w, h, n int, seed uint32, phase float64) {
 	}
 	s := seed*2654435761 + 12345
 	next := func() uint32 { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s }
-	for i := 0; i < n; i++ {
+	for range n {
 		px, py := x+int(next()%uint32(w)), y+int(next()%uint32(h))
 		b := 0.25 + float64(next()%100)/100*0.75
 		tw := float64(next()%1000) / 1000
@@ -308,8 +308,8 @@ func clamp01(v float64) float64 { return math.Max(0, math.Min(1, v)) }
 // foreground of "▀" and the lower pixel its background.
 func (cx *Ctx) renderCanvas(c *Canvas) {
 	cw, ch := c.Cells()
-	for y := 0; y < ch; y++ {
-		for x := 0; x < cw; x++ {
+	for y := range ch {
+		for x := range cw {
 			top, bot := c.pix[(2*y)*c.W+x], c.pix[(2*y+1)*c.W+x]
 			if tc, ok := c.text[y*cw+x]; ok {
 				a := tc.A
@@ -357,8 +357,8 @@ func (c *Canvas) Block(bg Color) *CellBlock {
 		}
 		return Color{Kind: RGB, R: p.R, G: p.G, B: p.B}
 	}
-	for y := 0; y < ch; y++ {
-		for x := 0; x < cw; x++ {
+	for y := range ch {
+		for x := range cw {
 			top, bot := c.pix[(2*y)*c.W+x], c.pix[(2*y+1)*c.W+x]
 			cell := Cell{R: '▀', A: Attr{FG: col(top), BG: col(bot)}}
 			if !top.Set && !bot.Set && bg.Kind == Default {

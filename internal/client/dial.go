@@ -152,8 +152,7 @@ func resolve(ctx context.Context, host string, tr *DialTrace) ([]string, error) 
 
 // lookupWhy is tf's wording (hstrerror) for a failed name lookup.
 func lookupWhy(err error) string {
-	var de *net.DNSError
-	if errors.As(err, &de) {
+	if de, ok := errors.AsType[*net.DNSError](err); ok {
 		switch {
 		case de.IsNotFound:
 			return "Unknown host"
@@ -166,8 +165,7 @@ func lookupWhy(err error) string {
 
 // strerror renders a connection error the way libc's strerror does.
 func strerror(err error) string {
-	var en syscall.Errno
-	if errors.As(err, &en) {
+	if en, ok := errors.AsType[syscall.Errno](err); ok {
 		return capitalize(en.Error())
 	}
 	if errors.Is(err, context.DeadlineExceeded) {

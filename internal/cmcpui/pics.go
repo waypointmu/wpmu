@@ -168,8 +168,8 @@ func (d *drawer) viewscreen(b *pack.BoundNode, r Rect) {
 	cv.Gradient(0, 0, pw, ph, top, bot, true)
 	hd := asMap(prop(b, "heading"))
 	shift := numOr(hd["az"], 0) / 360 * float64(pw) * 3
-	for y := 0; y < ph; y++ {
-		for x := 0; x < pw; x++ {
+	for y := range ph {
+		for x := range pw {
 			nx := (float64(x) + shift) / 28
 			n1 := noise(nx, float64(y)/16, seed)
 			n2 := noise(nx*2.1+5, float64(y)/9, seed+1)
@@ -182,10 +182,10 @@ func (d *drawer) viewscreen(b *pack.BoundNode, r Rect) {
 	cv.Glow(sunx, suny, float64(pw)*0.45, rgbC(255, 200, 150), 0.10)
 	cv.Glow(sunx, suny, float64(pw)*0.10, rgbC(255, 235, 210), 0.35)
 	tw := float64(d.env.Now.UnixMilli()) / 1700
-	for layer := 0; layer < 3; layer++ {
+	for layer := range 3 {
 		rate := []float64{0.35, 1, 2.2}[layer]
 		count := []int{pw * ph / 26, pw * ph / 55, pw * ph / 160}[layer]
-		for i := 0; i < count; i++ {
+		for i := range count {
 			k := seed + layer*7919 + i*3
 			sx := int(math.Mod(hash01(k)*float64(pw*3)-shift*rate+float64(pw*30), float64(pw*3)))
 			if sx >= pw {
@@ -430,10 +430,10 @@ func (d *drawer) charRadar(kind string, w, h int, cs []layout.RadarContact) *lay
 	rx, ry := cx, cy
 	chars := []rune(lib.RingChars)
 	axis := []rune(lib.Axis + "┼")[0]
-	for x := 0; x < w; x++ {
+	for x := range w {
 		put(x, int(cy), '─', dim, false)
 	}
-	for y := 0; y < h; y++ {
+	for y := range h {
 		put(int(cx), y, '│', dim, false)
 	}
 	put(int(cx), int(cy), axis, ring, false)

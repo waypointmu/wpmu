@@ -308,8 +308,8 @@ func splitAddr(t *testing.T, a string) (string, string, error) {
 
 func TestDecodeConnsRefusesNewerTruncatedAndNonsense(t *testing.T) {
 	good := ConnsState{V: 1, Listener: 3, TLS: true, Port: 4000, Peers: []PeerState{
-		{ClientState: wire.ClientState{V: 1, ID: 1, Device: "a", Name: "A", Role: "operator", Buf: []byte("abc"), Out: [][]byte{[]byte("x")}}, Kind: "tls", Slot: 4, TLS: []byte("blob")},
-		{ClientState: wire.ClientState{V: 1, ID: 2, Device: "b", Name: "B"}, Kind: "tcp", Slot: 5},
+		{V: 1, ID: 1, Device: "a", Name: "A", Role: "operator", Buf: []byte("abc"), Out: [][]byte{[]byte("x")}, Kind: "tls", Slot: 4, TLS: []byte("blob")},
+		{V: 1, ID: 2, Device: "b", Name: "B", Kind: "tcp", Slot: 5},
 	}}
 	blob, _ := json.Marshal(good)
 	cs, err := DecodeConns(blob)

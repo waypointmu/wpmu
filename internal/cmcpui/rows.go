@@ -210,7 +210,7 @@ func (d *drawer) rowText(b *pack.BoundNode, k string, v any) string {
 
 func path(m map[string]any, p string) any {
 	var cur any = m
-	for _, part := range strings.Split(p, ".") {
+	for part := range strings.SplitSeq(p, ".") {
 		mm := asMap(cur)
 		if mm == nil {
 			return nil

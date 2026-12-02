@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -257,7 +258,7 @@ func TestPresenceViewAndTyping(t *testing.T) {
 		t.Fatalf("typing expired after %v, ttl is %v", d, typingTTL())
 	}
 	// a refresh keeps it alive
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		_ = a.RawSend(ctx, "gtf.typing", map[string]any{"session": s1, "typing": true})
 		time.Sleep(typingTTL() / 3)
 	}
@@ -305,7 +306,7 @@ func TestPresenceViewAndTyping(t *testing.T) {
 func TestTypingRateLimitAndBuckets(t *testing.T) {
 	b := &bucket{rate: 10, burst: 3}
 	now := time.Now()
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		if !b.allow(now) {
 			t.Fatal("burst")
 		}
@@ -326,7 +327,7 @@ func TestSendFloodFromGTFPeerIsLimited(t *testing.T) {
 	id := r.open("mud")
 	c := r.gtfPeer("operator", "flood", hello(allFeatures...))
 	ctx := tctx(t)
-	for i := 0; i < 120; i++ {
+	for range 120 {
 		if err := c.Send(ctx, id, "x"); err != nil {
 			t.Fatal(err)
 		}
@@ -545,9 +546,7 @@ func TestNAWSViewerCannotResizeAndLocalResize(t *testing.T) {
 func putWorld(t *testing.T, c *wire.Client, w proto.TFWorld, base uint64, extra map[string]any) (map[string]any, *wire.ProtoError) {
 	t.Helper()
 	f := map[string]any{"world": w, "baseRev": base}
-	for k, v := range extra {
-		f[k] = v
-	}
+	maps.Copy(f, extra)
 	v, err := c.RawRequest(tctx(t), "world.put", f)
 	if err != nil {
 		var pe *wire.ProtoError

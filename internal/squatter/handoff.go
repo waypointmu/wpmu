@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"strconv"
@@ -119,12 +120,8 @@ func (s *Squatter) Export() ([]byte, error) {
 		st := SessionState{ID: ss.id, Meta: SessionMeta{World: ss.world, Host: ss.host, Port: ss.port, TLS: ss.tls, StartedAt: ss.startedAt, State: ss.state},
 			EndedAt: ss.endedAt, EndReason: ss.endReason, EndDetail: ss.endDetail, LastText: ss.lastText, RemoteEcho: ss.remoteEcho,
 			Acks: copyAcks(ss.acks), Gmcp: map[string]json.RawMessage{}, Msdp: map[string]any{}, Entries: es}
-		for k, v := range ss.gmcpLatest {
-			st.Gmcp[k] = v
-		}
-		for k, v := range ss.msdpLatest {
-			st.Msdp[k] = v
-		}
+		maps.Copy(st.Gmcp, ss.gmcpLatest)
+		maps.Copy(st.Msdp, ss.msdpLatest)
 		ss.mu.Unlock()
 		if err != nil {
 			return nil, fmt.Errorf("session %s: %w", ss.id, err)
@@ -134,9 +131,7 @@ func (s *Squatter) Export() ([]byte, error) {
 	s.nmu.Lock()
 	if len(s.nsent) > 0 {
 		ex.NAWS = make(map[string]int, len(s.nsent))
-		for k, v := range s.nsent {
-			ex.NAWS[k] = v
-		}
+		maps.Copy(ex.NAWS, s.nsent)
 	}
 	s.nmu.Unlock()
 	return json.Marshal(ex)
@@ -144,9 +139,7 @@ func (s *Squatter) Export() ([]byte, error) {
 
 func copyAcks(m map[string]uint64) map[string]uint64 {
 	out := make(map[string]uint64, len(m))
-	for k, v := range m {
-		out[k] = v
-	}
+	maps.Copy(out, m)
 	return out
 }
 
@@ -234,15 +227,9 @@ func (s *Squatter) ImportState(st *State, ring int) error {
 		}
 		list = append(list, built{x.ID, ss})
 		ss.endedAt, ss.endReason, ss.endDetail, ss.lastText, ss.remoteEcho = x.EndedAt, x.EndReason, x.EndDetail, x.LastText, x.RemoteEcho
-		for k, v := range x.Acks {
-			ss.acks[k] = v
-		}
-		for k, v := range x.Gmcp {
-			ss.gmcpLatest[k] = v
-		}
-		for k, v := range x.Msdp {
-			ss.msdpLatest[k] = v
-		}
+		maps.Copy(ss.acks, x.Acks)
+		maps.Copy(ss.gmcpLatest, x.Gmcp)
+		maps.Copy(ss.msdpLatest, x.Msdp)
 		if err := ss.store.Seed(x.Entries); err != nil {
 			closeAll()
 			return fmt.Errorf("session %s: %w", x.ID, err)
@@ -266,9 +253,7 @@ func (s *Squatter) ImportState(st *State, ring int) error {
 	}
 	s.hintPort = ex.Port
 	s.nmu.Lock()
-	for k, v := range ex.NAWS {
-		s.nsent[k] = v
-	}
+	maps.Copy(s.nsent, ex.NAWS)
 	s.nmu.Unlock()
 	return nil
 }

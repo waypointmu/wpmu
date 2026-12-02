@@ -99,7 +99,7 @@ func (c *Client) fnMsdpSend(_ *gtfparser.Interp, a []gtfparser.Value) (gtfparser
 	var v any = strings.TrimSpace(val)
 	if t := strings.TrimSpace(val); strings.HasPrefix(t, "{") && strings.HasSuffix(t, "}") {
 		var list []any
-		for _, w := range strings.Fields(t[1 : len(t)-1]) {
+		for w := range strings.FieldsSeq(t[1 : len(t)-1]) {
 			list = append(list, w)
 		}
 		v = list

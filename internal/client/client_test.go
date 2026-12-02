@@ -318,7 +318,7 @@ func TestIdleRepaintDoesNotReschedule(t *testing.T) {
 	srv.Send([]byte("Welcome to the test game\r\n"))
 	waitScreen(t, c, scr, "Welcome to the test game")
 	time.Sleep(50 * time.Millisecond) // let any repaints already scheduled run
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		var pending bool
 		c.Do(func(*gtfparser.Interp) {
 			c.Render()

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -77,15 +78,12 @@ func awaitExt(t *testing.T, pc *wire.Client, typ string, pred func(map[string]an
 func put(t *testing.T, pc *wire.Client, w proto.TFWorld, base uint64, extra map[string]any) (map[string]any, *wire.ProtoError) {
 	t.Helper()
 	f := map[string]any{"world": w, "baseRev": base}
-	for k, x := range extra {
-		f[k] = x
-	}
+	maps.Copy(f, extra)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	r, err := pc.RawRequest(ctx, "world.put", f)
 	if err != nil {
-		var pe *wire.ProtoError
-		if errors.As(err, &pe) {
+		if pe, ok := errors.AsType[*wire.ProtoError](err); ok {
 			return nil, pe
 		}
 		t.Fatal(err)
@@ -243,7 +241,7 @@ func TestWriteWorldFileBackupsAndPrune(t *testing.T) {
 	if bk, err := writeWorldFile(p, "b\n", &last); err != nil || bk != "" {
 		t.Fatalf("our own file needs no backup: %q %v", bk, err)
 	}
-	for i := 0; i < 8; i++ {
+	for i := range 8 {
 		os.WriteFile(p, []byte("hand "+string(rune('a'+i))+"\n"), 0o644)
 		if bk, err := writeWorldFile(p, "c"+string(rune('a'+i))+"\n", &last); err != nil || bk == "" {
 			t.Fatalf("hand edit %d: %q %v", i, bk, err)

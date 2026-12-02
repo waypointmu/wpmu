@@ -57,7 +57,7 @@ func (d *scriptDialer) Dial(ctx context.Context, w World, tr *DialTrace) (*gnet.
 
 func (d *scriptDialer) server(t *testing.T, c *Client, world string) *nettest.Server {
 	t.Helper()
-	for i := 0; i < 200; i++ {
+	for range 200 {
 		d.mu.Lock()
 		s := d.srv[world]
 		d.mu.Unlock()
