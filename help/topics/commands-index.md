@@ -17,6 +17,7 @@ What wpmu itself provides, with a pointer to the topic that explains it. Everyth
 | `/canvas` | drawing surfaces | [[Canvases and sprites]] |
 | `/sprite` | vector pictures (experimental) | [[Canvases and sprites]] |
 | `/cmcp` | console protocol screens and settings | [[CMCP keys and commands]] |
+| `/worldset` | per-world settings (script limits and more) | [[Worlds and world files]] |
 | `/restart` | replace wpmu, keep connections | [[Restarting without dropping connections]] |
 | `/update` | check for and install a new version | [[Updating wpmu]] |
 | `/version` | wpmu's version and copyright | [[Versions and update checks]] |

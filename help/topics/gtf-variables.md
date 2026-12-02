@@ -65,5 +65,5 @@ Limits that stop a runaway Lua or JavaScript package without stopping the game. 
 | `script_breach_max` | `3` | stopped calls within `script_breach_window` that switch the package off |
 | `script_breach_window` | `60s` | see `script_breach_max` |
 
-Times take `ms`, `s` or `m`; a plain number is milliseconds. Sizes take `K`, `M` or `G`. Limits per world are planned (`/worldset`).
+Times take `ms`, `s` or `m`; a plain number is milliseconds. Sizes take `K`, `M` or `G`. A world can override any of them with `/worldset <world> script_memory=128M` (see [[Worlds and world files]]).
 

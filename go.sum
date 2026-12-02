@@ -4,8 +4,8 @@ github.com/itsnotyoutoday/cmcp/sdks/go v0.0.3 h1:p6W+0QR4/aCsn9yop0teQP+6/UDByNC
 github.com/itsnotyoutoday/cmcp/sdks/go v0.0.3/go.mod h1:mfXT8RLT+8LNzBOK+5pepcloQHh9b/1oCzesG4hSNd4=
 github.com/itsnotyoutoday/gtfparser v0.0.13 h1:KQmFFk9AfLVpTw44D29MZTfHN/LP9rmzBHyN9+U8V44=
 github.com/itsnotyoutoday/gtfparser v0.0.13/go.mod h1:hEgn5xkOFqtna4Vf2A/HS1XvcSUep/dFddjUH2slacM=
-github.com/itsnotyoutoday/waypointmu v0.0.13 h1:RBtes8clmOErzwtVuvdFVc9zBg70nStdudaaw92hV74=
-github.com/itsnotyoutoday/waypointmu v0.0.13/go.mod h1:9/gXNswnGgqWoB7NHZnGG6kAFgoOUbYG4+odQXu20dQ=
+github.com/itsnotyoutoday/waypointmu v0.0.16 h1:Vrgiab4BioayDXOdqN8KRxa0ENsWv5/yXQHGYLFcWVU=
+github.com/itsnotyoutoday/waypointmu v0.0.16/go.mod h1:9/gXNswnGgqWoB7NHZnGG6kAFgoOUbYG4+odQXu20dQ=
 golang.org/x/crypto v0.33.0 h1:IOBPskki6Lysi0lo9qQvbxiQ+FvsCC/YWOecCHAixus=
 golang.org/x/crypto v0.33.0/go.mod h1:bVdXmD7IV/4GdElGPozy6U7lWdRXA4qyRVGJV57uQ5M=
 golang.org/x/image v0.24.0 h1:AN7zRgVsbvmTfNyqIbbOraYL8mSwcKncEj8ofjgzcMQ=

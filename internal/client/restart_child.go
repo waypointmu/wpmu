@@ -25,6 +25,7 @@ func (c *Client) startRestored() {
 				continue
 			}
 			c.startPump(s, s.conn)
+			c.gmcpResume(s)
 			if s.resizeAfterRestore {
 				s.resizeAfterRestore = false
 				s.resize(c.ui.W, c.ui.H) // the window changed size while we were away

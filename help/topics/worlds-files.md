@@ -34,6 +34,18 @@ The world file is `~/tiny.world` unless you redefine the macro `WORLDFILE` (for 
 
 This step is a macro in wpmu's own library, `gtf_startup`, written in the language. To turn it off, put `/undef gtf_startup` in your startup file; to change it, define your own. See [[Configuration and startup files]]. Worlds can also be defined directly in `~/.tfrc` with `/addworld` lines if you prefer one file.
 
+## Per-world settings: /worldset
+
+```
+/worldset                          list every world's settings
+/worldset Nexus                    list one world's settings
+/worldset Nexus script_memory=128M localEcho=on
+/worldset Nexus notes="red alert"  values with blanks in double quotes
+/worldset -r Nexus localEcho       remove one
+```
+
+TF world records have fixed fields, so settings TF has no slot for (script limits, and later layouts, sound and more) are kept per world in `~/.wpmu/worldsets.tf`, written by `/worldset` and loaded after your startup file. Your world file stays plain TinyFugue. `-f` skips it along with the startup file.
+
 ## When a remote client edits worlds
 
 If you use the [[Squatter]] with SquatClient, the app can add, change and remove your worlds. wpmu then rewrites the world file the way `/saveworld` would (turn that off with `squatter_world_save=off`). If the file on disk was not written by wpmu, for instance because you edited it by hand, wpmu first keeps a copy named `tiny.world.gtf-bak-<date>-<time>`, and it keeps the five newest of those.

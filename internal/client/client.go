@@ -25,9 +25,11 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/gmcp"
 	"github.com/itsnotyoutoday/waypointmu/head"
 	"github.com/itsnotyoutoday/waypointmu/lang/tf"
 	"github.com/itsnotyoutoday/waypointmu/lang/tf/tflib"
+	"github.com/itsnotyoutoday/waypointmu/world"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
 )
@@ -100,6 +102,8 @@ type Client struct {
 	help          *helpData
 	sq            *squatState       // the squatter daemon (squatter.go); inert unless squatter=on
 	sl            scriptLimitsState // script limits from /set (scriptlimits.go)
+	gm            *gmcp.State       // the engine's GMCP layer (gmcplayer.go)
+	ws            worldsetState     // per-world settings, /worldset (worldset.go)
 	cmcpWanted    atomic.Bool       // %cmcp as of the last connect (read by the dialer goroutine)
 	cmWidthPref   int               // the remembered text width (prefs.json)
 	cmWidthLoaded bool
@@ -144,6 +148,8 @@ func New(cfg Config) (*Client, error) {
 	}
 	migrated := migrateDataDir(cfg.HomeDir) // ~/.gtf -> ~/.wpmu, before anything reads the data directory
 	c := &Client{cfg: cfg, sessions: map[string]*Session{}, wscreens: map[string]*ui.Screen{}, done: make(chan struct{}), started: cfg.Now(), migrateNote: migrated}
+	c.gm = c.newGMCP()
+	c.ws.book = world.NewBook(world.Options{})
 	if nd, ok := cfg.Dialer.(NetDialer); cfg.Dialer == nil || (ok && nd.Env == nil) {
 		c.cfg.Dialer = NetDialer{Env: c.cmcpEnv}
 	}
@@ -292,9 +298,11 @@ func (c *Client) loadLibrary() error {
 		if err := c.in.LoadFile(c.cfg.RCFile); err != nil {
 			c.echoLine("% " + c.cfg.RCFile + ": " + err.Error())
 		}
+		c.loadWorldsets()
 		c.runStartupMacro()
 	} else if !c.cfg.NoRC {
 		c.loadRC()
+		c.loadWorldsets()
 		c.runStartupMacro()
 	}
 	return nil

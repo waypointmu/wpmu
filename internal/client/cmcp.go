@@ -11,7 +11,6 @@ package client
 import (
 	"encoding/json"
 	"fmt"
-	gmcpproto "github.com/itsnotyoutoday/waypointmu/net/proto/gmcp"
 	"os"
 	"path/filepath"
 	"sort"
@@ -36,8 +35,8 @@ func (c *Client) cmcpEnabled() bool {
 	return true
 }
 
-// cmcpEnv is the telnet environment of a new connection: it carries the CMCP switch the gmcp
-// handler reads when GMCP turns on (it then adds the gate "Cobra 2" to Core.Supports.Set).
+// cmcpEnv is the telnet environment of a new connection: it carries the CMCP switch read when GMCP
+// turns on (gmcpOption then holds the gate "Cobra 2" in the GMCP layer for Core.Supports.Set).
 func (c *Client) cmcpEnv() *telnet.Env {
 	e := telnet.NewEnv()
 	on := c.cmcpWanted.Load() // set on the client goroutine at connect: the dialer runs elsewhere
@@ -336,7 +335,7 @@ func (c *Client) cmcpAfterRestore() {
 		s.cm = nil
 		c.cmcpOption(s, true)
 		s.sendProto("gmcp", "Core.Supports.Remove", []string{"Cobra"})
-		s.sendProto("gmcp", "Core.Supports.Set", append(append([]string(nil), gmcpproto.DefaultSupports...), gmcpproto.CobraGate))
+		s.sendProto("gmcp", "Core.Supports.Set", c.gm.Supports(s.World.Name))
 	}
 }
 

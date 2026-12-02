@@ -114,6 +114,7 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 		return fmt.Errorf("socket to %s already exists", w.Name)
 	}
 	c.cmcpWanted.Store(c.cmcpEnabled())
+	c.gmcpConnect(w.Name)
 	toFg := o.Foreground || (!o.Background && c.fgContext())
 	// a dead socket of the same world is recycled: same place in the list, same screen
 	var scr *ui.Screen
@@ -356,6 +357,7 @@ func (c *Client) onNet(s *Session, ev gnet.Event) {
 		s.promptEnd()
 	case gnet.OptionChange:
 		if e.Opt == telnet.OptGMCP && e.Side == telnet.Them {
+			c.gmcpOption(s, e.On) // Core.Hello and Core.Supports.Set first, as the telnet layer used to
 			c.cmcpOption(s, e.On)
 		}
 		if e.Opt == telnet.OptEcho && e.Side == telnet.Them {

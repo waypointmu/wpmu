@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Rick Bird
+
+package client
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/itsnotyoutoday/waypointmu/world"
+)
+
+// worldset.go is /worldset: per-world settings TF world records have no slot for
+// (docs/design/06-preferences-security.md, "Per-world values"). They live in ~/.wpmu/worldsets.tf as
+// /worldset lines, loaded through TF's own loader after the rc files, so TF world files stay stock.
+//
+//	/worldset                       list every world's settings
+//	/worldset <world>               list one world's settings
+//	/worldset <world> <var>=<value> ...   set (values with blanks in double quotes)
+//	/worldset -r <world> <var> ...  remove
+
+type worldsetState struct {
+	book    *world.Book
+	loading bool // reading worldsets.tf: do not write it back for every line
+}
+
+func (c *Client) worldsetsPath() string { return filepath.Join(dataDir(c.cfg.HomeDir), "worldsets.tf") }
+
+// loadWorldsets runs ~/.wpmu/worldsets.tf (if there is one) through TF's loader, quietly.
+func (c *Client) loadWorldsets() {
+	if c.cfg.HomeDir == "" {
+		return
+	}
+	p := c.worldsetsPath()
+	if _, err := os.Stat(p); err != nil {
+		return
+	}
+	c.ws.loading = true
+	defer func() { c.ws.loading = false }()
+	if err := c.in.LoadFile(p); err != nil {
+		c.echoLine("% " + p + ": " + err.Error())
+	}
+}
+
+func (c *Client) saveWorldsets() {
+	if c.ws.loading || c.cfg.HomeDir == "" {
+		return
+	}
+	if err := c.ws.book.SaveSettings(c.worldsetsPath()); err != nil {
+		c.out("% /worldset: " + err.Error())
+	}
+}
+
+func (c *Client) cmdWorldset(_ *gtfparser.Interp, args string) gtfparser.Value {
+	a, err := world.ParseWorldset(strings.TrimSpace(args))
+	if err != nil {
+		c.out("% /worldset: " + err.Error())
+		return gtfparser.Int(0)
+	}
+	b := c.ws.book
+	switch {
+	case a.World == "":
+		ws := b.SettingWorlds()
+		if len(ws) == 0 {
+			c.out("% No per-world settings.")
+		}
+		for _, w := range ws {
+			c.out(b.Line(w))
+		}
+		return gtfparser.Int(int64(len(ws)))
+	case a.Remove:
+		for _, n := range a.Names {
+			if !b.Unset(a.World, n) {
+				c.out("% /worldset: " + a.World + " has no " + n + ".")
+				return gtfparser.Int(0)
+			}
+		}
+	case len(a.Pairs) == 0:
+		l := b.Line(a.World)
+		if l == "" {
+			c.out("% No settings for " + a.World + ".")
+			return gtfparser.Int(0)
+		}
+		c.out(l)
+		return gtfparser.Int(1)
+	default:
+		for _, p := range a.Pairs {
+			if err := b.Set(a.World, p[0], p[1]); err != nil {
+				c.out("% /worldset: " + p[0] + ": " + err.Error())
+				return gtfparser.Int(0)
+			}
+		}
+		if _, err := b.ScriptLimits(a.World, c.ScriptLimits()); err != nil {
+			c.out("% /worldset: " + err.Error() + "; the world keeps the global limits")
+		}
+	}
+	c.saveWorldsets()
+	return gtfparser.Int(1)
+}
+
+// WorldScriptLimits returns the script limits for one world: the /set limits with that world's
+// /worldset overrides on top. wpmu runs no Lua or JavaScript yet, so nothing applies them yet.
+func (c *Client) WorldScriptLimits(name string) core.ScriptLimits {
+	l, err := c.ws.book.ScriptLimits(name, c.ScriptLimits())
+	if err != nil {
+		return c.ScriptLimits()
+	}
+	return l
+}
