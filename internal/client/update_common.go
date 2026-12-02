@@ -15,8 +15,52 @@ import (
 // restartHook is set by the in-place restart support; nil means this build cannot restart in place.
 var restartHook func(c *Client, force bool) error
 
-// dataDir is ~/.gtf, where settings and update state live.
-func dataDir(home string) string { return filepath.Join(home, ".gtf") }
+// dataDir is ~/.wpmu, where settings and update state live (~/.gtf before the rename; see
+// migrateDataDir).
+func dataDir(home string) string { return filepath.Join(home, ".wpmu") }
+
+// legacyDataDir is where gtf kept its data before the rename.
+func legacyDataDir(home string) string { return filepath.Join(home, ".gtf") }
+
+// migrateDataDir moves ~/.gtf to ~/.wpmu the first time wpmu runs, when only the old one exists.
+// It returns a line for the user, or "" when nothing was moved.
+func migrateDataDir(home string) string {
+	if home == "" {
+		return ""
+	}
+	old, cur := legacyDataDir(home), dataDir(home)
+	if _, err := os.Stat(cur); err == nil {
+		return ""
+	}
+	if st, err := os.Stat(old); err != nil || !st.IsDir() {
+		return ""
+	}
+	if err := os.Rename(old, cur); err != nil {
+		return "% Could not move " + old + " to " + cur + ": " + err.Error()
+	}
+	return "% Moved your settings from " + old + " to " + cur + " (gtf is now wpmu)."
+}
+
+// getenv reads the WPMU_ variable name, falling back to the GTF_ name used before the rename.
+func getenv(name string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return os.Getenv(legacyEnv(name))
+}
+
+// legacyEnv is the GTF_ name of a WPMU_ variable.
+func legacyEnv(name string) string {
+	if rest, ok := strings.CutPrefix(name, "WPMU_"); ok {
+		return "GTF_" + rest
+	}
+	return name
+}
+
+// hasEnvKey reports whether the environment entry e sets name or its legacy GTF_ name.
+func hasEnvKey(e, name string) bool {
+	return strings.HasPrefix(e, name+"=") || strings.HasPrefix(e, legacyEnv(name)+"=")
+}
 
 func exePath() string {
 	p, err := os.Executable()

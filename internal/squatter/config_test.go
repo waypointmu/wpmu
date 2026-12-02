@@ -16,7 +16,7 @@ func TestConfigDefaults(t *testing.T) {
 	if len(w) != 0 {
 		t.Fatal(w)
 	}
-	if c.Enabled || c.Port != 10328 || c.Bind != "0.0.0.0" || c.Dir != "/home/u/.gtf/squatter" || c.Kind != KindTF || !c.TLS ||
+	if c.Enabled || c.Port != 10328 || c.Bind != "0.0.0.0" || c.Dir != "/home/u/.wpmu/squatter" || c.Kind != KindTF || !c.TLS ||
 		c.PairRole != "admin" || c.PairTTL != 10*time.Minute || !c.Commands || c.MaxClients != 8 || c.Path() != "/tfsp" {
 		t.Fatalf("%+v", c)
 	}

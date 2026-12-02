@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/wpmu/internal/handoff"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter/wire"
 	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
-	"github.com/itsnotyoutoday/gtfparser"
 )
 
 // newSqRig is a rig whose terminal is a sink: the old and the new client both draw on it, which the

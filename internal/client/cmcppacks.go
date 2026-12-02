@@ -25,8 +25,8 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/theme"
-	"github.com/itsnotyoutoday/wpmu/internal/cmcpui"
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/wpmu/internal/cmcpui"
 )
 
 // cmcpPacks is the client-wide pack machinery: one cache and one list of decisions for all worlds.
@@ -42,7 +42,7 @@ func (c *Client) packStore() *cmcpPacks {
 	if c.cmPacks != nil {
 		return c.cmPacks
 	}
-	dir := filepath.Join(c.cfg.HomeDir, ".gtf", "cmcp")
+	dir := filepath.Join(dataDir(c.cfg.HomeDir), "cmcp")
 	p := &cmcpPacks{keyring: fetch.NewKeyring(), consent: map[string]string{}, file: filepath.Join(dir, "consent.json")}
 	cache, err := fetch.OpenCache(filepath.Join(dir, "packs"), fetch.DefaultCacheBytes)
 	if err != nil {
@@ -295,7 +295,7 @@ func loopbackHost(h string) bool {
 // cmcpHoldCachedDefs hands the definitions held in the cache for this host to a new session (they are
 // listed in Cobra.Hello.defs and applied without a transfer when the server announces the same hash).
 func (c *Client) cmcpHoldCachedDefs(s *Session) {
-	if _, err := os.Stat(filepath.Join(c.cfg.HomeDir, ".gtf", "cmcp", "packs")); err != nil && c.cmPacks == nil {
+	if _, err := os.Stat(filepath.Join(dataDir(c.cfg.HomeDir), "cmcp", "packs")); err != nil && c.cmPacks == nil {
 		return
 	}
 	ps := c.packStore()

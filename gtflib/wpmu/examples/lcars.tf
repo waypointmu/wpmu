@@ -15,7 +15,7 @@
 ;;;; The frame is drawn with /canvas (rounded elbows, pill buttons); the radar is the
 ;;;; {radar} widget; the viewscreen and warp core are canvases redrawn every second.
 
-/loaded gtf/lcars.tf
+/loaded wpmu/lcars.tf
 
 /set lc_gen=0
 /set lc_mode=sens

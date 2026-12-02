@@ -26,7 +26,7 @@ func TestRepliesOrder(t *testing.T) {
 	if !strings.HasPrefix(r[2], "MTTS ") {
 		t.Errorf("third answer %q: MTTS puts the capability bits third", r[2])
 	}
-	if r[3] != "GTF" {
+	if r[3] != "WPMU" {
 		t.Errorf("fourth answer %q", r[3])
 	}
 	if r := Replies(telnet.EnvInfo{}); r[1] != "ANSI" {

@@ -5,7 +5,7 @@
 ;;;;
 ;;;; gtf calls /gtf_startup once, after the personal config, unless it was started with -f.
 
-/loaded gtf/startup.tf
+/loaded wpmu/startup.tf
 
 ;; Load the world definitions file (the WORLDFILE macro: ~/tiny.world by default) so worlds saved
 ;; with /saveworld are there without a /loadworld line in the config. It runs after the config, so

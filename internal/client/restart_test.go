@@ -18,11 +18,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/wpmu/internal/net/nettest"
 	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
 	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
-	"github.com/itsnotyoutoday/gtfparser"
 )
 
 // rig runs an "old" client and, after a restart, the "new" one on the same
@@ -259,7 +259,7 @@ func TestRestartKeepsScreenConnectionsAndInput(t *testing.T) {
 	srv2.Send([]byte("more from bg\r\n"))
 	r.wait("more from bg")
 	// the state file is gone and was private
-	ents, _ := os.ReadDir(filepath.Join(r.home, ".gtf"))
+	ents, _ := os.ReadDir(filepath.Join(r.home, ".wpmu"))
 	for _, e := range ents {
 		if strings.HasPrefix(e.Name(), "restart-") {
 			t.Fatalf("state file left behind: %s", e.Name())
@@ -326,7 +326,7 @@ func TestRestartRollbackKeepsEverything(t *testing.T) {
 				r.a.onKeys("look\r")
 			})
 			srv.Expect([]byte("look\r\n"))
-			if _, err := os.Stat(filepath.Join(r.home, ".gtf", fmt.Sprintf("restart-%d.state", os.Getpid()))); !os.IsNotExist(err) {
+			if _, err := os.Stat(filepath.Join(r.home, ".wpmu", fmt.Sprintf("restart-%d.state", os.Getpid()))); !os.IsNotExist(err) {
 				t.Fatalf("state file not removed after the rollback: %v", err)
 			}
 			// and a later restart still works

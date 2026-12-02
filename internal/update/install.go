@@ -65,30 +65,33 @@ func (r Record) Save(libDir string) error {
 	return os.WriteFile(filepath.Join(libDir, RecordFile), append(b, '\n'), 0o644)
 }
 
-// validLib reports whether dir looks like a gtf library directory.
+// validLib reports whether dir looks like a wpmu library directory.
 func validLib(dir string) bool {
 	st, err := os.Stat(filepath.Join(dir, "tf", "stdlib.tf"))
 	return err == nil && !st.IsDir()
 }
 
-// FindLibDir finds the installed library directory, in this order: $GTF_LIBDIR; ../lib/gtf next to
-// the binary (so a relocated install keeps working); ~/lib/gtf; /usr/local/lib/gtf; /usr/lib/gtf.
-// It returns "" when none exists (gtf then uses the copy embedded in the binary).
+// FindLibDir finds the installed library directory, in this order: $WPMU_LIBDIR (or the older
+// $GTF_LIBDIR); ../lib/wpmu next to the binary (so a relocated install keeps working); ~/lib/wpmu;
+// /usr/local/lib/wpmu; /usr/lib/wpmu. Each lib/wpmu is followed by the lib/gtf an install from before
+// the rename used. It returns "" when none exists (wpmu then uses the copy embedded in the binary).
 func FindLibDir(exe, home string, getenv func(string) string) string {
 	var cands []string
-	if d := getenv("GTF_LIBDIR"); d != "" {
-		cands = append(cands, d)
+	for _, v := range []string{"WPMU_LIBDIR", "GTF_LIBDIR"} {
+		if d := getenv(v); d != "" {
+			cands = append(cands, d)
+		}
 	}
 	if exe != "" {
 		if real, err := filepath.EvalSymlinks(exe); err == nil {
 			exe = real
 		}
-		cands = append(cands, filepath.Join(filepath.Dir(exe), "..", "lib", "gtf"))
+		cands = append(cands, filepath.Join(filepath.Dir(exe), "..", "lib", "wpmu"), filepath.Join(filepath.Dir(exe), "..", "lib", "gtf"))
 	}
 	if home != "" {
-		cands = append(cands, filepath.Join(home, "lib", "gtf"))
+		cands = append(cands, filepath.Join(home, "lib", "wpmu"), filepath.Join(home, "lib", "gtf"))
 	}
-	cands = append(cands, "/usr/local/lib/gtf", "/usr/lib/gtf")
+	cands = append(cands, "/usr/local/lib/wpmu", "/usr/local/lib/gtf", "/usr/lib/wpmu", "/usr/lib/gtf")
 	for _, c := range cands {
 		c = filepath.Clean(c)
 		if validLib(c) {

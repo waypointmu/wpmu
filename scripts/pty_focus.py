@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Real-terminal focus walk: drives a built gtf in a pty with the real byte sequences
+"""Real-terminal focus walk: drives a built wpmu in a pty with the real byte sequences
 (Shift+Tab, Tab, Down, Enter, Esc) against the Evennia PoC on 127.0.0.1:4101 and checks the status
 line (the hint row above the world line) after each key. Skipped (exit 0) when the game is down.
-usage: pty_focus.py /path/to/gtf /path/to/vtdump"""
+usage: pty_focus.py /path/to/wpmu /path/to/vtdump"""
 import fcntl, os, pty, select, socket, struct, subprocess, sys, tempfile, termios, time
 
-gtf, vtdump = sys.argv[1], sys.argv[2]
+wpmu, vtdump = sys.argv[1], sys.argv[2]
 try:
     socket.create_connection(("127.0.0.1", 4101), 1).close()
 except OSError:
@@ -14,7 +14,7 @@ COLS, ROWS = 160, 50
 home = tempfile.mkdtemp()
 pid, fd = pty.fork()
 if pid == 0:
-    os.execvpe(gtf, [gtf, "-f", "127.0.0.1", "4101"], dict(os.environ, TERM="xterm-256color", HOME=home))
+    os.execvpe(wpmu, [wpmu, "-f", "127.0.0.1", "4101"], dict(os.environ, TERM="xterm-256color", HOME=home))
 fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", ROWS, COLS, 0, 0))
 buf = b""
 def drain(t):

@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
 // The alert is tf's status-line message ("% Activity in world X"): it overwrites

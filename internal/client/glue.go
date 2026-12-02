@@ -32,16 +32,17 @@ func gtfLibDir() string {
 	return cachedGtfLib
 }
 
-// loadGtfLib loads the gtf-only scripts layered on top of the tf library.
+// loadGtfLib loads the wpmu-only scripts layered on top of the tf library.
 func (c *Client) loadGtfLib() {
 	c.startUpdateCheck()
 	d := gtfLibDir()
 	if d == "" {
 		return
 	}
-	c.in.SetVar("GTFLIBDIR", d)
+	c.in.SetVar("WPMULIBDIR", d)
+	c.in.SetVar("GTFLIBDIR", d) // the name scripts used before the rename
 	for _, f := range []string{"identity.tf", "layout.tf", "squatcap.tf", "startup.tf"} {
-		p := filepath.Join(d, "gtf", f)
+		p := filepath.Join(d, "wpmu", f)
 		if _, err := os.Stat(p); err == nil {
 			if err := c.in.LoadFile(p); err != nil {
 				c.echoLine("% " + err.Error())

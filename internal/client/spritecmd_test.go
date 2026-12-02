@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/net/nettest"
 	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
-	"github.com/itsnotyoutoday/gtfparser"
 )
 
 // teeTerm is a vt screen that also records the bytes written to it, so a test

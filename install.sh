@@ -1,38 +1,38 @@
 #!/bin/sh
-# Installs GoTinyFugue (gtf), a TinyFugue-compatible terminal MU* client.
+# Installs WaypointMU (wpmu), a TinyFugue-compatible terminal MU* client.
 #
 #   curl -fsSL https://raw.githubusercontent.com/itsnotyoutoday/wpmu/main/install.sh | sh
 #   curl -fsSL https://raw.githubusercontent.com/itsnotyoutoday/wpmu/main/install.sh | sh -s -- --global
 #
 # By default it installs for the CURRENT USER ONLY: the program goes into ~/bin and its library into
-# ~/lib/gtf. No root, no Go. With --global it installs for every user of the machine: /usr/local/bin and
-# /usr/local/lib/gtf (it asks for sudo when it needs it).
+# ~/lib/wpmu. No root, no Go. With --global it installs for every user of the machine: /usr/local/bin and
+# /usr/local/lib/wpmu (it asks for sudo when it needs it).
 #
 # It asks a few questions (answers are read from your terminal even when piped from curl). Every question
 # has a switch, so it also runs unattended:
 #
 #   --user | --global          who it is for                                    (default: user)
-#   --prefix DIR               install under DIR/bin and DIR/lib/gtf            (default: ~ or /usr/local)
-#   --bindir DIR               where the gtf program goes                        (default: PREFIX/bin)
-#   --libdir DIR               where the library goes                            (default: PREFIX/lib/gtf)
-#   --update-check | --no-update-check   once-a-day look for a newer gtf       (default: yes)
+#   --prefix DIR               install under DIR/bin and DIR/lib/wpmu            (default: ~ or /usr/local)
+#   --bindir DIR               where the wpmu program goes                        (default: PREFIX/bin)
+#   --libdir DIR               where the library goes                            (default: PREFIX/lib/wpmu)
+#   --update-check | --no-update-check   once-a-day look for a newer wpmu       (default: yes)
 #   --channel stable|prerelease   which releases to follow                       (default: newest, pre-releases included)
 #   --version 0.0.2            install this release instead of the newest
 #   --yes                      do not ask, use the defaults for anything not given as a switch
-#   --uninstall                remove what this installer put there (your ~/.gtf is never touched)
+#   --uninstall                remove what this installer put there (your ~/.wpmu is never touched)
 #
-# After installing, gtf updates itself: /update says what is available, /update -y installs it, and
+# After installing, wpmu updates itself: /update says what is available, /update -y installs it, and
 # /restart (or /update -y -r) swaps to the new version without dropping your connections.
 # Re-running this script also upgrades (an up-to-date install is left alone).
 #
-# Testing: GTF_REPO, GTF_API_BASE (releases API base), GTF_WEB_BASE (release feed base) and GTF_RELEASE_BASE
+# Testing: WPMU_REPO, WPMU_API_BASE (releases API base), WPMU_WEB_BASE (release feed base) and WPMU_RELEASE_BASE
 # (download base URL) override GitHub.
 set -eu
 
-REPO="${GTF_REPO:-itsnotyoutoday/wpmu}"
-API_BASE="${GTF_API_BASE:-https://api.github.com}"
-DL_BASE="${GTF_RELEASE_BASE:-https://github.com/$REPO/releases/download}"
-WEB_BASE="${GTF_WEB_BASE:-https://github.com}"
+REPO="${WPMU_REPO:-${GTF_REPO:-itsnotyoutoday/wpmu}}"
+API_BASE="${WPMU_API_BASE:-${GTF_API_BASE:-https://api.github.com}}"
+DL_BASE="${WPMU_RELEASE_BASE:-${GTF_RELEASE_BASE:-https://github.com/$REPO/releases/download}}"
+WEB_BASE="${WPMU_WEB_BASE:-${GTF_WEB_BASE:-https://github.com}}"
 
 scope="" prefix="" bindir="" libdir="" version="" channel="" want_check="" yes=n uninstall=n
 
@@ -95,10 +95,10 @@ if [ "$scope" = global ]; then def_prefix="/usr/local"; else def_prefix="$HOME";
 [ -n "$prefix" ] || prefix="$def_prefix"
 prefix=$(expand "$prefix")
 if [ -z "$bindir" ]; then
-  [ "$have_tty" = y ] && [ "$yes" = n ] && [ "$uninstall" = n ] && { prompt "Install the gtf program into which folder?" "$prefix/bin"; bindir="$ANS"; } || bindir="$prefix/bin"
+  [ "$have_tty" = y ] && [ "$yes" = n ] && [ "$uninstall" = n ] && { prompt "Install the wpmu program into which folder?" "$prefix/bin"; bindir="$ANS"; } || bindir="$prefix/bin"
 fi
 if [ -z "$libdir" ]; then
-  [ "$have_tty" = y ] && [ "$yes" = n ] && [ "$uninstall" = n ] && { prompt "Install the gtf library into which folder?" "$prefix/lib/gtf"; libdir="$ANS"; } || libdir="$prefix/lib/gtf"
+  [ "$have_tty" = y ] && [ "$yes" = n ] && [ "$uninstall" = n ] && { prompt "Install the wpmu library into which folder?" "$prefix/lib/wpmu"; libdir="$ANS"; } || libdir="$prefix/lib/wpmu"
 fi
 bindir=$(expand "$bindir"); libdir=$(expand "$libdir")
 case "$bindir" in /*) ;; *) bindir="$PWD/$bindir" ;; esac
@@ -126,15 +126,15 @@ record="$libdir/install.json"
 
 # --- uninstall ----------------------------------------------------------------------------------------
 if [ "$uninstall" = y ]; then
-  [ -f "$record" ] || die "no gtf installation found (missing $record); pass --global/--prefix/--libdir as when installing"
+  [ -f "$record" ] || die "no wpmu installation found (missing $record); pass --global/--prefix/--libdir as when installing"
   if [ "$yes" = n ] && [ "$have_tty" = y ]; then
-    yesno "Remove gtf from $bindir and $libdir? (your ~/.gtf settings stay)" n
+    yesno "Remove wpmu from $bindir and $libdir? (your ~/.wpmu settings stay)" n
     [ "$ANS" = y ] || { say "Nothing removed."; exit 0; }
   fi
-  run rm -f "$bindir/gtf" "$bindir/gtf.old" "$bindir/gtf.new"
+  run rm -f "$bindir/wpmu" "$bindir/wpmu.old" "$bindir/wpmu.new"
   run rm -r "$libdir" 2>/dev/null || true
   [ ! -d "$libdir.old" ] || run rm -r "$libdir.old"
-  say "gtf removed."
+  say "wpmu removed."
   exit 0
 fi
 
@@ -186,19 +186,19 @@ if [ -z "$tag" ]; then
   [ -n "$tag" ] || die "could not find a release; see https://github.com/$REPO/releases"
 fi
 num="${tag#v}"; num="${num%-rel}"
-file="gtf-$num-$label.tar.gz"
+file="wpmu-$num-$label.tar.gz"
 
 # --- already current? ---------------------------------------------------------------------------------
-if [ -x "$bindir/gtf" ] && [ -f "$record" ]; then
+if [ -x "$bindir/wpmu" ] && [ -f "$record" ]; then
   have=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$record" | head -n1) || have=""
   if [ "$have" = "$num" ]; then
-    say "gtf $num is already installed in $bindir (up to date)."
+    say "wpmu $num is already installed in $bindir (up to date)."
     exit 0
   fi
 fi
 
 if [ -z "$want_check" ]; then
-  yesno "Check for a newer gtf once a day (it only tells you; /update -y installs)?" y
+  yesno "Check for a newer wpmu once a day (it only tells you; /update -y installs)?" y
   want_check="$ANS"
 fi
 
@@ -217,15 +217,15 @@ else die "no sha256sum/sha256/shasum found to verify the download"; fi
 [ "$got" = "$want" ] || die "checksum mismatch, not installing"
 say "Checksum OK."
 tar -xzf "$tmp/$file" -C "$tmp"
-src="$tmp/gtf-$num-$label"
-[ -x "$src/bin/gtf" ] && [ -d "$src/lib/gtf" ] || die "the release archive does not look right"
+src="$tmp/wpmu-$num-$label"
+[ -x "$src/bin/wpmu" ] && [ -d "$src/lib/wpmu" ] || die "the release archive does not look right"
 
 # --- install ------------------------------------------------------------------------------------------
 run mkdir -p "$bindir" "$(dirname "$libdir")"
 
 # library: stage next to the destination, keep the user's local.tf, swap in, keep the old one as .old
 [ ! -d "$libdir.new" ] || run rm -r "$libdir.new"
-run cp -R "$src/lib/gtf" "$libdir.new"
+run cp -R "$src/lib/wpmu" "$libdir.new"
 # the client loads local.tf from the tf/ library folder; one at the library root is kept as well
 [ ! -f "$libdir/local.tf" ] || run cp "$libdir/local.tf" "$libdir.new/local.tf"
 [ ! -f "$libdir/tf/local.tf" ] || run cp "$libdir/tf/local.tf" "$libdir.new/tf/local.tf"
@@ -238,26 +238,26 @@ if [ -d "$libdir" ]; then
 fi
 run mv "$libdir.new" "$libdir"
 
-# program: replace atomically (safe even while an old gtf is running), keep the old one as gtf.old
-run cp "$src/bin/gtf" "$bindir/gtf.new"
-run chmod 755 "$bindir/gtf.new"
-[ ! -f "$bindir/gtf" ] || run cp -p "$bindir/gtf" "$bindir/gtf.old"
-run mv "$bindir/gtf.new" "$bindir/gtf"
+# program: replace atomically (safe even while an old wpmu is running), keep the old one as wpmu.old
+run cp "$src/bin/wpmu" "$bindir/wpmu.new"
+run chmod 755 "$bindir/wpmu.new"
+[ ! -f "$bindir/wpmu" ] || run cp -p "$bindir/wpmu" "$bindir/wpmu.old"
+run mv "$bindir/wpmu.new" "$bindir/wpmu"
 
 # the update-check setting belongs to the user, not to the machine
 if [ "$want_check" = n ]; then
-  mkdir -p "$HOME/.gtf"
-  if [ ! -f "$HOME/.gtf/config.json" ]; then
-    printf '{\n  "update_check": false\n}\n' > "$HOME/.gtf/config.json"
+  mkdir -p "$HOME/.wpmu"
+  if [ ! -f "$HOME/.wpmu/config.json" ]; then
+    printf '{\n  "update_check": false\n}\n' > "$HOME/.wpmu/config.json"
   fi
 fi
 
 say ""
-say "Installed gtf $num:"
-say "  program  $bindir/gtf"
+say "Installed wpmu $num:"
+say "  program  $bindir/wpmu"
 say "  library  $libdir"
 case ":$PATH:" in
-  *":$bindir:"*) say ""; say "Start it with:  gtf" ;;
-  *) say ""; say "$bindir is not in your PATH. Add it (for example to ~/.profile):"; say "  export PATH=\"$bindir:\$PATH\""; say "or start it with:  $bindir/gtf" ;;
+  *":$bindir:"*) say ""; say "Start it with:  wpmu" ;;
+  *) say ""; say "$bindir is not in your PATH. Add it (for example to ~/.profile):"; say "  export PATH=\"$bindir:\$PATH\""; say "or start it with:  $bindir/wpmu" ;;
 esac
-say "Keep it current with /update (says what is new) and /update -y (installs). Your own files live in ~/.gtf."
+say "Keep it current with /update (says what is new) and /update -y (installs). Your own files live in ~/.wpmu."

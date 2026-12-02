@@ -24,10 +24,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/wpmu/gtflib"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
-	"github.com/itsnotyoutoday/gtfparser"
 )
 
 // Config describes how to run the client.
@@ -60,7 +60,7 @@ type Config struct {
 	ExePath string
 	Args    []string
 	// RestartTimeout is how long /restart waits for the new binary to report
-	// ready (default 10 s; the GTF_RESTART_TIMEOUT environment variable
+	// ready (default 10 s; the WPMU_RESTART_TIMEOUT environment variable
 	// overrides it, for tests).
 	RestartTimeout time.Duration
 	// RestartProbe and RestartExec replace the real rehearsal child and the
@@ -71,7 +71,8 @@ type Config struct {
 
 // Client is the application.
 type Client struct {
-	cfg Config
+	migrateNote string // a line about moving ~/.gtf to ~/.wpmu, shown after the banner
+	cfg         Config
 	// experimental vector sprites (/sprite): rendered-cell cache
 	spriteCache *raster.Cache
 	in          *gtfparser.Interp
@@ -133,7 +134,8 @@ func New(cfg Config) (*Client, error) {
 	if cfg.HomeDir == "" {
 		cfg.HomeDir, _ = os.UserHomeDir()
 	}
-	c := &Client{cfg: cfg, sessions: map[string]*Session{}, wscreens: map[string]*ui.Screen{}, done: make(chan struct{}), started: cfg.Now()}
+	migrated := migrateDataDir(cfg.HomeDir) // ~/.gtf -> ~/.wpmu, before anything reads the data directory
+	c := &Client{cfg: cfg, sessions: map[string]*Session{}, wscreens: map[string]*ui.Screen{}, done: make(chan struct{}), started: cfg.Now(), migrateNote: migrated}
 	if nd, ok := cfg.Dialer.(NetDialer); cfg.Dialer == nil || (ok && nd.Env == nil) {
 		c.cfg.Dialer = NetDialer{Env: c.cmcpEnv}
 	}
@@ -245,7 +247,8 @@ func (c *Client) setLibVars() {
 	c.in.SetVar("HOME", c.cfg.HomeDir)
 	c.in.SetVar("version", VersionVar())
 	if d := gtfLibDir(); d != "" {
-		c.in.SetVar("GTFLIBDIR", d)
+		c.in.SetVar("WPMULIBDIR", d)
+		c.in.SetVar("GTFLIBDIR", d) // the name scripts used before the rename
 	}
 }
 
@@ -261,6 +264,9 @@ func (c *Client) loadLibrary() error {
 		c.in.Exec("/set visual=on")
 	}
 	c.banner()
+	if c.migrateNote != "" {
+		c.echoLine(c.migrateNote)
+	}
 	std := filepath.Join(dir, "stdlib.tf")
 	if _, err := os.Stat(std); err == nil {
 		c.echoLine("% Loading commands from " + std + ".")
@@ -268,7 +274,7 @@ func (c *Client) loadLibrary() error {
 			return err
 		}
 	}
-	// gtf additions (layout.tf etc.) sit on top of the real library
+	// wpmu additions (layout.tf etc.) sit on top of the real library
 	c.loadGtfLib()
 	if !c.cfg.NoRC {
 		c.loadRC()
@@ -293,26 +299,42 @@ func (c *Client) banner() {
 		"Type `/help copyright' for more information.",
 		"+gmcp +msdp +mssp +mccp +tls +layouts",
 		"Type `/help', `/help topics', or `/help intro' for help.",
-		"Type `/quit' to quit gtf.",
+		"Type `/quit' to quit wpmu.",
 		"",
 	} {
 		c.echoLine(l)
 	}
 }
 
+// loadRC loads the TinyFugue rc file exactly as tf does (the first of ~/.tfrc, ~/tfrc, ./.tfrc,
+// ./tfrc), then wpmu's own ~/.wpmurc. A ~/.gtfrc from before the rename is read in its place, with a
+// note, while there is no ~/.wpmurc.
 func (c *Client) loadRC() {
+	load := func(path string) {
+		c.echoLine("% Loading commands from " + path + ".")
+		if err := c.in.LoadFile(path); err != nil {
+			c.echoLine("% " + err.Error())
+		}
+	}
 	for _, p := range []string{"~/.tfrc", "~/tfrc", "./.tfrc", "./tfrc"} {
 		path := p
 		if strings.HasPrefix(p, "~/") {
 			path = filepath.Join(c.cfg.HomeDir, p[2:])
 		}
 		if _, err := os.Stat(path); err == nil {
-			c.echoLine("% Loading commands from " + path + ".")
-			if err := c.in.LoadFile(path); err != nil {
-				c.echoLine("% " + err.Error())
-			}
-			return
+			load(path)
+			break
 		}
+	}
+	if c.cfg.HomeDir == "" {
+		return
+	}
+	own, old := filepath.Join(c.cfg.HomeDir, ".wpmurc"), filepath.Join(c.cfg.HomeDir, ".gtfrc")
+	if _, err := os.Stat(own); err == nil {
+		load(own)
+	} else if _, err := os.Stat(old); err == nil {
+		load(old)
+		c.echoLine("% " + old + " is from before gtf became wpmu; rename it to " + own + ".")
 	}
 }
 

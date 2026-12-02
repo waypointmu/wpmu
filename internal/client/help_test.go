@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/wpmu/internal/squatter"
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter"
 )
 
 // helpText runs /help and returns what it printed.

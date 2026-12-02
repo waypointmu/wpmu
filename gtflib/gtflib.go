@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Package gtflib embeds the TinyFugue library that gtf ships: an unmodified
-// copy of the real tf library (tf/, see TF-NOTICE.md) and the gtf-only scripts
-// (gtf/) that add commands and macros on top of it. Nothing here is part of the
+// Package gtflib embeds the TinyFugue library that wpmu ships: an unmodified
+// copy of the real tf library (tf/, see TF-NOTICE.md) and the wpmu-only scripts
+// (wpmu/) that add commands and macros on top of it. Extracted copies also get
+// gtf/, a copy of wpmu/, for scripts that /load %{GTFLIBDIR}/gtf/... from
+// before the rename. Nothing here is part of the
 // core TF language, and the scripting engine itself does not contain either.
 package gtflib
 
@@ -16,15 +18,16 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
+	"strings"
 )
 
-//go:embed gtf
+//go:embed wpmu
 var embedded embed.FS
 
 //go:embed tf
 var embeddedTF embed.FS
 
-// FS is the embedded tree; paths look like "gtf/layout.tf".
+// FS is the embedded tree; paths look like "wpmu/layout.tf".
 var FS fs.FS = embedded
 
 // Version is a short content hash.
@@ -48,18 +51,31 @@ func Extract(dir string) (string, error) {
 		if err != nil {
 			return err
 		}
-		dst := filepath.Join(dir, filepath.FromSlash(p))
+		dsts := []string{filepath.Join(dir, filepath.FromSlash(p))}
+		if rest, ok := strings.CutPrefix(p, "wpmu"); ok { // the compatibility copy under gtf/
+			dsts = append(dsts, filepath.Join(dir, "gtf"+filepath.FromSlash(rest)))
+		}
 		if d.IsDir() {
-			return os.MkdirAll(dst, 0o755)
+			for _, dst := range dsts {
+				if err := os.MkdirAll(dst, 0o755); err != nil {
+					return err
+				}
+			}
+			return nil
 		}
 		b, err := fs.ReadFile(embedded, p)
 		if err != nil {
 			return err
 		}
-		if old, err := os.ReadFile(dst); err == nil && string(old) == string(b) {
-			return nil
+		for _, dst := range dsts {
+			if old, err := os.ReadFile(dst); err == nil && string(old) == string(b) {
+				continue
+			}
+			if err := os.WriteFile(dst, b, 0o644); err != nil {
+				return err
+			}
 		}
-		return os.WriteFile(dst, b, 0o644)
+		return nil
 	})
 	return dir, err
 }
@@ -70,7 +86,7 @@ func CacheDir() (string, error) {
 	if err != nil {
 		base = os.TempDir()
 	}
-	return Extract(filepath.Join(base, "gtf", "gtflib-"+Version()))
+	return Extract(filepath.Join(base, "wpmu", "gtflib-"+Version()))
 }
 
 // TF is the unmodified real tf library (stdlib.tf, ...), rooted at the library directory.
@@ -121,5 +137,5 @@ func TFCacheDir() (string, error) {
 	if err != nil {
 		base = os.TempDir()
 	}
-	return ExtractTF(filepath.Join(base, "gtf", "tflib-"+TFVersion()))
+	return ExtractTF(filepath.Join(base, "wpmu", "tflib-"+TFVersion()))
 }

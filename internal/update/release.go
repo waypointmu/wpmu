@@ -86,7 +86,7 @@ func (c *Client) get(ctx context.Context, url string, limit int64) ([]byte, erro
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "gtf-update")
+	req.Header.Set("User-Agent", "wpmu-update")
 	req.Header.Set("Accept", "application/vnd.github+json, application/octet-stream, */*")
 	resp, err := c.doer().Do(req)
 	if err != nil {
@@ -200,9 +200,20 @@ func AssetLabel(goos, goarch string) string {
 	return goos + "-" + goarch
 }
 
-// AssetName is the tarball published for a version and platform, e.g. gtf-0.1.0-linux-amd64.tar.gz.
+// AssetName is the tarball published for a version and platform, e.g. wpmu-0.1.0-linux-amd64.tar.gz.
 func AssetName(version, goos, goarch string) string {
-	return fmt.Sprintf("gtf-%s-%s.tar.gz", strings.TrimSuffix(strings.TrimPrefix(version, "v"), "-rel"), AssetLabel(goos, goarch))
+	return assetName("wpmu", version, goos, goarch)
+}
+
+// LegacyAssetName is the name releases used before the rename from gtf (gtf-0.1.0-linux-amd64.tar.gz).
+// Transition releases publish both; Download falls back to it so a release that has only the old name
+// still installs.
+func LegacyAssetName(version, goos, goarch string) string {
+	return assetName("gtf", version, goos, goarch)
+}
+
+func assetName(prog, version, goos, goarch string) string {
+	return fmt.Sprintf("%s-%s-%s.tar.gz", prog, strings.TrimSuffix(strings.TrimPrefix(version, "v"), "-rel"), AssetLabel(goos, goarch))
 }
 
 // FindAsset returns the release asset called name.
@@ -256,7 +267,11 @@ func (c *Client) Download(ctx context.Context, rel Release, goos, goarch string)
 	name := AssetName(rel.Version(), goos, goarch)
 	asset, ok := rel.FindAsset(name)
 	if !ok {
-		return nil, fmt.Errorf("release %s has no file %s for %s/%s", rel.Tag, name, goos, goarch)
+		legacy := LegacyAssetName(rel.Version(), goos, goarch)
+		if asset, ok = rel.FindAsset(legacy); !ok {
+			return nil, fmt.Errorf("release %s has no file %s for %s/%s", rel.Tag, name, goos, goarch)
+		}
+		name = legacy
 	}
 	sumAsset, ok := rel.FindAsset(checksumFile)
 	if !ok {
@@ -324,7 +339,7 @@ func archiveEntries(tgz []byte, f func(rel string, h *tar.Header, r io.Reader) e
 	}
 }
 
-// ExtractFile returns the regular file rel (e.g. "bin/gtf") from a release tarball.
+// ExtractFile returns the regular file rel (e.g. "bin/wpmu") from a release tarball.
 func ExtractFile(tgz []byte, rel string) ([]byte, error) {
 	var out []byte
 	found := false
@@ -348,7 +363,7 @@ func ExtractFile(tgz []byte, rel string) ([]byte, error) {
 	return out, nil
 }
 
-// ExtractTree writes everything under prefix (e.g. "lib/gtf") of the archive into dst, which is
+// ExtractTree writes everything under prefix (e.g. "lib/wpmu") of the archive into dst, which is
 // created. Files keep the executable bit; everything else is 0644/0755.
 func ExtractTree(tgz []byte, prefix, dst string) error {
 	prefix = strings.Trim(prefix, "/") + "/"

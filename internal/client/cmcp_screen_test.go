@@ -20,9 +20,9 @@ import (
 
 	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
+	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
-	"github.com/itsnotyoutoday/gtfparser"
 )
 
 // recTerm is a terminal that keeps the byte stream (for vtdump -png) besides the vt model.

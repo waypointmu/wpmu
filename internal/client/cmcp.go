@@ -23,8 +23,8 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 )
 
 // cmcpEnabled is the %cmcp setting (default on; "off", "0", "no" disable).
@@ -52,7 +52,7 @@ func (c *Client) cmcpEnv() *telnet.Env {
 // cmcpConfig describes this client to the server (Cobra.Hello).
 func (c *Client) cmcpConfig(s *Session) session.Config {
 	cfg := session.Config{
-		Name: "GTF", Version: Version, Kind: "tty",
+		Name: WireName, Version: Version, Kind: "tty",
 		Protos:         []int{2}, // CMCP 2 only (spec 20.2): never "Cobra 1"
 		CmcpWait:       c.cmcpWaitFor(),
 		LevelCap:       c.cmcpLevelCap(),
@@ -314,7 +314,7 @@ var _ = time.Second
 // directory: a player who never met a pack leaves no files behind.
 func (c *Client) cachedPacks(host string) []msg.CacheEntry {
 	if c.cmPacks == nil {
-		if _, err := os.Stat(filepath.Join(c.cfg.HomeDir, ".gtf", "cmcp", "packs")); err != nil {
+		if _, err := os.Stat(filepath.Join(dataDir(c.cfg.HomeDir), "cmcp", "packs")); err != nil {
 			return nil
 		}
 	}

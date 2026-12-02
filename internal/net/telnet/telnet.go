@@ -163,7 +163,7 @@ type Env struct {
 
 // NewEnv returns an Env with tf-like defaults.
 func NewEnv() *Env {
-	return &Env{EnvInfo: EnvInfo{TermName: "xterm", ClientName: "GTF", ClientVer: "0.1", Cols: 80, Rows: 24, UTF8: true, Charset: "UTF-8", Extra: map[string]string{}}}
+	return &Env{EnvInfo: EnvInfo{TermName: "xterm", ClientName: "wpmu", ClientVer: "0.1", Cols: 80, Rows: 24, UTF8: true, Charset: "UTF-8", Extra: map[string]string{}}}
 }
 
 // Do runs f with the Env locked.

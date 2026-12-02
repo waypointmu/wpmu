@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/wpmu/internal/handoff"
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/wpmu/internal/handoff"
 )
 
 // /restart: replace the running gtf with a fresh copy of its own binary while
@@ -147,7 +147,7 @@ func (c *Client) restartExe() (string, []string, error) {
 }
 
 func (c *Client) restartTimeout() time.Duration {
-	if v := os.Getenv("GTF_RESTART_TIMEOUT"); v != "" {
+	if v := getenv("WPMU_RESTART_TIMEOUT"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil && d > 0 {
 			return d
 		}
@@ -163,7 +163,7 @@ func (c *Client) restartTimeout() time.Duration {
 }
 
 func (c *Client) restartStatePath() string {
-	return filepath.Join(c.cfg.HomeDir, ".gtf", fmt.Sprintf("restart-%d.state", os.Getpid()))
+	return filepath.Join(dataDir(c.cfg.HomeDir), fmt.Sprintf("restart-%d.state", os.Getpid()))
 }
 
 // undo is a list of rollback actions run in reverse.

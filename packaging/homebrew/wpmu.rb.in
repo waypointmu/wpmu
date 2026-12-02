@@ -1,12 +1,12 @@
-# Homebrew formula for gtf, rendered by scripts/homebrew_formula.sh for each release and published in the tap
-# (github.com/itsnotyoutoday/homebrew-tap, Formula/gtf.rb):
+# Homebrew formula for wpmu, rendered by scripts/homebrew_formula.sh for each release and published in the tap
+# (github.com/itsnotyoutoday/homebrew-tap, Formula/wpmu.rb):
 #
-#   brew install itsnotyoutoday/tap/gtf
+#   brew install itsnotyoutoday/tap/wpmu
 #
-# Brew owns these files, so /update only reports new versions and says to run `brew upgrade gtf`
-# (lib/gtf/install.json records managed_by "brew").
+# Brew owns these files, so /update only reports new versions and says to run `brew upgrade wpmu`
+# (lib/wpmu/install.json records managed_by "brew").
 class Gtf < Formula
-  desc "GoTinyFugue (gtf), a TinyFugue-compatible terminal MU* client"
+  desc "WaypointMU (wpmu), a TinyFugue-compatible terminal MU* client"
   homepage "https://github.com/itsnotyoutoday/wpmu"
   version "@VERSION@"
   license "GPL-3.0-or-later"
@@ -34,14 +34,14 @@ class Gtf < Formula
   end
 
   def install
-    bin.install "bin/gtf"
-    (lib/"gtf").install Dir["lib/gtf/*"]
-    (lib/"gtf"/"install.json").write <<~JSON
+    bin.install "bin/wpmu"
+    (lib/"wpmu").install Dir["lib/wpmu/*"]
+    (lib/"wpmu"/"install.json").write <<~JSON
       {
         "scope": "package",
         "managed_by": "brew",
         "bindir": "#{bin}",
-        "libdir": "#{lib}/gtf",
+        "libdir": "#{lib}/wpmu",
         "version": "#{version}"
       }
     JSON
@@ -49,6 +49,6 @@ class Gtf < Formula
   end
 
   test do
-    assert_match version.to_s, shell_output("#{bin}/gtf --version")
+    assert_match version.to_s, shell_output("#{bin}/wpmu --version")
   end
 end

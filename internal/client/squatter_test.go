@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter/auth"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter/wire"
 	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
-	"github.com/itsnotyoutoday/gtfparser"
 )
 
 func v(c *Client, name string) string {

@@ -15,11 +15,11 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/wpmu/internal/handoff"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter/auth"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter/wire"
-	"github.com/itsnotyoutoday/gtfparser"
 )
 
 // tape records, in order, every line and sequence number a peer receives, across the whole test.

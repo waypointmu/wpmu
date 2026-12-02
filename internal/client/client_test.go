@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/itsnotyoutoday/gtfparser"
 	gnet "github.com/itsnotyoutoday/wpmu/internal/net"
 	"github.com/itsnotyoutoday/wpmu/internal/net/nettest"
 	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
-	"github.com/itsnotyoutoday/gtfparser"
 )
 
 type fakeDialer struct {
@@ -67,7 +67,7 @@ func TestConnectGmcpPanelAndInput(t *testing.T) {
 	srv.Expect([]byte("connect god pw\r\n"))
 	srv.Send(nettest.IAC(telnet.WILL, telnet.OptGMCP))
 	srv.Expect(nettest.IAC(telnet.DO, telnet.OptGMCP))
-	srv.Read(len(nettest.SB(telnet.OptGMCP, []byte(`Core.Hello {"client":"GTF","version":"`+Version+`"}`)...)))
+	srv.Read(len(nettest.SB(telnet.OptGMCP, []byte(`Core.Hello {"client":"wpmu","version":"`+Version+`"}`)...)))
 	srv.Read(len(nettest.SB(telnet.OptGMCP, []byte(`Core.Supports.Set ["Char 1","Room 1","Comm 1","Core 1","Group 1","Client.Media 1"]`)...)))
 	srv.Send([]byte("Welcome to the test game\r\nsecret plans\r\n"))
 	srv.Send(nettest.SB(telnet.OptGMCP, []byte(`Char.Vitals {"hp":40,"maxhp":80}`)...))
@@ -164,9 +164,9 @@ func TestIdentityBannerVersionAndCopyright(t *testing.T) {
 	c.Flush()
 	txt := scr.Text()
 	for _, w := range []string{
-		"GoTinyFugue version " + Version + " (gtf), a TinyFugue-compatible client",
+		"WaypointMU version " + Version + " (wpmu), a TinyFugue-compatible client",
 		"Copyright (C) 2026 Rick Bird. Compatible with TinyFugue 5.0 beta 8.",
-		"Type `/quit' to quit gtf.",
+		"Type `/quit' to quit wpmu.",
 	} {
 		if !strings.Contains(txt, w) {
 			t.Errorf("banner lacks %q:\n%s", w, scr.Dump())
@@ -182,7 +182,7 @@ func TestIdentityBannerVersionAndCopyright(t *testing.T) {
 	})
 	c.Flush()
 	txt = scr.Text()
-	for _, w := range []string{"% GoTinyFugue version " + Version + " (gtf), compatible with", "\n5.0 beta 8\n"} {
+	for _, w := range []string{"% WaypointMU version " + Version + " (wpmu), compatible with", "\n5.0 beta 8\n"} {
 		if !strings.Contains(txt, w) {
 			t.Errorf("missing %q:\n%s", w, scr.Dump())
 		}

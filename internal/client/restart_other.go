@@ -12,9 +12,9 @@ import (
 
 // Environment variables that carry the handoff to the next process.
 const (
-	envState = "GTF_RESTART_STATE"
-	envFDs   = "GTF_RESTART_FDS"
-	envReady = "GTF_RESTART_READY"
+	envState = "WPMU_RESTART_STATE"
+	envFDs   = "WPMU_RESTART_FDS"
+	envReady = "WPMU_RESTART_READY"
 )
 
 func restartSupported() (bool, string) { return false, "not supported on this platform" }

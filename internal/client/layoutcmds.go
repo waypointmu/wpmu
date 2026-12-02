@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
 // ---- /panel ----
@@ -462,12 +462,12 @@ func (c *Client) layoutSavePath(layout string, args []string) string {
 	return filepath.Join(c.userLayoutDir(), name)
 }
 
-func (c *Client) userLayoutDir() string { return filepath.Join(c.cfg.HomeDir, ".gtf", "layouts") }
+func (c *Client) userLayoutDir() string { return filepath.Join(dataDir(c.cfg.HomeDir), "layouts") }
 
 func (c *Client) layoutDirs() []string {
 	dirs := []string{".", c.userLayoutDir()}
 	if d := gtfLibDir(); d != "" {
-		dirs = append(dirs, filepath.Join(d, "gtf", "layouts"))
+		dirs = append(dirs, filepath.Join(d, "wpmu", "layouts"))
 	}
 	return dirs
 }

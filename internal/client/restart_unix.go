@@ -22,9 +22,9 @@ import (
 
 // Environment variables that carry the handoff to the next process.
 const (
-	envState = "GTF_RESTART_STATE" // path of the state file
-	envFDs   = "GTF_RESTART_FDS"   // inherited descriptor numbers, in slot order
-	envReady = "GTF_RESTART_READY" // probe only: descriptor to report on
+	envState = "WPMU_RESTART_STATE" // path of the state file
+	envFDs   = "WPMU_RESTART_FDS"   // inherited descriptor numbers, in slot order
+	envReady = "WPMU_RESTART_READY" // probe only: descriptor to report on
 )
 
 func restartSupported() (bool, string) { return true, "" }
@@ -42,7 +42,7 @@ func restartEnv(env []string, statePath string, files []*os.File) []string {
 func stripRestartEnv(env []string) []string {
 	var out []string
 	for _, e := range env {
-		if strings.HasPrefix(e, envState+"=") || strings.HasPrefix(e, envFDs+"=") || strings.HasPrefix(e, envReady+"=") {
+		if hasEnvKey(e, envState) || hasEnvKey(e, envFDs) || hasEnvKey(e, envReady) {
 			continue
 		}
 		out = append(out, e)

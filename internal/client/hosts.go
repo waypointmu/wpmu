@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
-	"github.com/itsnotyoutoday/gtfparser"
 )
 
 // The Client is the engine's Host and implements its optional capability

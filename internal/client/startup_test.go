@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 )
 
 func startClient(t *testing.T, home string, noRC bool) (*Client, *vt.Screen) {
@@ -84,7 +84,7 @@ func TestFeaturesReportWhatGtfHas(t *testing.T) {
 func TestLayoutSavePath(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	home := c.cfg.HomeDir
-	dir := filepath.Join(home, ".gtf", "layouts")
+	dir := filepath.Join(home, ".wpmu", "layouts")
 	for _, tc := range []struct {
 		args []string
 		want string

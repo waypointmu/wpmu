@@ -29,7 +29,7 @@ type rule struct {
 
 var rules = []rule{
 	{prefix: ".", allow: nil}, // version.go: the VERSION file, nothing else
-	{prefix: "cmd/gtf", allow: []string{"internal/client", "gtflib"}},
+	{prefix: "cmd/wpmu", allow: []string{"internal/client", "gtflib"}},
 	{prefix: "cmd/vtdump", allow: []string{"internal/ui/vt"}},
 	{prefix: "cmd/helpwiki", allow: []string{"help"}}, // builds the GitHub wiki pages from the help topics
 	{prefix: "internal/client", allow: []string{"internal/ui", "internal/net", "internal/layout", "internal/cmcpui", "internal/update", "internal/handoff", "internal/squatter", "help", "gtflib"}, engine: true},
@@ -126,14 +126,14 @@ func TestImportDirections(t *testing.T) {
 	}
 }
 
-// The batch runner lives in the engine; cmd/gtf must stay a thin main.
+// The batch runner lives in the engine; cmd/wpmu must stay a thin main.
 func TestCmdIsThin(t *testing.T) {
 	root := moduleRoot(t)
-	b, err := os.ReadFile(filepath.Join(root, "cmd/gtf/main.go"))
+	b, err := os.ReadFile(filepath.Join(root, "cmd/wpmu/main.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n := strings.Count(string(b), "\n"); n > 80 {
-		t.Errorf("cmd/gtf/main.go has %d lines; keep logic in internal/client", n)
+		t.Errorf("cmd/wpmu/main.go has %d lines; keep logic in internal/client", n)
 	}
 }

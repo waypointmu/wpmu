@@ -13,12 +13,12 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
+	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/wpmu/internal/client/data"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	gnet "github.com/itsnotyoutoday/wpmu/internal/net"
 	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
-	"github.com/itsnotyoutoday/gtfparser"
 )
 
 // World is a world definition (the engine's database entry).
@@ -264,7 +264,7 @@ func (c *Client) setEnv(conn *gnet.Conn) {
 		e.Color256 = strings.Contains(e.TermName, "256") || c.ui.Depth >= 256
 		ct := envOr("COLORTERM", "")
 		e.TrueColor = strings.Contains(ct, "truecolor") || strings.Contains(ct, "24bit")
-		e.ClientName, e.ClientVer = "GTF", Version
+		e.ClientName, e.ClientVer = WireName, Version
 	})
 }
 

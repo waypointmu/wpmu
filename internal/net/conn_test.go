@@ -83,9 +83,9 @@ func TestNAWSAndTType(t *testing.T) {
 	// ANSI|VT100|UTF8|256 = 15, third
 	srv.Expect(nettest.SB(telnet.OptTType, append([]byte{0}, "MTTS 15"...)...))
 	srv.Send(ask)
-	srv.Expect(nettest.SB(telnet.OptTType, append([]byte{0}, "GTF"...)...)) // our own name, last
+	srv.Expect(nettest.SB(telnet.OptTType, append([]byte{0}, "WPMU"...)...)) // our own name, last
 	srv.Send(ask)
-	srv.Expect(nettest.SB(telnet.OptTType, append([]byte{0}, "GTF"...)...)) // the last answer repeats: that is all
+	srv.Expect(nettest.SB(telnet.OptTType, append([]byte{0}, "WPMU"...)...)) // the last answer repeats: that is all
 }
 
 func TestNAWSResize(t *testing.T) {
@@ -189,7 +189,7 @@ func TestGMCP(t *testing.T) {
 	c, srv, _ := newConn(t)
 	srv.Send(nettest.IAC(telnet.WILL, telnet.OptGMCP))
 	srv.Expect(nettest.IAC(telnet.DO, telnet.OptGMCP))
-	hello := srv.Read(len(nettest.SB(telnet.OptGMCP, []byte(`Core.Hello {"client":"GTF","version":"0.1"}`)...)))
+	hello := srv.Read(len(nettest.SB(telnet.OptGMCP, []byte(`Core.Hello {"client":"wpmu","version":"0.1"}`)...)))
 	if !strings.Contains(string(hello), "Core.Hello") {
 		t.Fatalf("%q", hello)
 	}

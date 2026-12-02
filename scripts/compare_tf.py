@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run real tf and gtf in ptys with the same scripted keystrokes, render both
+"""Run real tf and wpmu in ptys with the same scripted keystrokes, render both
 byte streams through the Go vt emulator (cmd/vtdump) and diff the screens.
 
     . scripts/env.sh            # sets TF_REF / TF_LIB
@@ -227,12 +227,12 @@ def render(vtdump, data, cols=80, rows=24):
     return out.splitlines()
 
 
-# Lines that differ on purpose (GoTinyFugue's own identity); everything else is strict.
+# Lines that differ on purpose (WaypointMU's own identity); everything else is strict.
 IDENTITY = [
-    (r"^(TinyFugue|GoTinyFugue) version .*", "<version line>"),
+    (r"^(TinyFugue|WaypointMU) version .*", "<version line>"),
     (r"^Copyright \(C\) .*(Ken Keys|Rick Bird).*", "<copyright line>"),
     (r"^(    2005, 2006-2007 Ken Keys.*)$", "<copyright line>"),
-    (r"^Type `/quit' to quit (tf|gtf)\.", "<quit hint>"),
+    (r"^Type `/quit' to quit (tf|wpmu)\.", "<quit hint>"),
     (r"^\+gmcp .*", "<features>"),
 ]
 
@@ -263,11 +263,11 @@ def main():
     if not tf or not os.path.exists(tf):
         print("TF_REF not set (source scripts/env.sh); skipping")
         return 0
-    vtdump = os.path.join(tempfile.gettempdir(), "gtf-vtdump")
-    gtf = os.path.join(tempfile.gettempdir(), "gtf-bin")
+    vtdump = os.path.join(tempfile.gettempdir(), "wpmu-vtdump")
+    wpmu = os.path.join(tempfile.gettempdir(), "wpmu-bin")
     env = dict(os.environ)  # honours a local go.work (see README)
     subprocess.check_call(["go", "build", "-o", vtdump, "./cmd/vtdump"], cwd=ROOT, env=env)
-    subprocess.check_call(["go", "build", "-o", gtf, "./cmd/gtf"], cwd=ROOT, env=env)
+    subprocess.check_call(["go", "build", "-o", wpmu, "./cmd/wpmu"], cwd=ROOT, env=env)
     home = tempfile.mkdtemp()
     import fnmatch
     names = [n for n in SCENARIOS if not args or any(fnmatch.fnmatch(n, a) for a in args)]
@@ -285,7 +285,7 @@ def main():
             cache = os.path.join(os.environ["TF_CACHE"], name + "-" + key[:10] + ".json")
             if os.path.exists(cache):
                 outs.append(json.load(open(cache)))
-        for cmd in ([tf, "-n", "-f", "-L" + lib], [gtf, "-n", "-f"]):
+        for cmd in ([tf, "-n", "-f", "-L" + lib], [wpmu, "-n", "-f"]):
             if len(outs) == 1 and cmd[0] == tf:
                 continue
             servers = {n: Server(PORT0 + n, banner) for n, banner in srvspec.items()}
@@ -308,12 +308,12 @@ def main():
         bad += 1
         print("DIFF ", name)
         if len(na) != len(nb):
-            print("   row count: tf %d gtf %d" % (len(na), len(nb)))
+            print("   row count: tf %d wpmu %d" % (len(na), len(nb)))
         for i, (x, y) in enumerate(zip(na, nb)):
             if x != y:
-                print("   row %2d tf : %r\n          gtf: %r" % (i + 1, x, y))
+                print("   row %2d tf : %r\n          wpmu: %r" % (i + 1, x, y))
         if verbose:
-            print("--- tf\n" + "\n".join(a) + "\n--- gtf\n" + "\n".join(b))
+            print("--- tf\n" + "\n".join(a) + "\n--- wpmu\n" + "\n".join(b))
     return 1 if bad else 0
 
 

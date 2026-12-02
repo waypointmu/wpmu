@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
-	"github.com/itsnotyoutoday/gtfparser"
 )
 
 // nawsCols is the width to tell the game of s: gtf's own terminal, or what squatter_naws decides.

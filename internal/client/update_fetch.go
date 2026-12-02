@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/wpmu/internal/update"
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/wpmu/internal/update"
 )
 
 // /update checks the GitHub releases for a newer gtf and, with -y, installs it (binary and library
@@ -33,7 +33,7 @@ import (
 // newUpdater builds the updater for the running binary.
 func newUpdater(home string) *update.Updater {
 	u := &update.Updater{
-		Client:  &update.Client{HTTP: &http.Client{Timeout: 60 * time.Second}, API: os.Getenv("GTF_UPDATE_API"), Web: os.Getenv("GTF_UPDATE_WEB"), Repo: os.Getenv("GTF_UPDATE_REPO")},
+		Client:  &update.Client{HTTP: &http.Client{Timeout: 60 * time.Second}, API: getenv("WPMU_UPDATE_API"), Web: getenv("WPMU_UPDATE_WEB"), Repo: getenv("WPMU_UPDATE_REPO")},
 		Version: Version,
 		ExePath: exePath(),
 		GOOS:    runtime.GOOS,
@@ -102,7 +102,7 @@ func (c *Client) cmdUpdate(in *gtfparser.Interp, args string) gtfparser.Value {
 // startUpdateCheck says at startup when a newer version is known, and once a day asks GitHub.
 // It never blocks the client and stays silent when offline.
 func (c *Client) startUpdateCheck() {
-	if !c.cfg.Interactive || c.cfg.NoUpdateCheck || os.Getenv("GTF_NO_UPDATE_CHECK") != "" {
+	if !c.cfg.Interactive || c.cfg.NoUpdateCheck || getenv("WPMU_NO_UPDATE_CHECK") != "" {
 		return
 	}
 	home := c.cfg.HomeDir

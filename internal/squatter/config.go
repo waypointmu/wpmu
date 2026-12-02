@@ -101,7 +101,7 @@ func DefaultConfig(home string) Config {
 	if name == "" {
 		name = "gtf"
 	}
-	return Config{Port: DefaultPort, Bind: DefaultBind, Name: name, Dir: filepath.Join(home, ".gtf", "squatter"),
+	return Config{Port: DefaultPort, Bind: DefaultBind, Name: name, Dir: filepath.Join(home, ".wpmu", "squatter"),
 		Kind: KindTF, TLS: true, Scrollback: DefaultScrollback, MaxClients: DefaultMaxClients,
 		MaxSessions: DefaultMaxSessions, PairTTL: DefaultPairTTL, PairRole: DefaultPairRole, Commands: true,
 		GTF: true, NAWS: NAWSActive, WorldSave: true}

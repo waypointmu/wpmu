@@ -116,7 +116,7 @@ type Updater struct {
 }
 
 // ErrManaged is returned when the installation belongs to the system package manager.
-var ErrManaged = errors.New("gtf was installed by the system package manager (deb/rpm)")
+var ErrManaged = errors.New("wpmu was installed by the system package manager (deb/rpm)")
 
 // Managed reports whether this installation may not be changed by /update.
 func (u *Updater) Managed() bool {
@@ -178,17 +178,24 @@ func (u *Updater) Update(ctx context.Context, rel Release) (Result, error) {
 	if err != nil {
 		return res, err
 	}
-	bin, err := ExtractFile(tgz, "bin/gtf")
+	// releases name the program bin/wpmu; releases from before the rename named it bin/gtf
+	bin, err := ExtractFile(tgz, "bin/wpmu")
 	if err != nil {
-		return res, err
+		var errOld error
+		if bin, errOld = ExtractFile(tgz, "bin/gtf"); errOld != nil {
+			return res, err
+		}
 	}
 	var rollback func()
 	if u.LibDir != "" {
 		next := u.LibDir + ".new"
 		_ = os.RemoveAll(next)
-		if err := ExtractTree(tgz, "lib/gtf", next); err != nil {
+		if err := ExtractTree(tgz, "lib/wpmu", next); err != nil {
 			_ = os.RemoveAll(next)
-			return res, err
+			if errOld := ExtractTree(tgz, "lib/gtf", next); errOld != nil { // a release from before the rename
+				_ = os.RemoveAll(next)
+				return res, err
+			}
 		}
 		// what belongs to this machine, not to the release, carries over: the client loads local.tf from the tf/ library folder
 		// (<libdir>/tf/local.tf); one at the library root (where older notes put it) is kept too

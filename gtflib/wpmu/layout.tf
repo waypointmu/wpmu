@@ -2,7 +2,7 @@
 ;;;; The commands /panel and /layout are implemented by the client; this file
 ;;;; adds convenience macros on top of them.  See docs/LAYOUTS.md.
 
-/loaded gtf/layout.tf
+/loaded wpmu/layout.tf
 
 ;; /sidebar [on|off|toggle]: show or hide the stock sidebar layout.
 /def -i sidebar = \
@@ -21,21 +21,21 @@
 /def -i -hGMCP ~gtf_gmcp_room = \
     /if ({1} =~ "Room.Info") /set gtf_room=$[gmcp_get("Room.Info.name")]%; /endif
 
-;; The demos in gtf/examples/ load themselves the first time you use them: just type /lcars or /layoutdemo.
+;; The demos in wpmu/examples/ load themselves the first time you use them: just type /lcars or /layoutdemo.
 /def -i lcars = \
     /if (lcars_loaded !~ "1") \
         /set lcars_loaded=1%; \
-        /eval /load -q %{GTFLIBDIR}/gtf/examples/lcars.tf%; \
+        /eval /load -q %{WPMULIBDIR}/wpmu/examples/lcars.tf%; \
         /lcars %{*}%; \
     /else \
-        /echo -e %% lcars: cannot load %{GTFLIBDIR}/gtf/examples/lcars.tf%; \
+        /echo -e %% lcars: cannot load %{WPMULIBDIR}/wpmu/examples/lcars.tf%; \
     /endif
 
 /def -i layoutdemo = \
     /if (layoutdemo_loaded !~ "1") \
         /set layoutdemo_loaded=1%; \
-        /eval /load -q %{GTFLIBDIR}/gtf/examples/layout-demo.tf%; \
+        /eval /load -q %{WPMULIBDIR}/wpmu/examples/layout-demo.tf%; \
         /layoutdemo %{*}%; \
     /else \
-        /echo -e %% layoutdemo: cannot load %{GTFLIBDIR}/gtf/examples/layout-demo.tf%; \
+        /echo -e %% layoutdemo: cannot load %{WPMULIBDIR}/wpmu/examples/layout-demo.tf%; \
     /endif

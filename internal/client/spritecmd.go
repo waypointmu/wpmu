@@ -10,8 +10,8 @@ import (
 	"strings"
 
 	"github.com/itsnotyoutoday/cmcp/sdks/go/raster"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
 // EXPERIMENTAL: vector sprites. The rasteriser (internal/raster) is

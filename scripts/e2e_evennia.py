@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """End-to-end check against the local Evennia test game (telnet, localhost:4392,
-login `connect god layouttest`): runs gtf in a pty at 100x30, logs in, checks
+login `connect god layouttest`): runs wpmu in a pty at 100x30, logs in, checks
 that GMCP data arrives and the sidebar layout draws HP/MP bars, that typed
 input reaches the game, and that panels vanish on a narrow terminal.
 
@@ -82,14 +82,14 @@ def main():
         return 0
     env = dict(os.environ)  # honours a local go.work (see README)
     tmp = tempfile.gettempdir()
-    vtdump, gtf = os.path.join(tmp, "gtf-vtdump"), os.path.join(tmp, "gtf-bin")
+    vtdump, wpmu = os.path.join(tmp, "wpmu-vtdump"), os.path.join(tmp, "wpmu-bin")
     subprocess.check_call(["go", "build", "-o", vtdump, "./cmd/vtdump"], cwd=ROOT, env=env)
-    subprocess.check_call(["go", "build", "-o", gtf, "./cmd/gtf"], cwd=ROOT, env=env)
+    subprocess.check_call(["go", "build", "-o", wpmu, "./cmd/wpmu"], cwd=ROOT, env=env)
     # Evennia throttles connections that follow each other closely (the probe in
     # game_up() counts): give it a moment or the login line is ignored
     time.sleep(2.5)
     home = tempfile.mkdtemp()
-    s = Session([gtf, "-f", "-c/addworld ev god layouttest %s %d" % (HOST, PORT), "-c/layout use sidebar", "ev"], 100, 30, {"HOME": home})
+    s = Session([wpmu, "-f", "-c/addworld ev god layouttest %s %d" % (HOST, PORT), "-c/layout use sidebar", "ev"], 100, 30, {"HOME": home})
     try:
         s.drain(3.0)
         scr = s.screen(vtdump)
@@ -108,7 +108,7 @@ def main():
         s.close()
     time.sleep(2.5)
     # a narrow terminal hides the sidebar (its -minw is 80) but the client works
-    n = Session([gtf, "-f", "-c/addworld ev god layouttest %s %d" % (HOST, PORT), "-c/layout use sidebar", "ev"], 70, 24, {"HOME": home})
+    n = Session([wpmu, "-f", "-c/addworld ev god layouttest %s %d" % (HOST, PORT), "-c/layout use sidebar", "ev"], 70, 24, {"HOME": home})
     try:
         n.drain(3.0)
         scr = n.screen(vtdump)

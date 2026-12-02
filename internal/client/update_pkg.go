@@ -10,8 +10,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/itsnotyoutoday/wpmu/internal/update"
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/wpmu/internal/update"
 )
 
 // The distribution package build (deb/rpm, built with -tags pkgbuild). The package manager owns the
@@ -92,7 +92,7 @@ func (c *Client) cmdUpdate(in *gtfparser.Interp, args string) gtfparser.Value {
 
 // startUpdateCheck says at startup when a newer gtf than the running one is installed. No network.
 func (c *Client) startUpdateCheck() {
-	if !c.cfg.Interactive || c.cfg.NoUpdateCheck || os.Getenv("GTF_NO_UPDATE_CHECK") != "" {
+	if !c.cfg.Interactive || c.cfg.NoUpdateCheck || getenv("WPMU_NO_UPDATE_CHECK") != "" {
 		return
 	}
 	s, _ := update.Load(update.ConfigPath(dataDir(c.cfg.HomeDir)))

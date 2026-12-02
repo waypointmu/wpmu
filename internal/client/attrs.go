@@ -4,9 +4,9 @@
 package client
 
 import (
+	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
-	"github.com/itsnotyoutoday/gtfparser"
 )
 
 // Attribute rendering. The engine owns tf's attribute model (gtfparser.Attr,

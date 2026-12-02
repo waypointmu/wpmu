@@ -14,13 +14,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/wpmu/internal/client/data"
 	"github.com/itsnotyoutoday/wpmu/internal/handoff"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	gnet "github.com/itsnotyoutoday/wpmu/internal/net"
 	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
-	"github.com/itsnotyoutoday/gtfparser"
 )
 
 // The core's sections of the state file (docs/RESTART.md has the table).
@@ -265,9 +265,12 @@ type RestoreSpec struct {
 // is a normal start.
 func RestoreSpecFromEnv(env []string) (*RestoreSpec, error) {
 	get := func(k string) (string, bool) {
-		for _, e := range env {
-			if strings.HasPrefix(e, k+"=") {
-				return e[len(k)+1:], true
+		// a gtf from before the rename hands over with GTF_RESTART_* names
+		for _, name := range []string{k, legacyEnv(k)} {
+			for _, e := range env {
+				if strings.HasPrefix(e, name+"=") {
+					return e[len(name)+1:], true
+				}
 			}
 		}
 		return "", false
@@ -502,7 +505,7 @@ func (c *Client) restoreSession(r *Restoration, rec sessionRec, wasFg bool) erro
 			e.Color256 = strings.Contains(e.TermName, "256") || c.ui.Depth >= 256
 			ct := envOr("COLORTERM", "")
 			e.TrueColor = strings.Contains(ct, "truecolor") || strings.Contains(ct, "24bit")
-			e.ClientName, e.ClientVer = "GTF", Version
+			e.ClientName, e.ClientVer = WireName, Version
 		})
 		if st.Cols != c.ui.W || st.Rows != c.ui.H {
 			s.resizeAfterRestore = true

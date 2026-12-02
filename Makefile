@@ -1,4 +1,4 @@
-# GoTinyFugue (gtf)
+# WaypointMU (wpmu)
 # the version is the VERSION file, embedded at compile time
 VERSION ?= $(shell cat VERSION)
 LDFLAGS := -s -w
@@ -8,11 +8,11 @@ LDFLAGS := -s -w
 all: build
 
 build:
-	go build -trimpath -ldflags "$(LDFLAGS)" -o gtf ./cmd/gtf
+	go build -trimpath -ldflags "$(LDFLAGS)" -o wpmu ./cmd/wpmu
 
 # go run, as a development build
 run:
-	go run ./cmd/gtf
+	go run ./cmd/wpmu
 
 test:
 	go test ./...
@@ -31,7 +31,7 @@ helpcheck:
 wiki:
 	go run ./cmd/helpwiki -out build/wiki
 
-# The release tarball for this machine: dist/gtf-VERSION-<os>-<arch>.tar.gz (+ SHA256SUMS)
+# The release tarball for this machine: dist/wpmu-VERSION-<os>-<arch>.tar.gz (+ SHA256SUMS)
 dist:
 	@mkdir -p dist
 	@./scripts/dist.sh "$(VERSION)" "$$(go env GOOS)" "$$(go env GOARCH)"
@@ -53,4 +53,4 @@ packages:
 	@./scripts/dist.sh --sums
 
 clean:
-	rm -rf dist gtf
+	rm -rf dist wpmu

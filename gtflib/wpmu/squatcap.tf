@@ -7,7 +7,7 @@
 ;;;; its END. If an END never comes, the gag lifts after 10 seconds. Turn it off with
 ;;;; `/purge gtf_squatcap*' in ~/.tfrc.
 
-/loaded gtf/squatcap.tf
+/loaded wpmu/squatcap.tf
 
 /set gtf_squatcap_in=0
 

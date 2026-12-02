@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
 // /canvas: truecolor drawing surfaces for panels ({canvas NAME}).

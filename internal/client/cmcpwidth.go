@@ -24,7 +24,7 @@ import (
 const widthStep = 4
 
 func (c *Client) prefsFile() string {
-	return filepath.Join(c.cfg.HomeDir, ".gtf", "cmcp", "prefs.json")
+	return filepath.Join(dataDir(c.cfg.HomeDir), "cmcp", "prefs.json")
 }
 
 func (c *Client) loadWidthPref() int {

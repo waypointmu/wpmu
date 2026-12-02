@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/itsnotyoutoday/gtfparser"
 	gnet "github.com/itsnotyoutoday/wpmu/internal/net"
 	"github.com/itsnotyoutoday/wpmu/internal/net/nettest"
 	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
-	"github.com/itsnotyoutoday/gtfparser"
 )
 
 // scriptDialer plays the part of the network: a connection to host:port either

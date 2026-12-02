@@ -11,8 +11,8 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/frame"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
 // `home` from a manned console: the game pops the contexts and says the ship scope has no owner. Whatever the order of

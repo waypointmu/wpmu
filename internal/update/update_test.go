@@ -83,13 +83,16 @@ func TestVersionCompare(t *testing.T) {
 
 func TestAssetName(t *testing.T) {
 	cases := map[[2]string]string{
-		{"linux", "amd64"}:  "gtf-0.1.0-linux-amd64.tar.gz",
-		{"linux", "arm"}:    "gtf-0.1.0-linux-armv7.tar.gz",
-		{"darwin", "arm64"}: "gtf-0.1.0-darwin-arm64.tar.gz",
+		{"linux", "amd64"}:  "wpmu-0.1.0-linux-amd64.tar.gz",
+		{"linux", "arm"}:    "wpmu-0.1.0-linux-armv7.tar.gz",
+		{"darwin", "arm64"}: "wpmu-0.1.0-darwin-arm64.tar.gz",
 	}
 	for k, want := range cases {
 		if got := AssetName("v0.1.0-rel", k[0], k[1]); got != want {
 			t.Errorf("%v: %s want %s", k, got, want)
+		}
+		if got, old := LegacyAssetName("v0.1.0-rel", k[0], k[1]), "gtf"+strings.TrimPrefix(want, "wpmu"); got != old {
+			t.Errorf("%v legacy: %s want %s", k, got, old)
 		}
 	}
 }
@@ -144,6 +147,15 @@ func makeTarball(t *testing.T, ver, label string, files map[string]string) []byt
 }
 
 var releaseFiles = map[string]string{
+	"bin/wpmu":                "NEW-gtf",
+	"lib/wpmu/tf/stdlib.tf":   "NEW-stdlib",
+	"lib/wpmu/wpmu/layout.tf": "NEW-layout",
+	"lib/wpmu/examples/a.tf":  "NEW-example",
+	"README.md":               "x",
+}
+
+// legacyReleaseFiles is the layout of releases from before the rename (bin/gtf, lib/gtf).
+var legacyReleaseFiles = map[string]string{
 	"bin/gtf":               "NEW-gtf",
 	"lib/gtf/tf/stdlib.tf":  "NEW-stdlib",
 	"lib/gtf/gtf/layout.tf": "NEW-layout",
@@ -153,9 +165,17 @@ var releaseFiles = map[string]string{
 
 // fakeReleases serves a releases list, tarballs and SHA256SUMS; corrupt makes the checksum wrong.
 func fakeReleases(t *testing.T, ver string, corrupt bool) (*Client, *int) {
+	return fakeReleasesLayout(t, ver, corrupt, false)
+}
+
+// fakeReleasesLayout with legacy publishes only the old gtf-* file in the old layout.
+func fakeReleasesLayout(t *testing.T, ver string, corrupt, legacy bool) (*Client, *int) {
 	t.Helper()
-	tgz := makeTarball(t, ver, AssetLabel("linux", "amd64"), releaseFiles)
-	name := AssetName(ver, "linux", "amd64")
+	files, name := releaseFiles, AssetName(ver, "linux", "amd64")
+	if legacy {
+		files, name = legacyReleaseFiles, LegacyAssetName(ver, "linux", "amd64")
+	}
+	tgz := makeTarball(t, ver, AssetLabel("linux", "amd64"), files)
 	digest := sum(tgz)
 	if corrupt {
 		digest = strings.Repeat("a", 64)
@@ -418,5 +438,60 @@ func TestLatestFallsBackToTheFeedWhenTheAPIIsRateLimited(t *testing.T) {
 	bad := &Client{HTTP: ts.Client(), API: ts.URL, Web: ts.URL + "/none", Repo: "o/r"}
 	if _, err := bad.Latest(context.Background(), ChannelStable); err == nil || !strings.Contains(err.Error(), "403") {
 		t.Fatalf("want the API's 403, got %v", err)
+	}
+}
+
+// A release from before the rename (only gtf-*.tar.gz, bin/gtf and lib/gtf inside) still installs.
+func TestUpdateFromLegacyRelease(t *testing.T) {
+	c, _ := fakeReleasesLayout(t, "0.3.0", false, true)
+	root := t.TempDir()
+	bin := filepath.Join(root, "bin")
+	lib := filepath.Join(root, "lib", "gtf")
+	_ = os.MkdirAll(bin, 0o755)
+	_ = os.MkdirAll(filepath.Join(lib, "tf"), 0o755)
+	exe := filepath.Join(bin, "gtf")
+	_ = os.WriteFile(exe, []byte("OLD"), 0o755)
+	_ = os.WriteFile(filepath.Join(lib, "tf", "stdlib.tf"), []byte("OLD-stdlib"), 0o644)
+	u := &Updater{Client: c, Version: "0.2.0", ExePath: exe, LibDir: lib, Rec: Record{Scope: "user", BinDir: bin}, GOOS: "linux", GOARCH: "amd64"}
+	_, rel, err := u.Check(context.Background(), ChannelStable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, err := u.Update(context.Background(), rel); err != nil || !res.Applied {
+		t.Fatalf("%+v %v", res, err)
+	}
+	read := func(p string) string { b, _ := os.ReadFile(p); return string(b) }
+	if read(exe) != "NEW-gtf" || read(filepath.Join(lib, "tf", "stdlib.tf")) != "NEW-stdlib" {
+		t.Fatalf("binary %q stdlib %q", read(exe), read(filepath.Join(lib, "tf", "stdlib.tf")))
+	}
+}
+
+// WPMU_LIBDIR wins; the older GTF_LIBDIR is still honoured; lib/wpmu is found before lib/gtf.
+func TestFindLibDirNames(t *testing.T) {
+	root := t.TempDir()
+	mk := func(d string) string {
+		_ = os.MkdirAll(filepath.Join(d, "tf"), 0o755)
+		_ = os.WriteFile(filepath.Join(d, "tf", "stdlib.tf"), nil, 0o644)
+		return d
+	}
+	a, b := mk(filepath.Join(root, "a")), mk(filepath.Join(root, "b"))
+	env := map[string]string{"WPMU_LIBDIR": a, "GTF_LIBDIR": b}
+	get := func(k string) string { return env[k] }
+	if got := FindLibDir("", "", get); got != a {
+		t.Fatalf("WPMU_LIBDIR: %q", got)
+	}
+	delete(env, "WPMU_LIBDIR")
+	if got := FindLibDir("", "", get); got != b {
+		t.Fatalf("GTF_LIBDIR: %q", got)
+	}
+	delete(env, "GTF_LIBDIR")
+	exe := filepath.Join(root, "pfx", "bin", "wpmu")
+	old := mk(filepath.Join(root, "pfx", "lib", "gtf"))
+	if got := FindLibDir(exe, "", get); got != old {
+		t.Fatalf("lib/gtf fallback: %q", got)
+	}
+	cur := mk(filepath.Join(root, "pfx", "lib", "wpmu"))
+	if got := FindLibDir(exe, "", get); got != cur {
+		t.Fatalf("lib/wpmu first: %q", got)
 	}
 }

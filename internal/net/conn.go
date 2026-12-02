@@ -17,13 +17,13 @@ import (
 	// Every protocol extension registers itself; adding one is one new
 	// package under internal/net/proto plus one line here.
 	_ "github.com/itsnotyoutoday/wpmu/internal/net/proto/charset"
-	_ "github.com/itsnotyoutoday/wpmu/internal/net/proto/newenv"
 	_ "github.com/itsnotyoutoday/wpmu/internal/net/proto/eor"
 	_ "github.com/itsnotyoutoday/wpmu/internal/net/proto/gmcp"
 	_ "github.com/itsnotyoutoday/wpmu/internal/net/proto/mccp2"
 	_ "github.com/itsnotyoutoday/wpmu/internal/net/proto/msdp"
 	_ "github.com/itsnotyoutoday/wpmu/internal/net/proto/mssp"
 	_ "github.com/itsnotyoutoday/wpmu/internal/net/proto/naws"
+	_ "github.com/itsnotyoutoday/wpmu/internal/net/proto/newenv"
 	_ "github.com/itsnotyoutoday/wpmu/internal/net/proto/sga"
 	_ "github.com/itsnotyoutoday/wpmu/internal/net/proto/ttype"
 )

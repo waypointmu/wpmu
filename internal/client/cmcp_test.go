@@ -17,9 +17,9 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/frame"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
+	"github.com/itsnotyoutoday/gtfparser"
 	gnet "github.com/itsnotyoutoday/wpmu/internal/net"
 	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
-	"github.com/itsnotyoutoday/gtfparser"
 )
 
 // cmcpGame is a fake game: a telnet peer that speaks GMCP and runs the core's session.Server.

@@ -10,7 +10,7 @@ its public extension points.
 ## Directory layout (enforced)
 
 ```
-cmd/gtf/             main only: flags -> client.Main. No logic.
+cmd/wpmu/             main only: flags -> client.Main. No logic.
 cmd/vtdump/          developer tool: render a captured byte stream through internal/ui/vt
 cmd/helpwiki/        developer tool: build the GitHub wiki pages from the help topics (writes files only)
 internal/client/     application wiring: sessions (one per world connection), event routing
@@ -50,7 +50,7 @@ in gtf and is loaded on top of it.
 ### Allowed imports
 
 ```
-cmd/gtf          -> internal/client, gtflib
+cmd/wpmu          -> internal/client, gtflib
 internal/client  -> internal/ui, internal/net(/...), internal/layout, internal/cmcpui, internal/update, internal/handoff, help, gtflib, the engine module
 internal/handoff -> nothing internal
 internal/client  -> internal/ui, internal/net(/...), internal/layout, internal/squatter(/...), help, gtflib, the engine module
@@ -68,7 +68,7 @@ gtflib           -> nothing internal
 Only `internal/client` may import the engine; the engine never imports anything
 from gtf. `internal/archtest` parses every package's imports and fails the build
 on a violation, on a package directory that is not in this table, and on a
-`cmd/gtf/main.go` that grows logic.
+`cmd/wpmu/main.go` that grows logic.
 
 ## Runtime model
 

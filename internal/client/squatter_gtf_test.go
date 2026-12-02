@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter/auth"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter/wire"
-	"github.com/itsnotyoutoday/gtfparser"
 )
 
 func gtfPeer(t *testing.T, c *Client, role, name string) *wire.Client {

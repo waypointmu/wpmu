@@ -13,9 +13,12 @@ import (
 // notices. Everything user-visible (banner, -v, the version variable,
 // /help copyright, telnet client version) is derived from these.
 const (
-	Name      = "GoTinyFugue"
-	ShortName = "gtf"
-	// TFVersion is the TinyFugue release gtf is compatible with.
+	Name      = "WaypointMU"
+	ShortName = "wpmu"
+	// WireName is the client name told to games: GMCP Core.Hello, NEW-ENVIRON CLIENT_NAME and
+	// CMCP's Cobra.Hello ("GTF" before the rename). TTYPE's last answer is its upper-case form.
+	WireName = "wpmu"
+	// TFVersion is the TinyFugue release wpmu is compatible with.
 	TFVersion = "5.0 beta 8"
 
 	Holder    = "Rick Bird"
@@ -39,7 +42,7 @@ func pickVersion(override, file string) string {
 	return file
 }
 
-// VersionLine is "GoTinyFugue version 0.0.1 (gtf)".
+// VersionLine is "WaypointMU version 0.0.1 (wpmu)".
 func VersionLine() string {
 	return Name + " version " + Version + " (" + ShortName + ")"
 }
