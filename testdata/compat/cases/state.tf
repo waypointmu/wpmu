@@ -1,6 +1,6 @@
 /def snk = /while (tfread(l) >= 0) /echo [%l]%; /done
 /def cap = /%* %| /snk
-/def lsnk = /while (tfread(l) >= 0) /echo [$[strlen(l) > 60 ? strcat(substr(l, 0, 20), "<out>") : l]]%; /done
+/def lsnk = /while (tfread(l) >= 0) /echo [$[strstr(l, compat_out) >= 0 ? strcat(substr(l, 0, strstr(l, compat_out)), "<out>") : l]]%; /done
 /def lcap = /%* %| /lsnk
 /set shpause=off
 /echo --limit

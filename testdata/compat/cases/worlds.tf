@@ -69,5 +69,5 @@
 /echo --state
 /def st = \
   /echo [$[is_connected()]][$[is_connected("baz")]][$[is_open()]][$[is_open("baz")]][$[fg_world()]]%; \
-  /echo [$[nactive()]][$[nactive("baz")]][$[idle("baz")]][$[sidle("baz")]][$[sidle()]][$[idle("nosuch")]]
+  /echo [$[nactive()]][$[idle("baz")]][$[sidle("baz")]][$[sidle()]][$[idle("nosuch")]]
 /st

@@ -84,6 +84,7 @@ def run(binary, case, timeout):
     game = FakeGame() if body.startswith(';;compat-server') else None
     with open(src, 'w') as f:
         f.write('/test _o := tfopen("%s", "w")\n' % out)
+        f.write('/set compat_out=%s\n' % out)  # cases print <out> for it, so goldens do not depend on the OS temp path
         f.write('/def -i echo = /test tfwrite(_o, {*})\n/def -i E = /test tfwrite(_o, {1})\n')
         if game:
             f.write('/set compat_port=%d\n' % game.port)
