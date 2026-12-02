@@ -262,7 +262,7 @@ func TestRestartRealRollback(t *testing.T) {
 			g.Write([]byte("before\r\n"))
 			p.waitFor("before")
 			p.keys("/restart\r")
-			p.waitFor("gtf keeps running")
+			p.waitFor("wpmu keeps running")
 			g.Write([]byte("the connection survived\r\n"))
 			p.waitFor("the connection survived")
 			p.keys("ping\r")

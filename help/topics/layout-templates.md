@@ -1,6 +1,6 @@
 ---
 title: Panel templates
-topics: templates, panel-templates, gtf-templates
+topics: templates, panel-templates, gtf-templates, wpmu-templates
 section: Layouts and graphics
 order: 20
 ---
@@ -32,7 +32,7 @@ A condition is a reference, `not` a reference, or a comparison (`== != < <= > >=
 
 ## Style
 
-`{color red}...{/color}`, `{color white on blue}`, `{bg red}`, `{bold}`, `{dim}`, `{italic}`, `{underline}`, `{reverse}`. Close every `{color}` in the same `{if}` branch that opened it. Colours are names, `#rrggbb` or `256:N`; gtf reduces them to what your terminal can show.
+`{color red}...{/color}`, `{color white on blue}`, `{bg red}`, `{bold}`, `{dim}`, `{italic}`, `{underline}`, `{reverse}`. Close every `{color}` in the same `{if}` branch that opened it. Colours are names, `#rrggbb` or `256:N`; wpmu reduces them to what your terminal can show.
 
 ## Bars and small graphs
 
@@ -59,6 +59,6 @@ Everything that is drawn with colour needs a terminal that supports it; true col
 
 ## When panels redraw
 
-gtf notes which data each panel read. When GMCP or MSDP data arrives, only the panels that use that package are redrawn; panels that use variables or expressions are checked after every command, timer and trigger, so `/set hp=10` updates a bar at once.
+wpmu notes which data each panel read. When GMCP or MSDP data arrives, only the panels that use that package are redrawn; panels that use variables or expressions are checked after every command, timer and trigger, so `/set hp=10` updates a bar at once.
 
 See also: [[Panels and layouts]].

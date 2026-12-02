@@ -25,7 +25,7 @@ import (
 // Newer releases than what is installed are for the system administrator to install.
 
 const adminAdvice = "Newer releases are installed by your system administrator with the package manager " +
-	"(for example: sudo apt install --only-upgrade gtf, or sudo dnf upgrade gtf)."
+	"(for example: sudo apt install --only-upgrade wpmu, or sudo dnf upgrade wpmu)."
 
 // installedVersion is the gtf version the package manager has put on disk, "" when unknown.
 func installedVersion(home string) string {
@@ -58,7 +58,7 @@ func (c *Client) cmdUpdate(in *gtfparser.Interp, args string) gtfparser.Value {
 	home := c.cfg.HomeDir
 	applySettings(home, a, c.echoLine)
 	if a.install && !a.restart {
-		c.echoLine("% This gtf was installed by the system package manager and cannot install updates itself.")
+		c.echoLine("% This wpmu was installed by the system package manager and cannot install updates itself.")
 		c.echoLine("% " + adminAdvice)
 		return gtfparser.Int(0)
 	}
@@ -66,25 +66,25 @@ func (c *Client) cmdUpdate(in *gtfparser.Interp, args string) gtfparser.Value {
 	switch {
 	case newer && a.restart:
 		if restartHook == nil {
-			c.echoLine("% gtf " + v + " is installed; this build cannot restart in place. Quit gtf and start it again.")
+			c.echoLine("% wpmu " + v + " is installed; this build cannot restart in place. Quit wpmu and start it again.")
 			return gtfparser.Int(1)
 		}
-		c.echoLine("% Restarting into gtf " + v + " (connections stay open) ...")
+		c.echoLine("% Restarting into wpmu " + v + " (connections stay open) ...")
 		if err := restartHook(c, false); err != nil {
 			c.echoLine("% restart: " + err.Error())
 			return gtfparser.Int(0)
 		}
 	case newer:
-		c.echoLine(fmt.Sprintf("%% gtf %s is installed on this system (you are running %s).", v, Version))
+		c.echoLine(fmt.Sprintf("%% wpmu %s is installed on this system (you are running %s).", v, Version))
 		if restartHook != nil {
 			c.echoLine("% Type /update -r to switch to it without dropping your connections.")
 		} else {
-			c.echoLine("% Quit gtf and start it again to use it.")
+			c.echoLine("% Quit wpmu and start it again to use it.")
 		}
 	case a.restart:
-		c.echoLine("% You are already running the newest gtf installed on this system (" + Version + ").")
+		c.echoLine("% You are already running the newest wpmu installed on this system (" + Version + ").")
 	default:
-		c.echoLine("% gtf " + Version + " is the newest version installed on this system.")
+		c.echoLine("% wpmu " + Version + " is the newest version installed on this system.")
 		c.echoLine("% " + adminAdvice)
 	}
 	return gtfparser.Int(1)
@@ -100,24 +100,24 @@ func (c *Client) startUpdateCheck() {
 		return
 	}
 	if v, newer := newerInstalled(c.cfg.HomeDir); newer {
-		c.echoLine(fmt.Sprintf("%% gtf %s is installed on this system (you are running %s). Type /update -r to switch to it, keeping your connections.", v, Version))
+		c.echoLine(fmt.Sprintf("%% wpmu %s is installed on this system (you are running %s). Type /update -r to switch to it, keeping your connections.", v, Version))
 	}
 }
 
-// RunUpdateCLI implements "gtf --update": it reports what is installed; it never changes anything.
+// RunUpdateCLI implements "wpmu --update": it reports what is installed; it never changes anything.
 func RunUpdateCLI(args []string) int {
 	home, _ := os.UserHomeDir()
 	if h := os.Getenv("HOME"); h != "" {
 		home = h
 	}
 	if a := parseUpdateArgs(args); a.bad != "" {
-		fmt.Fprintln(os.Stderr, "gtf --update: unknown option -"+a.bad)
+		fmt.Fprintln(os.Stderr, "wpmu --update: unknown option -"+a.bad)
 		return 2
 	}
 	if v, newer := newerInstalled(home); newer {
-		fmt.Printf("gtf %s is installed on this system; this program is %s.\n", v, Version)
+		fmt.Printf("wpmu %s is installed on this system; this program is %s.\n", v, Version)
 		return 0
 	}
-	fmt.Printf("gtf %s is the newest version installed on this system.\n%s\n", Version, adminAdvice)
+	fmt.Printf("wpmu %s is the newest version installed on this system.\n%s\n", Version, adminAdvice)
 	return 0
 }

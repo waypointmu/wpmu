@@ -1,12 +1,12 @@
 ---
 title: Key bindings
-topics: gtf-keys, key-bindings, keybindings-gtf
-section: Using gtf
+topics: gtf-keys, key-bindings, keybindings-gtf, wpmu-keys
+section: Using wpmu
 order: 90
 ---
 # Key bindings
 
-gtf's keys come from a script, the TinyFugue key library, which runs unchanged. That means every binding is an ordinary macro you can list, replace or remove, and keys you add yourself work the same way as the built-in ones.
+wpmu's keys come from a script, the TinyFugue key library, which runs unchanged. That means every binding is an ordinary macro you can list, replace or remove, and keys you add yourself work the same way as the built-in ones.
 
 ## The default keys
 
@@ -41,7 +41,7 @@ gtf's keys come from a script, the TinyFugue key library, which runs unchanged. 
 | Esc L | toggle the output limit |
 | F1 | `/help` |
 
-Esc means the Escape key pressed before the next key. Many terminals can be set to send Escape for their Alt or Option key, which makes Esc b the same as Alt-B. The exact sequences gtf understands for arrow keys, Home, End and the function keys are xterm's, together with the VT220 and application-mode forms; gtf does not read your terminal's termcap entry.
+Esc means the Escape key pressed before the next key. Many terminals can be set to send Escape for their Alt or Option key, which makes Esc b the same as Alt-B. The exact sequences wpmu understands for arrow keys, Home, End and the function keys are xterm's, together with the VT220 and application-mode forms; wpmu does not read your terminal's termcap entry.
 
 A number typed with Esc and a digit (Esc 5) repeats the next command that many times for keys that support it.
 
@@ -57,7 +57,7 @@ A number typed with Esc and a digit (Esc 5) repeats the next command that many t
 
 `^X` means Ctrl-X and `^[` is the Escape key. `/dokey` has a list of built-in actions (`/help tf /dokey`), and `/help tf /bind` describes the notation, including `\27` and `\033` for arbitrary characters. A binding's command is a macro body, so it may do anything a macro can. Put the bindings you want in your startup file — [[Configuration and startup files]].
 
-If a key does nothing or types odd characters, your terminal probably sends a sequence gtf does not know. Bind that sequence to the action you want, or see `/help tf kbbind`.
+If a key does nothing or types odd characters, your terminal probably sends a sequence wpmu does not know. Bind that sequence to the action you want, or see `/help tf kbbind`.
 
 ## Keys that belong to other features
 

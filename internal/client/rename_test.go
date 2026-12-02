@@ -51,7 +51,7 @@ func TestLegacyEnvNames(t *testing.T) {
 	}
 	spec, err := RestoreSpecFromEnv([]string{"GTF_RESTART_STATE=/tmp/s"})
 	if err != nil || spec == nil || spec.Path != "/tmp/s" {
-		t.Fatalf("a gtf from before the rename hands over: %+v %v", spec, err)
+		t.Fatalf("a wpmu from before the rename hands over: %+v %v", spec, err)
 	}
 }
 

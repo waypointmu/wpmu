@@ -179,7 +179,7 @@ func (c *Client) saveWorlds() (bool, string) {
 	}
 	backup, err := writeWorldFile(path, content, &c.sq.worldSum)
 	if backup != "" {
-		c.privateLine("% squatter: world file " + path + " was not written by gtf; its previous contents are kept in " + backup)
+		c.privateLine("% squatter: world file " + path + " was not written by wpmu; its previous contents are kept in " + backup)
 	}
 	if err != nil {
 		c.privateLine("% squatter: could not save " + path + ": " + err.Error())

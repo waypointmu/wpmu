@@ -1430,7 +1430,7 @@ func exampleVerbs(t testing.TB, names ...string) []msg.CommandSpec {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("..", "..", "..", "cmcp", "examples", "commands.catalogue.json"))
 	if err != nil {
-		t.Skip("the spec's example catalogue is not next to gtf")
+		t.Skip("the spec's example catalogue is not next to wpmu")
 	}
 	var all []msg.CommandSpec
 	if err := json.Unmarshal(b, &all); err != nil {

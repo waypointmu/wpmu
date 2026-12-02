@@ -417,7 +417,7 @@ func (c *Client) cmdRestart(in *gtfparser.Interp, args string) gtfparser.Value {
 			}
 			return gtfparser.Int(0)
 		}
-		in.Host.Echo("% /restart: " + err.Error() + "; gtf keeps running")
+		in.Host.Echo("% /restart: " + err.Error() + "; wpmu keeps running")
 		return gtfparser.Int(0)
 	}
 	return gtfparser.Int(1)

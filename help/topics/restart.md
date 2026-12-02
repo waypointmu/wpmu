@@ -1,12 +1,12 @@
 ---
 title: Restarting without dropping connections
-topics: gtf-restart, restart, /restart
-section: Using gtf
+topics: gtf-restart, restart, /restart, wpmu-restart
+section: Using wpmu
 order: 60
 ---
 # Restarting without dropping connections
 
-`/restart` replaces the running gtf with a fresh start of the same program file while your game connections stay open. The game does not see a disconnect, and the screen looks the same afterwards. Use it after an update, or just to start from a clean process.
+`/restart` replaces the running wpmu with a fresh start of the same program file while your game connections stay open. The game does not see a disconnect, and the screen looks the same afterwards. Use it after an update, or just to start from a clean process.
 
 ```
 /restart          restart; refuses if a connection
@@ -16,7 +16,7 @@ order: 60
                   carried is reconnected
 ```
 
-`/update -y -r` installs a new version and restarts into it in one step — [[Updating gtf]].
+`/update -y -r` installs a new version and restarts into it in one step — [[Updating wpmu]].
 
 ## What is kept
 
@@ -35,14 +35,14 @@ A game that supports the console protocol is told to start the exchange again af
 * The pixels of canvases: the canvas exists again, empty, until a script draws on it.
 * A device of the [[Squatter]] whose connection cannot be carried (TLS 1.2 with a non-AEAD cipher, or one that renegotiated): it reconnects by itself and carries on from the last line it had. `/restart` does not refuse for it.
 * Open pipes and the stack of macros being run.
-* **Library files are not run again.** The new program's copy of the standard library does not replace macros the old process already loaded. If the new version changed the library, `/load` the file or quit and start gtf again.
+* **Library files are not run again.** The new program's copy of the standard library does not replace macros the old process already loaded. If the new version changed the library, `/load` the file or quit and start wpmu again.
 
 ## If something goes wrong
 
-gtf first tries the restart on the side: it starts the new program as a test copy, which restores everything and reports back without touching a connection. If the test copy fails, hangs (10 seconds by default) or complains, gtf kills it, takes everything back and says why (`% /restart: ...; gtf keeps running`). Nothing on your terminal changed. Set `GTF_RESTART_TIMEOUT` (for example `20s`) if a big session needs more time.
+wpmu first tries the restart on the side: it starts the new program as a test copy, which restores everything and reports back without touching a connection. If the test copy fails, hangs (10 seconds by default) or complains, wpmu kills it, takes everything back and says why (`% /restart: ...; wpmu keeps running`). Nothing on your terminal changed. Set `WPMU_RESTART_TIMEOUT` (for example `20s`) if a big session needs more time.
 
-The hand-over is a file named `~/.gtf/restart-<pid>.state` that only you can read. It contains live connection keys and your world passwords, so gtf deletes it as soon as it has been read, or when the restart is rolled back.
+The hand-over is a file named `~/.wpmu/restart-<pid>.state` that only you can read. It contains live connection keys and your world passwords, so wpmu deletes it as soon as it has been read, or when the restart is rolled back.
 
-`/restart` works where gtf can run a program in place (Linux, macOS and other Unix systems). Elsewhere it says that it is not supported.
+`/restart` works where wpmu can run a program in place (Linux, macOS and other Unix systems). Elsewhere it says that it is not supported.
 
-See also: [[Updating gtf]], [[Several connections]].
+See also: [[Updating wpmu]], [[Several connections]].

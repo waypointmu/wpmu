@@ -126,10 +126,10 @@ func (u *Updater) Managed() bool {
 // ManagedAdvice is what to tell the user of a package-managed installation.
 func (u *Updater) ManagedAdvice() string {
 	if u.Rec.ManagedBy == "brew" || IsBrewPath(u.ExePath) {
-		return "This copy was installed with Homebrew, so /update cannot install it. Upgrade it with: brew upgrade gtf"
+		return "This copy was installed with Homebrew, so /update cannot install it. Upgrade it with: brew upgrade wpmu"
 	}
 	return "This copy was installed with the system package manager (deb/rpm), so /update cannot install it. " +
-		"Ask your system administrator to upgrade the gtf package (for example: sudo apt install --only-upgrade gtf, or sudo dnf upgrade gtf)."
+		"Ask your system administrator to upgrade the wpmu package (for example: sudo apt install --only-upgrade wpmu, or sudo dnf upgrade wpmu)."
 }
 
 // Result is the outcome of Check or Update.

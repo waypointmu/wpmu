@@ -1,14 +1,14 @@
 ---
 title: Commands and variables index
-topics: gtf-commands, gtf-index, command-index
+topics: gtf-commands, gtf-index, command-index, wpmu-commands, wpmu-index
 section: Reference
 order: 10
 ---
 # Commands and variables index
 
-What gtf itself provides, with a pointer to the topic that explains it. Everything else you type with a `/` (`/def`, `/connect`, `/set`, `/recall` ...) is the TinyFugue language: look it up with `/help <command>` or `/help tf <command>` — [[gtf and TinyFugue]].
+What wpmu itself provides, with a pointer to the topic that explains it. Everything else you type with a `/` (`/def`, `/connect`, `/set`, `/recall` ...) is the TinyFugue language: look it up with `/help <command>` or `/help tf <command>` — [[wpmu and TinyFugue]].
 
-## Commands added by gtf
+## Commands added by wpmu
 
 | command | does | topic |
 |---|---|---|
@@ -17,32 +17,32 @@ What gtf itself provides, with a pointer to the topic that explains it. Everythi
 | `/canvas` | drawing surfaces | [[Canvases and sprites]] |
 | `/sprite` | vector pictures (experimental) | [[Canvases and sprites]] |
 | `/cmcp` | console protocol screens and settings | [[CMCP keys and commands]] |
-| `/restart` | replace gtf, keep connections | [[Restarting without dropping connections]] |
-| `/update` | check for and install a new version | [[Updating gtf]] |
-| `/version` | gtf's version and copyright | [[Versions and update checks]] |
+| `/restart` | replace wpmu, keep connections | [[Restarting without dropping connections]] |
+| `/update` | check for and install a new version | [[Updating wpmu]] |
+| `/version` | wpmu's version and copyright | [[Versions and update checks]] |
 | `/squatter` | the remote-access server | [[Squatter]] |
 | `/pair` | pair a device with the squatter | [[Pairing devices]] |
 
-## Macros that come with gtf
+## Macros that come with wpmu
 
 | macro | does | topic |
 |---|---|---|
 | `/sidebar [off]` | show or hide the stock sidebar | [[Panels and layouts]] |
 | `/panelhp name HPVAR MAXVAR` | a one-line health gauge on top | [[Panels and layouts]] |
-| `/ver` | the TinyFugue release gtf is compatible with | [[What gtf adds to scripting]] |
+| `/ver` | the TinyFugue release wpmu is compatible with | [[What wpmu adds to scripting]] |
 
-## Functions added by gtf
+## Functions added by wpmu
 
 | function | topic |
 |---|---|
-| `gmcp_get`, `gmcp_json`, `gmcp_has`, `gmcp_send` | [[What gtf adds to scripting]] |
-| `msdp_get`, `msdp_send`, `mssp_get` | [[What gtf adds to scripting]] |
-| `term_width`, `term_height`, `worldfile`, `gtf_startup` | [[What gtf adds to scripting]] |
-| `gmcp`, `msdp` (send, as in TinyFugue) | [[What gtf adds to scripting]] |
+| `gmcp_get`, `gmcp_json`, `gmcp_has`, `gmcp_send` | [[What wpmu adds to scripting]] |
+| `msdp_get`, `msdp_send`, `mssp_get` | [[What wpmu adds to scripting]] |
+| `term_width`, `term_height`, `worldfile`, `gtf_startup` | [[What wpmu adds to scripting]] |
+| `gmcp`, `msdp` (send, as in TinyFugue) | [[What wpmu adds to scripting]] |
 
-## Hooks that gtf fires
+## Hooks that wpmu fires
 
-`GMCP` and `MSDP` — [[What gtf adds to scripting]]; `SQUAT_CONNECT`, `SQUAT_DISCONNECT` and `SQUAT_PAIR` — [[Squatter hooks]]. gtf also fires TinyFugue's ordinary hooks, such as `CONNECT`, `DISCONNECT`, `LOGIN`, `ACTIVITY`, `BGTEXT`, `MORE`, `PROMPT` and `RESIZE`.
+`GMCP` and `MSDP` — [[What wpmu adds to scripting]]; `SQUAT_CONNECT`, `SQUAT_DISCONNECT` and `SQUAT_PAIR` — [[Squatter hooks]]. wpmu also fires TinyFugue's ordinary hooks, such as `CONNECT`, `DISCONNECT`, `LOGIN`, `ACTIVITY`, `BGTEXT`, `MORE`, `PROMPT` and `RESIZE`.
 
 ## Variables
 
@@ -50,9 +50,9 @@ What gtf itself provides, with a pointer to the topic that explains it. Everythi
 |---|---|
 | `squatter`, `squatter_*` | [[Squatter settings]] |
 | `cmcp`, `cmcp_*` | [[CMCP settings]] |
-| `version`, `TFVERSION`, `TFLIBDIR`, `GTFLIBDIR`, `TFHELP`, `HOME`, `TERM` | [[gtf variables]] |
-| `more`, `isize`, `wrap`, `wrapsize`, `visual`, `alert_attr`, `alert_time`, `textdiv`, `textdiv_str` | [[gtf variables]] |
+| `version`, `TFVERSION`, `TFLIBDIR`, `GTFLIBDIR`, `TFHELP`, `HOME`, `TERM` | [[wpmu variables]] |
+| `more`, `isize`, `wrap`, `wrapsize`, `visual`, `alert_attr`, `alert_time`, `textdiv`, `textdiv_str` | [[wpmu variables]] |
 
 ## Options and files
 
-[[Command line and environment]] lists the command-line options and environment variables. [[Files and folders]] says where everything lives. [[Network protocols]] lists the telnet extensions gtf speaks.
+[[Command line and environment]] lists the command-line options and environment variables. [[Files and folders]] says where everything lives. [[Network protocols]] lists the telnet extensions wpmu speaks.

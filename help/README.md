@@ -1,6 +1,6 @@
-# gtf documentation: help topics and the wiki
+# wpmu documentation: help topics and the wiki
 
-Everything a user reads about gtf lives here, once, as Markdown: one file per topic in `topics/`. The client shows the files with `/help`
+Everything a user reads about wpmu lives here, once, as Markdown: one file per topic in `topics/`. The client shows the files with `/help`
 (embedded in the binary), and `go run ./cmd/helpwiki` turns the same files into the GitHub wiki. Do not edit the wiki by hand; edit these.
 
 ## A topic file
@@ -27,13 +27,13 @@ Text...
 * Use only what both renderers handle: `#` / `##` / `###` headings, paragraphs, `*` and `1.` lists, `|` tables, fenced code blocks,
   `> ` quotes, `**bold**`, `` `code` `` and `[text](https://...)` links. No HTML, no images, no italics with `*` or `_`, no nested tables.
   Keep lines in code blocks under about 70 columns: they are not re-wrapped.
-* Write for the user, in gtf's own words. gtf is TinyFugue-**compatible**; it is not TinyFugue. Say "gtf", not "TF", for what gtf does, and
+* Write for the user, in wpmu's own words. wpmu is TinyFugue-**compatible**; it is not TinyFugue. Say "gtf", not "TF", for what wpmu does, and
   name TinyFugue only when you mean TinyFugue (its language, its library, its manual). Do not copy text from the TinyFugue manual into a topic.
 * Add the section to `SectionOrder` in `help.go` if it is new.
 
 ## Sections
 
-Start here, Remote access, Using gtf, Scripting, Layouts and graphics, Console protocol, Reference, About.
+Start here, Remote access, Using wpmu, Scripting, Layouts and graphics, Console protocol, Reference, About.
 
 ## Building the wiki
 

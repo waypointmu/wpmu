@@ -1,6 +1,6 @@
-# GoTinyFugue (gtf) architecture
+# WaypointMU (wpmu) architecture
 
-GoTinyFugue (binary `gtf`) is a terminal MU* client that is compatible with TinyFugue (tf, by Ken Keys); it is its own program, not TinyFugue. It is
+WaypointMU (binary `wpmu`) is a terminal MU* client that is compatible with TinyFugue (tf, by Ken Keys); it is its own program, not TinyFugue. It is
 **only the client**: the TinyFugue-compatible scripting language and its state live in the shared
 engine module [`github.com/itsnotyoutoday/gtfparser`](https://github.com/itsnotyoutoday/gtfparser),
 which this repository consumes as an ordinary pinned dependency (the same
@@ -28,24 +28,24 @@ internal/ui/         terminal UI: raw tty, compositor, scrollback, wrapping, mor
                      window, status line, panels
 internal/ui/vt       small VT100/ANSI screen model used by tests (and by scripts/compare_tf.py)
 internal/update/     self-update: GitHub releases lookup, checksums, atomic replacement of the binary and
-                     library directory, install record (used by /update and gtf --update)
-internal/squatter/   squatter daemon + tf bridge built into gtf (SquatClient pairs with it); one gtf-specific
+                     library directory, install record (used by /update and wpmu --update)
+internal/squatter/   squatter daemon + tf bridge built into wpmu (SquatClient pairs with it); one wpmu-specific
                      package plus copies of the reference wire/auth/tlsutil/proto/scrollback packages
-                     as subdirectories; imports nothing from gtf; only internal/client imports it
+                     as subdirectories; imports nothing from wpmu; only internal/client imports it
                      (docs/SQUATTER.md)
 internal/cmcpui/     CMCP cell renderer: a bound screen tree (cmcp core `pack`) -> a grid of truecolor cells, keyboard
                      operation of the widgets, themes (plain + empire accents); no protocol logic (docs/CMCP.md)
 internal/layout/     panel/layout system: templates, bindings, widgets, layout engine -> cell grids
-help/                gtf's own documentation: one Markdown file per topic (topics/), the plain-text renderer behind /help and the wiki generator; see help/README.md
-gtflib/              embedded TF library: the unmodified real tf library (gtflib/tf/) and gtf-only scripts (gtflib/gtf/layout.tf, gtflib/gtf/layouts/*.layout)
+help/                wpmu's own documentation: one Markdown file per topic (topics/), the plain-text renderer behind /help and the wiki generator; see help/README.md
+gtflib/              embedded TF library: the unmodified real tf library (gtflib/tf/) and wpmu-only scripts (gtflib/wpmu/layout.tf, gtflib/wpmu/layouts/*.layout)
 docs/                this file, PROTOCOLS.md, LAYOUTS.md, COMMAND-STATUS.md
 scripts/             compare_tf.py (screen diff vs real tf), e2e_evennia.py, env.sh
 ```
 
 TinyFugue's unmodified standard library and manual (`lib/tf/*.tf`: stdlib.tf, kbbind.tf, tfstatus.tf,
 tf-help, ..., copyright their authors, notices intact) are embedded in `gtflib/tf/` (the scripting engine does not contain it; the
-engine's tests compare against a real tf build instead); `gtflib/gtf/` holds only what is new
-in gtf and is loaded on top of it.
+engine's tests compare against a real tf build instead); `gtflib/wpmu/` holds only what is new
+in wpmu and is loaded on top of it.
 
 ### Allowed imports
 
@@ -54,7 +54,7 @@ cmd/wpmu          -> internal/client, gtflib
 internal/client  -> internal/ui, internal/net(/...), internal/layout, internal/cmcpui, internal/update, internal/handoff, help, gtflib, the engine module
 internal/handoff -> nothing internal
 internal/client  -> internal/ui, internal/net(/...), internal/layout, internal/squatter(/...), help, gtflib, the engine module
-internal/squatter -> itself only (no gtf package, no engine)
+internal/squatter -> itself only (no wpmu package, no engine)
 internal/ui      -> internal/layout
 internal/net     -> internal/net/... only
 internal/layout  -> nothing internal
@@ -66,7 +66,7 @@ gtflib           -> nothing internal
 ```
 
 Only `internal/client` may import the engine; the engine never imports anything
-from gtf. `internal/archtest` parses every package's imports and fails the build
+from wpmu. `internal/archtest` parses every package's imports and fails the build
 on a violation, on a package directory that is not in this table, and on a
 `cmd/wpmu/main.go` that grows logic.
 
@@ -130,7 +130,7 @@ scenarios of `scripts/compare_tf.py`.
   `%virtscreen off` (one shared screen) is not implemented; only the switch lines are printed.
 * `/connect -q` with auto-login hides the first lines of the server's output (tf `numquiet`).
 
-## gtf-only additions (registered through the public API)
+## wpmu-only additions (registered through the public API)
 
 * commands `/panel`, `/layout`, `/canvas`, and the experimental `/sprite` (see LAYOUTS.md);
 * functions `gmcp_get gmcp_json gmcp_has msdp_get mssp_get gmcp_send msdp_send`;
@@ -149,7 +149,7 @@ only then execs; any failure before the exec rolls everything back. `Client.Rest
 `RegisterRestartSection` lets other components carry their own descriptors and state.
 ## Squatter (remote clients)
 
-`squatter=on` makes gtf serve SquatClient from inside the process (docs/SQUATTER.md). The listener and
+`squatter=on` makes wpmu serve SquatClient from inside the process (docs/SQUATTER.md). The listener and
 the wire protocol run on their own goroutines; they never touch the interpreter: the squatter calls the
 `squatter.Host` interface, implemented in `internal/client/squatter.go`, whose `Do`/`Post` run closures on
 the engine Runner's goroutine. The other direction is the tap: every line added to a world's `ui.Screen`
@@ -160,7 +160,7 @@ The `squatter_*` variables are compared after every task and on the 250 ms poll 
 applies at once. A remote `tf.exec` captures output by diverting `addLine` (`c.capture`). Disabled, none of
 this does any work beyond that comparison.
 
-The gtf extension to the protocol (docs/SWP-GTF.md) lives in `internal/squatter/ext_gtf.go` (negotiation,
+The wpmu extension to the protocol (docs/SWP-GTF.md) lives in `internal/squatter/ext_gtf.go` (negotiation,
 presence, typing, rate limits, author tags), `naws.go` (the shared terminal width policy) and `worlds_x.go`
 (world edits with revisions; `ApplyWorldEdit` is pure over a `WorldDB`). The client half is
 `internal/client/squatter_gtf.go`: the engine's world database as a `WorldDB`, persistence of the world file

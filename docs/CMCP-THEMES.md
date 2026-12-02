@@ -3,14 +3,14 @@
 Status: **implemented**; this is the design it was built from, kept for the reasoning, and the code (`internal/cmcpui`: `theme.go`,
 `frame.go`, `cellframe.go`) is authoritative where the two differ. `tng` has a hand-built frame; the other themes are drawn by the
 interpreter from the shared core's reference theme packs (their `cell` rendition). With nothing chosen or suggested the theme is `tng`;
-`plain` is the no-frills choice. `/cmcp themes` shows what is embedded and active. Written after studying the hand-built `/lcars` (gtflib/gtf/examples/lcars.tf, drawn with `/canvas` rounded
+`plain` is the no-frills choice. `/cmcp themes` shows what is embedded and active. Written after studying the hand-built `/lcars` (gtflib/wpmu/examples/lcars.tf, drawn with `/canvas` rounded
 elbows and pill buttons plus the `{radar}` widget) and SquatClient's themes (`theme_*.lua`, `docs/gfx-shots/themes/*.png`).
-The current CMCP screens in gtf are generic: text widgets on a flat background. They lose to both, for one reason: **they draw
+The current CMCP screens in wpmu are generic: text widgets on a flat background. They lose to both, for one reason: **they draw
 data, not a console**. A console has a frame, a palette, shaped controls and pictures; the layout follows from the frame.
 
-## 1. What the references do that gtf's CMCP screens do not
+## 1. What the references do that wpmu's CMCP screens do not
 
-| | `/lcars` (gtf) | SquatClient themes | CMCP renderer today |
+| | `/lcars` (wpmu) | SquatClient themes | CMCP renderer today |
 |---|---|---|---|
 | colour | full 24-bit: gradients, glow, soft lights | per-theme palette tokens, bloom | flat token colours, a few 24-bit pictures |
 | frame | rounded elbows, coloured pill bars with the title in them | per-empire frame art (LCARS elbows, jagged plates, sweeping curves, double filigree frame, riveted grey bezel) | none (a header row) |
@@ -32,7 +32,7 @@ not data-driven. The plan is to lift the **drawing functions**, not the template
   `internal/cmcpui` imports `internal/layout` already (arch table allows it), so this is a refactor of one package, no new
   dependency.
 * `cmcpui`'s `bar`, `gauge`, `radar`, `viewscreen` call those functions with the active theme's palette. The pixel pictures I added
-  experimentally (gfx.go, pics.go) become the shared half-block canvas (`layout.Canvas`) so there is one pixel surface in gtf.
+  experimentally (gfx.go, pics.go) become the shared half-block canvas (`layout.Canvas`) so there is one pixel surface in wpmu.
 * Contacts and zones come from the bound props, exactly as now; nothing about the protocol changes.
 
 ## 3. A cell theme is a package of five things

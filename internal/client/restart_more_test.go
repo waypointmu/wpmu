@@ -350,7 +350,7 @@ func TestRestartNewBinaryRefusesTooNewFile(t *testing.T) {
 		return r.rehearse(req)
 	}
 	err := r.restart(false)
-	if err == nil || !strings.Contains(err.Error(), "newer gtf") {
+	if err == nil || !strings.Contains(err.Error(), "newer wpmu") {
 		t.Fatalf("err = %v", err)
 	}
 	srv.Send([]byte("carried on\r\n"))

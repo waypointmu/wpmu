@@ -1,9 +1,9 @@
-;;;; gtf squatcap: hide the game's answers to SquatClient's behind-the-scenes commands.
+;;;; wpmu squatcap: hide the game's answers to SquatClient's behind-the-scenes commands.
 ;;;;
 ;;;; SquatClient's object editor (and its other quiet reads) send commands like
-;;;; `think SQUATCAP-<token>-BEGIN', `&ATTR #12=...', `think SQUATCAP-<token>-END'. When gtf
+;;;; `think SQUATCAP-<token>-BEGIN', `&ATTR #12=...', `think SQUATCAP-<token>-END'. When wpmu
 ;;;; is logged in as the same character, the game sends those answers to every connection, so
-;;;; gtf sees them too. These triggers gag the marker lines and everything between a BEGIN and
+;;;; wpmu sees them too. These triggers gag the marker lines and everything between a BEGIN and
 ;;;; its END. If an END never comes, the gag lifts after 10 seconds. Turn it off with
 ;;;; `/purge gtf_squatcap*' in ~/.tfrc.
 

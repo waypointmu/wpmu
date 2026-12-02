@@ -58,7 +58,7 @@ func DecodeConns(blob []byte) (*ConnsState, error) {
 		return nil, fmt.Errorf("%w: %v", ErrStateCorrupt, err)
 	}
 	if cs.V > connsVersion {
-		return nil, fmt.Errorf("%w (connections format %d, this gtf reads up to %d)", ErrStateTooNew, cs.V, connsVersion)
+		return nil, fmt.Errorf("%w (connections format %d, this wpmu reads up to %d)", ErrStateTooNew, cs.V, connsVersion)
 	}
 	if cs.V < 1 {
 		return nil, fmt.Errorf("%w: no connections format version", ErrStateCorrupt)

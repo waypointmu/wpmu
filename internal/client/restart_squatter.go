@@ -158,7 +158,7 @@ func (*squatterCarrier) RestartRestore(c *Client, ctx *RestoreContext, v int, da
 		if !claimed[id] {
 			// its connection did not come through (or was never carried): the session stays, ended,
 			// and the world's new connection gets a session of its own
-			sq.EndSession(id, proto.EndSquatterRestarted, "gtf was restarted and could not keep this connection")
+			sq.EndSession(id, proto.EndSquatterRestarted, "wpmu was restarted and could not keep this connection")
 		}
 	}
 	return c.squatRestoreConns(ctx, sec.Conns, false)

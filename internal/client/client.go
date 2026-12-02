@@ -334,7 +334,7 @@ func (c *Client) loadRC() {
 		load(own)
 	} else if _, err := os.Stat(old); err == nil {
 		load(old)
-		c.echoLine("% " + old + " is from before gtf became wpmu; rename it to " + own + ".")
+		c.echoLine("% " + old + " is from before wpmu became wpmu; rename it to " + own + ".")
 	}
 }
 

@@ -1,12 +1,12 @@
 ---
-title: Scripting in gtf
-topics: scripting, gtf-scripting, tf-scripts
+title: Scripting in wpmu
+topics: scripting, gtf-scripting, tf-scripts, wpmu-scripting
 section: Scripting
 order: 10
 ---
-# Scripting in gtf
+# Scripting in wpmu
 
-gtf runs the TinyFugue scripting language. If you have macros, triggers or whole `.tf` files written for TinyFugue, they are the best place to start, and anything you learn from TinyFugue's documentation about the language applies here. This page tells you what that covers and how to try it; [[Where gtf differs from TinyFugue]] lists the exceptions and [[What gtf adds to scripting]] the extras.
+wpmu runs the TinyFugue scripting language. If you have macros, triggers or whole `.tf` files written for TinyFugue, they are the best place to start, and anything you learn from TinyFugue's documentation about the language applies here. This page tells you what that covers and how to try it; [[Where wpmu differs from TinyFugue]] lists the exceptions and [[What wpmu adds to scripting]] the extras.
 
 ## What the language covers
 
@@ -25,7 +25,7 @@ gtf runs the TinyFugue scripting language. If you have macros, triggers or whole
 | talk to the system | `/sh`, `/sys`, `/quote !command` | `/help tf /sh` |
 | bind keys | `/bind`, `/dokey` | [[Key bindings]] |
 
-The commands behind these are implemented by gtf's scripting engine, [gtfparser](https://github.com/itsnotyoutoday/gtfparser), which gtf shares with other programs. The client supplies the screen, the keyboard and the network.
+The commands behind these are implemented by wpmu's scripting engine, [gtfparser](https://github.com/itsnotyoutoday/gtfparser), which wpmu shares with other programs. The client supplies the screen, the keyboard and the network.
 
 ## A first script
 
@@ -43,13 +43,13 @@ Run it with `/load hello.tf`. Now `/greet Rick` prints a greeting, any line from
 
 ## Loading files
 
-* `/load file` runs a script. gtf looks for it in the current folder and in the library folder; `/help tf /load` describes the search rules. `/require file` loads a library file only if it is not loaded already.
+* `/load file` runs a script. wpmu looks for it in the current folder and in the library folder; `/help tf /load` describes the search rules. `/require file` loads a library file only if it is not loaded already.
 * Your startup file is loaded for you: see [[Configuration and startup files]].
 * A file may contain anything you can type: one command per line, a trailing backslash continues the line, and `%;` separates several commands on one line.
 
 ## The library
 
-gtf ships the standard TinyFugue library, unmodified, and loads `stdlib.tf` at startup. That is where many everyday commands come from (`/addtelnet`, the status line fields, the key bindings). The library folder also holds optional files you can load when you want them, such as `lisp.tf`, `tools.tf`, `textutil.tf` and `tick.tf`; `/help tf library` describes them. The variable `TFLIBDIR` names the folder, and `GTFLIBDIR` names the folder with gtf's own additions — [[Files and folders]].
+wpmu ships the standard TinyFugue library, unmodified, and loads `stdlib.tf` at startup. That is where many everyday commands come from (`/addtelnet`, the status line fields, the key bindings). The library folder also holds optional files you can load when you want them, such as `lisp.tf`, `tools.tf`, `textutil.tf` and `tick.tf`; `/help tf library` describes them. The variable `TFLIBDIR` names the folder, and `GTFLIBDIR` names the folder with wpmu's own additions — [[Files and folders]].
 
 The library is TinyFugue's, with its authors' copyright and the GNU General Public License. It is shown as such by `/help`: see [[License and credits]].
 
@@ -58,4 +58,4 @@ The library is TinyFugue's, with its authors' copyright and the GNU General Publ
 * `/help tf <topic>` looks only in the bundled TinyFugue manual. That is the reference for every command, function and variable of the language.
 * `/listdef`, `/listvar`, `/listbind` and `/listhook` show what is defined right now.
 * `/help tf debugging` explains how to trace what macros and triggers do.
-* [[Commands and variables index]] lists what gtf itself adds.
+* [[Commands and variables index]] lists what wpmu itself adds.

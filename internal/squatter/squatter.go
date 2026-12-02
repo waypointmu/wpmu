@@ -576,7 +576,7 @@ func (s *Squatter) Kick(name string) (int, error) {
 	n := 0
 	for _, p := range conns {
 		if p.DeviceID() == hit[0].id {
-			p.Close("kicked from gtf")
+			p.Close("kicked from wpmu")
 			n++
 		}
 	}

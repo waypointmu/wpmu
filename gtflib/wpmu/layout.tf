@@ -1,4 +1,4 @@
-;;;; gtf layout helpers (gtf-only; not part of core TF).
+;;;; wpmu layout helpers (wpmu-only; not part of core TF).
 ;;;; The commands /panel and /layout are implemented by the client; this file
 ;;;; adds convenience macros on top of them.  See docs/LAYOUTS.md.
 

@@ -1,11 +1,11 @@
 # Remote control modes (`squatter_control`)
 
-**Status: design. Only `shared`, the mode gtf has always had, is implemented. The rest is specified here so
+**Status: design. Only `shared`, the mode wpmu has always had, is implemented. The rest is specified here so
 the code, `/help squatter-control` and SquatClient agree before anything is built.**
 
 When a remote client (SquatClient) is attached, two things need a policy: who may *type* into the game, and how
-control changes hands. gtf's default stays what it is today: you and every attached remote type at the same time
-and gtf runs the triggers (`shared`). `squatter_control` is a policy on top of that.
+control changes hands. wpmu's default stays what it is today: you and every attached remote type at the same time
+and wpmu runs the triggers (`shared`). `squatter_control` is a policy on top of that.
 
 ```
 /set squatter_control=shared        the default, today's behaviour
@@ -16,15 +16,15 @@ and gtf runs the triggers (`shared`). `squatter_control` is a policy on top of t
 
 | value | who may type | control changes hands |
 |---|---|---|
-| `shared` | gtf's terminal and every remote (role permitting) | never needs to |
-| `ask` | gtf's terminal; a remote only after you allow it | a remote asks, you answer `/allow` or `/deny` on your terminal |
-| `polite` | gtf's terminal; a remote only while your terminal has been idle | automatic; you get priority back the moment you type |
+| `shared` | wpmu's terminal and every remote (role permitting) | never needs to |
+| `ask` | wpmu's terminal; a remote only after you allow it | a remote asks, you answer `/allow` or `/deny` on your terminal |
+| `polite` | wpmu's terminal; a remote only while your terminal has been idle | automatic; you get priority back the moment you type |
 | `takeover` | a remote; your terminal's lines to the game are locked while a remote holds control | `/takeback`, the remote detaching, or the lapse timer |
 | `watch` | nobody remote: remotes only watch | no handover; change the mode to change this |
 
 The mode is one setting for the whole squatter, not per session or per device. It sits on top of the device's
 role (`viewer`, `operator`, `admin`): the **stricter of the two wins**, so a viewer never types in any mode, and
-`watch` turns every device into a viewer. Triggers stay with gtf in every mode (handing triggers to SquatClient
+`watch` turns every device into a viewer. Triggers stay with wpmu in every mode (handing triggers to SquatClient
 is a separate, larger feature and is not part of this).
 
 ### What counts as "typing"
@@ -67,7 +67,7 @@ disconnecting anyone** (like `squatter_local`). Changing the mode ends every cur
 ## Behaviour in detail
 
 ### `ask`
-1. A remote that is not yet granted tries to type. gtf refuses the line (`control_denied`, reason `ask`) and shows a
+1. A remote that is not yet granted tries to type. wpmu refuses the line (`control_denied`, reason `ask`) and shows a
    notice on your terminal, once per request:
    `% squatter: "Pixel 8" wants to type. /allow or /deny (30s)`
 2. `/allow` grants that device. A grant lasts until the device detaches, you `/release` it, the mode changes, or
@@ -100,15 +100,15 @@ Every remote input of the "typing" kind above, `world.*` edits, `gtf.*` writes a
 
 ## What SquatClient shows
 
-The bottom bar line for a gtf connection stops being a fixed sentence and follows the mode the squatter reports:
+The bottom bar line for a wpmu connection stops being a fixed sentence and follows the mode the squatter reports:
 
 | mode | text | control |
 |---|---|---|
-| `shared` | gtf: you and gtf both type, gtf runs the triggers | none |
-| `ask` | gtf: ask first | **Request control** while not granted; "Control granted" afterwards |
-| `polite` | gtf: types when its terminal is idle | the reason when refused: "gtf is busy, try in N s" |
-| `takeover` | gtf: you have control / gtf has control | **Release** (to hand it back) |
-| `watch` | gtf: watch only | none |
+| `shared` | wpmu: you and wpmu both type, wpmu runs the triggers | none |
+| `ask` | wpmu: ask first | **Request control** while not granted; "Control granted" afterwards |
+| `polite` | wpmu: types when its terminal is idle | the reason when refused: "wpmu is busy, try in N s" |
+| `takeover` | wpmu: you have control / wpmu has control | **Release** (to hand it back) |
+| `watch` | wpmu: watch only | none |
 
 Typing that is refused keeps the text in the input line and shows the reason; nothing is lost.
 
@@ -116,19 +116,19 @@ Typing that is refused keeps the text in the input line and shows the reason; no
 
 The tf-squatterd `control.get` / `control.set` / `control.state` messages keep their meaning for plain peers:
 `control.state` still reports `input: both`, `automation: tf`, and `control.set` still changes nothing. A peer that
-negotiated the gtf extension additionally gets, inside `shared` of `control.state`:
+negotiated the wpmu extension additionally gets, inside `shared` of `control.state`:
 
 ```json
 {"mode":"ask","canType":false,"reason":"ask","retryAfter":0,"holder":"","timeout":30}
 ```
 
 `reason` is `""` (may type), `ask` (waiting for approval / not granted), `busy` (polite), `takeover` (another
-device holds control, or gtf's terminal does not apply to this device: see `holder`), or `watch`.
+device holds control, or wpmu's terminal does not apply to this device: see `holder`), or `watch`.
 `control.state` is pushed whenever it changes for that device.
 
 New requests (extension peers only; others get `bad_request`):
 
-* `control.request` `{ "session": "...", "reqId": "..." }`: ask for control (`ask`: raises the prompt on gtf's terminal; `takeover`: takes
+* `control.request` `{ "session": "...", "reqId": "..." }`: ask for control (`ask`: raises the prompt on wpmu's terminal; `takeover`: takes
   the hold; other modes: answered `ok` with the current state). Answer `{ "ok": true, "canType": false }`.
 * `control.release` `{ "reqId": "..." }`: give control back (a grant or a hold).
 
@@ -147,7 +147,7 @@ A refused `send` / `tf.exec` is answered `{ "ok": false, "error": "control_denie
 * **One global mode**, not per device: a per-device policy is what the role is for.
 * **`block` is not a mode.** "No remote at all" is `squatter=off`; read-only is `watch`.
 * **Local commands are never locked**, only lines to a game, so no mode can lock you out of your own client.
-* **Triggers stay in gtf.** A later feature may let SquatClient run them; it would be its own setting
+* **Triggers stay in wpmu.** A later feature may let SquatClient run them; it would be its own setting
   (`squatter_automation`), not a control mode.
 * **Prompt flooding** is bounded (ask, point 3) and the prompts go to your terminal only, never into a session's scrollback.
 

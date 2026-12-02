@@ -6,18 +6,18 @@ order: 40
 ---
 # CMCP layout packs
 
-A game can describe its own console screens, or its own themes, in a **pack**: a small data file, not a program. gtf shows a pack as cells and keys like any built-in screen. A pack cannot run code on your machine.
+A game can describe its own console screens, or its own themes, in a **pack**: a small data file, not a program. wpmu shows a pack as cells and keys like any built-in screen. A pack cannot run code on your machine.
 
 ## How a pack arrives
 
-The game announces a pack to gtf (its name, version and a checksum). gtf then:
+The game announces a pack to wpmu (its name, version and a checksum). wpmu then:
 
 1. fetches it, either in pieces over the same connection or over HTTPS from the **game's own host** (or from a place you listed in `%cmcp_origins`; nowhere else);
 2. checks its SHA-256 checksum and size limits, and reads the whole file or rejects it;
-3. keeps a copy under `~/.gtf/cmcp/packs`, filed by the game's host and the checksum, so it is not fetched again;
+3. keeps a copy under `~/.wpmu/cmcp/packs`, filed by the game's host and the checksum, so it is not fetched again;
 4. shows its screens. Until a pack is usable, the built-in screen of the same console is shown. A bad pack leaves the built-in screens and the session working.
 
-A pack with an invalid signature is rejected and never offered to you. Keys that signed a pack are remembered the first time you see them (trust on first use), together with your answers, in `~/.gtf/cmcp/consent.json`.
+A pack with an invalid signature is rejected and never offered to you. Keys that signed a pack are remembered the first time you see them (trust on first use), together with your answers, in `~/.wpmu/cmcp/consent.json`.
 
 ## Consent
 

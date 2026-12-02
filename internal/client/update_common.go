@@ -38,7 +38,7 @@ func migrateDataDir(home string) string {
 	if err := os.Rename(old, cur); err != nil {
 		return "% Could not move " + old + " to " + cur + ": " + err.Error()
 	}
-	return "% Moved your settings from " + old + " to " + cur + " (gtf is now wpmu)."
+	return "% Moved your settings from " + old + " to " + cur + " (wpmu is now wpmu)."
 }
 
 // getenv reads the WPMU_ variable name, falling back to the GTF_ name used before the rename.

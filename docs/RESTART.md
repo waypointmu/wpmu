@@ -1,9 +1,9 @@
-# /restart: replacing gtf without dropping connections
+# /restart: replacing wpmu without dropping connections
 
-`/restart` replaces the running gtf with a fresh copy of its own binary (the same executable path, so a
+`/restart` replaces the running wpmu with a fresh copy of its own binary (the same executable path, so a
 binary replaced on disk by an update is picked up) while every game connection stays open and the screen
 looks unchanged. The design follows squatClientDaemon's `docs/RELOAD.md` (state file, version map,
-rollback); where gtf differs the reason is given.
+rollback); where wpmu differs the reason is given.
 
 ```
 /restart          restart; refuses if some connection would end
@@ -21,13 +21,13 @@ func (c *Client) Restart(force bool) error    // does not return on success; *Re
 ```
 
 `Restart` blocks the client goroutine until the new binary has reported ready (default 10 s;
-`GTF_RESTART_TIMEOUT`, e.g. `1.5s` or `2`, overrides it; `Config.RestartTimeout` sets it in code).
+`WPMU_RESTART_TIMEOUT`, e.g. `1.5s` or `2`, overrides it; `Config.RestartTimeout` sets it in code).
 
 ## Mechanism
 
 A terminal client cannot do what the daemon does (start the new binary as a child and exit): the shell
 waits for its job's pid and takes the terminal back when it exits, which would leave a child without the
-terminal. So gtf execs in place (same pid, same terminal, job control and `kill` keep working, like
+terminal. So wpmu execs in place (same pid, same terminal, job control and `kill` keep working, like
 TinyFugue's own `/restart`) but rehearses first, which keeps the daemon's rollback guarantee:
 
 1. **Quiesce** (old process). The key reader is parked (`ui.TTY.Pause`: a `select(2)` reader that has no key
@@ -35,20 +35,20 @@ TinyFugue's own `/restart`) but rehearses first, which keeps the daemon's rollba
    socket's reader is stopped (`net.Conn.Pause`; for TLS a read deadline, which keeps the session intact),
    the events already read are processed (`Session.drain`, so nothing is in flight), partial-line timers are
    stopped, extra sections are quiesced.
-2. **Save**: the state file (0600, in `~/.gtf/restart-<pid>.state`, directory 0700) and one duplicate
+2. **Save**: the state file (0600, in `~/.wpmu/restart-<pid>.state`, directory 0700) and one duplicate
    descriptor per carried socket. Exporting is non-destructive.
 3. **Rehearse**: the binary is started as a *probe child* (own session, no terminal, descriptor 3 = report pipe,
-   4.. = the sockets) with `GTF_RESTART_STATE`, `GTF_RESTART_FDS`, `GTF_RESTART_READY`. It runs the whole
+   4.. = the sockets) with `WPMU_RESTART_STATE`, `WPMU_RESTART_FDS`, `WPMU_RESTART_READY`. It runs the whole
    restore (read and check the file without deleting it, load the interpreter state, rebuild screens and
    sessions, adopt every socket paused and import every TLS session), then releases everything without
    reading or sending a byte and reports `ok`. If it fails to start, exits, closes the pipe, hangs past the
    timeout, or reports an error (state too new, corrupt, a section it cannot restore): it is killed and the
    old process **takes everything back**: readers resume, timers re-arm, carriers are told
    (`RestartRollback`), the state file is deleted, and the reason is printed
-   (`% /restart: ...; gtf keeps running`). Nothing on the terminal was touched.
+   (`% /restart: ...; wpmu keeps running`). Nothing on the terminal was touched.
 4. **Commit**: sessions that cannot be carried (with `-f`) are closed cleanly (TLS close_notify), the
    descriptors lose close-on-exec, and the binary is exec'd in place with the same arguments.
-5. **New process**: `Main` sees `GTF_RESTART_STATE`, reads the file and deletes it at once, opens the tty from the
+5. **New process**: `Main` sees `WPMU_RESTART_STATE`, reads the file and deletes it at once, opens the tty from the
    saved termios (the terminal is already raw; the saved *original* settings are what quitting restores),
    builds the client from the state (no library, no tfrc, no startup commands), repaints the whole screen,
    resumes the sockets, reconnects what could not be carried.
@@ -107,10 +107,10 @@ encoding, the new one after importing. A rehearsal drops its adopted sessions wi
 
 ## State file format
 
-`~/.gtf/restart-<pid>.state`, JSON (`internal/handoff`):
+`~/.wpmu/restart-<pid>.state`, JSON (`internal/handoff`):
 
 ```
-{"magic":"GTFRESTART","format":1,"minReader":1,"writer":"GoTinyFugue version ...","created":<unix>,
+{"magic":"GTFRESTART","format":1,"minReader":1,"writer":"WaypointMU version ...","created":<unix>,
  "fds":[{"section":"sessions","item":"<world>"}, ...],       // slot i = i-th inherited descriptor
  "sections":{"<name>":{"v":<n>,"required":<bool>,"data":{...}}, ...},
  "sum":"<sha256 of the sections>"}
@@ -159,7 +159,7 @@ type RestartCarrier interface {
 
 There is no fixed descriptor layout: `AddFile` appends to a list, the file records which descriptor belongs to
 which section and item (`fds`), and the section stores the slot. The inherited numbers are passed in
-`GTF_RESTART_FDS` (probe: 4..; exec: the real numbers). A listener's descriptor and each peer's socket are just
+`WPMU_RESTART_FDS` (probe: 4..; exec: the real numbers). A listener's descriptor and each peer's socket are just
 `AddFile` calls (pass duplicates, e.g. `TCPConn.File()`). `RestartRestore` runs twice per restart: in the
 rehearsal with `ctx.Probe` set (validate, adopt paused, do not read/accept/bind/send: the old process still owns
 everything) and in the new process. A section is optional unless `Required()`; a binary that does not know it
@@ -189,12 +189,12 @@ entries after it (tested: no gap, no duplicate, numbers continue).
 **Connections (when everything goes right).** The squatter's HTTP/WebSocket server is its own (`internal/squatter/wire`: a
 small RFC 6455 implementation instead of a library, because a library keeps bytes it has read ahead in private buffers) and its
 TLS is the vendored one of `internal/net/tlsmigrate` (the client gives it to the squatter through `squatter.TLSMigrator`;
-`internal/squatter` imports no gtf package). `/restart` then:
+`internal/squatter` imports no wpmu package). `/restart` then:
 
 1. **Quiesce** (`RestartQuiesce`): the listener stops accepting (its socket is duplicated first, so connections that arrive
    wait in the kernel); every client's reader and writer stand still. A writer writes what is queued first. A reader that is in
    the middle of a request (waiting for the engine goroutine, which `/restart` occupies) is answered: the squatter's calls into
-   gtf (`Host.Do`/`Post`) go through a queue that the quiesce runs on the engine goroutine, so no request is lost or repeated.
+   wpmu (`Host.Do`/`Post`) go through a queue that the quiesce runs on the engine goroutine, so no request is lost or repeated.
    A message read but not yet dispatched is kept. A client that has not stopped after 3 s is dropped.
 2. **Save**: per client the bytes it had sent and the server had read but not used, a fragmented message in progress, a
    message not yet dispatched, frames queued and not written, its identity (client id, device, role, hello extensions) and the
@@ -235,8 +235,8 @@ state file.
   `TestRestartRealExec`: real `syscall.Exec`, same pid, the same TCP connection continues, two restarts in a
   row, clean quit; `TestRestartRealRollback`: the probe child exits, hangs, exits silently, or meets a
   bit-flipped file, and the old process keeps the connection.
-* `scripts/restart_pty.py <gtf>`: the real binary under a pseudo terminal: pid kept, connection kept, terminal raw
-  while running and **restored to cooked mode after /quit** (run it after `go build ./cmd/gtf`).
+* `scripts/restart_pty.py <wpmu>`: the real binary under a pseudo terminal: pid kept, connection kept, terminal raw
+  while running and **restored to cooked mode after /quit** (run it after `go build ./cmd/wpmu`).
 * The squatter: `internal/squatter/handoff_test.go` (state round trip, newer/truncated/corrupt refused, all-or-nothing import,
   resume exactly after a restart over the same directory), `internal/squatter/wire` (`wsconn_test.go`: the WebSocket layer cut at
   every byte of a stream; `carry_test.go`: quiesce, export, adopt, pending message, half frame, queued frames),

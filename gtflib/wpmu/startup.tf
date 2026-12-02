@@ -1,9 +1,9 @@
-;;;; gtf startup: what gtf does once your personal config (~/.tfrc) has been loaded.
-;;;; (Written in the language on purpose: it is gtf's own library, not part of the TinyFugue
-;;;; library files gtf bundles. To change or turn off a step, redefine or /undef the macro
-;;;; in your ~/.tfrc, which has already run by the time gtf calls it.)
+;;;; wpmu startup: what wpmu does once your personal config (~/.tfrc) has been loaded.
+;;;; (Written in the language on purpose: it is wpmu's own library, not part of the TinyFugue
+;;;; library files wpmu bundles. To change or turn off a step, redefine or /undef the macro
+;;;; in your ~/.tfrc, which has already run by the time wpmu calls it.)
 ;;;;
-;;;; gtf calls /gtf_startup once, after the personal config, unless it was started with -f.
+;;;; wpmu calls /gtf_startup once, after the personal config, unless it was started with -f.
 
 /loaded wpmu/startup.tf
 

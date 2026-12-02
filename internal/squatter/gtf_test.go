@@ -119,9 +119,9 @@ func TestPlainAndGTFPeersTogether(t *testing.T) {
 		t.Fatalf("extension peer: %+v", el)
 	}
 	// the local user (script or typing) is "local"
-	r.h.Do(func() { r.sq.Line(id, proto.KindEcho, []proto.Span{{S: "from gtf"}}, false, "tf") })
-	collect(t, ext, func(ev wire.Event) bool { l, ok := ev.(wire.Line); el = l; return ok && l.Spans[0].S == "from gtf" })
-	collect(t, plain, func(ev wire.Event) bool { l, ok := ev.(wire.Line); pl = l; return ok && l.Spans[0].S == "from gtf" })
+	r.h.Do(func() { r.sq.Line(id, proto.KindEcho, []proto.Span{{S: "from wpmu"}}, false, "tf") })
+	collect(t, ext, func(ev wire.Event) bool { l, ok := ev.(wire.Line); el = l; return ok && l.Spans[0].S == "from wpmu" })
+	collect(t, plain, func(ev wire.Event) bool { l, ok := ev.(wire.Line); pl = l; return ok && l.Spans[0].S == "from wpmu" })
 	if el.Author != "local" || pl.Author != "" || pl.Origin != "tf" {
 		t.Fatalf("%+v / %+v", el, pl)
 	}
@@ -863,7 +863,7 @@ func TestHelloOfferForm(t *testing.T) {
 		t.Fatalf("%v", c.Negotiated())
 	}
 	if _, _, ok := negotiated(t, c); ok {
-		t.Fatal("no ext without gtf")
+		t.Fatal("no ext without wpmu")
 	}
 }
 
@@ -889,7 +889,7 @@ func TestForegroundFlagAndAmbiguousDeviceNames(t *testing.T) {
 		return false
 	}
 	if fg(s1) || !fg(s2) {
-		t.Fatal("tf.fg must be true for gtf's foreground world only")
+		t.Fatal("tf.fg must be true for wpmu's foreground world only")
 	}
 	r.h.Do(func() { r.sq.LocalView(s1) })
 	if !fg(s1) || fg(s2) {

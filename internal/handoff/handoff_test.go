@@ -13,7 +13,7 @@ import (
 )
 
 func sample(t *testing.T) *File {
-	f := New("gtf test", 1700000000)
+	f := New("wpmu test", 1700000000)
 	if err := f.Set("sessions", 1, true, map[string]any{"a": 1}); err != nil {
 		t.Fatal(err)
 	}

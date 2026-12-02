@@ -39,7 +39,7 @@ const (
 // Errors returned by Decode (use errors.Is).
 var (
 	ErrCorrupt = errors.New("handoff: the state file is corrupt")
-	ErrTooNew  = errors.New("handoff: the state file was written by a newer gtf that this one cannot read")
+	ErrTooNew  = errors.New("handoff: the state file was written by a newer wpmu that this one cannot read")
 )
 
 // Section is one named part of the state.
@@ -134,7 +134,7 @@ func Decode(data []byte, known Known) (*Bundle, error) {
 		return nil, fmt.Errorf("%w: %v", ErrCorrupt, err)
 	}
 	if f.Magic != Magic {
-		return nil, fmt.Errorf("%w: not a gtf restart file", ErrCorrupt)
+		return nil, fmt.Errorf("%w: not a wpmu restart file", ErrCorrupt)
 	}
 	min := f.MinReader
 	if min == 0 {

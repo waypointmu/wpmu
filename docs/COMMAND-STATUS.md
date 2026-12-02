@@ -21,14 +21,14 @@ pager, ...).
 | `/quit /exit /restrict` | working | |
 | `/watchdog /watchname` | engine | |
 | ACTIVITY / BGTEXT / BGTRIG / PREACTIVITY / MORE / CONNECT / DISCONNECT / CONFAIL / PENDING / LOGIN / PROMPT / WORLD / RESIZE | fired by the client | default messages rendered via `HookDisplayHost` |
-| `/panel /layout`, `gmcp_get()` ... | gtf only | see LAYOUTS.md, PROTOCOLS.md |
+| `/panel /layout`, `gmcp_get()` ... | wpmu only | see LAYOUTS.md, PROTOCOLS.md |
 | `/reboot` | not wired | needs a `RebootHost` |
 | `/liststreams /features` | engine | at the time of writing the stdlib prints `% features: no such function` at startup (engine gap) |
 
 ## Known visual/behavioural differences from real tf
 
 * Non-ASCII typed input: this build of real tf echoes UTF-8 input as mojibake in the pty
-  comparison; gtf shows the characters.
+  comparison; wpmu shows the characters.
 * `HookAlert` messages (status-line alerts) are shown on the foreground screen instead.
 * No termcap: the key table is xterm's (the library's `kbbind.tf` also lists the VT220 /
   application-mode sequences).

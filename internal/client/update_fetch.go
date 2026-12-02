@@ -27,7 +27,7 @@ import (
 //	/update -channel=stable|prerelease      which releases to follow
 //	/update -check=on|off                   the once-a-day check at startup
 //
-// "gtf --update [-y]" does the same from a shell, without starting the client (use it with sudo for
+// "wpmu --update [-y]" does the same from a shell, without starting the client (use it with sudo for
 // a system-wide install).
 
 // newUpdater builds the updater for the running binary.
@@ -81,16 +81,16 @@ func (c *Client) cmdUpdate(in *gtfparser.Interp, args string) gtfparser.Value {
 			if res.Applied {
 				switch {
 				case a.restart && restartHook != nil:
-					c.echoLine("% Restarting into gtf " + res.Latest + " (connections stay open) ...")
+					c.echoLine("% Restarting into wpmu " + res.Latest + " (connections stay open) ...")
 					if rerr := restartHook(c, false); rerr != nil {
 						c.echoLine("% restart: " + rerr.Error())
 					}
 				case a.restart:
-					c.echoLine("% This build cannot restart in place; quit gtf and start it again to use " + res.Latest + ".")
+					c.echoLine("% This build cannot restart in place; quit wpmu and start it again to use " + res.Latest + ".")
 				case restartHook != nil:
 					c.echoLine("% Type /restart to switch to " + res.Latest + " without dropping connections.")
 				default:
-					c.echoLine("% Quit gtf and start it again to use " + res.Latest + ".")
+					c.echoLine("% Quit wpmu and start it again to use " + res.Latest + ".")
 				}
 			}
 			c.afterTask()
@@ -118,10 +118,10 @@ func (c *Client) startUpdateCheck() {
 	managed := newUpdater(home).Managed()
 	notice := func(v string) {
 		if managed {
-			c.echoLine(fmt.Sprintf("%% gtf %s is available (you have %s). Ask your system administrator to upgrade the gtf package.", v, Version))
+			c.echoLine(fmt.Sprintf("%% wpmu %s is available (you have %s). Ask your system administrator to upgrade the wpmu package.", v, Version))
 			return
 		}
-		c.echoLine(fmt.Sprintf("%% gtf %s is available (you have %s). Type /update for details, /update -y to install it.", v, Version))
+		c.echoLine(fmt.Sprintf("%% wpmu %s is available (you have %s). Type /update for details, /update -y to install it.", v, Version))
 	}
 	if v := st.AvailableFor(Version); v != "" {
 		notice(v)
@@ -145,7 +145,7 @@ func (c *Client) startUpdateCheck() {
 	}()
 }
 
-// RunUpdateCLI implements "gtf --update [-y] [-channel=...]": it needs no terminal.
+// RunUpdateCLI implements "wpmu --update [-y] [-channel=...]": it needs no terminal.
 func RunUpdateCLI(args []string) int {
 	home, _ := os.UserHomeDir()
 	if h := os.Getenv("HOME"); h != "" {
@@ -153,7 +153,7 @@ func RunUpdateCLI(args []string) int {
 	}
 	a := parseUpdateArgs(args)
 	if a.bad != "" {
-		fmt.Fprintln(os.Stderr, "gtf --update: unknown option -"+a.bad)
+		fmt.Fprintln(os.Stderr, "wpmu --update: unknown option -"+a.bad)
 		return 2
 	}
 	s := applySettings(home, a, func(t string) { fmt.Println(strings.TrimPrefix(t, "% ")) })
@@ -162,14 +162,14 @@ func RunUpdateCLI(args []string) int {
 	defer cancel()
 	res, err := u.Run(ctx, s.UpdateChannel, a.install, os.Stdout)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "gtf --update:", err)
+		fmt.Fprintln(os.Stderr, "wpmu --update:", err)
 		if update.IsPermission(err) || strings.Contains(err.Error(), "permission denied") {
 			fmt.Fprintln(os.Stderr, update.PermissionHint(u.ExePath))
 		}
 		return 1
 	}
 	if res.Applied {
-		fmt.Println("Running gtf sessions keep the old version until restarted (/restart keeps connections open).")
+		fmt.Println("Running wpmu sessions keep the old version until restarted (/restart keeps connections open).")
 	}
 	return 0
 }

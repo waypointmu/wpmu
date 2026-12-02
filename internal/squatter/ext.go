@@ -61,7 +61,7 @@ func (b *backend) HandleExt(p wire.Peer, t, reqID string, raw []byte) (bool, err
 		return true, wire.Errf(ErrUnsupported, t+" is not available on this connection: editing worlds needs the gtf extension (feature \"worlds\", docs/SWP-GTF.md); "+
 			"an admin can run /addworld, /unworld or /renameworld with tf.exec")
 	case wire.TScriptPut, wire.TScriptList, wire.TScriptDelete:
-		return true, wire.Errf(ErrUnsupported, t+" is not supported by gtf (an admin can run /load with tf.exec)")
+		return true, wire.Errf(ErrUnsupported, t+" is not supported by wpmu (an admin can run /load with tf.exec)")
 	}
 	return false, nil
 }

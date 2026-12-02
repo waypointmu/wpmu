@@ -1,20 +1,20 @@
-# gtf as a squatter and tf bridge
+# wpmu as a squatter and tf bridge
 
-With `squatter=on`, gtf itself is the always-on session holder that SquatClient pairs with, and
-at the same time the "tf bridge": SquatClient sees gtf's world connections, gets their scrollback
-on every (re)connect, types into them, and `/commands` it sends run in gtf's own scripting engine
+With `squatter=on`, wpmu itself is the always-on session holder that SquatClient pairs with, and
+at the same time the "tf bridge": SquatClient sees wpmu's world connections, gets their scrollback
+on every (re)connect, types into them, and `/commands` it sends run in wpmu's own scripting engine
 (triggers, hooks, macros), exactly as they do for the terminal user. With the default
-(`squatter=off`) gtf behaves exactly as before: no listener, no state directory, no work per line.
+(`squatter=off`) wpmu behaves exactly as before: no listener, no state directory, no work per line.
 
 This is **one program**. There is no `squatterd`, no `tf-squatterd`, no helper process, no
-subprocess and no local socket or pipe between a bridge and gtf. The listener, TLS, pairing and the
-wire protocol live in `internal/squatter`, inside the gtf process, and reach gtf's sessions, screens,
+subprocess and no local socket or pipe between a bridge and wpmu. The listener, TLS, pairing and the
+wire protocol live in `internal/squatter`, inside the wpmu process, and reach wpmu's sessions, screens,
 input path and engine through direct Go calls that are posted onto the engine Runner's goroutine like
 every other event source.
 
 ## Quick start
 
-In gtf:
+In wpmu:
 
 ```
 /squatter on         start it; says which address(es) it listens on
@@ -23,18 +23,18 @@ In gtf:
 
 That is all: by default it listens on every interface (port 10328), so SquatClient can connect to the
 machine's public address, and `/squatter on` prints the public, Tailscale and LAN addresses it found.
-To start it every time, put `/set squatter=on` in your rc file (gtf loads `~/.tfrc`). `/squatter`
+To start it every time, put `/set squatter=on` in your rc file (wpmu loads `~/.tfrc`). `/squatter`
 alone shows the state, listen address and TLS fingerprint. To listen somewhere else, see
 "Choosing the address" below.
 
-In SquatClient add a squatter of type **"gtf (GoTinyFugue)"** (it is stored as kind `tf-squatterd`
-with flavor `gtf`; older SquatClients can use kind "TinyFugue", with the TinyFugue-only features
-unavailable) with host `localhost` (or the machine's name), port `10328`, enter the pairing code and check that the fingerprint SquatClient shows is the one gtf
+In SquatClient add a squatter of type **"gtf (GoTinyFugue)"** (SquatClient's label; wpmu is the renamed gtf) (it is stored as kind `tf-squatterd`
+with flavor `wpmu`; older SquatClients can use kind "TinyFugue", with the TinyFugue-only features
+unavailable) with host `localhost` (or the machine's name), port `10328`, enter the pairing code and check that the fingerprint SquatClient shows is the one wpmu
 printed. From then on the device is remembered; the code is dead after one use.
 
 ## Variables
 
-All ordinary tf variables. gtf re-reads them after every command and every 250 ms, so a `/set`
+All ordinary tf variables. wpmu re-reads them after every command and every 250 ms, so a `/set`
 (typed, from a macro, or sent by a remote admin) takes effect at once: the listener is restarted on
 the new settings, connected clients are dropped (they reconnect and replay), **sessions and paired
 devices are kept**. Switching `squatter=off` drops everything the squatter held.
@@ -46,8 +46,8 @@ devices are kept**. Switching `squatter=off` drops everything the squatter held.
 | `squatter_bind` | `0.0.0.0` | address to listen on: every interface by default (the public address, Tailscale, the LAN). `127.0.0.1` keeps it on this machine; with `squatter_tls=off` the default is `127.0.0.1` (plain `ws://` is loopback only). Anything but loopback prints where it listens when it starts (see Security) |
 | `squatter_local` | `off` | `on` also forwards the client's own text (messages, script errors, `/recall` output, command output) to remote clients as `system` lines. Off: only game text and what a trigger or hook prints while a game line is handled are forwarded (see "What remote clients see") |
 | `squatter_name` | the host name | the instance name announced in the welcome |
-| `squatter_dir` | `~/.gtf/squatter` | state directory (mode 0700): TLS key and certificate, paired devices, pairing codes |
-| `squatter_kind` | `tf` | `tf`: announce `tf-squatterd` on `/tfsp` (SquatClient treats gtf as a TinyFugue, enabling control/world/exec features); `swp`: announce plain `squatterd` on `/swp`, sessions only |
+| `squatter_dir` | `~/.wpmu/squatter` | state directory (mode 0700): TLS key and certificate, paired devices, pairing codes |
+| `squatter_kind` | `tf` | `tf`: announce `tf-squatterd` on `/tfsp` (SquatClient treats wpmu as a TinyFugue, enabling control/world/exec features); `swp`: announce plain `squatterd` on `/swp`, sessions only |
 | `squatter_tls` | `on` | `off` serves plain `ws://`, only allowed with a loopback `squatter_bind` |
 | `squatter_cert`, `squatter_key` | unset | use this certificate and key instead of the generated one (both or neither) |
 | `squatter_scrollback` | `20000` | entries kept per session for replay (memory only) |
@@ -57,7 +57,7 @@ devices are kept**. Switching `squatter=off` drops everything the squatter held.
 | `squatter_pair_role` | `admin` | role given by `/pair` without an argument: `viewer`, `operator`, `admin` |
 | `squatter_commands` | `on` | `off`: nothing a remote client sends is ever executed as a command (admin `tf.exec` and `/lines` become refused / plain text) |
 | `squatter_restrict` | `file` | what code from a remote client may touch: `none` (everything, as the owner), `shell` (no shell: `/sh`, `/quote !`, pipes), `file` (also no file access: `/load`, `/log`, `/save`, `tfopen`, ...), `world` (also no new connections). The restriction follows the code: macros, triggers, hooks and timers a peer defines carry the peer's origin and stay restricted when they fire later; the owner at the terminal is never restricted. Applies at once; lifting it is the owner's choice (`/set squatter_restrict=none`). See the engine's origin documentation (`docs/engine/origins.md`) |
-| `squatter_gtf` | `on` | `off`: never negotiate the gtf extension ([SWP-GTF.md](SWP-GTF.md)); every peer is served as a plain tf-squatterd client |
+| `squatter_gtf` | `on` | `off`: never negotiate the wpmu extension ([SWP-GTF.md](SWP-GTF.md)); every peer is served as a plain tf-squatterd client |
 | `squatter_naws` | `active` | which terminal width the game is told when several clients are attached: `active` (whoever last sent input: a peer or this terminal), `min`, `max` of all attached, or `local` (only this terminal, the behaviour before the extension). See "Shared control" below |
 | `squatter_world_save` | `on` | `off`: a world edited by a peer is not written to the world file (it stays in memory until you `/saveworld`) |
 
@@ -89,7 +89,7 @@ fingerprint, state directory, device names, ids and roles) and for the squatter'
 lines (start failures, world edits by peers, world file backups): they appear on your screen only, never in a
 session's scrollback, which every paired device (viewers included) can replay. Codes are stored in `pairing.json` (0600) until used or expired, as in the reference daemon.
 
-Hooks (for scripts; enabled by gtf, args are `device-name role`, the device name may contain spaces
+Hooks (for scripts; enabled by wpmu, args are `device-name role`, the device name may contain spaces
 so use `%{*}` or `%1`..): `SQUAT_PAIR` (a device was just paired), `SQUAT_CONNECT`,
 `SQUAT_DISCONNECT`:
 
@@ -98,49 +98,49 @@ so use `%{*}` or `%1`..): `SQUAT_PAIR` (a device was just paired), `SQUAT_CONNEC
 ```
 
 The hooks are an engine feature (`core:` commit "optional hook events SQUAT_CONNECT, SQUAT_DISCONNECT,
-SQUAT_PAIR" in gtfparser, listed in its CORE-CHANGES.md); gtf needs an engine that has them.
+SQUAT_PAIR" in gtfparser, listed in its CORE-CHANGES.md); wpmu needs an engine that has them.
 
 ## Walk-through of a pairing
 
-1. `/squatter on`. gtf creates `~/.gtf/squatter/` (0700) and a self-signed ECDSA P-256 certificate
+1. `/squatter on`. wpmu creates `~/.wpmu/squatter/` (0700) and a self-signed ECDSA P-256 certificate
    (key 0600) the first time, and listens.
 2. `/pair` prints the code and the certificate fingerprint.
 3. SquatClient connects, receives the TLS certificate and shows its fingerprint (trust on first use);
    compare it with the printed one, accept, enter the code. SquatClient sends its ed25519 public key
-   with a signature over the server's challenge plus the code; gtf registers the device (`devices.json`)
+   with a signature over the server's challenge plus the code; wpmu registers the device (`devices.json`)
    and consumes the code.
 4. Later connections need no code: the signature proves possession of the key. `/squatter unpair NAME`
    revokes a device immediately (its connection is dropped and a reconnect is refused).
 5. Five failed attempts from one address in five minutes lock that address out for five minutes (the
    reference daemon's rate limit, `rate_limited`).
 
-## What SquatClient sees: mapping gtf onto the protocol
+## What SquatClient sees: mapping wpmu onto the protocol
 
 The wire format, authentication, pairing, fingerprint display and error codes are those of
 squatterd / tf-squatterd (SWP v1, kind `tf-squatterd`, endpoint `/tfsp`); the code is a copy of the
 reference packages (below), not a reimplementation.
 
-| protocol | gtf |
+| protocol | wpmu |
 |---|---|
-| **session** | one gtf `Session` (one world socket). Id `g<time>-<n>`, `name` = the world name, host/port/tls from the world. States: `connecting` while resolving/dialing, `connected`, `ended` (end reasons `connect_failed`, `remote_closed`, `client_quit` for `/dc` and a remote disconnect, with `endDetail`). An ended session stays (history kept) until dismissed or pushed out by `squatter_max_sessions`; reconnecting a world makes a **new** session id (the zombie keeps the old one, as tf keeps the zombie). Connections that already exist when the squatter is switched on are registered, with the text their screens still hold (up to 2000 lines) |
-| **line** | everything that is shown on that world's screen, after gtf's processing: server text with the triggers' highlights and substitutions applied (`kind: game`), the user's and remote clients' sent lines (`echo`, `origin` = `tf` or a device id), and everything else gtf prints into that world (`system`: trigger/macro output, `% Connection to ... closed`, results of commands run by a remote admin). **Gagged lines (`/def -ag`, `/gag`) and quiet-login lines are not shown to remote clients** (the real tf-bridge flags them instead; deviation, see below). Colours come from the cells gtf draws (palette 0-255 and truecolor, bold, dim, italic, underline, reverse) |
-| **prompt** | a partial line flushed by GA/EOR or gtf's 250 ms rule is a `line` with `prompt: true` (gtf consumes it, so no duplicate follows) |
+| **session** | one wpmu `Session` (one world socket). Id `g<time>-<n>`, `name` = the world name, host/port/tls from the world. States: `connecting` while resolving/dialing, `connected`, `ended` (end reasons `connect_failed`, `remote_closed`, `client_quit` for `/dc` and a remote disconnect, with `endDetail`). An ended session stays (history kept) until dismissed or pushed out by `squatter_max_sessions`; reconnecting a world makes a **new** session id (the zombie keeps the old one, as tf keeps the zombie). Connections that already exist when the squatter is switched on are registered, with the text their screens still hold (up to 2000 lines) |
+| **line** | everything that is shown on that world's screen, after wpmu's processing: server text with the triggers' highlights and substitutions applied (`kind: game`), the user's and remote clients' sent lines (`echo`, `origin` = `tf` or a device id), and everything else wpmu prints into that world (`system`: trigger/macro output, `% Connection to ... closed`, results of commands run by a remote admin). **Gagged lines (`/def -ag`, `/gag`) and quiet-login lines are not shown to remote clients** (the real tf-bridge flags them instead; deviation, see below). Colours come from the cells wpmu draws (palette 0-255 and truecolor, bold, dim, italic, underline, reverse) |
+| **prompt** | a partial line flushed by GA/EOR or wpmu's 250 ms rule is a `line` with `prompt: true` (wpmu consumes it, so no duplicate follows) |
 | **scrollback** | memory ring per session (`squatter_scrollback`), seq-stamped; `attach` with `since`/`maxBacklog` replays exactly as in PROTOCOL.md 5.1 (`attached`, `backlog` chunks of 500 entries, live entries after `done`, `gap` when entries fell out). `ack` tracks `unread` per device. Nothing is written to disk |
-| **send** | `send` from an operator or admin writes the text raw to the game (never parsed, so `%`, `;` and `/` mean nothing) and records an `echo` line. From an **admin**, with `squatter_commands=on`, a text starting with `/` is run as a gtf command in that session's world (as if typed there: `%sub` rules, hooks, macros), its output lands on that world's screen and so in the scrollback; the command line itself is echoed. `send` with `noEcho` (passwords) is delivered with no echo, record or history. While the game has asked for no echo (password prompt) ordinary echoes are masked as `********` |
-| **session.connect** | `world.ref` = a world defined in gtf (autologin applies, as `/connect`), or `host`+`port`(+`tls`) for an ad-hoc connection, which becomes a temporary world named after `world.name` (made unique with `-2`, `-3`.. and limited to letters, digits and `-_.:[]`; without a usable name `(unnamedN)`). Always opened **in the background** (`/connect -b`) |
+| **send** | `send` from an operator or admin writes the text raw to the game (never parsed, so `%`, `;` and `/` mean nothing) and records an `echo` line. From an **admin**, with `squatter_commands=on`, a text starting with `/` is run as a wpmu command in that session's world (as if typed there: `%sub` rules, hooks, macros), its output lands on that world's screen and so in the scrollback; the command line itself is echoed. `send` with `noEcho` (passwords) is delivered with no echo, record or history. While the game has asked for no echo (password prompt) ordinary echoes are masked as `********` |
+| **session.connect** | `world.ref` = a world defined in wpmu (autologin applies, as `/connect`), or `host`+`port`(+`tls`) for an ad-hoc connection, which becomes a temporary world named after `world.name` (made unique with `-2`, `-3`.. and limited to letters, digits and `-_.:[]`; without a usable name `(unnamedN)`). Always opened **in the background** (`/connect -b`) |
 | **disconnect / dismiss** | `/dc` equivalent; dismiss only for ended sessions |
-| **GMCP / MSDP** | received packages become `gmcp` / `msdp` entries and are kept as the latest-value snapshot (`state`, sent after every attach and on `state.get`); `gmcp.send` / `msdp.send` go through the connection's negotiated protocol (an error if the game never negotiated it). gtf's own scripts see the same data (`gmcp_get()`, `/def -hGMCP`) |
-| **control.\*** | gtf has one model: the terminal and every remote operator type at the same time (`input: both`) and gtf's own triggers always run (`automation: tf`). `control.get` reports that, `control.set` answers with the real state and changes nothing (no error). Peers with the gtf extension also get the real shared state in `shared` |
-| **session.tf.fg** | true for the session of the world gtf's own terminal shows (the foreground world); changes with `/fg`, and a `session.state` goes out when it does |
-| **world.list** | gtf's world database (never passwords: `passSet` only, never macro files). Peers with the extension also get each world's `rev` |
+| **GMCP / MSDP** | received packages become `gmcp` / `msdp` entries and are kept as the latest-value snapshot (`state`, sent after every attach and on `state.get`); `gmcp.send` / `msdp.send` go through the connection's negotiated protocol (an error if the game never negotiated it). wpmu's own scripts see the same data (`gmcp_get()`, `/def -hGMCP`) |
+| **control.\*** | wpmu has one model: the terminal and every remote operator type at the same time (`input: both`) and wpmu's own triggers always run (`automation: tf`). `control.get` reports that, `control.set` answers with the real state and changes nothing (no error). Peers with the wpmu extension also get the real shared state in `shared` |
+| **session.tf.fg** | true for the session of the world wpmu's own terminal shows (the foreground world); changes with `/fg`, and a `session.state` goes out when it does |
+| **world.list** | wpmu's world database (never passwords: `passSet` only, never macro files). Peers with the extension also get each world's `rev` |
 | **tf.exec** | admin only, `squatter_commands=on`: one line starting with `/`, run on the engine goroutine with its output captured and returned (`ok=false` when the command reported an error or the command is unknown); nothing is displayed locally or recorded |
-| **resize** | ignored for a plain peer. With the extension it feeds the `squatter_naws` policy (below). `caps` is ignored: capabilities toward the game stay those of gtf's own terminal |
+| **resize** | ignored for a plain peer. With the extension it feeds the `squatter_naws` policy (below). `caps` is ignored: capabilities toward the game stay those of wpmu's own terminal |
 | roles | `viewer` (read only), `operator` (send, connect, disconnect, dismiss, GMCP/MSDP), `admin` (and legacy full-trust `owner`: commands and `tf.exec`) |
 | features announced | `tf control worlds state gmcp msdp noEcho` and `tfexec` when commands are on |
 
 ### Foreground model
 
-A remote client never changes gtf's foreground world. A remote `session.connect` opens in the
+A remote client never changes wpmu's foreground world. A remote `session.connect` opens in the
 background, a remote command runs with the target session's world as its context (like a trigger in a
 background world) and prints on that world's screen. The local user sees remote activity as ordinary
 text in the corresponding world (and the usual background-activity alerts); the remote client sees what
@@ -148,17 +148,17 @@ the local user types and the replies. A script a remote admin runs can of course
 
 ### Not implemented (answered with an error or ignored)
 
-`world.put`, `world.delete`, `world.rename` for a peer that did not negotiate the gtf extension (answered `unsupported`; use `tf.exec` with `/addworld`, `/unworld`, `/renameworld`; with the extension they work, see below), `tf.script.*` (`unsupported`; use `tf.exec` with `/load`), takeover/ask control, `reload.status` / `admin.reload`, named users and
-ssh-key logins (`user.*`, `admin.*`: the reference code is present and answers them, but gtf only creates
+`world.put`, `world.delete`, `world.rename` for a peer that did not negotiate the wpmu extension (answered `unsupported`; use `tf.exec` with `/addworld`, `/unworld`, `/renameworld`; with the extension they work, see below), `tf.script.*` (`unsupported`; use `tf.exec` with `/load`), takeover/ask control, `reload.status` / `admin.reload`, named users and
+ssh-key logins (`user.*`, `admin.*`: the reference code is present and answers them, but wpmu only creates
 paired devices, so they have no accounts to work on), disk logs of sessions. Compatibility with a real
 SquatClient is covered by its own test (`scripts/gtf-integration.sh` in the SquatClient repository, which
-pairs with a real gtf and exercises pairing, replay, sending, `tf.exec`, GMCP/MSDP, reconnects, kick and
+pairs with a real wpmu and exercises pairing, replay, sending, `tf.exec`, GMCP/MSDP, reconnects, kick and
 unpair); the extension below is tested here against the reference wire code with a plain and an extension
 peer connected at once, not yet against SquatClient itself.
 
-## Shared control (the gtf extension)
+## Shared control (the wpmu extension)
 
-A SquatClient that announces the extension (docs/[SWP-GTF.md](SWP-GTF.md) is the specification) gets the gtf
+A SquatClient that announces the extension (docs/[SWP-GTF.md](SWP-GTF.md) is the specification) gets the wpmu
 model instead of the TinyFugue one: no takeover, no ask. The game sessions, their scrollback, the world
 database, macros and variables are shared; every client has its own input line, its own current session and
 its own width. Whoever sends can send at any time; every echoed line carries who sent it (`author`: the
@@ -182,28 +182,28 @@ current world so the peer can merge. The change goes to the engine's world datab
 `author`), and one audit line on your screen says who did what (field names, never values or the password).
 Edits you make yourself with `/addworld`, `/unworld`, `/renameworld` or `addworld()` are announced to the
 peers too. A peer can set a world's password (write-only) but never read it, and can neither read nor set a
-world's macro file (that is code gtf would load).
-*Persistence:* after each accepted edit gtf rewrites the file named by the `WORLDFILE` macro (what a bare
+world's macro file (that is code wpmu would load).
+*Persistence:* after each accepted edit wpmu rewrites the file named by the `WORLDFILE` macro (what a bare
 `/saveworld` writes; the stock library defines it) with every world, mode 0600, through a temporary
 file and a rename, unless `squatter_world_save=off`, `/restrict` forbids file access, or no `WORLDFILE` is
 defined (the reply then says `saved:false`). Like `/saveworld` this writes only `addworld()` lines: comments
 and other commands in a hand-edited file are not kept. So the previous file is copied to
-`<file>.gtf-bak-<date-time>` first whenever it is not exactly what gtf itself wrote last (the first edit of a
+`<file>.gtf-bak-<date-time>` first whenever it is not exactly what wpmu itself wrote last (the first edit of a
 run therefore backs up your hand-edited file; the 5 newest backups are kept) and you are told on your screen.
 Worlds that only exist in memory (typed `/addworld`, not yet saved) are written too, as with `/saveworld`.
 The file is written on the engine goroutine (it is small).
 
 ## What remote clients see
 
-A remote client (SquatClient) shows what the game sent, plus the lines you and it typed. gtf knows where
+A remote client (SquatClient) shows what the game sent, plus the lines you and it typed. wpmu knows where
 every line came from and forwards only what belongs there:
 
 * **Forwarded:** game text (after your triggers and highlights), what you sent to the game (echo), and what a trigger
   or hook prints while a game line is being handled (as a `system` line).
-* **Not forwarded:** gtf's own messages and script errors (`% ...`, "not supported by this client"), the output of commands you
+* **Not forwarded:** wpmu's own messages and script errors (`% ...`, "not supported by this client"), the output of commands you
   type, `/recall` output (it carries its own `[hh:mm]` stamps, which would show twice next to the remote client's
   timestamps), and the output of hooks that run at connect time. A client that attaches later is not replayed these either.
-* **A command a paired device typed** is echoed (the device shows what it typed through that echo), but gtf's own output for it, such as errors or the `/restart` plan, is not forwarded: it appears on this screen only. (`tf.exec` returns its output in its reply, as before.)
+* **A command a paired device typed** is echoed (the device shows what it typed through that echo), but wpmu's own output for it, such as errors or the `/restart` plan, is not forwarded: it appears on this screen only. (`tf.exec` returns its output in its reply, as before.)
 
 `/set squatter_local=on` forwards the client's own text as well; it takes effect at once and does not
 disconnect anyone.
@@ -232,7 +232,7 @@ the router's public address (and a port forward) or Tailscale.
   passwords. To keep it on this machine use `/squatter bind 127.0.0.1` and reach it with an ssh tunnel
   (`ssh -L 10328:localhost:10328 host`) or a VPN.
 * **A paired admin device can run commands.** `/pair` defaults to role `admin` (`squatter_pair_role`)
-  because forwarding TinyFugue scripting is the point; an admin can do whatever gtf's engine lets a
+  because forwarding TinyFugue scripting is the point; an admin can do whatever wpmu's engine lets a
   typed command do, including `/sh` and `/load` unless you restricted it (`/restrict`). Pair
   operator or viewer devices with `/pair operator`, or set `squatter_commands=off`.
 * TLS is on unless `squatter_tls=off`, which is refused for non-loopback binds. The certificate is
@@ -254,7 +254,7 @@ address per 5 minutes; pairing code 8 characters, single use; ping every 20 s, p
 ## Code layout
 
 ```
-internal/squatter/            the gtf-specific daemon (config, listener, sessions, backend, TFSP subset, handoff)
+internal/squatter/            the wpmu-specific daemon (config, listener, sessions, backend, TFSP subset, handoff)
 internal/squatter/{wire,auth,tlsutil,proto,scrollback}
                               COPIES of the reference packages from github.com/itsnotyoutoday/squatClientDaemon
                               pkg/ (same author, GPL-3.0-or-later, SPDX headers kept); import paths rewritten.
@@ -264,10 +264,10 @@ internal/client/squatter_test.go, internal/squatter/*_test.go
 ```
 
 Decision: the five small, self-contained packages are **copied** rather than depending on the
-whole reference module (which carries a TinyFugue bridge, Lua, a TLS fork and more gtf does not need).
+whole reference module (which carries a TinyFugue bridge, Lua, a TLS fork and more wpmu does not need).
 To resync, copy the files again and re-apply the import rewrite and `Seed`. `internal/squatter`
-imports no gtf package and no engine (enforced by `internal/archtest`); only `internal/client` imports
-it. The squatter reaches gtf through the `squatter.Host` interface (`Do`/`Post` plus the operations
+imports no wpmu package and no engine (enforced by `internal/archtest`); only `internal/client` imports
+it. The squatter reaches wpmu through the `squatter.Host` interface (`Do`/`Post` plus the operations
 it needs); `internal/ui.Screen.Tap` is the one hook in the UI that mirrors every line added to a world's
 screen.
 
@@ -286,7 +286,7 @@ screen.
   at a clean point and hand over its unread bytes, half-received message, undispatched message and unwritten frames with its
   identity; the server side of WebSocket is `wire/wsconn.go` (a small RFC 6455 implementation, because a library's read-ahead
   buffers cannot be exported). TLS comes from `Options.TLS` (`TLSMigrator`, implemented in `internal/client/squatter_tls.go` with
-  `internal/net/tlsmigrate`; this package imports no gtf package). A client that cannot be carried reconnects and resumes.
+  `internal/net/tlsmigrate`; this package imports no wpmu package). A client that cannot be carried reconnects and resumes.
 * `ReloadNotice()` sends `server.restarting` to clients that are not carried.
 
 What is carried per client: id (so the extension's `cid` stays valid), device, role, hello extensions, the sessions it follows,

@@ -115,7 +115,7 @@ func Parse(fsys fs.FS) (*Index, error) {
 }
 
 // SectionOrder is the order sections are listed in; sections not named here follow alphabetically.
-var SectionOrder = []string{"Start here", "Remote access", "Using gtf", "Scripting", "Layouts and graphics", "Console protocol", "Reference", "About"}
+var SectionOrder = []string{"Start here", "Remote access", "Using wpmu", "Scripting", "Layouts and graphics", "Console protocol", "Reference", "About"}
 
 func sectionRank(s string) int {
 	for i, n := range SectionOrder {

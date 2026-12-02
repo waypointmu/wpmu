@@ -6,16 +6,16 @@ order: 30
 ---
 # CMCP settings
 
-CMCP settings are ordinary variables: `/set name=value`. Put the ones you want in your startup file — [[Configuration and startup files]]. gtf reads them again as it draws, so most changes show at once.
+CMCP settings are ordinary variables: `/set name=value`. Put the ones you want in your startup file — [[Configuration and startup files]]. wpmu reads them again as it draws, so most changes show at once.
 
 ## Themes
 
-A game can suggest a look for its consoles (a theme), and you can fix your own. `/cmcp themes` lists what gtf has and which one is in use. Which one is used is decided by `%cmcp_theme_mode`:
+A game can suggest a look for its consoles (a theme), and you can fix your own. `/cmcp themes` lists what wpmu has and which one is in use. Which one is used is decided by `%cmcp_theme_mode`:
 
-* `ship` (the default): gtf follows the game, and uses its built-in default look when the game suggests nothing. One theme is used for a whole ship, so it does not flip between consoles.
+* `ship` (the default): wpmu follows the game, and uses its built-in default look when the game suggests nothing. One theme is used for a whole ship, so it does not flip between consoles.
 * `fixed`: keep `%cmcp_theme` whatever the game suggests. (Setting `%cmcp_theme` to a name while leaving the mode unset also fixes the theme.)
 
-A game may announce a theme of its own as a pack; gtf fetches it under the same rules as layout packs: [[CMCP layout packs]]. Writing themes is described in the CMCP protocol documentation, not here.
+A game may announce a theme of its own as a pack; wpmu fetches it under the same rules as layout packs: [[CMCP layout packs]]. Writing themes is described in the CMCP protocol documentation, not here.
 
 ## The settings
 
@@ -26,10 +26,10 @@ A game may announce a theme of its own as a pack; gtf fetches it under the same 
 | `cmcp_theme` | unset | a theme name from the table above |
 | `cmcp_theme_mode` | ship | `ship` or `fixed` |
 | `cmcp_room_screens` | off | `on` draws a screen in the ship's rooms; off keeps the text view with a coloured alert border; a manned console always draws |
-| `cmcp_level` | 3 | the most gtf draws: 3 full console look, 2 plain widgets, 1 text only; the game can cap a screen too and the lower wins |
+| `cmcp_level` | 3 | the most wpmu draws: 3 full console look, 2 plain widgets, 1 text only; the game can cap a screen too and the lower wins |
 | `cmcp_layout` | auto | `side` puts the game output on the left and the widgets stacked on the right |
 | `cmcp_textport` | balanced | the output's size: `compact` (about 20%), `balanced` (about 35%), `large` (about 50%); F3 expands it to about 80% |
-| `cmcp_text_width` | auto | width of the game output in the side layout: `auto` (80 columns) or a number; `/cmcp width` and Alt-, Alt-. change it and remember it in `~/.gtf/cmcp/prefs.json` |
+| `cmcp_text_width` | auto | width of the game output in the side layout: `auto` (80 columns) or a number; `/cmcp width` and Alt-, Alt-. change it and remember it in `~/.wpmu/cmcp/prefs.json` |
 | `cmcp_start_collapsed` | off | start with the screen hidden (like F4) |
 | `cmcp_ascii` | auto | draw with ASCII only; `auto` turns it on when the locale is not UTF-8 |
 | `cmcp_motion` | on | `off` makes animation instant (and keeps alerts steady) |
@@ -43,7 +43,7 @@ A game may announce a theme of its own as a pack; gtf fetches it under the same 
 | `cmcp_origins` | unset | extra places packs may be fetched from (`https://host[:port]`, space separated); the game's own host is always allowed |
 | `cmcp_key_focus`, `cmcp_key_log`, `cmcp_key_hide`, `cmcp_key_close`, `cmcp_key_narrow`, `cmcp_key_widen` | Tab, F3, F4, F6, Alt-, and Alt-. | the keys — [[CMCP keys and commands]] |
 | `cmcp_debug` | unset | any text: show protocol diagnostics as `% cmcp:` lines |
-| `cmcp_era`, `cmcp_sounds_dir` | tng, unset | stored but unused: gtf plays no sound |
+| `cmcp_era`, `cmcp_sounds_dir` | tng, unset | stored but unused: wpmu plays no sound |
 
 "theme" in the default column means the chosen theme's own value is used.
 
@@ -51,6 +51,6 @@ Two settings are for developers of a game's CMCP support and are not for normal 
 
 ## Reduced motion and 16 colours
 
-With `%cmcp_motion off` the log-view animation is instant, red alerts do not pulse and a hit does not shake the frame. On a terminal with fewer than 24-bit colours gtf maps colours to the nearest it has. `%cmcp_ascii on` replaces every drawing character with a plain ASCII one.
+With `%cmcp_motion off` the log-view animation is instant, red alerts do not pulse and a hit does not shake the frame. On a terminal with fewer than 24-bit colours wpmu maps colours to the nearest it has. `%cmcp_ascii on` replaces every drawing character with a plain ASCII one.
 
 See also: [[CMCP console protocol]].

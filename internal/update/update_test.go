@@ -379,7 +379,7 @@ func TestManagedInstallNeverUpdates(t *testing.T) {
 		}
 		want := "system administrator"
 		if rec.ManagedBy == "brew" {
-			want = "brew upgrade gtf"
+			want = "brew upgrade wpmu"
 		}
 		if !strings.Contains(out.String(), want) || !strings.Contains(out.String(), "0.3.0") {
 			t.Fatalf("advice missing: %q", out.String())

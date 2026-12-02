@@ -13,7 +13,7 @@ import (
 	"strings"
 )
 
-// Run is the shared body of "/update" and "gtf --update": it prints what it finds, installs when
+// Run is the shared body of "/update" and "wpmu --update": it prints what it finds, installs when
 // install is set, and returns the result so the caller can follow up (restart). A development build
 // is reported and never touched.
 func (u *Updater) Run(ctx context.Context, channel string, install bool, w io.Writer) (Result, error) {
@@ -26,20 +26,20 @@ func (u *Updater) Run(ctx context.Context, channel string, install bool, w io.Wr
 		return res, err
 	}
 	if !res.Newer {
-		fmt.Fprintf(w, "gtf %s is up to date (newest %s release: %s).\n", u.Version, channel, res.Latest)
+		fmt.Fprintf(w, "wpmu %s is up to date (newest %s release: %s).\n", u.Version, channel, res.Latest)
 		return res, nil
 	}
 	if u.Managed() {
-		fmt.Fprintf(w, "Update available: gtf %s -> %s (%s channel).\n", u.Version, res.Latest, channel)
+		fmt.Fprintf(w, "Update available: wpmu %s -> %s (%s channel).\n", u.Version, res.Latest, channel)
 		fmt.Fprintln(w, u.ManagedAdvice())
 		return res, nil
 	}
 	if !install {
-		fmt.Fprintf(w, "Update available: gtf %s -> %s (%s channel).\n", u.Version, res.Latest, channel)
+		fmt.Fprintf(w, "Update available: wpmu %s -> %s (%s channel).\n", u.Version, res.Latest, channel)
 		fmt.Fprintf(w, "Run /update -y to install it (or /update -y -r to install and restart without dropping connections).\n")
 		return res, nil
 	}
-	fmt.Fprintf(w, "Updating gtf %s -> %s ...\n", u.Version, res.Latest)
+	fmt.Fprintf(w, "Updating wpmu %s -> %s ...\n", u.Version, res.Latest)
 	res, err = u.Update(ctx, rel)
 	if err != nil {
 		return res, err
@@ -48,7 +48,7 @@ func (u *Updater) Run(ctx context.Context, channel string, install bool, w io.Wr
 	if u.LibDir != "" {
 		where += " and " + u.LibDir
 	}
-	fmt.Fprintf(w, "Installed gtf %s at %s (the previous binary is kept as %s).\n", res.Latest, where, res.Kept)
+	fmt.Fprintf(w, "Installed wpmu %s at %s (the previous binary is kept as %s).\n", res.Latest, where, res.Kept)
 	return res, nil
 }
 

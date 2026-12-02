@@ -50,7 +50,7 @@ func (ix *Index) WikiPages() (map[string]string, error) {
 		return nil, fmt.Errorf("%s", strings.Join(problems, "\n"))
 	}
 	pages["_Sidebar.md"] = ix.sidebar()
-	pages["_Footer.md"] = "gtf is free software (GPL-3.0-or-later). It is TinyFugue-compatible; it is not TinyFugue. These pages are generated from the `help/topics` files in the repository: edit those, not the wiki.\n"
+	pages["_Footer.md"] = "wpmu is free software (GPL-3.0-or-later). It is TinyFugue-compatible; it is not TinyFugue. These pages are generated from the `help/topics` files in the repository: edit those, not the wiki.\n"
 	return pages, nil
 }
 

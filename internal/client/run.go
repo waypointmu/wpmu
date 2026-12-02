@@ -67,7 +67,7 @@ func Main(args []string) int {
 				}
 			}
 		case strings.HasPrefix(a, "-"):
-			fmt.Fprintln(os.Stderr, "gtf: unknown option "+a)
+			fmt.Fprintln(os.Stderr, "wpmu: unknown option "+a)
 			fmt.Fprintln(os.Stderr, usage)
 			return 2
 		default:
@@ -78,7 +78,7 @@ func Main(args []string) int {
 	cfg.Args = os.Args
 	spec, err := RestoreSpecFromEnv(os.Environ())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "gtf:", err)
+		fmt.Fprintln(os.Stderr, "wpmu:", err)
 		return 1
 	}
 	if spec != nil && spec.Probe {
@@ -89,13 +89,13 @@ func Main(args []string) int {
 		// started by /restart: the connections are in inherited descriptors
 		restoration, err = LoadRestoration(*spec)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "gtf: /restart state unusable, starting fresh (the connections are lost):", err)
+			fmt.Fprintln(os.Stderr, "wpmu: /restart state unusable, starting fresh (the connections are lost):", err)
 			closeInherited(spec.FDs)
 			restoration = nil
 		}
 	}
 	if !ui.IsTerminal() {
-		fmt.Fprintln(os.Stderr, "gtf: standard input and output must be a terminal")
+		fmt.Fprintln(os.Stderr, "wpmu: standard input and output must be a terminal")
 		return 1
 	}
 	var tty *ui.TTY
@@ -105,7 +105,7 @@ func Main(args []string) int {
 		tty, err = ui.OpenTTY()
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "gtf:", err)
+		fmt.Fprintln(os.Stderr, "wpmu:", err)
 		return 1
 	}
 	defer tty.Close()
@@ -117,14 +117,14 @@ func Main(args []string) int {
 	c, err := New(cfg)
 	if err != nil && restoration != nil {
 		// the state could not be applied: say so and start fresh rather than leave the user without a client
-		fmt.Fprintln(os.Stderr, "gtf: /restart state unusable, starting fresh (the connections are lost):", err)
+		fmt.Fprintln(os.Stderr, "wpmu: /restart state unusable, starting fresh (the connections are lost):", err)
 		restoration.CloseFiles()
 		cfg.Restore = nil
 		c, err = New(cfg)
 	}
 	if err != nil {
 		tty.Close()
-		fmt.Fprintln(os.Stderr, "gtf:", err)
+		fmt.Fprintln(os.Stderr, "wpmu:", err)
 		return 1
 	}
 	c.Start()

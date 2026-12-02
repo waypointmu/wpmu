@@ -1,6 +1,6 @@
-# SWP-GTF: the gtf extension to SWP / TFSP (version 1)
+# SWP-GTF: the wpmu extension to SWP / TFSP (version 1)
 
-Shared control between gtf (GoTinyFugue, the squatter built into it) and SquatClient, negotiated on top of
+Shared control between wpmu (WaypointMU, the squatter built into it) and SquatClient, negotiated on top of
 the protocol both already speak (SWP v1 and its tf-squatterd dialect TFSP, endpoint `/tfsp`; see the
 reference docs PROTOCOL.md, TF-SQUATTER.md in squatClientDaemon). Nothing here changes a byte for a
 peer that does not ask for it. Implementation: `internal/squatter/ext_gtf.go`, `naws.go`, `worlds_x.go`;
@@ -10,14 +10,14 @@ Key words MUST/SHOULD are meant literally for implementers of the peer side.
 
 ## 1. Model
 
-gtf has one model, not takeover/ask. Shared by every attached peer and by gtf's own terminal user:
+wpmu has one model, not takeover/ask. Shared by every attached peer and by wpmu's own terminal user:
 the game sessions, their scrollback, the world database, macros and variables. Per attached client:
 
 * its **own input line** (lines are never merged; whoever sends, sends);
-* its **own current session ("view")**: a peer never moves anyone else's view, nor gtf's foreground world;
+* its **own current session ("view")**: a peer never moves anyone else's view, nor wpmu's foreground world;
 * its **own terminal width**: lines travel unwrapped and each client wraps for itself.
 
-The one shared number is the width gtf tells the game (NAWS), chosen by a policy (section 7).
+The one shared number is the width wpmu tells the game (NAWS), chosen by a policy (section 7).
 Every echoed line says who sent it (section 5). Everybody, the local terminal user included, can see who is
 attached, what each views and who is typing (section 6).
 
@@ -64,7 +64,7 @@ Feature flags of version 1:
 | `typing` | `gtf.typing` both ways (6) |
 | `naws` | `resize` is honoured, `gtf.naws` is sent (7) |
 | `worlds` | `world.put/delete/rename/list` with revisions, `world.result`, `world.changed` (8) |
-| `macros` | **reserved** (10). Never announced by gtf; a client may include it, it is ignored |
+| `macros` | **reserved** (10). Never announced by wpmu; a client may include it, it is ignored |
 
 Versioning: a new version only adds optional fields, messages and flags. A server never sends a message
 of a feature that was not agreed; a client ignores unknown members and unknown message types (SWP rule).
@@ -73,7 +73,7 @@ speak 1; the server answers with the highest version both support.
 
 ### 2.2 Simple form: `offer` / `negotiated`
 
-SquatClient's current placeholder is a flat list. gtf accepts it as an alias (and answers both forms
+SquatClient's current placeholder is a flat list. wpmu accepts it as an alias (and answers both forms
 when `ext.gtf` is absent but `offer` is present):
 
 ```json
@@ -108,14 +108,14 @@ traffic and no `world.changed`. This is tested with a plain and an extension pee
   only; plain peers keep today's unlimited behaviour), `gtf.view` 10/20, `gtf.typing` 5/5 (excess dropped
   silently), `resize` 5/10, `world.*` edits 5/10. Excess is answered `rate_limited` except typing.
   Frame size limits are SWP's (1 MiB frame, 64 KiB `send`).
-* Nothing blocks gtf's engine goroutine: requests that need the engine wait for it with a 30 s limit
+* Nothing blocks wpmu's engine goroutine: requests that need the engine wait for it with a 30 s limit
   (`internal` error after that); a slow peer is dropped alone (SWP).
 * **Peer-authored code runs under the owner's execution policy.** Everything that executes text that came
   from a peer (a `send` of a `/command` by an admin, `tf.exec`, and in the future `macro.put`) is subject
-  to a restriction level configured by the gtf owner (shell and file access blocked by default, the owner
+  to a restriction level configured by the wpmu owner (shell and file access blocked by default, the owner
   can lift it); the engine tags the origin so the policy can tell peer code from the owner's own. A refused
   execution answers with the reserved error code **`policy_denied`** (message names what was denied, not
-  the policy file). Today (this version) the existing `squatter_commands` switch and gtf's `/restrict`
+  the policy file). Today (this version) the existing `squatter_commands` switch and wpmu's `/restrict`
   level apply and `policy_denied` is not yet emitted; clients MUST already handle it.
 
 ## 4. Errors
@@ -129,7 +129,7 @@ optional `data` member (JSON) with machine-readable detail.
 | `forbidden` | the device's role does not allow it |
 | `rate_limited` | too many messages |
 | `no_such_session` | unknown session id |
-| `unsupported` | gtf does not implement this message for this peer (`world.*` without the `worlds` feature, `tf.script.*`) |
+| `unsupported` | wpmu does not implement this message for this peer (`world.*` without the `worlds` feature, `tf.script.*`) |
 | `conflict` | optimistic concurrency failed; `data` = `{"current":<world or null>}` |
 | `not_found` | no such world |
 | `exists` | rename target exists |
@@ -139,7 +139,7 @@ optional `data` member (JSON) with machine-readable detail.
 ## 5. Author tagging (`author`)
 
 `line` entries of kind `echo` (live and in backlogs) carry `"author":"<device name>"`, or `"local"` for
-gtf's own terminal or a script. `origin` stays as it was (`"tf"` or the device id) so the id is still
+wpmu's own terminal or a script. `origin` stays as it was (`"tf"` or the device id) so the id is still
 available; two devices can have the same name. A client SHOULD show the author when it is not itself.
 
 ```json
@@ -152,7 +152,7 @@ available; two devices can have the same name. A client SHOULD show the author w
   client currently displays. Independent of `attach` (a client may be attached to many sessions to receive
   lines, and views one). Unknown session: `no_such_session`. Viewers may send it.
 * `gtf.presence` (server to client, `presence`): full snapshot, sent right after the welcome, on
-  `gtf.presence.get`, and whenever someone joins, leaves or changes view. First entry is always gtf's own
+  `gtf.presence.get`, and whenever someone joins, leaves or changes view. First entry is always wpmu's own
   terminal user.
 
 ```json
@@ -162,7 +162,7 @@ available; two devices can have the same name. A client SHOULD show the author w
   {"cid":"8","device":"11cd..","name":"old client","role":"viewer","view":"","typing":"","since":1760000001000}]}
 ```
 
-  `gtf` is true for clients that negotiated (their `view` is real); others have `view:""`.
+  `wpmu` is true for clients that negotiated (their `view` is real); others have `view:""`.
 * `gtf.typing` (both ways, `typing`; sending needs operator): client `{"t":"gtf.typing","session":"<id>","typing":true}`;
   server to the others `{"t":"gtf.typing","cid":"7","name":"phone","session":"g1-1","typing":true}`.
   A client sends `typing:true` when its input line becomes non-empty and repeats it at most every ~3 s
@@ -170,20 +170,20 @@ available; two devices can have the same name. A client SHOULD show the author w
   expires an indicator not refreshed within `typingTtlMs` (sending `typing:false` to the others) and ends
   it when the peer sends a line. The local terminal user appears as `cid:"local"`.
 * `gtf.presence.get`: asks for a snapshot.
-* A plain `session.state` of every session carries `tf.fg`: true for the session gtf's own terminal shows.
+* A plain `session.state` of every session carries `tf.fg`: true for the session wpmu's own terminal shows.
 
 ## 7. Terminal width (NAWS)
 
 `resize` (client to server, `naws`; operator or better): `{"t":"resize","session":"<id>","cols":132,"rows":40}`.
 Without the extension it is ignored (today). `cols`/`rows` must be 1..1000 (else `bad_request`, as in SWP).
 The width is per client and session; a client that never resized a session counts with its last width.
-`rows` are accepted and ignored: the game keeps gtf's own row count.
+`rows` are accepted and ignored: the game keeps wpmu's own row count.
 
 The width told to the game is chosen per session by the owner's policy `squatter_naws`:
 
 | policy | width |
 |---|---|
-| `local` | gtf's own terminal only (peers never matter; no extension needed). |
+| `local` | wpmu's own terminal only (peers never matter; no extension needed). |
 | `active` (default) | the client that last sent input: a peer's `send` to that session, or the local user submitting a line. If nobody ever did, the local terminal. |
 | `min` / `max` | the smallest / largest of all attached clients (local terminal included) |
 
@@ -196,7 +196,7 @@ or better, has attached the session and has sent a width. Corner cases:
 * zero, negative or over-1000 values are refused with `bad_request` and change nothing;
 * a viewer's `resize` is `forbidden`;
 * changes are debounced (300 ms, reset by each change) and sent once per session; if the result equals what
-  the game already has nothing is sent; with `local` gtf resizes at once as before.
+  the game already has nothing is sent; with `local` wpmu resizes at once as before.
 
 When the reported width of a session changes the server sends the `naws` peers
 `{"t":"gtf.naws","session":"g1-1","cols":132,"policy":"active"}` (informational).
@@ -205,7 +205,7 @@ When the reported width of a session changes the server sends the `naws` peers
 
 Feature `worlds`. A world has a **revision** (`rev`, a positive integer): it changes on every change to the
 record (put, rename) and is never reused, not even by a world of the same name created later, and is larger
-after a gtf restart than before it. Revisions are opaque: compare for equality only.
+after a wpmu restart than before it. Revisions are opaque: compare for equality only.
 
 * `world.list` (any role): `{"t":"world.list","id":"r1"}` returns `{"t":"world.list","reqId":"r1","worlds":[...]}`
   (as TFSP, plus `rev`). Never a password (`passSet` only), never a macro file; temporary worlds
@@ -222,7 +222,7 @@ after a gtf restart than before it. Revisions are opaque: compare for equality o
   **replaced**: an omitted/empty field clears the old value. Not part of the wire record and therefore
   kept as they are: macro file, source address, proxy flag. The password is kept unless `password` is non-empty
   (set) or `clearPassword` is true. It is never echoed, logged, listed or put in an event or audit line.
-  The macro file (code gtf would load) cannot be read or set by a peer (`world.mfile` or `setMfile` is
+  The macro file (code wpmu would load) cannot be read or set by a peer (`world.mfile` or `setMfile` is
   `bad_request`).
   Validation (`bad_request` with the reason): name 1-64 characters without spaces, quotes, `;` `%` `\`, no leading
   `(` or `/`, not `default`; host `[A-Za-z0-9._:%\[\]-]` up to 253 and port both set or both empty; port 1-65535
@@ -233,21 +233,21 @@ after a gtf restart than before it. Revisions are opaque: compare for equality o
 * `world.rename` (admin): `{"t":"world.rename","id":"r4","name":"mush","newName":"mush2","baseRev":123}`; works while
   connected (the session keeps its id); `exists` if the target exists.
 * Success reply to all three: `{"t":"world.result","reqId":"r2","op":"put","created":true,"world":{...with rev...},"oldName":"","saved":true,"saveError":""}`
-  (`world` is null for delete; `oldName` set for rename). `saved` says whether gtf rewrote its world file.
+  (`world` is null for delete; `oldName` set for rename). `saved` says whether wpmu rewrote its world file.
 * `world.changed` (server to every `worlds` peer, the requester included): `{"t":"world.changed","name":"mush","op":"put|delete|rename","created":true,"deleted":true,"oldName":"..","rev":124,"world":{...},"author":"phone","ts":..}`.
-  `author` is the device name or `"local"` (the change was typed or scripted in gtf: `/addworld`, `/unworld`,
+  `author` is the device name or `"local"` (the change was typed or scripted in wpmu: `/addworld`, `/unworld`,
   `/renameworld`, `addworld()` all notify). `world` is absent for delete.
 * Persistence: a peer's edit rewrites the world file the way `/saveworld` does (the file named by the
   `WORLDFILE` macro, every world, mode 0600) unless `squatter_world_save=off`. Details and the backup rule
   are in docs/SQUATTER.md.
-* Audit: every accepted peer edit prints one line on gtf's own screen only, never into a scrollback:
+* Audit: every accepted peer edit prints one line on wpmu's own screen only, never into a scrollback:
   `% squatter: phone (admin) updated world mush [host,port,password], world file saved` (field names,
   never values).
 
 ## 9. control.* for extension peers
 
 `control.get` / `control.set` still answer `input:"both"`, `automation:"tf"` (the real model: everyone
-types, gtf's triggers run). For a peer with the extension the `control.state` also has
+types, wpmu's triggers run). For a peer with the extension the `control.state` also has
 `"shared":{"model":"shared","naws":"<policy>","cols":<width told to the game>,"attached":<n clients attached to the session>}`.
 `control.set` changes nothing and does not fail.
 
@@ -258,13 +258,13 @@ Reserved so that the negotiation and the namespace need no change later.
 * Feature flag `macros`; message family `macro.*` (`macro.list`, `macro.put`, `macro.delete`,
   `macro.changed`, `macro.get`), error `policy_denied`.
 * A macro definition (`/def` with its trigger, hook, gag, hilite or substitution options; variables the
-  user marks shared) is replicated between SquatClient and gtf. Each carries a **scope**: `both` (default),
-  `local` (runs only in SquatClient: notifications, sounds, GUI scripts) or `remote` (runs only in gtf).
+  user marks shared) is replicated between SquatClient and wpmu. Each carries a **scope**: `both` (default),
+  `local` (runs only in SquatClient: notifications, sounds, GUI scripts) or `remote` (runs only in wpmu).
 * **Exactly-once rule.** A `both` macro is *known* on both ends, so it works whether SquatClient is attached
-  to gtf or connected straight to a game, but it *executes* on exactly one side: the side that owns the game
-  connection. While SquatClient is attached to gtf that is gtf; a trigger that sends text or echoes
+  to wpmu or connected straight to a game, but it *executes* on exactly one side: the side that owns the game
+  connection. While SquatClient is attached to wpmu that is wpmu; a trigger that sends text or echoes
   therefore never fires twice. When SquatClient owns the connection it is SquatClient. `local` macros run
-  in SquatClient only and `remote` ones in gtf only, regardless. The executing side is decided per
+  in SquatClient only and `remote` ones in wpmu only, regardless. The executing side is decided per
   connection, not per macro, and a client is told (in `gtf.presence`-like fashion) which side executes.
 * Versioning and conflicts reuse section 8: a macro has a `rev`; `macro.put` carries `baseRev`; a stale put
   is `conflict` with the current definition in `data.current`; deletions and renames follow `world.*`;
@@ -275,7 +275,7 @@ Reserved so that the negotiation and the namespace need no change later.
 
 ## 11. Next: layouts, panels and canvases for native widgets (sketch, not implemented)
 
-gtf has layouts, panels and canvases (`/panel`, `/canvas`, `/layout`), drawn by its terminal UI. So that
+wpmu has layouts, panels and canvases (`/panel`, `/canvas`, `/layout`), drawn by its terminal UI. So that
 SquatClient can render native widgets instead of cells, stream the definition and the data it binds to,
 not pixels:
 
@@ -288,9 +288,9 @@ not pixels:
 ```
 
 Reasoning: the definition is small and versioned like worlds (section 8), values already travel as `gmcp`,
-`msdp` and the `state` snapshot, so only gtf variables (`var:`) need a new push (`layout.values`, sent
+`msdp` and the `state` snapshot, so only wpmu variables (`var:`) need a new push (`layout.values`, sent
 for the names a definition binds to, coalesced). The client interprets `body` itself (the format is tf-style
-text with `{bar ...}`, `{gmcp:...}` placeholders) or maps `kind` to a native widget; gtf stays the source of
+text with `{bar ...}`, `{gmcp:...}` placeholders) or maps `kind` to a native widget; wpmu stays the source of
 truth. Feature flag `layouts`. Macro/script sync is section 10; script upload keeps using `tf.exec` with
 `/load` (admin, under the execution policy).
 

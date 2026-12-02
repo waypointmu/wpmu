@@ -716,7 +716,7 @@ func TestACommandADeviceTypedDoesNotForwardGtfsOutput(t *testing.T) {
 	}
 	for _, l := range got {
 		if strings.HasPrefix(l, "system:") {
-			t.Fatalf("gtf's output for a device's command was forwarded: %q in %q", l, got)
+			t.Fatalf("wpmu's output for a device's command was forwarded: %q in %q", l, got)
 		}
 	}
 	waitScreen(t, c, scr, "no such command") // the local user does see it

@@ -36,7 +36,7 @@ func TestPkgBuildReportsNewerInstalledVersion(t *testing.T) {
 	}
 	write("0.0.3")
 	if v, newer := newerInstalled(t.TempDir()); !newer || v != "0.0.3" {
-		t.Fatalf("a package upgrade under a running gtf was not noticed: %q %v", v, newer)
+		t.Fatalf("a package upgrade under a running wpmu was not noticed: %q %v", v, newer)
 	}
 	if !strings.Contains(adminAdvice, "system administrator") {
 		t.Fatal("advice")

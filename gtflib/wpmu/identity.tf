@@ -1,4 +1,4 @@
-;;;; gtf identity: keep tf's library helpers working with our `version' text.
+;;;; wpmu identity: keep tf's library helpers working with our `version' text.
 
 /loaded wpmu/identity.tf
 

@@ -1,11 +1,11 @@
-# CMCP in gtf (the cell client)
+# CMCP in wpmu (the cell client)
 
 CMCP is the CobraMUSH client protocol (spec: `~/mush/squat/cmcp/spec`): consoles, gauges, radar, a viewscreen and damage-control
-screens carried inside GMCP, while the game stays a text game. gtf is the **`cell` renderer class**: a terminal of 24-bit UTF-8 cells.
+screens carried inside GMCP, while the game stays a text game. wpmu is the **`cell` renderer class**: a terminal of 24-bit UTF-8 cells.
 Protocol logic lives in the shared Go core (`github.com/itsnotyoutoday/cmcp/sdks/go`: frame, msg, data, session, pack, fetch);
-gtf adds only rendering, keys and platform glue.
+wpmu adds only rendering, keys and platform glue.
 
-A game that does not offer CMCP, or a gtf with `%cmcp off`, is plain text as always. Nothing CMCP is sent before gtf declared it.
+A game that does not offer CMCP, or a wpmu with `%cmcp off`, is plain text as always. Nothing CMCP is sent before wpmu declared it.
 
 ## Layout and themes
 
@@ -26,7 +26,7 @@ scroll, nothing is drawn on the text pane or the input line.
 * `%cmcp_ascii` (on, off, auto: on when the locale is not UTF-8) draws only ASCII.
 
 Other themes are interpreted from the shared CMCP core's reference theme packs (their `cell` rendition), each with its own frame and
-controls as well as its palette; `tng`'s frame is built into gtf. `/cmcp themes` lists what is embedded and announced and which is
+controls as well as its palette; `tng`'s frame is built into wpmu. `/cmcp themes` lists what is embedded and announced and which is
 active. Making themes is the protocol's business (the CMCP specification and docs/CMCP-THEMES.md), not this client's.
 
 ## Screen menu
@@ -54,7 +54,7 @@ of the later-edition widgets (log, sector-map, portrait, pad-diagram). `scope` f
 ## Keyboard (keyboard first)
 
 The input line always works and is never taken over. The screen has **focus mode**, made of **areas** in reading order: the SCREEN MENU
-(the left column), then the screen's panels; the input line is outside. gtf's own status line (the row above `(world) ... time`,
+(the left column), then the screen's panels; the input line is outside. wpmu's own status line (the row above `(world) ... time`,
 the same in every theme and layout) always names the area and the keys valid there (spec 6.12.2), and shows a pending pack question.
 `/cmcp keys` prints this table.
 
@@ -75,19 +75,19 @@ the same in every theme and layout) always names the area and the keys valid the
 | anywhere | F3 / F4 | log view / screen off (work from the input line too) |
 | scroll the history | wheel, **PageUp / PageDown** | scrolls the game-output history (with the keyboard on the input line); the frame, strips, notice and hint rows never move; the hint row says `SCROLLED BACK n lines`; new output does not drag the view, scrolling down or typing returns to live |
 | alert control | **F5** or **Alt+A** | open the alert chooser on the next level (green > yellow > red); Left/Right choose, Enter sends `alert.set` and echoes `alert red`, Esc cancels. A console that may not set the alert gets `man <console>` as a hint |
-| close the screen | **F6** (`%cmcp_key_close`) or `/cmcp close` | tells the game (`Cobra.Context.Close`) and waits for its answer: a console is unmanned, a special room or the generic ship room is hidden for the visit; gtf never hides the screen itself, a refusal or silence shows an error notice. While a pack question is pending F6 refuses it instead |
+| close the screen | **F6** (`%cmcp_key_close`) or `/cmcp close` | tells the game (`Cobra.Context.Close`) and waits for its answer: a console is unmanned, a special room or the generic ship room is hidden for the visit; wpmu never hides the screen itself, a refusal or silence shows an error notice. While a pack question is pending F6 refuses it instead |
 | pack question | **F5 / F6** | only while a pack question is pending (`%cmcp_pack_consent ask`): allow / refuse; also `/cmcp pack allow|deny` |
 
 A control with `hold_ms` (the transporter's energize) takes its key **three times within two seconds** (a terminal has no key
 release). Shift-Arrow and Alt-Arrow are never bound (terminals and tmux swallow them). Every action is also a typeable command
 and echoes it. Rebinding: `%cmcp_key_focus` sets the key that enters focus mode (`^I` default, `F2`, `^[OQ`, any control letter
-`^X`); or leave it and use the engine's own key bindings: `/bind ^[OS = /cmcp focus`. **Mouse: gtf has none** (the spec makes it
-optional; `Hello.input.mouse` is never claimed by gtf).
+`^X`); or leave it and use the engine's own key bindings: `/bind ^[OS = /cmcp focus`. **Mouse: wpmu has none** (the spec makes it
+optional; `Hello.input.mouse` is never claimed by wpmu).
 
-The helm has **no joystick** in gtf: the pack's `joystick` resolves to the core widget **helm-controls** (heading with step,
+The helm has **no joystick** in wpmu: the pack's `joystick` resolves to the core widget **helm-controls** (heading with step,
 speed, warp, engage, stop, course to the selected contact, dock, undock), each of which sends the ordinary command.
 
-A click is a command: pressing a button sends the verb to the server exactly as the typed text would, and gtf echoes the equivalent
+A click is a command: pressing a button sends the verb to the server exactly as the typed text would, and wpmu echoes the equivalent
 text as a client-generated line (`cmcp> dmg assign 3=Port_Nacelle`). A refused command shows the server's hint (and the
 `hint_cmd` to try) in the output. Buttons whose verb the console may not send are dimmed; in a read-only console (the ship is on
 AI, someone else took the console) nothing is offered.
@@ -111,7 +111,7 @@ AI, someone else took the console) nothing is offered.
 | variable | default | meaning |
 |---|---|---|
 | `%cmcp` | on | declare `Cobra 2` (CMCP protocol 2) to servers |
-| `%cmcp_wait` | 3 | seconds to wait for a game that stays silent after GMCP came on, before saying gtf stays a plain MUD client |
+| `%cmcp_wait` | 3 | seconds to wait for a game that stays silent after GMCP came on, before saying wpmu stays a plain MUD client |
 | `%cmcp_key_focus` | `^I` (Tab) | the key that enters the screen (see Keyboard) |
 | `%cmcp_layout` | auto | `side` stacks the widgets in a right-hand column |
 | `%cmcp_key_log`, `%cmcp_key_hide` | F3, F4 | the log view and the screen-off keys |
@@ -120,13 +120,13 @@ AI, someone else took the console) nothing is offered.
 | `%cmcp_screens` | on | draw console screens (off: protocol and data only, for scripts) |
 | `%cmcp_theme` | (unset: the ship's theme, else `tng`) | a theme name from `/cmcp themes`, or `plain` (no frame, colours left to the terminal); setting it fixes the theme (see `%cmcp_theme_mode`) |
 | `%cmcp_room_screens` | off | `on` draws a screen for the ship's rooms (bridge, corridor, docking port, away); off (the default) keeps the text as the view and shows a yellow or red alert as a glowing border round the output; a manned console always draws |
-| `%cmcp_level` | 3 | the most gtf draws: 3 full console look, 2 plain widgets, 1 text only. The game can also cap a screen (it never draws richer than the game allows); the lower of the two wins |
+| `%cmcp_level` | 3 | the most wpmu draws: 3 full console look, 2 plain widgets, 1 text only. The game can also cap a screen (it never draws richer than the game allows); the lower of the two wins |
 | `%cmcp_theme_mode` | ship | `ship` follows the ship's suggested theme (console, ship, screen); `fixed` keeps `%cmcp_theme` (`%cmcp_ship_theme on` is the old spelling of `ship`) |
 | `%cmcp_textport` | balanced | the output's size: `compact` (~20%), `balanced` (~35%), `large` (~50%); F3 expands to ~80% |
 | `%cmcp_motion` | on | `off` makes the F3 animation instant |
 | `%cmcp_dev_loopback_http` | off | DEVELOPER ONLY: accept an http:// pack origin when it is loopback, equals the origin this connection's Welcome announced, and the game host is loopback (never set in release builds) |
 | `%cmcp_bell` | off | ring the terminal bell for alerts (`red_alert`, `yellow_alert`, `proximity_warning`, `comm_beep`, `hail`) |
-| `%cmcp_era` | tng | sound era; stored, unused (gtf plays no sound) |
+| `%cmcp_era` | tng | sound era; stored, unused (wpmu plays no sound) |
 | `%cmcp_sounds_dir` | | local sound folder; stored, unused, never sent anywhere |
 
 | `%cmcp_pack_consent` | always | `always`: packs and themes announced by the game's own origin are taken (hash, size caps, origin pinning and schema checks all stay; one quiet line says so); `ask`: the F5/F6 question once per pack; `never`: built-in screens only |
@@ -134,12 +134,12 @@ AI, someone else took the console) nothing is offered.
 | `%cmcp_alert_pulse` | theme | red alert pulses (the alert roles go dim for 500 ms of every second); `on`, `off`, or `theme` = the theme's `alert_pulse` field; steady when `%cmcp_motion off` |
 | `%cmcp_alert_ambient` | theme | the ship's alert edge shows on every screen aboard, rooms and away scenes included (spec 6.17.1): `on`, `off`, or the theme's `alert_ambient`; a `Cobra.Context` with `ambient:false` opts out. Only the edge is drawn (the `frame+hue` tint is not) |
 | `%cmcp_hit_shake` | theme | a hit on your own ship jitters the frame and widgets one cell along the hit axis in 100 ms steps (spec 6.18); the text pane, notice row and hint row never move; steady with `%cmcp_motion off` |
-| `%cmcp_text_width` | auto | the width of the game output in the side layout: `auto` (80 columns, the spec's cap) or a number. `/cmcp width <cols\|auto\|+N\|-N>` and Alt+, / Alt+. (`%cmcp_key_narrow`, `%cmcp_key_widen`) change it by 4 columns and remember it in `~/.gtf/cmcp/prefs.json`. Limits: 40 columns, and what leaves the widget column 40; the notice line says which limit was hit. TinyFugue's `/wrap` is untouched |
+| `%cmcp_text_width` | auto | the width of the game output in the side layout: `auto` (80 columns, the spec's cap) or a number. `/cmcp width <cols\|auto\|+N\|-N>` and Alt+, / Alt+. (`%cmcp_key_narrow`, `%cmcp_key_widen`) change it by 4 columns and remember it in `~/.wpmu/cmcp/prefs.json`. Limits: 40 columns, and what leaves the widget column 40; the notice line says which limit was hit. TinyFugue's `/wrap` is untouched |
 | `%cmcp_mouse` | on | while a CMCP screen is up, ask the terminal for mouse reports (xterm 1000 with SGR 1006) so the wheel and trackpad scroll: over the game-output pane (and a room's text area) the scrollback by 3 lines a notch, over a list, table or log that widget. **Trade-off:** while mouse reporting is on the terminal's own text selection needs Shift (Option in iTerm and Terminal.app). Reporting is switched off again when the screen goes, on quit and when suspending; a terminal that sends no mouse events changes nothing |
 | `%cmcp_origins` | | extra allowed pack origins (`https://host[:port]`, space separated); the game host is always allowed |
 | `%cmcp_debug` | | non-empty: show protocol diagnostics as `% cmcp:` lines |
 
-gtf plays **no audio**. It does not claim to in `Hello.audio`, so a server sends it no `Sound.*`. **Deliberate deviation:** with
+wpmu plays **no audio**. It does not claim to in `Hello.audio`, so a server sends it no `Sound.*`. **Deliberate deviation:** with
 `%cmcp_bell on` the bell also rings for the alert `Cobra.Event`s (red/yellow alert, proximity, comm, hail), because a client without
 audio would otherwise never hear about them; spec 9.9 only names `Sound.Play`. `Sound.Play` of the bell events rings it too.
 
@@ -160,8 +160,8 @@ readable). The alert is also said in words (`RED ALERT`) at the right end of the
 
 `Cobra.Welcome`/`Cobra.Console` announce a pack; the shared `fetch` package gets it (inline chunks, or HTTPS from the announced
 origin only, which must be the game host or one in `%cmcp_origins`), checks the SHA-256, parses it whole-or-nothing and caches it
-under `~/.gtf/cmcp/packs` by (game host, hash). With `%cmcp_pack_consent always` (the default) it is taken without a question and one line says so. With `ask`, the **first use of a pack asks** (a line in the output and the status line; answer with F5 / F6 or `/cmcp pack allow|deny`; a question belongs to the ship that announced the pack and is dropped on a ship hop); the answer is remembered per (host, pack id) in
-`~/.gtf/cmcp/consent.json`, as are trust-on-first-use signature keys. A pack with an invalid signature is rejected, never offered.
+under `~/.wpmu/cmcp/packs` by (game host, hash). With `%cmcp_pack_consent always` (the default) it is taken without a question and one line says so. With `ask`, the **first use of a pack asks** (a line in the output and the status line; answer with F5 / F6 or `/cmcp pack allow|deny`; a question belongs to the ship that announced the pack and is dropped on a ship hop); the answer is remembered per (host, pack id) in
+`~/.wpmu/cmcp/consent.json`, as are trust-on-first-use signature keys. A pack with an invalid signature is rejected, never offered.
 Any failure keeps the built-in screens and the session running.
 
 ## Architecture
@@ -172,7 +172,7 @@ Any failure keeps the built-in screens and the session running.
   `cmcppacks.go` the pack flow.
 * `internal/cmcpui`: bound tree in, cells out (`Draw`), widget key handling (`Frame.HandleKey`), themes. Knows no protocol.
 * `internal/ui`: a `Surface` (a drawn grid plus the rectangle of the text pane) replaces docked panels while a screen is shown.
-* The expression language, binding, actions and pack validation are the core's (`pack.Bind`, `Node.Perform`); gtf never evaluates an
+* The expression language, binding, actions and pack validation are the core's (`pack.Bind`, `Node.Perform`); wpmu never evaluates an
   expression itself.
 
 ## /restart
@@ -182,10 +182,10 @@ After `/restart` the new process has no CMCP state, so it declares afresh on eve
 
 ## Squatter peers (what workstream W needs)
 
-Not done here: the local direct connection is the one wired. For a squatter that holds the connection and serves gtf as a peer the
+Not done here: the local direct connection is the one wired. For a squatter that holds the connection and serves wpmu as a peer the
 SWP `cmcp` extension must (a) deliver game GMCP frames to the peer unchanged tagged with the connection id, (b) accept frames from
 the peer, with `Cobra.Cmd` ids rewritten by `session.IDMap`, (c) carry the peer's capability announcement so the squatter builds the
-combined `Cobra.Hello`, (d) replay cached `Welcome`, `Cobra.Console`/`Cobra.Context` and full snapshots to a late peer. gtf-side, the
+combined `Cobra.Hello`, (d) replay cached `Welcome`, `Cobra.Console`/`Cobra.Context` and full snapshots to a late peer. wpmu-side, the
 `session.Client` is created per connection from a frame source; a peer would create it from the SWP stream instead of from the
 telnet handler (`cmcpOption`/`cmcpReceive`/`cmcpPump` are the three seams).
 
@@ -194,4 +194,4 @@ telnet handler (`cmcpOption`/`cmcpReceive`/`cmcpPump` are the three seams).
 `internal/client/cmcp_test.go` (handshake through the core's `session.Server`), `cmcp_screen_test.go` (every built-in screen on the
 spec's example data as goldens in `testdata/golden`, keyboard operation, read-only, tiny terminal), `cmcppacks_test.go` (consent,
 inline delivery, cache, refusal, hostile packs). `go test ./internal/client -run Cmcp -args -update` rewrites the goldens.
-To look at a screen: run with `GTF_DUMP_DIR=dir` and render with `go run ./cmd/vtdump -w 120 -h 40 -png out.png dir/damage.bytes`.
+To look at a screen: run with `WPMU_DUMP_DIR=dir` and render with `go run ./cmd/vtdump -w 120 -h 40 -png out.png dir/damage.bytes`.

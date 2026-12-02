@@ -299,7 +299,7 @@ func TestRestartMidCompressedStream(t *testing.T) {
 func TestRestartRollbackKeepsEverything(t *testing.T) {
 	for name, probe := range map[string]func(ProbeRequest) error{
 		"exits":   func(ProbeRequest) error { return errors.New("it exited (exit status 3) before reporting ready") },
-		"refuses": func(ProbeRequest) error { return errors.New("handoff: the state file was written by a newer gtf") },
+		"refuses": func(ProbeRequest) error { return errors.New("handoff: the state file was written by a newer wpmu") },
 		"hangs": func(ProbeRequest) error {
 			time.Sleep(100 * time.Millisecond)
 			return errors.New("it did not report ready within 100ms (killed)")

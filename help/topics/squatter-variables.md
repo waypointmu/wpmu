@@ -6,7 +6,7 @@ order: 70
 ---
 # Squatter settings
 
-All are ordinary variables: `/set name=value`. gtf re-reads them after every command, so a change applies at once.
+All are ordinary variables: `/set name=value`. wpmu re-reads them after every command, so a change applies at once.
 
 | variable | default | meaning |
 |---|---|---|
@@ -14,7 +14,7 @@ All are ordinary variables: `/set name=value`. gtf re-reads them after every com
 | `squatter_port` | 10328 | TCP port (0 = any free port, see `squatter_addr`) |
 | `squatter_bind` | 0.0.0.0 | address to listen on (127.0.0.1 = this machine only): [[Squatter address and port]] |
 | `squatter_name` | host name | the name announced to clients |
-| `squatter_dir` | ~/.gtf/squatter | certificate, paired devices, pairing codes |
+| `squatter_dir` | ~/.wpmu/squatter | certificate, paired devices, pairing codes |
 | `squatter_tls` | on | off = plain ws:// (loopback only) |
 | `squatter_cert`, `squatter_key` | unset | your own certificate and key (both or neither) |
 | `squatter_kind` | tf | tf = a TinyFugue-style squatter on /tfsp (SquatClient enables control, worlds, exec); swp = a plain squatter on /swp, sessions only |
@@ -27,7 +27,7 @@ All are ordinary variables: `/set name=value`. gtf re-reads them after every com
 | `squatter_restrict` | file | what code from a remote may touch: none, shell, file, world (each includes the ones before it) |
 | `squatter_gtf` | on | off = serve every client as a plain squatter |
 | `squatter_naws` | active | which terminal width the game is told: active, min, max or local |
-| `squatter_local` | off | on = also forward gtf's own text to remotes: [[What remote clients see]] |
+| `squatter_local` | off | on = also forward wpmu's own text to remotes: [[What remote clients see]] |
 | `squatter_world_save` | on | off = worlds a remote edits are not written to the world file |
 
 ## Written by the squatter (read only)

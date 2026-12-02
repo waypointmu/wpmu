@@ -6,7 +6,7 @@ order: 60
 ---
 # Who types
 
-Today there is one mode, **shared**: you at this terminal and every attached remote client (role permitting) can type at the same time, every line shows who sent it, and gtf runs the triggers. `/squatter who` shows who is attached and who is typing.
+Today there is one mode, **shared**: you at this terminal and every attached remote client (role permitting) can type at the same time, every line shows who sent it, and wpmu runs the triggers. `/squatter who` shows who is attached and who is typing.
 
 ## Planned, not available yet
 

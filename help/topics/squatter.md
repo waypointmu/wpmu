@@ -6,7 +6,7 @@ order: 10
 ---
 # Squatter
 
-The squatter keeps your connections up and lets SquatClient (desktop and phone) attach to them over an encrypted connection. The games never see you disconnect when SquatClient closes. SquatClient shows the scrollback and lets you type, and gtf keeps running your triggers.
+The squatter keeps your connections up and lets SquatClient (desktop and phone) attach to them over an encrypted connection. The games never see you disconnect when SquatClient closes. SquatClient shows the scrollback and lets you type, and wpmu keeps running your triggers.
 
 ## Quick start
 
@@ -15,7 +15,7 @@ The squatter keeps your connections up and lets SquatClient (desktop and phone) 
 /pair                 print a one-time pairing code
 ```
 
-Then in SquatClient add a squatter of type "gtf (GoTinyFugue)" with this machine's address, port 10328 and the code. Check that the fingerprint SquatClient shows is the one gtf printed. The same steps, in detail: [[Squatter quick start]].
+Then in SquatClient add a squatter of type "gtf (WaypointMU)" with this machine's address, port 10328 and the code. Check that the fingerprint SquatClient shows is the one wpmu printed. The same steps, in detail: [[Squatter quick start]].
 
 ## More
 

@@ -1,14 +1,14 @@
 ---
 title: Panels and layouts
-topics: layouts, layout, /layout, /panel, panels, gtf-layouts
+topics: layouts, layout, /layout, /panel, panels, gtf-layouts, wpmu-layouts
 section: Layouts and graphics
 order: 10
 ---
 # Panels and layouts
 
-A **panel** is a box that gtf draws beside or above the normal output window: a sidebar with health bars, a bar of room information along the top, a list of who is online. A **layout** is a named set of panels. With no panel defined, the screen is the ordinary three-part screen — [[Windows and the status line]].
+A **panel** is a box that wpmu draws beside or above the normal output window: a sidebar with health bars, a bar of room information along the top, a list of who is online. A **layout** is a named set of panels. With no panel defined, the screen is the ordinary three-part screen — [[Windows and the status line]].
 
-Panels show data from the game (GMCP and MSDP, see [[What gtf adds to scripting]]) or from your own variables, and they redraw when the data changes.
+Panels show data from the game (GMCP and MSDP, see [[What wpmu adds to scripting]]) or from your own variables, and they redraw when the data changes.
 
 ## Try one
 
@@ -44,7 +44,7 @@ To make your own, define a panel with `/panel`:
 | `-del name`, `-show name`, `-hide name`, `-toggle name` | act on a panel |
 | `-list`, `-clear` | list the panels, or remove them all |
 
-Panels are placed in the order you define them, the first one outermost. A side panel placed first runs the full height of the output area; the status line and input window always span the full width at the bottom. gtf skips a panel (it is not an error) when the terminal is narrower than its `-minw`, or when showing it would leave the output narrower than 30 columns or shorter than 3 rows. `/panel -list` says `no room` for a panel it had to skip. Removing the last panel brings back the plain screen.
+Panels are placed in the order you define them, the first one outermost. A side panel placed first runs the full height of the output area; the status line and input window always span the full width at the bottom. wpmu skips a panel (it is not an error) when the terminal is narrower than its `-minw`, or when showing it would leave the output narrower than 30 columns or shorter than 3 rows. `/panel -list` says `no room` for a panel it had to skip. Removing the last panel brings back the plain screen.
 
 ## /layout
 
@@ -53,13 +53,13 @@ Panels are placed in the order you define them, the first one outermost. A side 
 | `/layout use NAME` | load a layout by name (or a `NAME.layout` file) and show it |
 | `/layout use -w WORLD NAME` | use that layout only when WORLD is in front |
 | `/layout new NAME` | start a new, empty layout |
-| `/layout save` | write the current layout to `~/.gtf/layouts/NAME.layout` |
+| `/layout save` | write the current layout to `~/.wpmu/layouts/NAME.layout` |
 | `/layout save FILE` | write it to FILE |
 | `/layout load FILE`, `/layout reload` | read a layout file; read the active one again |
 | `/layout list`, `show`, `dirs` | what is loaded; the current definition as script; where layouts are searched |
 | `/layout delete NAME`, `clear`, `off` | remove one, remove all panels, switch off |
 
-A layout file is an ordinary script made of `/layout new` and `/panel` lines, so it may also contain macros and `/if`. Layouts are looked for in the current folder, in `~/.gtf/layouts`, and in the layouts gtf ships (`sidebar` today). Each world can have its own layout, and the layout changes when the world in front changes.
+A layout file is an ordinary script made of `/layout new` and `/panel` lines, so it may also contain macros and `/if`. Layouts are looked for in the current folder, in `~/.wpmu/layouts`, and in the layouts wpmu ships (`sidebar` today). Each world can have its own layout, and the layout changes when the world in front changes.
 
 `/sidebar` and `/sidebar off` show and hide the stock sidebar. `/panelhp name HPVAR MAXVAR` makes a one-line health gauge along the top.
 

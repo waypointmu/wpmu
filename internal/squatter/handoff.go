@@ -34,7 +34,7 @@ const stateVersion = 1
 
 // Errors from DecodeState (use errors.Is).
 var (
-	ErrStateTooNew  = errors.New("squatter state is from a newer gtf")
+	ErrStateTooNew  = errors.New("squatter state is from a newer wpmu")
 	ErrStateCorrupt = errors.New("squatter state is corrupt")
 )
 
@@ -161,7 +161,7 @@ func DecodeState(blob []byte) (*State, error) {
 		return nil, fmt.Errorf("%w: %v", ErrStateCorrupt, err)
 	}
 	if head.Version > stateVersion {
-		return nil, fmt.Errorf("%w (format %d, this gtf reads up to %d)", ErrStateTooNew, head.Version, stateVersion)
+		return nil, fmt.Errorf("%w (format %d, this wpmu reads up to %d)", ErrStateTooNew, head.Version, stateVersion)
 	}
 	if head.Version < 1 {
 		return nil, fmt.Errorf("%w: no format version", ErrStateCorrupt)

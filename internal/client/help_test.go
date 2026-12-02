@@ -24,7 +24,7 @@ func TestHelpOwnTopicsFirstAndTinyFugueManualLabelled(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	sq := helpText(c, "squatter")
 	if strings.Contains(sq, "bundled TinyFugue manual") || !strings.Contains(sq, "/squatter on") || !strings.Contains(sq, "/pair") {
-		t.Fatalf("gtf's own topic, not labelled as TinyFugue's:\n%s", sq)
+		t.Fatalf("wpmu's own topic, not labelled as TinyFugue's:\n%s", sq)
 	}
 	aw := helpText(c, "/addworld")
 	if !strings.HasPrefix(aw, "% (from the bundled TinyFugue manual") || !strings.Contains(aw, "Defines a new") {
@@ -32,8 +32,8 @@ func TestHelpOwnTopicsFirstAndTinyFugueManualLabelled(t *testing.T) {
 	}
 	intro := helpText(c, "")
 	flat := strings.Join(strings.Fields(intro), " ")
-	if !strings.HasPrefix(intro, "What is gtf") || !strings.Contains(flat, "it is not TinyFugue") || strings.Contains(intro, "(from the bundled TinyFugue manual") {
-		t.Fatalf("the intro is gtf's own and says gtf is not TinyFugue:\n%s", intro)
+	if !strings.HasPrefix(intro, "What is wpmu") || !strings.Contains(flat, "it is not TinyFugue") || strings.Contains(intro, "(from the bundled TinyFugue manual") {
+		t.Fatalf("the intro is wpmu's own and says wpmu is not TinyFugue:\n%s", intro)
 	}
 	if tf := helpText(c, "tf intro"); !strings.HasPrefix(tf, "% (from the bundled TinyFugue manual") {
 		t.Fatalf("/help tf <topic> goes straight to the manual:\n%.200s", tf)
@@ -54,12 +54,12 @@ func TestHelpSquatterTopicsExist(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	h := c.loadHelp()
 	if h.own == nil {
-		t.Fatal("gtf's help did not load")
+		t.Fatal("wpmu's help did not load")
 	}
 	for _, n := range []string{"squatter", "/squatter", "squatter-quickstart", "squatter-address", "squatter-pairing", "/pair", "squatter-forwarding",
 		"squatter-control", "squatter-variables", "squatter-security", "squatter-hooks", "squatter-trouble", "tinyfugue", "intro"} {
 		if _, ok := h.own.Lookup(n); !ok {
-			t.Errorf("gtf help has no topic %q", n)
+			t.Errorf("wpmu help has no topic %q", n)
 		}
 	}
 	// every squatter variable is documented in the settings topic

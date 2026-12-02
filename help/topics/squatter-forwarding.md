@@ -6,7 +6,7 @@ order: 50
 ---
 # What remote clients see
 
-A remote client shows what the game sent, plus the lines you and it typed. gtf knows where every line came from and forwards only what belongs there.
+A remote client shows what the game sent, plus the lines you and it typed. wpmu knows where every line came from and forwards only what belongs there.
 
 ## Forwarded
 
@@ -16,8 +16,8 @@ A remote client shows what the game sent, plus the lines you and it typed. gtf k
 
 ## Not forwarded
 
-* the output of a command a paired device typed (the typed line itself is echoed, so the device shows what it typed, but gtf's answer, an error or the `/restart` plan for example, stays on this screen)
-* gtf's own messages and script errors (`% ...`, for example `% SQUAT: not supported by this client`)
+* the output of a command a paired device typed (the typed line itself is echoed, so the device shows what it typed, but wpmu's answer, an error or the `/restart` plan for example, stays on this screen)
+* wpmu's own messages and script errors (`% ...`, for example `% SQUAT: not supported by this client`)
 * the output of commands you type here, including `/recall` (it carries its own `[hh:mm]` stamps, which would show twice next to the remote client's timestamps)
 * the output of hooks that run at connect time
 * none of the above is replayed to a client that attaches later either

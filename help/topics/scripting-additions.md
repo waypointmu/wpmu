@@ -1,16 +1,16 @@
 ---
-title: What gtf adds to scripting
-topics: gtf-functions, gmcp-functions, scripting-additions
+title: What wpmu adds to scripting
+topics: gtf-functions, gmcp-functions, scripting-additions, wpmu-functions
 section: Scripting
 order: 20
 ---
-# What gtf adds to scripting
+# What wpmu adds to scripting
 
-These commands, functions and hooks exist in gtf and not in TinyFugue. All are ordinary parts of the language: you use them in macros, triggers, expressions and your startup file.
+These commands, functions and hooks exist in wpmu and not in TinyFugue. All are ordinary parts of the language: you use them in macros, triggers, expressions and your startup file.
 
 ## Data the game sends (GMCP, MSDP, MSSP)
 
-Games that speak these protocols send structured data (health, room, exits and so on). gtf keeps the latest of it for every connection and lets scripts read it:
+Games that speak these protocols send structured data (health, room, exits and so on). wpmu keeps the latest of it for every connection and lets scripts read it:
 
 | function | returns |
 |---|---|
@@ -48,7 +48,7 @@ Panels read the same data directly, with no script at all: see [[Panels and layo
 |---|---|
 | `term_width()`, `term_height()` | the size of the terminal, for scripts that draw to fit it |
 | `worldfile()` | the path of the world file the `WORLDFILE` macro names (`~` expanded), or an empty string |
-| macro `gtf_startup` | what gtf does after your startup file (it loads the world file); `/undef` or redefine it in your startup file: [[Worlds and world files]] |
+| macro `gtf_startup` | what wpmu does after your startup file (it loads the world file); `/undef` or redefine it in your startup file: [[Worlds and world files]] |
 | hook `RESIZE` | the terminal changed size; the arguments are the new width and height |
 | `/panel`, `/layout` | panels around the output window — [[Panels and layouts]] |
 | `/canvas`, `/sprite` | drawing surfaces and vector pictures — [[Canvases and sprites]] |
@@ -58,15 +58,15 @@ Panels read the same data directly, with no script at all: see [[Panels and layo
 
 | | |
 |---|---|
-| `/restart` | replace gtf without dropping connections — [[Restarting without dropping connections]] |
-| `/update` | check for and install a new version — [[Updating gtf]] |
-| `/version` | gtf's version; `/ver` and the variable `TFVERSION` give the TinyFugue release gtf is compatible with, which is what scripts compare against |
+| `/restart` | replace wpmu without dropping connections — [[Restarting without dropping connections]] |
+| `/update` | check for and install a new version — [[Updating wpmu]] |
+| `/version` | wpmu's version; `/ver` and the variable `TFVERSION` give the TinyFugue release wpmu is compatible with, which is what scripts compare against |
 | `/cmcp` | the console protocol — [[CMCP keys and commands]] |
 | `/squatter`, `/pair` | remote access — [[Squatter]]; its hooks and variables are in [[Squatter hooks]] and [[Squatter settings]] |
 
 ## Differences in familiar things
 
-* `%version` holds gtf's own version text. Scripts that need to know which TinyFugue language level is available should test `TFVERSION` (or call `/ver`).
-* The terminal type gtf announces to a game is `TINYFUGUE` first and `GTF` afterwards (see [[Network protocols]]), because games recognise TinyFugue by name.
+* `%version` holds wpmu's own version text. Scripts that need to know which TinyFugue language level is available should test `TFVERSION` (or call `/ver`).
+* The terminal type wpmu announces to a game is `TINYFUGUE` first and `GTF` afterwards (see [[Network protocols]]), because games recognise TinyFugue by name.
 
-See also: [[Scripting in gtf]], [[Commands and variables index]].
+See also: [[Scripting in wpmu]], [[Commands and variables index]].

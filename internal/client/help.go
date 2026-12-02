@@ -90,7 +90,7 @@ func helpLookup(topics map[string][]string, topic string) ([]string, bool) {
 }
 
 // tfHelpNote says where a topic that only the TinyFugue manual has comes from.
-const tfHelpNote = "% (from the bundled TinyFugue manual, not gtf's own help; gtf is compatible with TinyFugue but is a separate program, so details can differ: /help tinyfugue)"
+const tfHelpNote = "% (from the bundled TinyFugue manual, not wpmu's own help; wpmu is compatible with TinyFugue but is a separate program, so details can differ: /help tinyfugue)"
 
 // helpWidth is the width gtf's own topics are wrapped to: the window, but never wider than 78 so the text stays readable.
 func (c *Client) helpWidth() int {
@@ -103,7 +103,7 @@ func (c *Client) helpWidth() int {
 
 // helpTopicsList is the generated "/help topics": every gtf topic by section, with the name to type.
 func (c *Client) helpTopicsList(ix *gtfhelp.Index) []string {
-	out := []string{"Topics written for gtf  (/help <name>)", ""}
+	out := []string{"Topics written for wpmu  (/help <name>)", ""}
 	cur := ""
 	for _, t := range ix.Topics {
 		if t.NoHelp {

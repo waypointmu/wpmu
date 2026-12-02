@@ -1,6 +1,6 @@
-# GoTinyFugue (gtf)
+# WaypointMU (wpmu)
 
-GoTinyFugue (`gtf`) is a terminal MU* client written in Go. It is TinyFugue-compatible: it reads and runs
+WaypointMU (`wpmu`) is a terminal MU* client written in Go. It is TinyFugue-compatible: it reads and runs
 TinyFugue scripts and library files, but it is its own program, not TinyFugue, and is not made or endorsed by
 the TinyFugue authors. It is built on the shared scripting engine
 [gtfparser](https://github.com/itsnotyoutoday/gtfparser).
@@ -8,10 +8,10 @@ the TinyFugue authors. It is built on the shared scripting engine
 - A screen laid out like TinyFugue's (output window, status line, input window), the same default key bindings
   (TinyFugue's own `kbbind.tf` runs unmodified), and TinyFugue's commands (the gtfparser engine implements them).
 - Telnet with GMCP, MSDP, MSSP, MCCP2, NAWS, TTYPE/MTTS, CHARSET, EOR/GA, TLS.
-- Panels and layouts (HP bars, sidebars) driven by GMCP/MSDP/TF variables: `docs/LAYOUTS.md`. Try the demos right away (they ship with gtf and load themselves): `/layoutdemo` for a guided tour of panels and canvases, `/lcars` for a TNG-style bridge console.
+- Panels and layouts (HP bars, sidebars) driven by GMCP/MSDP/TF variables: `docs/LAYOUTS.md`. Try the demos right away (they ship with wpmu and load themselves): `/layoutdemo` for a guided tour of panels and canvases, `/lcars` for a TNG-style bridge console.
 
 ```
-go build ./cmd/gtf && ./gtf -f -c'/addworld mymud host 4000' mymud
+go build ./cmd/wpmu && ./wpmu -f -c'/addworld mymud host 4000' mymud
 ```
 
 The command-line options follow TinyFugue's: `-L<dir> -f -c<cmd> -n -l -q -v`, then a world name or `host port`.
@@ -33,7 +33,7 @@ Then `/update` checks for a newer version and `/update -y` installs it. See `doc
 
 ## Building
 
-    go build -o gtf ./cmd/gtf      # or: make build / make run
+    go build -o wpmu ./cmd/wpmu      # or: make build / make run
 
 The scripting engine is a separate module, [gtfparser](https://github.com/itsnotyoutoday/gtfparser), pulled in as a
 normal dependency (pinned in `go.mod`). To work on both repositories at once, a git-ignored `go.work`
@@ -42,12 +42,12 @@ the client needs in the scripting engine is made in the engine repository, not h
 
 ## License and credits
 
-Copyright (C) 2026 Rick Bird. GoTinyFugue is free software, licensed
+Copyright (C) 2026 Rick Bird. WaypointMU is free software, licensed
 GPL-3.0-or-later; see `LICENSE`.
 
 - [TinyFugue](https://tf.tcp.com/~hawkeye/tf/), copyright Ken Keys and contributors (GPL-2.0-or-later), is the
-  program gtf is compatible with; gtf is not affiliated with its authors. TinyFugue's standard library and manual
+  program wpmu is compatible with; wpmu is not affiliated with its authors. TinyFugue's standard library and manual
   are embedded unmodified in `gtflib/tf/` (see `gtflib/TF-NOTICE.md`) and keep their own copyright notices; the
-  scripting engine itself does not contain them. `/help copyright` shows gtf's notice first, then TinyFugue's.
+  scripting engine itself does not contain them. `/help copyright` shows wpmu's notice first, then TinyFugue's.
 - The [PCRE2](https://www.pcre.org/) project, whose regexp semantics the engine's `pcre`
   package follows.

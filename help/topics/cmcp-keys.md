@@ -6,7 +6,7 @@ order: 20
 ---
 # CMCP keys and commands
 
-Everything on a console screen can be done from the keyboard, and the input line always keeps working. gtf's status line (the row above the world name and clock) always names the area you are in and the keys that work there. `/cmcp keys` prints the table below.
+Everything on a console screen can be done from the keyboard, and the input line always keeps working. wpmu's status line (the row above the world name and clock) always names the area you are in and the keys that work there. `/cmcp keys` prints the table below.
 
 ## Moving around
 
@@ -34,7 +34,7 @@ The screen has **areas**, in reading order: the screen menu on the left, then th
 | F4 | hide the screen: the text gets the whole area; again to bring it back |
 | Page Up, Page Down, mouse wheel | scroll the game output; the frame stays put and the hint row says `SCROLLED BACK n lines`; new text does not pull the view down, typing or scrolling back down returns to live |
 | F5 or Alt-A | open the alert chooser at the next level (green, yellow, red): Left and Right choose, Enter sends it, Esc cancels |
-| F6 | close the console: gtf asks the game, and the console is unmanned or the room screen hidden once the game agrees |
+| F6 | close the console: wpmu asks the game, and the console is unmanned or the room screen hidden once the game agrees |
 | F5 and F6 | while a pack question is pending, allow and refuse it |
 | Alt-, and Alt-. | make the game output narrower or wider by 4 columns (side layout) |
 
@@ -55,7 +55,7 @@ To change the key that enters the screen, set `%cmcp_key_focus` (`^I` by default
 /cmcp log, hide, show    F3 and F4 by name
 /cmcp close              F6 by name
 /cmcp width COLS|auto|+N|-N   width of the game output
-/cmcp themes             the themes gtf has and the one in use
+/cmcp themes             the themes wpmu has and the one in use
 /cmcp packs              layout packs known for this world
 /cmcp pack allow|deny [id]    answer a pack question
 /cmcp on, off            the %cmcp setting

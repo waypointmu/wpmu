@@ -1,12 +1,12 @@
 ---
 title: Canvases and sprites
-topics: canvas, /canvas, sprite, /sprite, graphics, gtf-graphics
+topics: canvas, /canvas, sprite, /sprite, graphics, gtf-graphics, wpmu-graphics
 section: Layouts and graphics
 order: 30
 ---
 # Canvases and sprites
 
-A **canvas** is a drawing surface you can fill with shapes, text and colour from a script, and show inside a panel. It needs a terminal with 24-bit colour and UTF-8 for the best results; gtf reduces the colours when the terminal has fewer.
+A **canvas** is a drawing surface you can fill with shapes, text and colour from a script, and show inside a panel. It needs a terminal with 24-bit colour and UTF-8 for the best results; wpmu reduces the colours when the terminal has fewer.
 
 Every terminal cell holds two stacked pixels (the upper and lower half-block characters), so a canvas of W by H cells is W by 2H pixels and the pixels are square. Pixels you have not drawn show the terminal's own background.
 

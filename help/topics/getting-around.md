@@ -10,7 +10,7 @@ This page is the short version: typing, moving through output and switching worl
 
 ## Typing
 
-Whatever you type goes to the game when you press Enter, unless it starts with `/`, in which case gtf treats it as one of its own commands (`/connect`, `/help`, `/quit` ...). To send a line that really starts with a slash, begin it with `//`. gtf shows the lines you entered above the input line, in the input window, so you can see what you just sent.
+Whatever you type goes to the game when you press Enter, unless it starts with `/`, in which case wpmu treats it as one of its own commands (`/connect`, `/help`, `/quit` ...). To send a line that really starts with a slash, begin it with `//`. wpmu shows the lines you entered above the input line, in the input window, so you can see what you just sent.
 
 The input line is edited like most terminal programs:
 
@@ -30,7 +30,7 @@ The input line is edited like most terminal programs:
 
 New text appears at the bottom of the output window. **Page Up** and **Page Down** move back and forward through what the window remembers. Esc h scrolls half a page.
 
-gtf can also stop the output at the end of a screenful so you do not miss anything. This is the "more" pager. It is off until you turn it on with `/more on` (or `/set more=on`). While it is on, new text that does not fit is held and the status line shows `More` and how many lines are waiting. **Tab** shows the next page, and Esc j throws the held text away. See [[Windows and the status line]].
+wpmu can also stop the output at the end of a screenful so you do not miss anything. This is the "more" pager. It is off until you turn it on with `/more on` (or `/set more=on`). While it is on, new text that does not fit is held and the status line shows `More` and how many lines are waiting. **Tab** shows the next page, and Esc j throws the held text away. See [[Windows and the status line]].
 
 ## Several worlds
 
@@ -38,8 +38,8 @@ Every connection has its own output window. Esc `{` and Esc `}` (or Esc Left and
 
 ## Leaving
 
-`/quit` leaves gtf and closes your connections. If you want to replace gtf with a newer copy and keep the connections open, see [[Restarting without dropping connections]]. If you want your connections to survive even when you close the terminal, see [[Squatter]].
+`/quit` leaves wpmu and closes your connections. If you want to replace wpmu with a newer copy and keep the connections open, see [[Restarting without dropping connections]]. If you want your connections to survive even when you close the terminal, see [[Squatter]].
 
 ## Getting help
 
-`/help` shows the overview, `/help topics` lists what gtf documents, and F1 is `/help` too. For a command that is part of the TinyFugue language, `/help <command>` shows the bundled TinyFugue manual page.
+`/help` shows the overview, `/help topics` lists what wpmu documents, and F1 is `/help` too. For a command that is part of the TinyFugue language, `/help <command>` shows the bundled TinyFugue manual page.

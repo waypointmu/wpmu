@@ -1,21 +1,21 @@
 ---
-title: gtf variables
-topics: gtf-variables, variables-gtf
+title: wpmu variables
+topics: gtf-variables, variables-gtf, wpmu-variables
 section: Reference
 order: 50
 ---
-# gtf variables
+# wpmu variables
 
-Variables are set with `/set name=value`, shown with `/set name`, and used as `%name` — [[Configuration and startup files]]. This page covers the variables that gtf sets itself and the TinyFugue ones that shape gtf's screen. The squatter and console protocol have settings of their own: [[Squatter settings]] and [[CMCP settings]]. The rest of the language's variables are in the TinyFugue manual (`/help tf variables`).
+Variables are set with `/set name=value`, shown with `/set name`, and used as `%name` — [[Configuration and startup files]]. This page covers the variables that wpmu sets itself and the TinyFugue ones that shape wpmu's screen. The squatter and console protocol have settings of their own: [[Squatter settings]] and [[CMCP settings]]. The rest of the language's variables are in the TinyFugue manual (`/help tf variables`).
 
-## Set by gtf (read only for practical purposes)
+## Set by wpmu (read only for practical purposes)
 
 | variable | holds |
 |---|---|
-| `version` | gtf's version line, for example `GoTinyFugue version 0.0.2 (gtf), compatible with TinyFugue 5.0 beta 8` |
-| `TFVERSION` | the TinyFugue release gtf is compatible with (`5.0 beta 8`); what `/ver` returns |
+| `version` | wpmu's version line, for example `WaypointMU version 0.0.2 (wpmu), compatible with TinyFugue 5.0 beta 8` |
+| `TFVERSION` | the TinyFugue release wpmu is compatible with (`5.0 beta 8`); what `/ver` returns |
 | `TFLIBDIR` | the folder of the standard library files (`tf/` in the library) |
-| `GTFLIBDIR` | the folder of gtf's own scripts and demos |
+| `GTFLIBDIR` | the folder of wpmu's own scripts and demos |
 | `TFHELP` | the bundled TinyFugue manual |
 | `HOME` | your home folder |
 | `TERM` | your terminal type, from the environment |
@@ -24,7 +24,7 @@ After a `/restart` these are refreshed to describe the new program.
 
 ## Screen and text
 
-These are TinyFugue variables that gtf reads and obeys. gtf looks at them each time it draws, so a `/set` has an immediate effect.
+These are TinyFugue variables that wpmu reads and obeys. wpmu looks at them each time it draws, so a `/set` has an immediate effect.
 
 | variable | default | meaning |
 |---|---|---|
@@ -40,10 +40,10 @@ These are TinyFugue variables that gtf reads and obeys. gtf looks at them each t
 | `alert_time` | 5 | how many seconds it stays |
 | `virtscreen` | on | one window per world. `off` (a shared window) is not implemented |
 
-At startup gtf sets `wrapsize` to the width of your terminal minus one and `visual` on. If you resize the window it follows.
+At startup wpmu sets `wrapsize` to the width of your terminal minus one and `visual` on. If you resize the window it follows.
 
 ## Other places to look
 
 * `/set` with no arguments lists every variable, and `/listvar` searches them.
-* [[Commands and variables index]] points to the topic for each gtf setting.
+* [[Commands and variables index]] points to the topic for each wpmu setting.
 * Variables can be tested by scripts and used in panel templates as `{var:name}` — [[Panel templates]].

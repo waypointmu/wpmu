@@ -680,7 +680,7 @@ func (c *Client) squatWho() {
 		}
 		ext := ""
 		if p.Ext && !p.Local {
-			ext = " [gtf]"
+			ext = " [wpmu]"
 		}
 		c.out(fmt.Sprintf("  %-20s %-9s views %-16s%s%s", p.Name, p.Role, name(p.View), ext, typing))
 	}

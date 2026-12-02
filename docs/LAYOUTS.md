@@ -1,14 +1,14 @@
 # Panels and layouts
 
-gtf can draw extra panels (a sidebar, top/bottom bars, boxes) around the normal
+wpmu can draw extra panels (a sidebar, top/bottom bars, boxes) around the normal
 TinyFugue-style screen, driven by GMCP/MSDP/TF variables, defined in TinyFugue-flavoured text files.
 With no panel defined the screen is the plain TinyFugue-style one.
 
 ```
-/layout use sidebar                       load gtflib/gtf/layouts/sidebar.layout and show it
+/layout use sidebar                       load gtflib/wpmu/layouts/sidebar.layout and show it
 /panel -dock left -w 24 -border rounded -title Vitals \
        vitals = HP {bar "gmcp:Char.Vitals.hp" "gmcp:Char.Vitals.maxhp" width=12 color=auto} {gmcp:Char.Vitals.hp}
-/layout save mine                         write the file named (./mine); /layout save with no name writes ~/.gtf/layouts/<layout>.layout
+/layout save mine                         write the file named (./mine); /layout save with no name writes ~/.wpmu/layouts/<layout>.layout
 ```
 
 ## /panel
@@ -37,8 +37,8 @@ it would leave the main region narrower than 30 columns (or shorter than 3 rows)
 `/layout [list]`, `new NAME`, `use [-w WORLD] NAME` (a name or a `NAME.layout` file; `-w` assigns it to
 one world), `load FILE|NAME`, `reload`, `save [FILE]`, `show`, `delete NAME`, `clear`, `off`, `dirs`.
 Layout files are ordinary TF scripts made of `/layout new` and `/panel` lines (so they can also
-contain `/def`, `/if`, ...). They are searched in `.`, `~/.gtf/layouts` and the built-in
-`gtflib/gtf/layouts`. `/layout reload` re-reads the active layout from its file at run time.
+contain `/def`, `/if`, ...). They are searched in `.`, `~/.wpmu/layouts` and the built-in
+`gtflib/wpmu/layouts`. `/layout reload` re-reads the active layout from its file at run time.
 A world can have its own layout (`/layout use -w mymud sidebar`); the layout follows the foreground world.
 
 ## Template language
@@ -98,7 +98,7 @@ Any drawing command also takes `a=ALPHA` (0..1). Colors are `#rrggbb`, names, or
 rings, ellipses, polygons and rounded corners are anti-aliased. `term_width()` and `term_height()` give the
 terminal size, so a script can size its canvases to the screen.
 
-`gtf/examples/lcars.tf` (just type `/lcars`) uses all of this: a TNG-style console with rounded elbows and pill buttons, a starfield
+`wpmu/examples/lcars.tf` (just type `/lcars`) uses all of this: a TNG-style console with rounded elbows and pill buttons, a starfield
 viewscreen with ships, the radar dish, and an animated warp core (`/lcars`, `/lcars eng`).
 
 ### Data bindings and redraws
@@ -110,7 +110,7 @@ and are quantized to the terminal's depth.
 
 ## Examples
 
-`gtflib/gtf/layouts/sidebar.layout` (HP/MP/XP bars, room name, exits) and `gtflib/gtf/layout.tf`
+`gtflib/wpmu/layouts/sidebar.layout` (HP/MP/XP bars, room name, exits) and `gtflib/wpmu/layout.tf`
 (`/sidebar [off]`, `/panelhp name hpref maxref`). A top bar:
 
 ```

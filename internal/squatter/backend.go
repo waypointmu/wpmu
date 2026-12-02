@@ -60,7 +60,7 @@ func (b *backend) hostDo(f func()) error {
 	case <-done:
 		return nil
 	case <-time.After(30 * time.Second):
-		return wire.Errf(proto.ErrInternal, "gtf did not answer in time")
+		return wire.Errf(proto.ErrInternal, "wpmu did not answer in time")
 	}
 }
 
@@ -167,7 +167,7 @@ func (b *backend) Connect(ctx context.Context, p wire.Peer, req wire.ConnectReq)
 	}
 	ss := b.s.session(id)
 	if ss == nil {
-		return proto.SessionInfo{}, wire.Errf(proto.ErrInternal, "gtf opened the connection but did not report it")
+		return proto.SessionInfo{}, wire.Errf(proto.ErrInternal, "wpmu opened the connection but did not report it")
 	}
 	return ss.info(p.DeviceID()), nil
 }

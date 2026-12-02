@@ -11,14 +11,14 @@ world" the code falls through to `findMacro` and then prints `% macro not define
 
 **Real tf:** expands to the empty string, silently. The library relies on it: `prev_world_hook`
 (`-hWORLD`, stdlib via world-q.tf) runs `/set fg_world=${world_name}` on *every* WORLD event,
-including `/fg -n` ("no world"), so in gtf every `/fg -n` (and every switch to no world) prints
+including `/fg -n` ("no world"), so in wpmu every `/fg -n` (and every switch to no world) prints
 `% macro not defined: world_name`.
 
 **Repro** (needs a connected world so that something is in the foreground first):
 
     /addworld A localhost 4000
     /connect A
-    /fg -n          <- gtf: "% macro not defined: world_name"; tf: nothing
+    /fg -n          <- wpmu: "% macro not defined: world_name"; tf: nothing
 
 or without any socket: `/def -hWORLD w = /echo [${world_name}]` then `/fg -n` while another world is
 foreground. Scenario `conn-fg-none` in `scripts/compare_tf.py` shows the difference.
@@ -31,9 +31,9 @@ tf (and `match.go:253`, `attrs.go:917` in the engine itself) use two spaces afte
 
 **Repro:** `/limit -m glob x*` (scenario `limit`).
 
-## 3. Macro numbers: the first user macro is #776 in gtf, #779 in tf
+## 3. Macro numbers: the first user macro is #776 in wpmu, #779 in tf
 
-`/def foo = /echo hi` then `/list foo` prints `% 776: /def foo = /echo hi` in gtf and
+`/def foo = /echo hi` then `/list foo` prints `% 776: /def foo = /echo hi` in wpmu and
 `% 779: ...` in real tf started with the same library (`-f`, no `.tfrc`; scenario `list-def`).
 Three macro numbers are consumed in tf during startup that the engine does not consume
 (candidates: macros tf creates itself while loading the library, or numbers used by
