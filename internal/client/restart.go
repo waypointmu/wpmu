@@ -231,6 +231,9 @@ func (c *Client) Restart(force bool) (err error) {
 		if s.conn == nil || !s.open() || !s.carried(plan) {
 			continue
 		}
+		if err = s.flushWrites(2 * time.Second); err != nil { // queued writes reach the game first
+			return fmt.Errorf("%s: %v", s.World.Name, err)
+		}
 		if err = s.conn.Pause(); err != nil {
 			return fmt.Errorf("%s: %v", s.World.Name, err)
 		}
@@ -434,7 +437,7 @@ func (c *Client) waitPaused(s *Session, limit time.Duration) error {
 	defer tick.Stop()
 	for {
 		select {
-		case <-s.pausedCh:
+		case <-s.paused():
 			return nil
 		case <-tick.C:
 			c.drain(s)

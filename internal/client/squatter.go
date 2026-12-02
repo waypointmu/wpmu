@@ -437,7 +437,7 @@ func (h *squatHost) SendGMCP(id, pkg, data string) error {
 	if data != "" {
 		v = data
 	}
-	if err := s.conn.SendProto("gmcp", pkg, v); err != nil {
+	if err := s.sendProto("gmcp", pkg, v); err != nil {
 		return fmt.Errorf("the game did not negotiate GMCP")
 	}
 	return nil
@@ -448,7 +448,7 @@ func (h *squatHost) SendMSDP(id, name string, value any) error {
 	if s == nil || s.conn == nil || !s.open() {
 		return fmt.Errorf("not connected")
 	}
-	if err := s.conn.SendProto("msdp", name, value); err != nil {
+	if err := s.sendProto("msdp", name, value); err != nil {
 		return fmt.Errorf("the game did not negotiate MSDP")
 	}
 	return nil

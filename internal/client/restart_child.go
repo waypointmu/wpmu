@@ -27,7 +27,7 @@ func (c *Client) startRestored() {
 			c.startPump(s, s.conn)
 			if s.resizeAfterRestore {
 				s.resizeAfterRestore = false
-				s.conn.Resize(c.ui.W, c.ui.H) // the window changed size while we were away
+				s.resize(c.ui.W, c.ui.H) // the window changed size while we were away
 			}
 			s.conn.Resume()
 			s.rearmPartial()

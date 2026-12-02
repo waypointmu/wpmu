@@ -122,7 +122,7 @@ func (c *Client) cmcpPump(s *Session) {
 		if s.conn == nil {
 			break
 		}
-		if err := s.conn.SendProto("gmcp", f.Package, f.Payload); err != nil {
+		if err := s.sendProto("gmcp", f.Package, f.Payload); err != nil {
 			c.cmcpDebug("send %s: %v", f.Package, err)
 		}
 	}
@@ -335,8 +335,8 @@ func (c *Client) cmcpAfterRestore() {
 		c.cmcpWanted.Store(true)
 		s.cm = nil
 		c.cmcpOption(s, true)
-		s.conn.SendProto("gmcp", "Core.Supports.Remove", []string{"Cobra"})
-		s.conn.SendProto("gmcp", "Core.Supports.Set", append(append([]string(nil), gmcpproto.DefaultSupports...), gmcpproto.CobraGate))
+		s.sendProto("gmcp", "Core.Supports.Remove", []string{"Cobra"})
+		s.sendProto("gmcp", "Core.Supports.Set", append(append([]string(nil), gmcpproto.DefaultSupports...), gmcpproto.CobraGate))
 	}
 }
 

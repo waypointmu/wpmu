@@ -13,9 +13,9 @@ import (
 
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
 	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/core"
 	gnet "github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	wsess "github.com/itsnotyoutoday/waypointmu/session"
 	"github.com/itsnotyoutoday/wpmu/internal/client/data"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
@@ -56,11 +56,13 @@ type Session struct {
 	moreFed     gtfparser.MoreState
 	moreFedName string // the world name it was given under ("" = never fed)
 
-	// events from the connection wait here for the loop (see pump); the inbox is bounded, so a
-	// flooding game is slowed at the socket (TCP backpressure) instead of piling up in memory.
-	// A restart flushes it synchronously once the connection is paused.
-	inq      *core.Inbox[gnet.Event]
-	pausedCh chan struct{} // the pump has seen the connection's Paused event
+	// pump moves the connection's events to the loop through a bounded inbox (waypointmu/session):
+	// a flooding game is slowed at the socket (TCP backpressure) instead of piling up in memory. A
+	// restart flushes it synchronously once the connection is paused.
+	pump *wsess.Pump
+	// w runs the connection's writes in order on its own goroutine, so a game that stops reading
+	// never blocks the loop; a full queue ends the connection.
+	w *wsess.Writer
 	// restartEnd says why this session cannot be carried across /restart ("" = it can)
 	restartEnd string
 	// resizeAfterRestore: the window changed size while the old and the new process swapped
@@ -77,7 +79,7 @@ func (s *Session) dead() bool { return s.state >= gtfparser.SockZombie }
 
 func (c *Client) newSession(w World, o gtfparser.ConnectOptions, scr *ui.Screen) *Session {
 	now := c.cfg.Now()
-	s := &Session{c: c, World: w, store: data.New(), scr: scr, opts: o, state: gtfparser.SockResolving, lastRecv: now, lastSend: now, pausedCh: make(chan struct{}, 1)}
+	s := &Session{c: c, World: w, store: data.New(), scr: scr, opts: o, state: gtfparser.SockResolving, lastRecv: now, lastSend: now}
 	if scr == nil {
 		s.scr = ui.NewScreen(w.Name, 20000)
 		c.wscreens[w.Name] = s.scr
@@ -187,10 +189,11 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 				return
 			}
 			s.conn = conn
+			s.w = wsess.NewWriter(sendQueueCap, nil)
 			s.state = gtfparser.SockConnected
 			c.squatConnected(s)
 			s.connectedAt = c.cfg.Now()
-			conn.Resize(c.nawsCols(s), c.ui.H)
+			s.resize(c.nawsCols(s), c.ui.H)
 			c.setEnv(conn)
 			c.fireWorld(s, gtfparser.HookEvent{Name: "CONNECT", Args: []string{w.Name}, World: w.Name})
 			if !c.cfg.NoLogin && !o.NoLogin && w.Character != "" && w.Password != "" && loginOn(c.in.Var("login")) {
@@ -270,48 +273,78 @@ func (c *Client) setEnv(conn *gnet.Conn) {
 // inboxCap is how many connection events wait for the loop before the reader stops taking more.
 const inboxCap = 512
 
-// startPump gives s its inbox and starts forwarding conn's events to the loop. Call it on the loop.
+// sendQueueCap is how many writes wait for a connection before it is ended as stuck.
+const sendQueueCap = 4096
+
+// startPump gives s its reader pump and writer and starts forwarding conn's events to the loop.
+// Call it on the loop.
 func (c *Client) startPump(s *Session, conn *gnet.Conn) {
-	s.inq = core.NewInbox(c.run.loop, nextSource(), inboxCap, func(batch []gnet.Event) {
+	if s.w == nil {
+		s.w = wsess.NewWriter(sendQueueCap, nil) // a failed write also ends the reader: Closed follows
+	}
+	s.pump = wsess.StartPump(c.run.loop, nextSource(), conn, inboxCap, func(batch []gnet.Event) {
 		for _, ev := range batch {
 			c.onNet(s, ev)
 			c.afterTask()
 		}
 		c.run.rearm()
-	})
-	go c.pump(s, conn)
-}
-
-// pump forwards connection events to the loop through the session's inbox. When the inbox is full
-// it waits for the loop to take them, which stops it reading the connection (backpressure). A
-// restart, which runs on the loop and cannot wait for a queued batch, flushes the inbox itself:
-// see Restart.
-func (c *Client) pump(s *Session, conn *gnet.Conn) {
-	for ev := range conn.Events() {
-		if _, ok := ev.(gnet.Paused); ok {
-			select {
-			case s.pausedCh <- struct{}{}:
-			default:
-			}
-			continue
-		}
-		if !s.inq.Put(ev) {
-			select {
-			case <-s.inq.Ready():
-			case <-c.done:
-				for range conn.Events() { // the client is gone: let the connection finish
-				}
-				return
-			}
-		}
-	}
+	}, c.done)
 }
 
 // drain processes the events a session's connection has delivered so far, now (on the loop).
 func (c *Client) drain(s *Session) {
-	if s.inq != nil {
-		s.inq.Flush()
+	if s.pump != nil {
+		s.pump.Flush()
 	}
+}
+
+// paused receives once the session's connection has stopped its reader (after Pause).
+func (s *Session) paused() <-chan struct{} {
+	if s.pump == nil {
+		return nil
+	}
+	return s.pump.Paused()
+}
+
+// write queues one write to the connection, in order with every other write. A full queue (the
+// game has stopped reading) ends the connection.
+func (s *Session) write(f func(*gnet.Conn) error) error {
+	if s.conn == nil || !s.open() {
+		return fmt.Errorf("not connected")
+	}
+	conn := s.conn
+	if s.w == nil {
+		return f(conn)
+	}
+	err := s.w.Do(func() error { return f(conn) })
+	if errors.Is(err, wsess.ErrQueueFull) {
+		s.endReason, s.endDetail = "send_queue_full", "the game is not reading"
+		conn.Close() // the reader reports Closed and the usual disconnect follows
+	}
+	return err
+}
+
+// sendProto queues structured data for proto ("gmcp", "msdp"); it fails at once when the protocol
+// is not available, as a direct send did.
+func (s *Session) sendProto(proto, name string, value any) error {
+	if s.conn == nil || !s.open() {
+		return fmt.Errorf("not connected")
+	}
+	if !s.conn.HasProto(proto) {
+		return errors.New(proto + ": protocol not available")
+	}
+	return s.write(func(c *gnet.Conn) error { return c.SendProto(proto, name, value) })
+}
+
+// flushWrites waits (briefly) until every queued write has reached the connection: before a
+// connection is handed to another process.
+func (s *Session) flushWrites(limit time.Duration) error {
+	if s.w == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	return s.w.Flush(ctx)
 }
 
 func (c *Client) onNet(s *Session, ev gnet.Event) {
@@ -356,6 +389,9 @@ func (s *Session) close() {
 	if s.conn != nil {
 		s.conn.Close()
 	}
+	if w := s.w; w != nil {
+		go w.Close() // idempotent; what is queued fails on the closed connection; never wait on the loop
+	}
 	if s.logfile != nil {
 		s.logfile.Close()
 		s.logfile = nil
@@ -364,7 +400,7 @@ func (s *Session) close() {
 
 func (s *Session) resize(w, h int) {
 	if s.conn != nil {
-		s.conn.Resize(w, h)
+		s.write(func(c *gnet.Conn) error { c.Resize(w, h); return nil })
 	}
 }
 
@@ -373,7 +409,7 @@ func (s *Session) sendLine(text string) error {
 		return fmt.Errorf("not connected")
 	}
 	s.lastSend = s.c.cfg.Now()
-	err := s.conn.SendLine(text)
+	err := s.write(func(c *gnet.Conn) error { return c.SendLine(text) })
 	if err == nil {
 		s.c.squatLocalEcho(s, text)
 	}

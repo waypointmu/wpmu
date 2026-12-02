@@ -176,6 +176,9 @@ func (c *Client) SetPrompt(world, text string) {
 // to that and let the server's answer (OptionChange) change it.
 func (c *Client) RequestEcho(world string, on bool) {
 	if s := c.sessionOf(world); s != nil && s.conn != nil {
+		// The request changes the telnet negotiation state as it writes, and the state is read right
+		// after, so it runs here, on the loop, as it always did. Text queued before it is written first.
+		s.flushWrites(time.Second)
 		s.conn.RequestEcho(on)
 		c.in.SetLocalEcho(s.World.Name, !s.conn.Enabled(telnet.OptEcho, telnet.Them))
 	}

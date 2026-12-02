@@ -241,7 +241,7 @@ func (c *Client) packFetch(s *Session, j *packJob) {
 			return
 		}
 		j.inline = in
-		s.conn.SendProto("gmcp", msg.PkgPackGet, msg.PackGet{ID: j.ref.ID, Version: j.ref.Version, SHA256: j.ref.SHA256})
+		s.sendProto("gmcp", msg.PkgPackGet, msg.PackGet{ID: j.ref.ID, Version: j.ref.Version, SHA256: j.ref.SHA256})
 	case u.Welcome != nil && u.Welcome.Assets != nil && u.Welcome.Assets.Origin != "":
 		a := u.Welcome.Assets
 		f := fetch.NewFetcher(c.fetchPolicy(s, a))
@@ -373,7 +373,7 @@ func (c *Client) cmcpPackFrame(s *Session, f frame.Frame) {
 		}
 		raw, err := j.inline.Add(c.cfg.Now(), d)
 		if err != nil {
-			s.conn.SendProto("gmcp", msg.PkgPackCancel, j.inline.Cancel())
+			s.sendProto("gmcp", msg.PkgPackCancel, j.inline.Cancel())
 			c.packFailed(s, j, err.Error())
 			return
 		}

@@ -84,7 +84,7 @@ func (c *Client) fnGmcpSend(_ *gtfparser.Interp, a []gtfparser.Value) (gtfparser
 		return gtfparser.Int(0), nil
 	}
 	name, js := splitFirstWord(arg(a, 0))
-	return b2i(s.conn.SendProto("gmcp", name, js) == nil), nil
+	return b2i(s.sendProto("gmcp", name, js) == nil), nil
 }
 
 // msdp("VAR=value" [, world]) sends, as in real tf (simple "VAR=val" or
@@ -104,7 +104,7 @@ func (c *Client) fnMsdpSend(_ *gtfparser.Interp, a []gtfparser.Value) (gtfparser
 		}
 		v = list
 	}
-	return b2i(s.conn.SendProto("msdp", strings.TrimSpace(name), v) == nil), nil
+	return b2i(s.sendProto("msdp", strings.TrimSpace(name), v) == nil), nil
 }
 
 func splitFirstWord(s string) (string, string) {
@@ -124,7 +124,7 @@ func (c *Client) fnGmcpSend2(in *gtfparser.Interp, a []gtfparser.Value) (gtfpars
 	if len(a) > 1 && a[1].String() != "" {
 		v = a[1].String()
 	}
-	return b2i(s.conn.SendProto("gmcp", arg(a, 0), v) == nil), nil
+	return b2i(s.sendProto("gmcp", arg(a, 0), v) == nil), nil
 }
 
 func (c *Client) fnMsdpSend2(in *gtfparser.Interp, a []gtfparser.Value) (gtfparser.Value, error) {
@@ -142,7 +142,7 @@ func (c *Client) fnMsdpSend2(in *gtfparser.Interp, a []gtfparser.Value) (gtfpars
 		}
 		v = l
 	}
-	return b2i(s.conn.SendProto("msdp", arg(a, 0), v) == nil), nil
+	return b2i(s.sendProto("msdp", arg(a, 0), v) == nil), nil
 }
 
 func (c *Client) lookupData(scheme string, a []gtfparser.Value) (any, bool) {
