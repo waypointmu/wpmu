@@ -47,3 +47,23 @@ At startup wpmu sets `wrapsize` to the width of your terminal minus one and `vis
 * `/set` with no arguments lists every variable, and `/listvar` searches them.
 * [[Commands and variables index]] points to the topic for each wpmu setting.
 * Variables can be tested by scripts and used in panel templates as `{var:name}` — [[Panel templates]].
+
+## Script limits
+
+Limits that stop a runaway Lua or JavaScript package without stopping the game. They are unset (so the defaults apply) until you `/set` them, usually in your rc file. wpmu does not run Lua or JavaScript yet: today they are only checked, and a bad value is reported with a `%` line and ignored. TF macros are never timed: they keep TinyFugue's own `max_iter` and `max_recur`.
+
+| variable | default | meaning |
+|---|---|---|
+| `script_soft_deadline` | `100ms` | a handler call running longer is logged |
+| `script_deadline` | `1000ms` | a handler call running longer is stopped |
+| `script_alias_deadline` | `5s` | the limit for aliases on typed input and the console |
+| `script_load_deadline` | `5s` | the limit for loading a script or package |
+| `script_memory` | `64M` | memory for a world's packages: exact for JavaScript; for Lua, how much memory may grow during one call |
+| `script_memory_ext` | `128M` | the same for client extensions |
+| `lua_max_instructions` | `50000000` | Lua instructions per call |
+| `script_send_rate` | `50` | commands a package may send per second |
+| `script_breach_max` | `3` | stopped calls within `script_breach_window` that switch the package off |
+| `script_breach_window` | `60s` | see `script_breach_max` |
+
+Times take `ms`, `s` or `m`; a plain number is milliseconds. Sizes take `K`, `M` or `G`. Limits per world are planned (`/worldset`).
+

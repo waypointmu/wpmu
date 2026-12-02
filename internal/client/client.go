@@ -93,9 +93,10 @@ type Client struct {
 
 	panels        *panelState
 	help          *helpData
-	sq            *squatState // the squatter daemon (squatter.go); inert unless squatter=on
-	cmcpWanted    atomic.Bool // %cmcp as of the last connect (read by the dialer goroutine)
-	cmWidthPref   int         // the remembered text width (prefs.json)
+	sq            *squatState       // the squatter daemon (squatter.go); inert unless squatter=on
+	sl            scriptLimitsState // script limits from /set (scriptlimits.go)
+	cmcpWanted    atomic.Bool       // %cmcp as of the last connect (read by the dialer goroutine)
+	cmWidthPref   int               // the remembered text width (prefs.json)
 	cmWidthLoaded bool
 	wheelHold     bool       // the player scrolled back with the wheel or PgUp: keep it there even with `more` off
 	nawsWrap      int        // the wrap column the games were last told (NAWS); a /set wrapsize that changes it re-sends NAWS
@@ -348,13 +349,14 @@ func (c *Client) loadRC() {
 func (c *Client) Start() {
 	if c.restored != nil {
 		c.startRestored()
-		c.Post(func(*gtfparser.Interp) { c.squatCheck(); c.cmcpAfterRestore(); c.afterTask() }) // the restored variables say whether to listen
+		c.Post(func(*gtfparser.Interp) { c.squatCheck(); c.scriptLimitsCheck(); c.cmcpAfterRestore(); c.afterTask() }) // the restored variables say whether to listen
 	} else {
 		c.Post(func(in *gtfparser.Interp) {
 			for _, cmd := range c.cfg.Commands {
 				in.Exec(cmd)
 			}
 			c.squatCheck() // the rc file and -c commands have set the squatter variables by now
+			c.scriptLimitsCheck()
 			if w := c.cfg.World; w != "" && !c.cfg.NoAuto {
 				in.Exec("/connect " + w)
 			}
@@ -386,7 +388,7 @@ func (c *Client) pollLoop() {
 		case <-c.done:
 			return
 		case <-t.C:
-			c.Post(func(*gtfparser.Interp) { c.pollPanels(); c.squatCheck(); c.cmcpClock() })
+			c.Post(func(*gtfparser.Interp) { c.pollPanels(); c.squatCheck(); c.scriptLimitsCheck(); c.cmcpClock() })
 		}
 	}
 }
@@ -466,6 +468,7 @@ func (c *Client) afterTask() {
 		return
 	}
 	c.squatCheck()
+	c.scriptLimitsCheck()
 	c.checkLayoutDeps()
 	c.scheduleRender()
 }
