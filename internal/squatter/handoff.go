@@ -300,6 +300,10 @@ func (s *Squatter) SessionLastSeq(id string) uint64 {
 // Activate turns the taps on without a listener, for ImportState before the first Apply.
 func (s *Squatter) Activate() { s.active.Store(true) }
 
+// HasSession reports whether the squatter still holds the session id (ended sessions are evicted
+// past the session limit).
+func (s *Squatter) HasSession(id string) bool { return s.session(id) != nil }
+
 // EndSession marks a session as ended with the given reason (a session whose connection did not
 // survive a restart); it does nothing for an unknown or already ended one.
 func (s *Squatter) EndSession(id, reason, detail string) { s.SessionEnded(id, reason, detail) }

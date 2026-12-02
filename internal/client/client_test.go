@@ -304,3 +304,30 @@ func TestColouredPromptKeepsItsColourInTheInputBar(t *testing.T) {
 		t.Fatalf("the prompt in the input bar lost its colour: attr %q\n%s", attr, scr.Dump())
 	}
 }
+
+// A repaint must not schedule another: feedMoreState runs on every repaint and the engine's
+// "status" notification schedules one, so re-sending an unchanged paging state each frame kept an
+// idle client with a world open repainting ~150 times a second.
+func TestIdleRepaintDoesNotReschedule(t *testing.T) {
+	c, scr, d := newTestClient(t)
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/addworld w localhost 4000")
+		in.Exec("/connect w")
+	})
+	srv := <-d.srv
+	srv.Send([]byte("Welcome to the test game\r\n"))
+	waitScreen(t, c, scr, "Welcome to the test game")
+	time.Sleep(50 * time.Millisecond) // let any repaints already scheduled run
+	for i := 0; i < 3; i++ {
+		var pending bool
+		c.Do(func(*gtfparser.Interp) {
+			c.Render()
+			c.renderMu.Lock()
+			pending = c.renderPending
+			c.renderMu.Unlock()
+		})
+		if pending {
+			t.Fatalf("repaint %d scheduled another repaint with nothing changed", i)
+		}
+	}
+}

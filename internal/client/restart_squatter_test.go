@@ -248,7 +248,6 @@ func TestRestartSquatterBadSectionIsRefusedAndNothingChanges(t *testing.T) {
 	for name, data := range map[string]string{
 		"too new":    `{"active":true,"state":{"version":2,"sessions":[]}}`,
 		"wrong type": `{"active":true,"state":"cut off"}`,
-		"unknown id": `{"active":true,"state":{"version":1,"serial":1,"sessions":[]},"bind":[{"world":"w","id":"nope"}]}`,
 	} {
 		raw := data
 		r.probe = func(req ProbeRequest) error {
@@ -314,4 +313,52 @@ func tlsSqRig(t *testing.T, migratable bool) (*rig, *tlsDialer) {
 	r.a.cfg.Dialer = d
 	r.dialer = d
 	return r, d
+}
+
+// A binding to a session the squatter no longer has (it evicts ended sessions past
+// squatter_sessions while gtf's dead world keeps the id; an older gtf saved such bindings) does not
+// stop the restart: it is dropped, and a live connection left without a session gets a new one.
+func TestRestartSquatterBindingToAnEvictedSession(t *testing.T) {
+	stateOnly(t)
+	r := newSqRig(t)
+	srv := r.connect("w", "4000")
+	r.squatterOn()
+	pc, key := pairPeer(t, r.a, "operator", "phone")
+	old := peerSession(t, pc, "w").ID
+	r.probe = func(req ProbeRequest) error {
+		r.mutate(req.StatePath, func(f *handoff.File) {
+			sec := f.Sections[secSquatter]
+			sec.Data = []byte(strings.Replace(string(sec.Data), `"id":"`+old+`"}`, `"id":"evicted-1"},{"world":"gone","id":"evicted-2"}`, 1))
+			f.Sections[secSquatter] = sec
+		})
+		return r.rehearse(req)
+	}
+	if err := r.restart(false); err != nil {
+		t.Fatalf("restart refused: %v", err)
+	}
+	b := r.newClient()
+	if b == nil {
+		t.Fatal("no new client")
+	}
+	eventually(t, "squatter listening", func() bool { return v(b, "squatter_state") == "listening" })
+	pc2 := r.redial(key, "phone")
+	var live proto.SessionInfo
+	eventually(t, "w has a live session again", func() bool {
+		ss, err := pc2.List(bg(t))
+		if err != nil {
+			return false
+		}
+		for _, s := range ss {
+			if s.Name == "w" && s.ID != old && s.State == proto.StateConnected {
+				live = s
+				return true
+			}
+		}
+		return false
+	})
+	if err := pc2.Attach(bg(t), live.ID, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	srv.Send([]byte("after restart\r\n"))
+	readUntil(t, pc2, func(l string) bool { return l == "game:after restart" })
 }

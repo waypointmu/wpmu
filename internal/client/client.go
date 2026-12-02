@@ -528,12 +528,19 @@ func (c *Client) screens() []*ui.Screen {
 }
 
 // feedMoreState tells the engine each world's paging state (nactive(), the
-// @more status field and moresize() read it).
+// @more status field and moresize() read it). It runs on every repaint, and
+// SetMoreState notifies "status", which schedules a repaint (Notify): so a
+// state is sent only when it changed, or every frame would schedule the next
+// and an idle client would repaint ~150 times a second.
 func (c *Client) feedMoreState() {
 	for _, s := range c.order {
 		st := gtfparser.MoreState{Paused: s.scr.Paused, Back: s.scr.Held(), New: s.scr.Held(), Above: max(s.scr.Vis()-c.ui.Winlines(), 0)}
 		st.BackFiltered, st.NewFiltered = st.Back, st.New
 		st.Active = s != c.fg && s.scr.Unseen > 0
+		if s.moreFedName == s.World.Name && s.moreFed == st {
+			continue
+		}
+		s.moreFed, s.moreFedName = st, s.World.Name
 		c.in.SetMoreState(s.World.Name, st)
 	}
 }

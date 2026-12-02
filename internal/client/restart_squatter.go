@@ -5,7 +5,6 @@ package client
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"github.com/itsnotyoutoday/gtf/internal/squatter"
@@ -88,7 +87,7 @@ func (*squatterCarrier) RestartSave(c *Client, w *RestartWriter) (any, error) {
 	}
 	sec.State, sec.Conns = state, conns
 	for _, s := range c.order {
-		if s.squatID != "" && s.squatCarried() {
+		if s.squatID != "" && s.squatCarried() && c.sq.sq.HasSession(s.squatID) {
 			sec.Bind = append(sec.Bind, squatBind{World: s.World.Name, ID: s.squatID})
 		}
 	}
@@ -117,11 +116,16 @@ func (*squatterCarrier) RestartRestore(c *Client, ctx *RestoreContext, v int, da
 	for _, id := range st.SessionIDs() {
 		ids[id] = true
 	}
+	// a binding to a session the state lacks is dropped, not refused: the squatter evicts ended
+	// sessions past squatter_sessions while gtf's dead world keeps its id, and an older gtf saved
+	// such bindings; the world then simply has no squatter session, as the squatter had forgotten it
+	binds := sec.Bind[:0]
 	for _, b := range sec.Bind {
-		if !ids[b.ID] {
-			return errors.New("the squatter state does not have the session " + b.ID)
+		if ids[b.ID] {
+			binds = append(binds, b)
 		}
 	}
+	sec.Bind = binds
 	if ctx.Probe {
 		return c.squatRestoreConns(ctx, sec.Conns, true) // rehearsal: validate, import, then let go; change nothing
 	}
@@ -141,6 +145,13 @@ func (*squatterCarrier) RestartRestore(c *Client, ctx *RestoreContext, v int, da
 		if s := c.sessions[b.World]; s != nil && !reconnecting[b.World] {
 			s.squatID = b.ID
 			claimed[b.ID] = true
+		}
+	}
+	for _, s := range c.order {
+		if s.squatID == "" && !reconnecting[s.World.Name] && s.open() {
+			// its binding was dropped (above): the live connection gets a session of its own
+			c.squatOpen(s)
+			c.squatConnected(s)
 		}
 	}
 	for _, id := range st.SessionIDs() {

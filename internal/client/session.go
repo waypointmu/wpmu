@@ -51,6 +51,11 @@ type Session struct {
 	activeNotified bool
 	logfile        io.Closer
 
+	// the paging state last given to the engine (feedMoreState): it is sent again only when it
+	// changes, since SetMoreState notifies "status" and that schedules a repaint
+	moreFed     gtfparser.MoreState
+	moreFedName string // the world name it was given under ("" = never fed)
+
 	// events from the connection wait here for the client goroutine (see pump);
 	// a restart drains them synchronously once the connection is paused.
 	inboxMu  sync.Mutex
