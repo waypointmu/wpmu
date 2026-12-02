@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtf/internal/layout"
-	gnet "github.com/itsnotyoutoday/gtf/internal/net"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	gnet "github.com/itsnotyoutoday/wpmu/internal/net"
 )
 
 // panelState holds the named layouts and resolves their data bindings:

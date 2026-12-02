@@ -6,8 +6,8 @@ package net_test
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/gtf/internal/net/nettest"
-	"github.com/itsnotyoutoday/gtf/internal/net/telnet"
+	"github.com/itsnotyoutoday/wpmu/internal/net/nettest"
+	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 )
 
 func envVV(name, val string) []byte {

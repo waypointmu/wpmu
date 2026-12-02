@@ -14,7 +14,7 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	"fmt"
-	"github.com/itsnotyoutoday/gtf/internal/net/tlsmigrate/tls/internal/boring"
+	"github.com/itsnotyoutoday/wpmu/internal/net/tlsmigrate/tls/internal/boring"
 	"golang.org/x/sys/cpu"
 	"hash"
 	"runtime"

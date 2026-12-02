@@ -11,7 +11,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/itsnotyoutoday/gtf/gtflib"
+	"github.com/itsnotyoutoday/wpmu/gtflib"
 )
 
 var cachedGtfLib string

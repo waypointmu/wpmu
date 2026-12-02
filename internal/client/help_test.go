@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtf/internal/squatter"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

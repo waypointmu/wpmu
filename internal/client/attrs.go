@@ -4,8 +4,8 @@
 package client
 
 import (
-	"github.com/itsnotyoutoday/gtf/internal/layout"
-	"github.com/itsnotyoutoday/gtf/internal/ui"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/ui"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

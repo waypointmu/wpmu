@@ -23,9 +23,9 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/itsnotyoutoday/gtf/internal/squatter/auth"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/proto"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/tlsutil"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/auth"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/tlsutil"
 )
 
 // ErrInsecure is returned by Dial for a ws:// URL unless InsecureLoopback is

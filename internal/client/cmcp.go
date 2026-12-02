@@ -11,7 +11,7 @@ package client
 import (
 	"encoding/json"
 	"fmt"
-	gmcpproto "github.com/itsnotyoutoday/gtf/internal/net/proto/gmcp"
+	gmcpproto "github.com/itsnotyoutoday/wpmu/internal/net/proto/gmcp"
 	"os"
 	"path/filepath"
 	"sort"
@@ -23,7 +23,7 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/gtf/internal/net/telnet"
+	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

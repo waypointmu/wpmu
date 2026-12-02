@@ -20,8 +20,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/itsnotyoutoday/gtf/internal/squatter/auth"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/auth"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
 )
 
 // ServerConfig configures a Server. Zero durations/limits take defaults.

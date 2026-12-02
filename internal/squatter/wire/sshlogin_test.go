@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/squatter/auth"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/auth"
 )
 
 // sshSigner signs like an ssh-agent would: the public key blob and an ssh signature.

@@ -9,7 +9,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/itsnotyoutoday/gtf/internal/squatter/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
 )
 
 // Reload requests (docs/PROTOCOL.md section 2c, docs/RELOAD.md):

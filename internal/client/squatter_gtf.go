@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/squatter"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

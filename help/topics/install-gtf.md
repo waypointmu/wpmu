@@ -11,7 +11,7 @@ gtf is one program with its library files. The easiest way to get both is the in
 ## The installer
 
 ```
-U=https://raw.githubusercontent.com/itsnotyoutoday/gtf/main/install.sh
+U=https://raw.githubusercontent.com/itsnotyoutoday/wpmu/main/install.sh
 curl -fsSL $U | sh
 curl -fsSL $U | sh -s -- --global
 ```

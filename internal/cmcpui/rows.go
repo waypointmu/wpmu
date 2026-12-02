@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
-	"github.com/itsnotyoutoday/gtf/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
 // rowKeysOf lists the keys of the map in prop name, nearest first for contacts.

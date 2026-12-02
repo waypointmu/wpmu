@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/squatter/auth"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/auth"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
 )
 
 // Client side of the account and administration requests (account.go).

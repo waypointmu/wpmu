@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/net/telnet"
-	"github.com/itsnotyoutoday/gtf/internal/net/tlsmigrate"
+	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
+	"github.com/itsnotyoutoday/wpmu/internal/net/tlsmigrate"
 )
 
 // Handing a live connection to another process (/restart, docs/RESTART.md).

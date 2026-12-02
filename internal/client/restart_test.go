@@ -18,10 +18,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/net/nettest"
-	"github.com/itsnotyoutoday/gtf/internal/net/telnet"
-	"github.com/itsnotyoutoday/gtf/internal/ui"
-	"github.com/itsnotyoutoday/gtf/internal/ui/vt"
+	"github.com/itsnotyoutoday/wpmu/internal/net/nettest"
+	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
+	"github.com/itsnotyoutoday/wpmu/internal/ui"
+	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

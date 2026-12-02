@@ -5,16 +5,16 @@ package client
 
 import (
 	"context"
-	"github.com/itsnotyoutoday/gtf"
-	"github.com/itsnotyoutoday/gtf/internal/update"
+	"github.com/itsnotyoutoday/wpmu"
+	"github.com/itsnotyoutoday/wpmu/internal/update"
 	"strings"
 	"testing"
 	"time"
 
-	gnet "github.com/itsnotyoutoday/gtf/internal/net"
-	"github.com/itsnotyoutoday/gtf/internal/net/nettest"
-	"github.com/itsnotyoutoday/gtf/internal/net/telnet"
-	"github.com/itsnotyoutoday/gtf/internal/ui/vt"
+	gnet "github.com/itsnotyoutoday/wpmu/internal/net"
+	"github.com/itsnotyoutoday/wpmu/internal/net/nettest"
+	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
+	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 
@@ -270,8 +270,8 @@ func TestVersionCommandHasNoKenKeys(t *testing.T) {
 
 // The version is the VERSION file's content, compiled in: a plain build says the right number.
 func TestVersionComesFromVersionFile(t *testing.T) {
-	if versionOverride == "" && Version != gtf.Version() {
-		t.Fatalf("Version = %q, VERSION file = %q", Version, gtf.Version())
+	if versionOverride == "" && Version != wpmu.Version() {
+		t.Fatalf("Version = %q, VERSION file = %q", Version, wpmu.Version())
 	}
 	if _, err := update.ParseVersion(Version); err != nil {
 		t.Fatalf("the VERSION file must hold a semantic version: %v", err)

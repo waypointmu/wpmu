@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/squatter/proto"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/scrollback"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/wire"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/scrollback"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/wire"
 )
 
 // maskedEcho replaces echoed text while the game has asked for no echo (password prompts).

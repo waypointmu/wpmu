@@ -21,9 +21,9 @@ import (
 	"testing"
 	"time"
 
-	gnet "github.com/itsnotyoutoday/gtf/internal/net"
-	"github.com/itsnotyoutoday/gtf/internal/net/nettest"
-	"github.com/itsnotyoutoday/gtf/internal/net/telnet"
+	gnet "github.com/itsnotyoutoday/wpmu/internal/net"
+	"github.com/itsnotyoutoday/wpmu/internal/net/nettest"
+	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 )
 
 // drain collects events until want bytes of text have arrived (or Paused).

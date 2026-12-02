@@ -10,7 +10,7 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/focus"
 
 	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
-	"github.com/itsnotyoutoday/gtf/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
 // Key is a normalised key press: "tab", "btab", "up", "down", "left", "right", "enter", "space",

@@ -6,7 +6,7 @@ package client
 import (
 	"runtime/debug"
 
-	"github.com/itsnotyoutoday/gtf"
+	"github.com/itsnotyoutoday/wpmu"
 )
 
 // Identity: the single source of truth for the program's name, version and
@@ -21,14 +21,14 @@ const (
 	Holder    = "Rick Bird"
 	Year      = "2026"
 	License   = "GPL-3.0-or-later"
-	ClientURL = "https://github.com/itsnotyoutoday/gtf"
+	ClientURL = "https://github.com/itsnotyoutoday/wpmu"
 	EngineURL = "https://github.com/itsnotyoutoday/gtfparser"
 )
 
 // Version is the release string. It comes from the VERSION file at the repository root, embedded at
 // compile time (package gtf), so every build, `go build` and `go run` included, says the right number.
 // versionOverride exists only for the packaging tests, which build one tree as several versions.
-var Version = pickVersion(versionOverride, gtf.Version())
+var Version = pickVersion(versionOverride, wpmu.Version())
 
 var versionOverride string // set with -ldflags "-X ...client.versionOverride=..." (tests only)
 

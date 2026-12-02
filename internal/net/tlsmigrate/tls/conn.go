@@ -14,7 +14,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
-	"github.com/itsnotyoutoday/gtf/internal/net/tlsmigrate/tls/internal/godebug"
+	"github.com/itsnotyoutoday/wpmu/internal/net/tlsmigrate/tls/internal/godebug"
 	"hash"
 	"io"
 	"net"

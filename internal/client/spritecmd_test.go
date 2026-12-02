@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtf/internal/layout"
-	"github.com/itsnotyoutoday/gtf/internal/net/nettest"
-	"github.com/itsnotyoutoday/gtf/internal/ui/vt"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/net/nettest"
+	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

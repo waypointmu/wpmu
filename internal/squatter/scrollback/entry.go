@@ -9,7 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/itsnotyoutoday/gtf/internal/squatter/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
 )
 
 // Entry is one retained item: exactly one of Line, Gmcp or Msdp is set.

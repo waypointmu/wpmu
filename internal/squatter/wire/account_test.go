@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/squatter/auth"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/auth"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
 )
 
 type person struct {

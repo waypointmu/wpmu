@@ -13,8 +13,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	gnet "github.com/itsnotyoutoday/gtf/internal/net"
-	"github.com/itsnotyoutoday/gtf/internal/net/telnet"
+	gnet "github.com/itsnotyoutoday/wpmu/internal/net"
+	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 )
 
 // lookupWait is how long a name lookup may take before tf says

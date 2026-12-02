@@ -7,7 +7,7 @@ package main
 import (
 	"os"
 
-	"github.com/itsnotyoutoday/gtf/internal/client"
+	"github.com/itsnotyoutoday/wpmu/internal/client"
 )
 
 func main() { os.Exit(client.Main(os.Args[1:])) }

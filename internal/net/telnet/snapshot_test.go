@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtf/internal/net/proto/mccp2"
-	"github.com/itsnotyoutoday/gtf/internal/net/proto/ttype"
-	"github.com/itsnotyoutoday/gtf/internal/net/telnet"
+	"github.com/itsnotyoutoday/wpmu/internal/net/proto/mccp2"
+	"github.com/itsnotyoutoday/wpmu/internal/net/proto/ttype"
+	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 )
 
 func newM() *telnet.Machine {

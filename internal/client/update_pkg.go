@@ -10,7 +10,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtf/internal/update"
+	"github.com/itsnotyoutoday/wpmu/internal/update"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

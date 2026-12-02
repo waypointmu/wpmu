@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtf/internal/cmcpui"
+	"github.com/itsnotyoutoday/wpmu/internal/cmcpui"
 )
 
 // The width of the game output in the side layout. %cmcp_text_width is `auto` (the 80-column cap of

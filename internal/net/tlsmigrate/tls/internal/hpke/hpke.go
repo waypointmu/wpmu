@@ -11,8 +11,8 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"errors"
-	"github.com/itsnotyoutoday/gtf/internal/net/tlsmigrate/tls/internal/byteorder"
-	"github.com/itsnotyoutoday/gtf/internal/net/tlsmigrate/tls/internal/hkdf"
+	"github.com/itsnotyoutoday/wpmu/internal/net/tlsmigrate/tls/internal/byteorder"
+	"github.com/itsnotyoutoday/wpmu/internal/net/tlsmigrate/tls/internal/hkdf"
 	"math/bits"
 
 	"golang.org/x/crypto/chacha20poly1305"

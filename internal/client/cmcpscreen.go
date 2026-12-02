@@ -26,9 +26,9 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/pulse"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/raster"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/gtf/internal/cmcpui"
-	"github.com/itsnotyoutoday/gtf/internal/layout"
-	"github.com/itsnotyoutoday/gtf/internal/ui"
+	"github.com/itsnotyoutoday/wpmu/internal/cmcpui"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/ui"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtf/internal/squatter/proto"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/scrollback"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/wire"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/scrollback"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/wire"
 )
 
 // populated returns a rig with two sessions that have every kind of state the export carries.

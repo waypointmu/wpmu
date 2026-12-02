@@ -8,7 +8,7 @@ order: 30
 
 **Problems with gtf go to the gtf project, not to the TinyFugue authors.** gtf is a separate program. Something that behaves differently from TinyFugue is a gtf problem even when the script is an old TinyFugue one; the TinyFugue authors cannot help with it and did not write gtf.
 
-Report it as an issue at [github.com/itsnotyoutoday/gtf/issues](https://github.com/itsnotyoutoday/gtf/issues). Before you do, a quick look at [[Where gtf differs from TinyFugue]] tells you whether it is a known difference.
+Report it as an issue at [github.com/itsnotyoutoday/wpmu/issues](https://github.com/itsnotyoutoday/wpmu/issues). Before you do, a quick look at [[Where gtf differs from TinyFugue]] tells you whether it is a known difference.
 
 ## What to put in a report
 

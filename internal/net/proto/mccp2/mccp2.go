@@ -7,7 +7,7 @@
 // agrees to the option and triggers the switch.
 package mccp2
 
-import "github.com/itsnotyoutoday/gtf/internal/net/telnet"
+import "github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 
 func init() { telnet.Register(func() telnet.Handler { return &H{} }) }
 

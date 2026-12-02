@@ -26,8 +26,8 @@ servers the harness starts; `TF_CACHE=dir` reuses real-tf screens between runs).
 
 ## Install
 
-    curl -fsSL https://raw.githubusercontent.com/itsnotyoutoday/gtf/main/install.sh | sh              # just you (~/bin)
-    curl -fsSL https://raw.githubusercontent.com/itsnotyoutoday/gtf/main/install.sh | sh -s -- --global   # everyone (/usr/local)
+    curl -fsSL https://raw.githubusercontent.com/itsnotyoutoday/wpmu/main/install.sh | sh              # just you (~/bin)
+    curl -fsSL https://raw.githubusercontent.com/itsnotyoutoday/wpmu/main/install.sh | sh -s -- --global   # everyone (/usr/local)
 
 Then `/update` checks for a newer version and `/update -y` installs it. See `docs/INSTALL.md`.
 

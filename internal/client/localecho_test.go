@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/net/nettest"
-	"github.com/itsnotyoutoday/gtf/internal/net/telnet"
+	"github.com/itsnotyoutoday/wpmu/internal/net/nettest"
+	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

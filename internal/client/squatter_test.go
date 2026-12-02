@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/squatter/auth"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/proto"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/wire"
-	"github.com/itsnotyoutoday/gtf/internal/ui/vt"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/auth"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/wire"
+	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

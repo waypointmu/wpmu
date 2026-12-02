@@ -25,8 +25,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/handoff"
-	gnet "github.com/itsnotyoutoday/gtf/internal/net"
+	"github.com/itsnotyoutoday/wpmu/internal/handoff"
+	gnet "github.com/itsnotyoutoday/wpmu/internal/net"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

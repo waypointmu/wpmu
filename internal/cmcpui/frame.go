@@ -6,7 +6,7 @@ package cmcpui
 import (
 	"strings"
 
-	"github.com/itsnotyoutoday/gtf/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
 // margins returns the rows the theme's frame takes at the top and the bottom of the screen area.

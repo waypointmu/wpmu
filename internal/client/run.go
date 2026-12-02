@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtf/internal/ui"
+	"github.com/itsnotyoutoday/wpmu/internal/ui"
 )
 
 const usage = `usage: gtf [-L<dir>] [-f[file]] [-c<cmd>] [-nlq] [-v] [<world> | <host> <port>]

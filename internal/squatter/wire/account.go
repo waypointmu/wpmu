@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/squatter/auth"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/auth"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
 )
 
 // Account and administration requests of named users (docs/SQUATTER-HUB.md).

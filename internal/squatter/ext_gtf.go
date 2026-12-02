@@ -15,8 +15,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/squatter/proto"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/wire"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/wire"
 )
 
 // Extension identity and versions.

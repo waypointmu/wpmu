@@ -11,9 +11,9 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/ambient"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/shake"
-	"github.com/itsnotyoutoday/gtf/internal/cmcpui"
-	"github.com/itsnotyoutoday/gtf/internal/layout"
-	"github.com/itsnotyoutoday/gtf/internal/ui"
+	"github.com/itsnotyoutoday/wpmu/internal/cmcpui"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/ui"
 )
 
 // cmcpFxConfig gives the core the settings of the alert ambience (spec 6.17.1) and the hit shake (6.18):

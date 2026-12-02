@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	gnet "github.com/itsnotyoutoday/gtf/internal/net"
-	"github.com/itsnotyoutoday/gtf/internal/net/nettest"
-	"github.com/itsnotyoutoday/gtf/internal/ui/vt"
+	gnet "github.com/itsnotyoutoday/wpmu/internal/net"
+	"github.com/itsnotyoutoday/wpmu/internal/net/nettest"
+	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

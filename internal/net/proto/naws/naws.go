@@ -4,7 +4,7 @@
 // Package naws implements Negotiate About Window Size (RFC 1073).
 package naws
 
-import "github.com/itsnotyoutoday/gtf/internal/net/telnet"
+import "github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 
 func init() { telnet.Register(func() telnet.Handler { return &H{} }) }
 

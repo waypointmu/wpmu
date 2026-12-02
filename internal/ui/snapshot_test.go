@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtf/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
 func TestScreenStateRoundTrip(t *testing.T) {

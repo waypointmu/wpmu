@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	gtfhelp "github.com/itsnotyoutoday/gtf/help"
+	gtfhelp "github.com/itsnotyoutoday/wpmu/help"
 )
 
 // helpData holds what /help reads: gtf's own topics (Markdown files under help/topics, embedded in the binary) and the bundled TinyFugue manual

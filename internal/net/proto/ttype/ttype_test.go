@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtf/internal/net/telnet"
+	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 )
 
 // The TERMINAL-TYPE cycle: TinyFugue's name first (games key on it), then the terminal type, then the

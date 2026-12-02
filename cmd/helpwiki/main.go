@@ -14,7 +14,7 @@ import (
 	"os"
 	"sort"
 
-	"github.com/itsnotyoutoday/gtf/help"
+	"github.com/itsnotyoutoday/wpmu/help"
 )
 
 func main() {

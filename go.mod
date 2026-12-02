@@ -1,4 +1,4 @@
-module github.com/itsnotyoutoday/gtf
+module github.com/itsnotyoutoday/wpmu
 
 go 1.24
 

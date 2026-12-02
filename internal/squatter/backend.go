@@ -7,8 +7,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/squatter/proto"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/wire"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/wire"
 )
 
 // backend implements wire.Backend (and SecretSender and ExtBackend) for gtf.

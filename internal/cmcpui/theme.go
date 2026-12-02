@@ -11,7 +11,7 @@ import (
 
 	"github.com/itsnotyoutoday/cmcp/sdks/go/theme"
 
-	"github.com/itsnotyoutoday/gtf/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
 // Theme maps the design tokens of spec 6.7 to colours and says how the screen is framed and how

@@ -8,7 +8,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"github.com/itsnotyoutoday/gtf/internal/net/tlsmigrate/tls/internal/hpke"
+	"github.com/itsnotyoutoday/wpmu/internal/net/tlsmigrate/tls/internal/hpke"
 	"slices"
 	"strings"
 

@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
-	"github.com/itsnotyoutoday/gtf/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
 // Minimum size of the real text pane (spec 6.3: the client MUST keep it usable).

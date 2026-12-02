@@ -8,7 +8,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/ui"
+	"github.com/itsnotyoutoday/wpmu/internal/ui"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

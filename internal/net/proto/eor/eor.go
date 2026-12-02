@@ -6,7 +6,7 @@
 // raises Prompt events for those commands; this handler only negotiates.
 package eor
 
-import "github.com/itsnotyoutoday/gtf/internal/net/telnet"
+import "github.com/itsnotyoutoday/wpmu/internal/net/telnet"
 
 func init() { telnet.Register(func() telnet.Handler { return &H{} }) }
 

@@ -6,7 +6,7 @@ package client
 import (
 	"strings"
 
-	"github.com/itsnotyoutoday/gtf/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

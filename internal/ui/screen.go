@@ -3,7 +3,7 @@
 
 package ui
 
-import "github.com/itsnotyoutoday/gtf/internal/layout"
+import "github.com/itsnotyoutoday/wpmu/internal/layout"
 
 // Screen is one world's output: its scrollback plus the more-pager state
 // (tf keeps one per connection and shows the foreground one).

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/handoff"
+	"github.com/itsnotyoutoday/wpmu/internal/handoff"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

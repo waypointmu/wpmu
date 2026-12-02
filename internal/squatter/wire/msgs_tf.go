@@ -8,7 +8,7 @@ package wire
 import (
 	"encoding/json"
 
-	"github.com/itsnotyoutoday/gtf/internal/squatter/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
 )
 
 // tf-squatterd (TFSP) extension messages; see docs/TF-SQUATTER.md section 6.

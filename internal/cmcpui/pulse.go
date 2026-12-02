@@ -7,7 +7,7 @@ import (
 	"fmt"
 
 	"github.com/itsnotyoutoday/cmcp/sdks/go/pulse"
-	"github.com/itsnotyoutoday/gtf/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
 // The red-alert pulse of the cell class (spec 19.3, 6.17): the alert roles r and x (the pill, the

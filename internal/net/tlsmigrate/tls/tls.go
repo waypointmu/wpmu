@@ -22,7 +22,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"github.com/itsnotyoutoday/gtf/internal/net/tlsmigrate/tls/internal/godebug"
+	"github.com/itsnotyoutoday/wpmu/internal/net/tlsmigrate/tls/internal/godebug"
 	"net"
 	"os"
 	"strings"

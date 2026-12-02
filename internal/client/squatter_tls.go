@@ -11,9 +11,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtf/internal/net/tlsmigrate"
-	ftls "github.com/itsnotyoutoday/gtf/internal/net/tlsmigrate/tls"
-	"github.com/itsnotyoutoday/gtf/internal/squatter"
+	"github.com/itsnotyoutoday/wpmu/internal/net/tlsmigrate"
+	ftls "github.com/itsnotyoutoday/wpmu/internal/net/tlsmigrate/tls"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter"
 )
 
 // squatTLS gives the squatter TLS connections that /restart can carry: the vendored crypto/tls of

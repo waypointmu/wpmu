@@ -12,7 +12,7 @@ import (
 	"net"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/net/tlsmigrate"
+	"github.com/itsnotyoutoday/wpmu/internal/net/tlsmigrate"
 )
 
 // Transport opens a byte stream to host:port.

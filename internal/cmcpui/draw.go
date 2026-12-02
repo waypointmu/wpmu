@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtf/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
 // Rect is a cell rectangle.

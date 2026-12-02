@@ -13,11 +13,11 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/gtf/internal/client/data"
-	"github.com/itsnotyoutoday/gtf/internal/layout"
-	gnet "github.com/itsnotyoutoday/gtf/internal/net"
-	"github.com/itsnotyoutoday/gtf/internal/net/telnet"
-	"github.com/itsnotyoutoday/gtf/internal/ui"
+	"github.com/itsnotyoutoday/wpmu/internal/client/data"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	gnet "github.com/itsnotyoutoday/wpmu/internal/net"
+	"github.com/itsnotyoutoday/wpmu/internal/net/telnet"
+	"github.com/itsnotyoutoday/wpmu/internal/ui"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

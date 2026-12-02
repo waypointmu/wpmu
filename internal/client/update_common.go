@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtf/internal/update"
+	"github.com/itsnotyoutoday/wpmu/internal/update"
 )
 
 // restartHook is set by the in-place restart support; nil means this build cannot restart in place.

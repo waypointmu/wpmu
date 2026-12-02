@@ -7,7 +7,7 @@
 # (lib/gtf/install.json records managed_by "brew").
 class Gtf < Formula
   desc "GoTinyFugue (gtf), a TinyFugue-compatible terminal MU* client"
-  homepage "https://github.com/itsnotyoutoday/gtf"
+  homepage "https://github.com/itsnotyoutoday/wpmu"
   version "@VERSION@"
   license "GPL-3.0-or-later"
 

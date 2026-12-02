@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtf/internal/ui/vt"
+	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 )
 
 // Real processes: the test binary is its own "gtf". With GTF_TEST_HELPER=client

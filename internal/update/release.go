@@ -27,7 +27,7 @@ import (
 
 // DefaultRepo and DefaultAPI are where releases are published.
 const (
-	DefaultRepo = "itsnotyoutoday/gtf"
+	DefaultRepo = "itsnotyoutoday/wpmu"
 	DefaultAPI  = "https://api.github.com"
 )
 

@@ -1,8 +1,8 @@
 #!/bin/sh
 # Installs GoTinyFugue (gtf), a TinyFugue-compatible terminal MU* client.
 #
-#   curl -fsSL https://raw.githubusercontent.com/itsnotyoutoday/gtf/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/itsnotyoutoday/gtf/main/install.sh | sh -s -- --global
+#   curl -fsSL https://raw.githubusercontent.com/itsnotyoutoday/wpmu/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/itsnotyoutoday/wpmu/main/install.sh | sh -s -- --global
 #
 # By default it installs for the CURRENT USER ONLY: the program goes into ~/bin and its library into
 # ~/lib/gtf. No root, no Go. With --global it installs for every user of the machine: /usr/local/bin and
@@ -29,7 +29,7 @@
 # (download base URL) override GitHub.
 set -eu
 
-REPO="${GTF_REPO:-itsnotyoutoday/gtf}"
+REPO="${GTF_REPO:-itsnotyoutoday/wpmu}"
 API_BASE="${GTF_API_BASE:-https://api.github.com}"
 DL_BASE="${GTF_RELEASE_BASE:-https://github.com/$REPO/releases/download}"
 WEB_BASE="${GTF_WEB_BASE:-https://github.com}"

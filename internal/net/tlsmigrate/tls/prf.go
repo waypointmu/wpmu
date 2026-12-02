@@ -13,7 +13,7 @@ import (
 	"crypto/sha512"
 	"errors"
 	"fmt"
-	"github.com/itsnotyoutoday/gtf/internal/net/tlsmigrate/tls/internal/tls12"
+	"github.com/itsnotyoutoday/wpmu/internal/net/tlsmigrate/tls/internal/tls12"
 	"hash"
 )
 

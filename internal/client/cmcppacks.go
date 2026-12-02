@@ -25,7 +25,7 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/theme"
-	"github.com/itsnotyoutoday/gtf/internal/cmcpui"
+	"github.com/itsnotyoutoday/wpmu/internal/cmcpui"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

@@ -15,10 +15,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtf/internal/handoff"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/auth"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/proto"
-	"github.com/itsnotyoutoday/gtf/internal/squatter/wire"
+	"github.com/itsnotyoutoday/wpmu/internal/handoff"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/auth"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/squatter/wire"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 

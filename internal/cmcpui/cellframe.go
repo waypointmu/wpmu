@@ -10,7 +10,7 @@ import (
 
 	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/theme"
-	"github.com/itsnotyoutoday/gtf/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
 // This file interprets the `cell` rendition of a core theme pack (spec 19.8): margin, edge-anchored

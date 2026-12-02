@@ -16,7 +16,7 @@ import (
 	"testing"
 )
 
-const mod = "github.com/itsnotyoutoday/gtf"
+const mod = "github.com/itsnotyoutoday/wpmu"
 const engine = "github.com/itsnotyoutoday/gtfparser"
 
 // rule says which internal packages (by prefix, relative to the module) a

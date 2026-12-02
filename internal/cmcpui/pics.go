@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
-	"github.com/itsnotyoutoday/gtf/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
 func rgbC(r, g, b uint8) layout.Color { return layout.Color{Kind: layout.RGB, R: r, G: g, B: b} }

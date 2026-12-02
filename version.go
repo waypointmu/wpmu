@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Package gtf holds one thing: the program's version, read from the VERSION file at compile time.
-// VERSION is the single place the number lives: the client (/version, gtf -v, the telnet client
+// Package wpmu holds one thing: the program's version, read from the VERSION file at compile time.
+// VERSION is the single place the number lives: the client (/version, wpmu -v, the telnet client
 // version, /update), the build scripts, the packages and the release workflow all use it, and a
 // release tag must match it.
-package gtf
+package wpmu
 
 import (
 	_ "embed"

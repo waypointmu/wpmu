@@ -42,7 +42,7 @@ go run ./cmd/helpwiki -check            validate topics and links
 go run ./cmd/helpwiki -out build/wiki   write the pages into build/wiki (including _Sidebar.md, _Footer.md and Home.md from the wiki-only Home topic)
 ```
 
-The command only writes files, and it overwrites a page of the same name, so build into a fresh directory and compare with the published wiki before copying. Publishing is a separate step: copy `build/wiki/*` into a clone of `https://github.com/itsnotyoutoday/gtf.wiki.git`,
+The command only writes files, and it overwrites a page of the same name, so build into a fresh directory and compare with the published wiki before copying. Publishing is a separate step: copy `build/wiki/*` into a clone of `https://github.com/itsnotyoutoday/wpmu.wiki.git`,
 review the diff, commit and push.
 
 ## The bundled TinyFugue manual

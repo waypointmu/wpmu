@@ -40,7 +40,7 @@ import (
 
 	stdtls "crypto/tls"
 
-	ftls "github.com/itsnotyoutoday/gtf/internal/net/tlsmigrate/tls"
+	ftls "github.com/itsnotyoutoday/wpmu/internal/net/tlsmigrate/tls"
 )
 
 type (
