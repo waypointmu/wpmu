@@ -105,7 +105,11 @@ func (c *Client) cmcpSubcommand(in *gtfparser.Interp, s *Session, sub, rest stri
 	echo := in.Host.Echo
 	switch sub {
 	case "screens":
-		u := s.cm.UI()
+		if s == nil || s.cmcore() == nil {
+			echo("% /cmcp screens: no CMCP connection in the foreground")
+			break
+		}
+		u := s.cmcore().UI()
 		echo("% screens (the menu shows the ones marked *; the others need another console):")
 		for _, o := range u.Screens {
 			mark, tail := "*", ""
@@ -115,7 +119,7 @@ func (c *Client) cmcpSubcommand(in *gtfparser.Interp, s *Session, sub, rest stri
 			echo(fmt.Sprintf("%%  %s %-22s %s%s", mark, o.ID, o.Title, tail))
 		}
 	case "width":
-		if s != nil && s.cm != nil {
+		if s != nil && s.cmcore() != nil {
 			c.cmcpSetWidth(s, rest)
 		}
 	case "close":
@@ -148,22 +152,14 @@ func (c *Client) cmcpSubcommand(in *gtfparser.Interp, s *Session, sub, rest stri
 			echo("% usage: /cmcp pack allow|deny [id]")
 		}
 	case "screen":
-		if s != nil && s.cmcpJS { // cmcp-0.2 shows it (a local choice; no id returns to the game's)
-			c.jsShowScreen(s.World.Name, rest)
-			if rest == "" {
-				echo("% screen: the game's choice")
-			} else {
-				echo("% screen: showing " + rest)
-			}
-			break
-		}
-		if s == nil || s.cm == nil {
+		// the same for both clients: a local choice until the game names another screen
+		if s == nil || s.cmcore() == nil {
 			echo("% /cmcp screen: no CMCP connection in the foreground")
 			break
 		}
 		cs := s.cmScr()
 		if rest == "" {
-			u := s.cm.UI()
+			u := s.cmcore().UI()
 			shown := u.Screen.Resolved
 			if cs.override != "" {
 				shown = cs.override
@@ -176,11 +172,11 @@ func (c *Client) cmcpSubcommand(in *gtfparser.Interp, s *Session, sub, rest stri
 	case "send":
 		return c.cmcpSend(in, s, rest)
 	case "log":
-		if s != nil && s.cm != nil {
+		if s != nil && s.cmcore() != nil {
 			c.cmcpToggleLog(s)
 		}
 	case "hide", "show":
-		if s != nil && s.cm != nil {
+		if s != nil && s.cmcore() != nil {
 			cs := s.cmScr()
 			if (cs.view.State() == textport.Off) != (sub == "hide") {
 				c.cmcpToggleHide(s)
@@ -198,7 +194,7 @@ func (c *Client) cmcpSubcommand(in *gtfparser.Interp, s *Session, sub, rest stri
 // catalogue and the console's verbs, echoed, sent).
 func (c *Client) cmcpSend(in *gtfparser.Interp, s *Session, rest string) bool {
 	f := strings.Fields(rest)
-	if len(f) == 0 || s == nil || s.cm == nil {
+	if len(f) == 0 || s == nil || s.cmcore() == nil {
 		in.Host.Echo("% usage: /cmcp send <verb> [name=value ...]")
 		return true
 	}
@@ -217,7 +213,7 @@ func (c *Client) cmcpSend(in *gtfparser.Interp, s *Session, rest string) bool {
 			args[k] = v
 		}
 	}
-	t, err := s.cm.Command(c.cfg.Now(), f[0], args)
+	t, err := s.cmcore().Command(c.cfg.Now(), f[0], args)
 	if err != nil {
 		in.Host.Echo("% /cmcp send: " + err.Error())
 		return true

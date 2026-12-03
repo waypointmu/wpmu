@@ -25,7 +25,7 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/theme"
-	"github.com/itsnotyoutoday/wpmu/internal/cmcpui"
+	cmcpui "github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell"
 )
 
 // cmcpPacks is the client-wide pack machinery: one cache and one list of decisions for all worlds.
@@ -548,8 +548,8 @@ func (c *Client) cmcpResolveTheme(s *Session, u *session.UI, id string) cmcpui.T
 	cs.reg.SetForce(force)
 	if u.Welcome != nil {
 		for _, p := range u.Welcome.Packs {
-			if p.Kind != "theme" || !strings.EqualFold(p.ID, id) || cs.themes[id] != nil || cs.themeAsked[id] {
-				continue
+			if p.Kind != "theme" || !strings.EqualFold(p.ID, id) || cs.themes[id] != nil || cs.themeAsked[id] || s.cm == nil {
+				continue // (cmcp-0.2 does not download theme packs: the embedded theme of the id is used)
 			}
 			// the selected theme is announced: fetch it when it beats the embedded copy (higher version,
 			// or %cmcp_dev_force_theme_download); only the cell rendition is requested (spec 19.1)

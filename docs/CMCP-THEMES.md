@@ -1,6 +1,6 @@
 # CMCP cell themes: design note
 
-Status: **implemented**; this is the design it was built from, kept for the reasoning, and the code (`internal/cmcpui`: `theme.go`,
+Status: **implemented**; this is the design it was built from, kept for the reasoning, and the code (waypointmu `front/tui/cmcpcell`, formerly wpmu's `internal/cmcpui`: `theme.go`,
 `frame.go`, `cellframe.go`) is authoritative where the two differ. `tng` has a hand-built frame; the other themes are drawn by the
 interpreter from the shared core's reference theme packs (their `cell` rendition). With nothing chosen or suggested the theme is `tng`;
 `plain` is the no-frills choice. `/cmcp themes` shows what is embedded and active. Written after studying the hand-built `/lcars` (gtflib/wpmu/examples/lcars.tf, drawn with `/canvas` rounded

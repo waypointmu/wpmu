@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/wpmu/internal/cmcpui"
+	cmcpui "github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell"
 )
 
 // The width of the game output in the side layout. %cmcp_text_width is `auto` (the 80-column cap of

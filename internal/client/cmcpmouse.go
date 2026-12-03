@@ -48,9 +48,6 @@ func (c *Client) mouseEvents(s string) (string, bool) {
 func (c *Client) mouseEvent(b, x, y int) {
 	if b&64 == 0 {
 		if b&(3|32) == 0 { // a left press (not a drag): an MXP/Pueblo link under it is activated
-			if c.jsClick(x, y) { // a widget of a screen the window manager draws (jsstage.go)
-				return
-			}
 			c.mxpClick(x, y)
 		}
 		return // other buttons and drags: nothing yet (the terminal's selection needs Shift while this is on)

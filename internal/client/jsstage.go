@@ -16,9 +16,7 @@ package client
 // (<prefix>/lib/wpmu/<id>), <exe>/../share/waypointmu/libs/<id>, and ~/.wpmu/libs (libs.lock).
 
 import (
-	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -30,16 +28,12 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/core"
 	"github.com/itsnotyoutoday/waypointmu/display"
 	"github.com/itsnotyoutoday/waypointmu/fetch"
-	"github.com/itsnotyoutoday/waypointmu/front/tui"
 	"github.com/itsnotyoutoday/waypointmu/gmcp"
 	"github.com/itsnotyoutoday/waypointmu/lang/js"
 	"github.com/itsnotyoutoday/waypointmu/perm"
 	"github.com/itsnotyoutoday/waypointmu/pkg"
 	wui "github.com/itsnotyoutoday/waypointmu/ui"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
-
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
 )
 
 // cmcpExtID is the built-in CMCP 0.2 client extension (waypointmu-libs cmcp-0.2).
@@ -61,8 +55,6 @@ type jsStage struct {
 	held    map[string][][2]string          // GMCP (name, raw) received while cmcp-0.2 loads, fed when it has (gmcpFeed)
 	autoMu  sync.Mutex                      // guards auto: read by /cmcp status and tests off the loop
 	auto    map[string][]perm.Capability    // automatic grants of cmcp-0.2, per world (revoked when CMCP stops)
-	nav     *tui.Renderer                   // focus ring and hints over the drawn screen (keys and clicks)
-	navOn   bool                            // keys go to the screen (Tab from an empty input line; Esc leaves)
 }
 
 // jsDir is where /loadjs resolves relative names: ~/.wpmu/js.
@@ -87,7 +79,9 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 	})
 	st.trees.Subscribe(func(wui.Update) { c.scheduleRender() })
 	st.pm = perm.NewManager(perm.Options{Asker: jsAsker{c}})
+	bus := &hostBus{subs: map[string]map[int]func(args ...any){}, hook: c.jsCmcpEvent}
 	rs, err := js.New(js.Options{
+		Events:   bus,
 		Loop:     c.run.loop,
 		Src:      srcEngine,
 		Limits:   func(world string) core.ScriptLimits { return c.WorldScriptLimits(world) },
@@ -123,7 +117,6 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 		return nil, err
 	}
 	st.rs = rs
-	st.nav = tui.NewRenderer(io.Discard, c.jsCaps())
 	c.js = st
 	return st, nil
 }
@@ -527,6 +520,9 @@ func (c *Client) jsCmcpStart(s *Session) {
 		}
 		st.cmcp[world] = r
 		c.jsApplyTheme(st, world)
+		// wpmu draws the CMCP screen with its own screen code: the extension reports what it
+		// interprets and mounts the screens wpmu asks for (cmcpjs.go)
+		st.rs.Raise(world, "cmcp.host", map[string]any{"level_cap": float64(c.cmcpLevelCap())})
 		c.scheduleRender()
 	})
 }
@@ -663,178 +659,16 @@ func (a jsAsker) Ask(q perm.Question, answer func(perm.Answer)) {
 	answer(perm.DenyAnswer)
 }
 
-// ---- drawing: the window manager inside wpmu's screen ----
+// ---- the CMCP screen of cmcp-0.2 ----
+//
+// wpmu draws it with its own screen code (cmcpscreen.go, cmcpjs.go): the extension mounts the
+// screen's tree for wpmu and runs the pack's actions; the window manager arranges nothing of it.
 
-// jsSyncSurface draws s's world's window manager into wpmu's screen when CMCP runs through the
-// extension: the WM arranges the windows for the terminal head, front/tui paints them, and the
-// console window's box is where wpmu's own text view (scrollback and input) goes, so TF's screen is
-// unchanged inside it. It reports whether a surface was set.
-func (c *Client) jsSyncSurface(s *Session) bool {
-	st := c.js
-	if st == nil || s == nil {
-		return false
-	}
-	m := st.wms[s.World.Name]
-	if m == nil {
-		return false
-	}
-	w, h := c.ui.W, c.ui.OutRows()
-	if w <= 0 || h <= 0 {
-		return false
-	}
-	m.AttachHead(c.jsHeadInfo())
-	sc, err := tui.SceneFromWM(m, tuiHead)
-	if err != nil {
-		return false
-	}
-	var text *wm.Rect
-	others := 0
-	for _, p := range sc.Arrange.Windows {
-		if p.Hidden {
-			continue
-		}
-		if p.Window == wm.ConsoleID {
-			b := p.Box
-			text = &b
-			continue
-		}
-		others++
-	}
-	if others == 0 && sc.Frame == nil {
-		return false // only the console: the text view has the whole area
-	}
-	// A screen with a textport (a CMCP pack's game-output panel) gets the text view there, as
-	// wpmu's built-in client draws it: the real text pane inside the console's own layout.
-	if tp := tui.WidgetRects(sc, "textport"); len(tp) > 0 && tp[0].Rect.W > 0 && tp[0].Rect.H > 0 {
-		b := wm.Rect{X: float64(tp[0].Rect.X), Y: float64(tp[0].Rect.Y), W: float64(tp[0].Rect.W), H: float64(tp[0].Rect.H)}
-		text = &b
-	}
-	buf, _ := tui.Compose(sc)
-	if text == nil || buf.W != w || buf.H != h {
-		return false
-	}
-	g := layout.NewGrid(w, h)
-	for i, cell := range buf.Cells {
-		g.Cells[i] = toLayoutCell(cell)
-	}
-	r := layout.Rect{X: int(text.X), Y: int(text.Y), W: int(text.W), H: int(text.H)}
-	if r.W <= 0 || r.H <= 0 {
-		return false
-	}
-	for y := r.Y; y < r.Y+r.H && y < h; y++ {
-		for x := r.X; x < r.X+r.W && x < w; x++ {
-			g.Cells[y*w+x] = layout.Cell{R: ' '}
-		}
-	}
-	st.nav.SetCaps(c.jsCaps())
-	_ = st.nav.Render(sc) // keeps the focus ring and hint targets in step (written to io.Discard)
-	c.ui.Surf = &ui.Surface{Grid: g, Text: r}
-	return true
-}
-
-func toLayoutCell(cl tui.Cell) layout.Cell {
-	if cl.Cont {
-		return layout.Cell{R: 0}
-	}
-	var a layout.Attr
-	if cl.HasFG {
-		a.FG = layout.Color{Kind: layout.RGB, R: cl.FG.R, G: cl.FG.G, B: cl.FG.B}
-	}
-	if cl.HasBG {
-		a.BG = layout.Color{Kind: layout.RGB, R: cl.BG.R, G: cl.BG.G, B: cl.BG.B}
-	}
-	a.Bold = cl.Attr&tui.Bold != 0
-	a.Dim = cl.Attr&tui.Dim != 0
-	a.Italic = cl.Attr&tui.Italic != 0
-	a.Underline = cl.Attr&tui.Underline != 0
-	a.Reverse = cl.Attr&tui.Reverse != 0
-	r := cl.R
-	if r == 0 {
-		r = ' '
-	}
-	return layout.Cell{R: r, A: a}
-}
-
-// jsScreenOn reports whether the foreground world shows a screen drawn by the window manager.
-func (c *Client) jsScreenOn() bool {
-	return c.fg != nil && c.fg.cmcpJS && c.js != nil && c.ui.Surf != nil
-}
-
-// jsKeys handles keys for a drawn screen: Tab from an empty input line enters it, then Tab and
-// Shift-Tab move the focus ring, F6 cycles windows, Alt-; shows hints, Enter or Space activates
-// and Esc leaves (front/tui's keyboard). It reports whether it took the key.
-func (c *Client) jsKeys(raw string) bool {
-	if !c.jsScreenOn() {
-		return false
-	}
-	st := c.js
-	ev, ok := tuiKey(raw)
-	if !ok {
-		return false
-	}
-	if !st.navOn {
-		if ev.Key == tui.KeyTab && ev.Mod == 0 && c.in.Input().Text() == "" {
-			st.navOn = true
-			_, _ = st.nav.Handle(ev)
-			c.scheduleRender()
-			return true
-		}
-		return false
-	}
-	if ev.Key == tui.KeyEsc && ev.Mod == 0 {
-		st.navOn = false
-		c.scheduleRender()
-		return true
-	}
-	acts, _ := st.nav.Handle(ev)
-	c.jsActivate(acts)
-	c.scheduleRender()
-	return true
-}
-
-// jsClick routes a left click inside a drawn screen (outside the text view) to the widget under it.
-func (c *Client) jsClick(x, y int) bool {
-	if !c.jsScreenOn() {
-		return false
-	}
-	t := c.ui.Surf.Text
-	if x >= t.X && x < t.X+t.W && y >= t.Y && y < t.Y+t.H {
-		return false
-	}
-	acts, _ := c.js.nav.Handle(tui.Event{Kind: tui.MouseEvent, X: x, Y: y, Button: 1, Pressed: true})
-	c.jsActivate(acts)
-	c.scheduleRender()
-	return len(acts) > 0
-}
-
-// jsActivate hands activations to the window manager (focus) and the trees (widget events).
-func (c *Client) jsActivate(acts []tui.Activation) {
-	st := c.js
-	if st == nil || c.fg == nil {
-		return
-	}
-	m := st.wms[c.fg.World.Name]
-	if m == nil {
-		return
-	}
-	for _, a := range acts {
-		if a.Event == "focus" {
-			_ = m.Focus("engine", tuiHead, a.Window)
-			continue
-		}
-		if tree, ok := m.WindowTree(a.Window); ok {
-			if err := st.trees.Emit(tree, a.Node, a.Event, nil); err != nil && !errors.Is(err, wui.ErrNoTree) {
-				c.jsLog("warn", "", err.Error())
-			}
-		}
-	}
-}
-
-// JSPress fires a widget's event in a world's drawn screen exactly as pressing that widget does
+// JSPress fires a widget's event in a world's CMCP screen exactly as pressing that widget does
 // (the tree's event goes to its owner, so cmcp-0.2 runs the pack's actions): node is the widget's
-// id in its tree, with or without the mount prefix ("teams" finds "c3.teams"), among the windows
-// visible on the terminal head; value is the event's value (a team-assigner's {team, system}).
-// For the CMCP parity replay and for scripted operation of a screen.
+// id in the mounted screen's tree, with or without the mount prefix ("teams" finds "c3.teams");
+// value is the event's value (a team-assigner's {team, system}). For the CMCP parity replay and
+// for scripted operation of a screen.
 func (c *Client) JSPress(world, node, event string, value any) error {
 	errc := make(chan error, 1)
 	c.Do(func(*gtfparser.Interp) { errc <- c.jsPress(world, node, event, value) })
@@ -843,29 +677,19 @@ func (c *Client) JSPress(world, node, event string, value any) error {
 
 func (c *Client) jsPress(world, node, event string, value any) error {
 	st := c.js
-	if st == nil || st.wms[world] == nil {
-		return fmt.Errorf("%s: no screen drawn by the window manager", world)
+	s := c.sessions[world]
+	if st == nil || s == nil || s.jsc == nil || s.jsc.mount.tree == "" {
+		return fmt.Errorf("%s: no CMCP screen mounted by cmcp-0.2", world)
 	}
-	m := st.wms[world]
-	m.AttachHead(c.jsHeadInfo())
-	sc, err := tui.SceneFromWM(m, tuiHead)
-	if err != nil {
-		return err
+	tr, ok := st.trees.Tree(s.jsc.mount.tree)
+	if !ok {
+		return fmt.Errorf("%s: the CMCP screen's tree is gone", world)
 	}
-	for _, v := range sc.Views {
-		id, ok := findNodeID(v.Root, node)
-		if !ok {
-			continue
-		}
-		tree, ok := m.WindowTree(v.Window)
-		if !ok {
-			continue
-		}
-		err := st.trees.Emit(tree, id, event, value)
-		c.scheduleRender()
-		return err
+	id, ok := findNodeID(tr.Root, node)
+	if !ok {
+		return fmt.Errorf("%s: no widget %q on the screen", world, node)
 	}
-	return fmt.Errorf("%s: no widget %q on the screen", world, node)
+	return c.jsCmcpEmit(s, id, event, value)
 }
 
 // findNodeID finds a node by id or by the id after its mount prefix ("c3.teams" for "teams").
@@ -884,48 +708,38 @@ func findNodeID(n *wui.Node, id string) (wui.NodeID, bool) {
 	return "", false
 }
 
-// jsShowScreen shows a screen of the active console through the extension (/cmcp screen <id> with
-// the cmcp-0.2 extension): a local choice, as with the built-in client; "" returns to the game's choice.
-func (c *Client) jsShowScreen(world, id string) {
-	if st := c.js; st != nil && st.rs != nil {
-		st.rs.Raise(world, "cmcp.show", id)
-	}
+// hostBus is the event bus of wpmu's JavaScript: wpmu.events between scripts of a world, and the
+// cmcp-0.2 extension's events to wpmu (cmcpjs.go) seen on the way.
+type hostBus struct {
+	subs map[string]map[int]func(args ...any)
+	n    int
+	hook func(session, name string, args []any)
 }
 
-// tuiKey turns a raw key sequence from wpmu's reader into a front/tui event.
-func tuiKey(raw string) (tui.Event, bool) {
-	k := tui.Event{Kind: tui.KeyEvent}
-	switch raw {
-	case "\t":
-		k.Key = tui.KeyTab
-	case "\x1b[Z":
-		k.Key = tui.KeyBacktab
-	case "\r", "\n":
-		k.Key = tui.KeyEnter
-	case "\x1b":
-		k.Key = tui.KeyEsc
-	case "\x1b[A", "\x1bOA":
-		k.Key = tui.KeyUp
-	case "\x1b[B", "\x1bOB":
-		k.Key = tui.KeyDown
-	case "\x1b[C", "\x1bOC":
-		k.Key = tui.KeyRight
-	case "\x1b[D", "\x1bOD":
-		k.Key = tui.KeyLeft
-	case "\x1b[17~":
-		k.Key = tui.KeyF6
-	case "\x1b[17;2~":
-		k.Key, k.Mod = tui.KeyF6, tui.ModShift
-	case "\x1b;":
-		k.Key, k.Rune, k.Mod = tui.KeyRune, ';', tui.ModAlt
-	case " ":
-		k.Key, k.Rune = tui.KeyRune, ' '
-	default:
-		rs := []rune(raw)
-		if len(rs) != 1 || rs[0] < 0x20 {
-			return k, false
-		}
-		k.Key, k.Rune = tui.KeyRune, rs[0]
+func (b *hostBus) Subscribe(session, name string, fn func(args ...any)) func() {
+	k := session + "\x00" + name
+	if b.subs[k] == nil {
+		b.subs[k] = map[int]func(args ...any){}
 	}
-	return k, true
+	b.n++
+	id := b.n
+	b.subs[k][id] = fn
+	return func() { delete(b.subs[k], id) }
+}
+
+func (b *hostBus) Raise(session, name string, args ...any) {
+	m := b.subs[session+"\x00"+name]
+	ids := make([]int, 0, len(m))
+	for id := range m {
+		ids = append(ids, id)
+	}
+	sort.Ints(ids)
+	for _, id := range ids {
+		if fn := m[id]; fn != nil {
+			fn(args...)
+		}
+	}
+	if b.hook != nil {
+		b.hook(session, name, args)
+	}
 }

@@ -38,7 +38,7 @@ import (
 // release of waypointmu-libs listed in the registry.
 var libNeeds = []pkg.Need{
 	{ID: "tf-lib", Range: "^5.0.8"},
-	{ID: cmcpExtID, Range: "^0.2.0"},
+	{ID: cmcpExtID, Range: "^0.3.0"},
 	{ID: "wpmu-ui", Range: "^0.1.0"},
 	{ID: mudletLuaID, Range: "^4.22.0"},
 }

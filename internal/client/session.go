@@ -28,8 +28,9 @@ type World = gtfparser.WorldInfo
 // Session is one world connection with its own screen.
 type Session struct {
 	c           *Client
-	cmcpJS      bool // CMCP runs through the cmcp-0.2 extension (the default; jsstage.go)
-	cmcpNative  bool // the extension is not installed: this connection uses the built-in client (cmcpUses)
+	cmcpJS      bool    // CMCP runs through the cmcp-0.2 extension (the default; jsstage.go)
+	cmcpNative  bool    // the extension is not installed: this connection uses the built-in client (cmcpUses)
+	jsc         *jsCore // the extension as the screen code sees it (cmcpjs.go)
 	World       World
 	conn        *gnet.Conn
 	scr         *ui.Screen

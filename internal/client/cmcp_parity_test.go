@@ -4,22 +4,26 @@
 package client
 
 // The CMCP parity check (waypointmu decisions R4, C19): a real CMCP 0.2 session recorded against the
-// reference game (testdata/cmcp/session-ops-native.ndjson: board the Resolute, man ops, live data, a
-// dmg.assign verb and its reply, unman; recorded with $WPMU_GMCP_RECORD) is replayed through both
-// CMCP clients: native (wpmu's built-in Go client, enable_builtin_cmcp2=true) and js (the cmcp-0.2
-// extension, the default).
+// reference game (testdata/cmcp/session-ops-native.ndjson: board the Resolute, man ops, live data,
+// a dmg.assign order and its reply, unman; recorded with $WPMU_GMCP_RECORD) is replayed through
+// both CMCP clients: native (wpmu's built-in Go client, enable_builtin_cmcp2=true) and js (the
+// cmcp-0.2 extension, the default). Strict, with no tolerance (docs/CMCP.md):
 //
-// What is compared (docs/CMCP.md, "Two clients: native and js"):
-//   - the bytes sent: every GMCP message both clients send, in order, must be identical, the
-//     damage-team order included (native: /cmcp send; js: the damage screen's team-assigner pressed);
-//   - the drawn screen with the console manned, by its content: every phrase the native screen
-//     shows must be on the js screen and the js screen may show nothing the native one does not,
-//     with the decoration glyphs, the placement and the explicit exceptions of screenTolerance set
-//     aside. Each client's screen is also kept as a golden (parity-*-screen.txt);
-//   - the automatic grants of the extension and their revocation.
+//   - the interpreted state (cmcpModel: what the client made of the JSON, the screen chosen, the
+//     bound tree with every node's widget, layout, order and bound props, the frame's menu, title,
+//     status strip, theme and notice, the keyboard state) is identical at every step;
+//   - the drawn screen is identical cell for cell, colours and attributes included, at every step;
+//   - every GMCP message both clients send is identical, in order;
+//   - the extension's automatic grants are there and /cmcp off revokes them.
+//
+// A step is each recorded message from the game, and each key of the interactive part that runs
+// where the player gave the damage-team order: the screen keys walk the operations screen to its
+// contact list and scroll it, then show the damage-control screen and give the order with its
+// team-assigner (team 3 to Port_Nacelle), the same keys in both clients. The clock is the test's:
+// it advances 100 ms a step, so notices linger and expire at the same step in both runs.
 //
 // go test -run TestCmcpParity -update rewrites the goldens. Under -race the replay waits longer
-// (parityWait) and every check runs.
+// (parityWait) and every check runs. WPMU_PARITY_DUMP=<dir> writes every step's model and cells.
 
 import (
 	"bufio"
@@ -36,6 +40,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -43,19 +48,27 @@ import (
 	gnet "github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
 
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 )
 
 const recordedOrigin = "http://127.0.0.1:4102"
 
+// parityStep is the state after one step of the replay.
+type parityStep struct {
+	label string
+	model string // cmcpModel of the last draw ("" when no CMCP client runs)
+	cells string // the drawn screen, cell by cell with colours ("" when none)
+}
+
 type parityResult struct {
 	mode    string
 	sent    []RecordEntry // GMCP the client sent, in order
-	screen  string        // the drawn screen with the console manned (160x48 output area)
-	final   string        // the drawn screen at the end ("" when only the text view is left)
-	notes   []string      // replay notes (gates that never opened)
-	grants  []string      // automatic grants of cmcp-0.2 (js)
-	revoked bool          // /cmcp off left none (js)
+	steps   []parityStep
+	screen  string   // the text of the manned operations screen (golden)
+	notes   []string // replay problems (gates that never opened, keys that found nothing)
+	grants  []string // automatic grants of cmcp-0.2 (js)
+	revoked bool     // /cmcp off left none (js)
 }
 
 // parityWait is a replay deadline: four times longer under -race, where QuickJS runs several times
@@ -67,10 +80,23 @@ func parityWait(d time.Duration) time.Duration {
 	return d
 }
 
+// countConn counts the bytes the client has read.
+type countConn struct {
+	net.Conn
+	n atomic.Int64
+}
+
+func (c *countConn) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
+	c.n.Add(int64(n))
+	return n, err
+}
+
 // replayDialer hands the client one end of a TCP pair; the replay runs on the other.
 type replayDialer struct {
-	srv chan net.Conn
-	c   *Client
+	srv  chan net.Conn
+	c    *Client
+	conn *countConn
 }
 
 func (d *replayDialer) Dial(ctx context.Context, w World, tr *DialTrace) (*gnet.Conn, error) {
@@ -87,8 +113,9 @@ func (d *replayDialer) Dial(ctx context.Context, w World, tr *DialTrace) (*gnet.
 	if err != nil {
 		return nil, err
 	}
+	d.conn = &countConn{Conn: a}
 	d.srv <- b
-	return gnet.NewConn(a, gnet.Options{Env: d.c.cmcpEnv()}), nil
+	return gnet.NewConn(d.conn, gnet.Options{Env: d.c.cmcpEnv()}), nil
 }
 
 // gmcpReader collects the GMCP messages a client sends.
@@ -211,7 +238,71 @@ func readRecording(t *testing.T, name string) []RecordEntry {
 	return out
 }
 
-// surfText is the drawn screen's text (the text view's box left blank), or "".
+// colorText is a colour as text: "-" for the terminal's own, "#rrggbb", "a<n>" or "i<n>".
+func colorText(c layout.Color) string {
+	switch c.Kind {
+	case layout.RGB:
+		return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
+	case layout.ANSI:
+		return fmt.Sprintf("a%d", c.N)
+	case layout.Indexed:
+		return fmt.Sprintf("i%d", c.N)
+	}
+	return "-"
+}
+
+func attrText(a layout.Attr) string {
+	s := colorText(a.FG) + "/" + colorText(a.BG)
+	for _, f := range []struct {
+		on bool
+		c  string
+	}{{a.Bold, "b"}, {a.Dim, "d"}, {a.Italic, "i"}, {a.Underline, "u"}, {a.Reverse, "r"}} {
+		if f.on {
+			s += f.c
+		}
+	}
+	return s
+}
+
+// gridCells is a drawn grid cell by cell: per row its text, then its attribute runs.
+func gridCells(g *layout.Grid) string {
+	var b strings.Builder
+	for y := 0; y < g.H; y++ {
+		fmt.Fprintf(&b, "%02d|%s\n", y, g.Row(y))
+		prev, from := "", 0
+		var runs []string
+		for x := 0; x <= g.W; x++ {
+			cur := ""
+			if x < g.W {
+				cur = attrText(g.At(x, y).A)
+			}
+			if x == g.W || (x > 0 && cur != prev) {
+				runs = append(runs, fmt.Sprintf("%d-%d:%s", from, x-1, prev))
+				from = x
+			}
+			prev = cur
+		}
+		fmt.Fprintf(&b, "  |%s\n", strings.Join(runs, " "))
+	}
+	return b.String()
+}
+
+// capture is the step's state: the interpreted model and the drawn screen.
+func capture(c *Client, label string) parityStep {
+	st := parityStep{label: label}
+	c.Do(func(*gtfparser.Interp) {
+		c.checkLayoutDeps()
+		c.Render()
+		if s := c.fg; s != nil && s.cs != nil {
+			st.model = s.cs.model
+		}
+		if c.ui.Surf != nil && c.ui.Surf.Grid != nil {
+			st.cells = gridCells(c.ui.Surf.Grid)
+		}
+	})
+	return st
+}
+
 func surfText(c *Client) string {
 	var s string
 	c.Do(func(*gtfparser.Interp) {
@@ -224,34 +315,38 @@ func surfText(c *Client) string {
 	return s
 }
 
-// settledScreen is the drawn screen once it stops changing (a pack applied, data drawn), so a slow
-// run (-race) captures what a fast one does.
-func settledScreen(c *Client, drawn bool) string {
-	last, same := surfText(c), 0
-	for end := time.Now().Add(parityWait(20 * time.Second)); time.Now().Before(end) && (same < 4 || drawn && last == ""); {
-		time.Sleep(parityWait(150 * time.Millisecond))
-		if s := surfText(c); s == last {
-			same++
-		} else {
-			last, same = s, 0
-		}
-	}
-	return last
-}
+// parityClock is the replay's clock: it moves only when the test moves it.
+type parityClock struct{ ns atomic.Int64 }
 
-// pressTeamAssigner gives the damage-team order as a player of the extension does: the operations
-// console's damage-control screen is shown (/cmcp screen) and its team-assigner is pressed with
-// team 3 to Port_Nacelle (the pack's assign action sends dmg.assign). It returns a note when the
-// press could not be made.
-func pressTeamAssigner(c *Client) []string {
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/cmcp screen fspace-federation/damage") })
-	var err error
-	for end := time.Now().Add(parityWait(10 * time.Second)); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
-		if err = c.JSPress("alice", "teams", "assign", map[string]any{"team": 3, "system": "Port_Nacelle"}); err == nil {
-			return nil
-		}
+func (k *parityClock) now() time.Time          { return time.Unix(0, k.ns.Load()) }
+func (k *parityClock) advance(d time.Duration) { k.ns.Add(int64(d)) }
+
+// focusedWidget is the widget kind of the focused panel in a model ("" when none), and that
+// panel's props.
+func focusedWidget(model string) (string, map[string]any) {
+	var d struct {
+		Tree  *dumpNode
+		Focus dumpFocus
 	}
-	return []string{"the team-assigner was not pressed: " + err.Error()}
+	if json.Unmarshal([]byte(model), &d) != nil || d.Tree == nil || !d.Focus.Active {
+		return "", nil
+	}
+	var find func(n *dumpNode) *dumpNode
+	find = func(n *dumpNode) *dumpNode {
+		if n.Path == d.Focus.Focus {
+			return n
+		}
+		for _, k := range n.Children {
+			if f := find(k); f != nil {
+				return f
+			}
+		}
+		return nil
+	}
+	if f := find(d.Tree); f != nil {
+		return f.Widget, f.Props
+	}
+	return "", nil
 }
 
 func replayParity(t *testing.T, mode string, rec []RecordEntry) parityResult {
@@ -270,26 +365,16 @@ func replayParity(t *testing.T, mode string, rec []RecordEntry) parityResult {
 		lastHTTP = time.Now()
 		hmu.Unlock()
 	}))
-	// downloadsSettled waits until the client has fetched what it asked for (no request in flight,
-	// none for a moment), so a slow run (-race) sees the same order of events as a fast one.
-	downloadsSettled := func() {
-		for end := time.Now().Add(parityWait(10 * time.Second)); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
-			hmu.Lock()
-			quiet := inflight == 0 && time.Since(lastHTTP) > parityWait(300*time.Millisecond)
-			hmu.Unlock()
-			if quiet {
-				return
-			}
-		}
-	}
 	defer ts.Close()
 	if mode == "js" {
 		libs, _ := filepath.Abs(filepath.Join("..", "..", "testdata", "libs"))
 		t.Setenv("WPMU_SCRIPTLIBS", libs)
 	}
+	clock := &parityClock{}
+	clock.ns.Store(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC).UnixNano())
 	d := &replayDialer{srv: make(chan net.Conn, 1)}
 	scr := vt.New(160, 50) // an output area of 160x48 (status line and input line below)
-	c, err := New(Config{Term: scr, HomeDir: t.TempDir(), NoRC: true, Quiet: true, Dialer: d, Interactive: true, NoUpdateCheck: true})
+	c, err := New(Config{Term: scr, HomeDir: t.TempDir(), NoRC: true, Quiet: true, Dialer: d, Interactive: true, NoUpdateCheck: true, Now: clock.now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -312,26 +397,74 @@ func replayParity(t *testing.T, mode string, rec []RecordEntry) parityResult {
 	conn := <-d.srv
 	defer conn.Close()
 	rd := newGMCPReader(conn)
-	send := func(b []byte) { _ = conn.SetWriteDeadline(time.Now().Add(2 * time.Second)); _, _ = conn.Write(b) }
+	var sentBytes int64
+	send := func(b []byte) {
+		_ = conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
+		n, _ := conn.Write(b)
+		sentBytes += int64(n)
+	}
+	// settle waits until the client has read and handled everything sent (and, for js, the extension
+	// is loaded with nothing held back), and nothing is being downloaded.
+	settle := func() {
+		end := time.Now().Add(parityWait(20 * time.Second))
+		for time.Now().Before(end) && d.conn.n.Load() < sentBytes {
+			time.Sleep(time.Millisecond)
+		}
+		for time.Now().Before(end) {
+			time.Sleep(2 * time.Millisecond)
+			ready := true
+			c.Do(func(*gtfparser.Interp) {
+				if mode == "js" && c.js != nil && (c.js.loading["alice"] || len(c.js.held["alice"]) > 0) {
+					ready = false
+				}
+			})
+			hmu.Lock()
+			quiet := inflight == 0 && (lastHTTP.IsZero() || time.Since(lastHTTP) > parityWait(100*time.Millisecond))
+			hmu.Unlock()
+			if ready && quiet {
+				break
+			}
+		}
+		// and the client is done with it: what it draws stops changing (a slow run, -race, may
+		// still be applying a large message or a download's result)
+		last := capture(c, "")
+		for time.Now().Before(end) {
+			time.Sleep(parityWait(15 * time.Millisecond))
+			cur := capture(c, "")
+			if cur == last {
+				break
+			}
+			last = cur
+		}
+	}
+	step := func(label string) {
+		clock.advance(100 * time.Millisecond)
+		res.steps = append(res.steps, capture(c, label))
+	}
+	key := func(raw, label string) {
+		if raw != "" {
+			c.Do(func(*gtfparser.Interp) { c.onKeys(raw) })
+		}
+		settle()
+		step(label)
+	}
 	send([]byte{telnet.IAC, telnet.WILL, telnet.OptGMCP})
 	has := func(pkg, sub string) func(RecordEntry) bool {
 		return func(m RecordEntry) bool { return m.Pkg == pkg && strings.Contains(m.Data, sub) }
 	}
-	for _, e := range rec {
+	for i, e := range rec {
 		if e.Dir == "out" {
-			if e.Pkg == "Cobra.Cmd" { // the player clicked a verb: capture the manned screen, then click
-				res.screen = settledScreen(c, true)
-				if mode == "native" {
-					c.Do(func(in *gtfparser.Interp) { in.Exec("/cmcp send dmg.assign team=3 system=Port_Nacelle") })
-				} else {
-					res.notes = append(res.notes, pressTeamAssigner(c)...)
-				}
+			if e.Pkg == "Cobra.Cmd" { // the player gave the order: the interactive part
+				res.screen = surfText(c)
+				res.notes = append(res.notes, interact(c, key, func() string { return capture(c, "").model })...)
 			}
 			continue
 		}
 		data := strings.ReplaceAll(e.Data, recordedOrigin, ts.URL)
 		if e.Kind == "text" {
 			send([]byte(data + "\r\n"))
+			settle()
+			step(fmt.Sprintf("%d text", i))
 			continue
 		}
 		switch e.Pkg {
@@ -366,17 +499,9 @@ func replayParity(t *testing.T, mode string, rec []RecordEntry) parityResult {
 				}
 			}
 		}
-		if strings.HasPrefix(e.Pkg, "Cobra.") {
-			downloadsSettled()
-		}
 		send(sbGMCP(e.Pkg, data))
-		time.Sleep(5 * time.Millisecond)
-	}
-	res.final = settledScreen(c, false)
-	if os.Getenv("WPMU_PARITY_DEBUG") != "" {
-		var txt string
-		c.Do(func(*gtfparser.Interp) { c.Render(); txt = scr.Text() })
-		t.Logf("%s screen:\n%s", mode, txt)
+		settle()
+		step(fmt.Sprintf("%d %s", i, e.Pkg))
 	}
 	res.sent = rd.all()
 	res.grants = c.CmcpAutoGrants("alice")
@@ -386,6 +511,51 @@ func replayParity(t *testing.T, mode string, rec []RecordEntry) parityResult {
 		res.revoked = len(c.CmcpAutoGrants("alice")) == 0
 	}
 	return res
+}
+
+// interact is the player's part: the screen keys walk the operations screen to its contact list and
+// scroll it, then the damage-control screen is shown and its team-assigner gives team 3 to
+// Port_Nacelle. key presses a key and records the step; model is the current interpreted state.
+func interact(c *Client, key func(raw, label string), model func() string) []string {
+	var notes []string
+	tabTo := func(want string) bool {
+		for i := 0; i < 24; i++ {
+			if w, _ := focusedWidget(model()); w == want {
+				return true
+			}
+			key("\t", "tab to "+want)
+		}
+		return false
+	}
+	if !tabTo("contact-picker") {
+		notes = append(notes, "the operations screen has no contact list in the focus order")
+	} else {
+		for i := 0; i < 6; i++ {
+			key("\x1b[B", "contacts down")
+		}
+		key("\x1b[A", "contacts up")
+	}
+	key("\x1b", "leave the screen keys")
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/cmcp screen fspace-federation/damage") })
+	key("", "damage-control screen")
+	if !tabTo("team-assigner") {
+		return append(notes, "the damage-control screen has no team-assigner in the focus order")
+	}
+	_, props := focusedWidget(model())
+	key("\x1b[B", "team 2")
+	key("\x1b[B", "team 3")
+	key("\r", "team 3 chosen")
+	systems, _ := props["systems"].([]any)
+	at := slices.IndexFunc(systems, func(v any) bool { return v == "Port_Nacelle" })
+	if at < 0 {
+		return append(notes, fmt.Sprintf("the team-assigner offers no Port_Nacelle: %v", systems))
+	}
+	for i := 0; i < at; i++ {
+		key("\x1b[B", "system down")
+	}
+	key("\r", "assign")
+	key("\x1b", "leave the screen keys")
+	return notes
 }
 
 func (r parityResult) sentText() string {
@@ -414,94 +584,26 @@ func parityGolden(t *testing.T, name, got string) {
 	}
 }
 
-// screenTolerance is the explicit, narrow tolerance of the drawn-screen comparison
-// (docs/CMCP.md). Decoration glyphs (block elements, box drawing, the pill ends, list markers)
-// and where on the screen a phrase stands are not compared. Besides that, only these phrases may
-// differ, each for the reason given:
-var screenTolerance = struct {
-	nativeOnly map[string]string // drawn by the native client only
-	jsOnly     map[string]string // drawn by the extension only
-}{
-	nativeOnly: map[string]string{
-		// the screen menu: the native column lists the core's catalogue screens the console's data
-		// allows (titled from the pack, cut to the column); the extension lists the pack's screens
-		// for this console (OPERATIONS and DAMAGE CO… are in both)
-		"NAVIGATION": "screen menu", "TACTICAL": "screen menu", "ENGINEERI": "screen menu", "SCIENCE": "screen menu",
-		"COMMAND": "screen menu", "COMMUNICA": "screen menu", "SICKBAY": "screen menu", "SECURITY": "screen menu",
-		// the native keyboard model (F2 menu focus, F3 log view, F4 screen off, F5 alert, F6 close)
-		// and its hint row; the extension's screen keys are front/tui's (Tab, Esc, Alt-;)
-		"16 HIDDEN: F3 LOG, F4 OFF":      "native keys",
-		"INPUT - Tab or F2: screen menu": "native keys", "Shift+Tab: last panel": "native keys",
-		"F3 log": "native keys", "F4 screen off": "native keys", "F5 alert": "native keys", "F6 close": "native keys",
-		"/cmcp keys": "native keys",
-	},
-	jsOnly: map[string]string{
-		// the screen menu (see above): the pack's other operations screens
-		"POWER AND": "screen menu", "TRANSPORT": "screen menu", "CARGO BAY": "screen menu",
-	},
-}
-
-// decoration reports whether a rune is drawing, not text: block elements, box drawing, geometric
-// shapes and arrows the widgets use as ends, markers and bars.
-func decoration(r rune) bool {
-	switch {
-	case r >= 0x2500 && r <= 0x259F: // box drawing, block elements
-		return true
-	case r >= 0x25A0 && r <= 0x25FF: // geometric shapes (◖ ◗ ● ▲ ▼ ...)
-		return true
-	case r >= 0x2190 && r <= 0x21FF: // arrows
-		return true
-	case r >= 0x2800 && r <= 0x28FF: // braille (radar dish)
-		return true
-	case r == '·' || r == '✛' || r == '…':
-		return true
-	}
-	return false
-}
-
-// screenPhrases is a drawn screen's text by phrase: decoration blanked, each line split where two
-// or more spaces separate its parts.
-func screenPhrases(s string) []string {
+// lineDiff is the first differing lines of two texts, side by side.
+func lineDiff(a, b string, max int) string {
+	al, bl := strings.Split(a, "\n"), strings.Split(b, "\n")
 	var out []string
-	for _, ln := range strings.Split(s, "\n") {
-		ln = strings.Map(func(r rune) rune {
-			if decoration(r) {
-				return ' '
-			}
-			return r
-		}, ln)
-		for _, p := range strings.Split(ln, "  ") {
-			if p = strings.TrimSpace(p); p != "" {
-				out = append(out, p)
-			}
+	for i := 0; i < len(al) || i < len(bl); i++ {
+		var x, y string
+		if i < len(al) {
+			x = al[i]
 		}
-	}
-	return out
-}
-
-// screenDiff lists the phrases one screen shows and the other does not (a phrase counts as shown
-// when it is one of the other's phrases or part of one), less the tolerated ones.
-func screenDiff(native, js string) (nativeOnly, jsOnly []string) {
-	np, jp := screenPhrases(native), screenPhrases(js)
-	in := func(p string, set []string) bool {
-		for _, q := range set {
-			if strings.Contains(q, p) {
-				return true
+		if i < len(bl) {
+			y = bl[i]
+		}
+		if x != y {
+			out = append(out, fmt.Sprintf("line %d:\n  native: %s\n  js:     %s", i+1, x, y))
+			if len(out) >= max {
+				break
 			}
 		}
-		return false
 	}
-	for _, p := range np {
-		if _, ok := screenTolerance.nativeOnly[p]; !ok && !in(p, jp) && !slices.Contains(nativeOnly, p) {
-			nativeOnly = append(nativeOnly, p)
-		}
-	}
-	for _, p := range jp {
-		if _, ok := screenTolerance.jsOnly[p]; !ok && !in(p, np) && !slices.Contains(jsOnly, p) {
-			jsOnly = append(jsOnly, p)
-		}
-	}
-	return nativeOnly, jsOnly
+	return strings.Join(out, "\n")
 }
 
 func TestCmcpParity(t *testing.T) {
@@ -529,7 +631,38 @@ func TestCmcpParity(t *testing.T) {
 			t.Errorf("%s: %s", r.mode, n)
 		}
 	}
-	// The bytes sent: the same messages with the same bodies in the same order.
+	if dir := os.Getenv("WPMU_PARITY_DUMP"); dir != "" {
+		for _, r := range []parityResult{native, js} {
+			for i, s := range r.steps {
+				_ = os.WriteFile(filepath.Join(dir, fmt.Sprintf("%s-%03d.model.json", r.mode, i)), []byte(s.label+"\n"+s.model), 0o644)
+				_ = os.WriteFile(filepath.Join(dir, fmt.Sprintf("%s-%03d.cells.txt", r.mode, i)), []byte(s.label+"\n"+s.cells), 0o644)
+			}
+		}
+	}
+	// the interpreted state and the drawn screen, at every step
+	if len(native.steps) != len(js.steps) {
+		t.Errorf("the replays took %d (native) and %d (js) steps", len(native.steps), len(js.steps))
+	}
+	modelDiffs, cellDiffs := 0, 0
+	for i := 0; i < len(native.steps) && i < len(js.steps); i++ {
+		n, j := native.steps[i], js.steps[i]
+		if n.model != j.model {
+			modelDiffs++
+			if modelDiffs <= 3 {
+				t.Errorf("step %d (%s): the interpreted state differs:\n%s", i, n.label, lineDiff(n.model, j.model, 12))
+			}
+		}
+		if n.cells != j.cells {
+			cellDiffs++
+			if cellDiffs <= 3 {
+				t.Errorf("step %d (%s): the drawn screen differs:\n%s", i, n.label, lineDiff(n.cells, j.cells, 12))
+			}
+		}
+	}
+	if modelDiffs+cellDiffs > 0 {
+		t.Errorf("%d of %d steps differ in the interpreted state, %d in the drawn screen", modelDiffs, len(native.steps), cellDiffs)
+	}
+	// the bytes sent: the same messages with the same bodies in the same order
 	if n, j := native.sentText(), js.sentText(); n != j {
 		t.Errorf("the clients sent different GMCP:\nnative:\n%s\njs:\n%s", n, j)
 	}
@@ -548,12 +681,7 @@ func TestCmcpParity(t *testing.T) {
 			t.Errorf("js: %s was not granted automatically (grants %v)", g, js.grants)
 		}
 	}
-	// The drawn screen, by content within the tolerance.
-	if no, jo := screenDiff(native.screen, js.screen); len(no) > 0 || len(jo) > 0 {
-		t.Errorf("the manned screens differ beyond the tolerance:\nnative only: %q\njs only: %q\nnative:\n%s\njs:\n%s", no, jo, native.screen, js.screen)
-	}
-	parityGolden(t, "parity-native-screen.txt", native.screen)
-	parityGolden(t, "parity-js-screen.txt", js.screen)
+	parityGolden(t, "parity-screen.txt", native.screen)
 	parityGolden(t, "parity-sent.txt", native.sentText())
 	parityGolden(t, "parity-js-grants.txt", strings.Join(js.grants, "\n")+"\n")
 }

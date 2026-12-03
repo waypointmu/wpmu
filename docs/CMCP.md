@@ -170,7 +170,10 @@ Any failure keeps the built-in screens and the session running.
   `Core.Supports.Set` by the handler when the connection's environment says so), output written back through the handler,
   notes turned into output lines; `cmcp_cmds.go` the `/cmcp` command and settings; `cmcpscreen.go` the screen and keys;
   `cmcppacks.go` the pack flow.
-* `internal/cmcpui`: bound tree in, cells out (`Draw`), widget key handling (`Frame.HandleKey`), themes. Knows no protocol.
+* waypointmu `front/tui/cmcpcell` (the cell renderer; it was wpmu's `internal/cmcpui`, moved unchanged so both clients draw with
+  it): bound tree in, cells out (`Draw`), widget key handling and per-widget state (`State`: list cursors and scrolling, graph
+  history, the team-assigner's steps, the focus model), themes, the notice and key-hint rows (`WithHint`). Knows no protocol.
+* `internal/client/cmcpjs.go`: the cmcp-0.2 extension as the screen code's `cmcpCore` (see "Two clients").
 * `internal/ui`: a `Surface` (a drawn grid plus the rectangle of the text pane) replaces docked panels while a screen is shown.
 * The expression language, binding, actions and pack validation are the core's (`pack.Bind`, `Node.Perform`); wpmu never evaluates an
   expression itself.
@@ -204,54 +207,68 @@ still there: `/set enable_builtin_cmcp2=true` switches every world to it, and `/
 
 The extension is a library, not part of the program: the first run offers to download it (with tf-lib, wpmu-ui and
 mudlet-lua) and `wpmu --fetch-libs` installs it under `~/.wpmu/libs`; the release archive and the packages carry a copy, and
-`make run` uses the repository's pinned copy (`WPMU_SCRIPTLIBS=testdata/libs`). When it is not installed, a connection that
-would use it uses the built-in client instead and says so in one line (`% cmcp-0.2 is not installed, so <world> uses wpmu's
-built-in CMCP client ...`); CMCP is not switched off. With `/scripts off` for the world the extension does not run and CMCP
-stays off there. A game answers the gate at once, usually before the extension has loaded: GMCP that arrives while it loads is
-held back from the GMCP layer and fed, in order, once it has. As with the built-in client, the extension may download from the
-world's host and from the address the connection reached (a world opened as `localhost` announces `http://127.0.0.1:...`),
-and over plain http when the game runs on this machine.
+`make run` uses the repository's pinned copy (`WPMU_SCRIPTLIBS=testdata/libs`). wpmu needs cmcp-0.2 0.3.0 or later (the
+host-drawn screen below). When it is not installed, a connection that would use it uses the built-in client instead and says
+so in one line (`% cmcp-0.2 is not installed, so <world> uses wpmu's built-in CMCP client ...`); CMCP is not switched off.
+With `/scripts off` for the world the extension does not run and CMCP stays off there. A game answers the gate at once,
+usually before the extension has loaded: GMCP that arrives while it loads is held back from the GMCP layer and fed, in order,
+once it has. As with the built-in client, the extension may download from the world's host and from the address the
+connection reached (a world opened as `localhost` announces `http://127.0.0.1:...`), and over plain http when the game runs
+on this machine.
 
 The old setting `cmcp_client=native|js` is accepted once: a saved `/worldset <world> cmcp_client=...` line is mapped to
 `enable_builtin_cmcp2` (native is true, js is false) with a one-line notice and `~/.wpmu/worldsets.tf` is written back in
 the new form; an old `/set cmcp_client=native` in an rc file is read the same way, with a notice once per run.
 
-The extension's windows are drawn by waypointmu's front/tui head into the same screen area; wpmu's text view is
-the window manager's console and stays wpmu's own. While CMCP is on, the extension holds automatic per-world grants for
-`gmcp:Cobra`, `gmcp:Sound`, `gmcp:supports`, `net:<the game's host>` and every data package its game's definition declares;
-they are recorded as automatic and revoked when CMCP goes off or the connection ends.
+**One screen code, two interpreters.** The extension interprets the protocol and the layout packs; wpmu draws and operates
+the screen with the same code for both clients (`cmcpscreen.go`, the renderer in waypointmu `front/tui/cmcpcell`), so a
+screen looks and works the same whichever client runs: the frame, the screen menu, the notice and key-hint rows, F2 to F6,
+the alert chooser, list cursors and scrolling, graph history, the team-assigner's two steps, the pictures. wpmu tells the
+extension it draws the screen itself (`cmcp.host`); the extension then reports what it interpreted as events
+(waypointmu-libs `cmcp-0.2/src/host.ts`) and `internal/client/cmcpjs.go` turns them into the screen code's `cmcpCore`:
 
-The extension draws the same console look as the native client: the screen is framed by the theme's chrome (the CMCP
-reference themes tng, klingon, romulan and ferengi are window-manager themes extending LCARS, with the native frame's geometry;
-the ship's suggested theme is shown and a red or yellow alert recolours it), with a title band (screen, ship, contexts, alert,
-`TAB: SCREEN KEYS`, the notice), a status strip (hull, shields, core, lock, alert) and a column of screens. front/tui draws
-every `cmcp.*` widget in the native text forms and lays a CMCP window out with the native arranger; the game text goes where
-the pack's textport is, framed as GAME OUTPUT. `/cmcp screen <id>` shows another screen of the console (a local choice).
-Both clients send the same bytes: wpmu holds `Cobra 2` for the extension from the start (it is in `Core.Supports.Set`),
-the extension's `Cobra.Hello` is the native one (the CMCP Go SDK's member order, `wpmu` and its version as the client,
-`max` 65536, four frames a second, no optional widgets, no audio, the themes and `%cmcp_theme`), and `Cobra.Cmd` arguments go
-in sorted order.
+* `cmcp.ui`: the snapshot after every change: the fields of the CMCP Go SDK's `session.UI` the screen code reads (the
+  context stack with each context's effective layout, surface and ambience, the active context, the screen reference with
+  its pack fallback, the screen menu, the offered verbs, the scope owners, the alert), computed by the SDK's rules.
+  The documents themselves are the extension's `cmcp` data root.
+* `cmcp.mount` (wpmu to the extension) asks for the screen wpmu's screen choice picked (`std.*` screens, the generic frame
+  and pane wrappers come with their tree); the extension translates it node for node as `pack.BindNode` binds a screen
+  (the widget by the fallback rule against what `Cobra.Hello` announced, the `layout.cell` hint with its order and
+  `hidden`, children in the class order), mounts it as a window whose bindings the `ui` package evaluates, and answers
+  `cmcp.screen` with each node's metadata. front/tui's `CmcpBound` makes the bound tree from the two.
+* `cmcp.pack` hands each verified layout pack's text to wpmu once (its sprites and scenes are drawn by wpmu).
+* `cmcp.notice` (the SDK's notice ids, kinds and texts; wpmu times them with the SDK's notice queue), `cmcp.event` (a hit
+  starts the hit shake), `cmcp.echo`, `cmcp.catalogue`, `cmcp.uistate` and `cmcp.override` (a pack's `show` action).
+* wpmu to the extension: a widget's event goes to the mounted tree (the extension runs the pack's actions), `cmcp.local`
+  (the screen menu's choice), `cmcp.uiset` (the team-assigner's first step writes `$ui.team`), `cmcp.cmd` (the alert
+  control, `/cmcp send`) and `cmcp.close` (F6).
+
+While CMCP is on, the extension holds automatic per-world grants for `gmcp:Cobra`, `gmcp:Sound`, `gmcp:supports`,
+`net:<the game's host>` and every data package its game's definition declares; they are recorded as automatic and revoked
+when CMCP goes off or the connection ends. Both clients send the same bytes: wpmu holds `Cobra 2` for the extension from the
+start (it is in `Core.Supports.Set`), the extension's `Cobra.Hello` is the native one (the CMCP Go SDK's member order, `wpmu`
+and its version as the client, `max` 65536, four frames a second, no optional widgets, no audio, the themes and
+`%cmcp_theme`), and `Cobra.Cmd` arguments go in sorted order.
 
 `internal/client/cmcp_parity_test.go` replays a real session (testdata/cmcp/session-ops-native.ndjson, recorded from the
-reference Evennia game with `$WPMU_GMCP_RECORD`) through both clients and checks, with and without `-race`:
+reference Evennia game with `$WPMU_GMCP_RECORD`) through both clients, strictly, with and without `-race`. A step is each
+recorded message from the game and each key of the player's part (where the player gave the damage-team order: Tab to the
+operations screen's contact list and scroll it, show the damage-control screen, Tab to its team-assigner, choose team 3
+and Port_Nacelle, Enter), on the test's own clock (100 ms a step). At every step:
 
-* **Bytes sent**: every GMCP message, in order, identical (`testdata/cmcp/parity-sent.txt`), the damage-team order included:
-  the native run sends it with `/cmcp send`, the js run shows the damage-control screen and presses its team-assigner
-  (`Client.JSPress`, the same event a press makes) with team 3 to Port_Nacelle.
-* **Drawn screen** (160x48, console manned): by content, with an explicit tolerance. Decoration glyphs (block elements, box
-  drawing, pill ends, markers) and where a phrase stands are not compared; every other phrase must be on both screens except
-  these two, listed by name in `screenTolerance`: the **screen menu's entries** (the native column lists the core's catalogue
-  screens the console's data allows, the extension the pack's screens for this console; both show OPERATIONS and DAMAGE CO…),
-  and the **native keyboard model** (its hint row `INPUT - Tab or F2 ...` and the `N HIDDEN: F3 LOG, F4 OFF` band segment: the
-  extension's screen keys are front/tui's, Tab, Esc and Alt-;, with no F2 to F6). Each client's screen is also a golden
-  (`parity-native-screen.txt`, `parity-js-screen.txt`).
-* **Grants**: the automatic grants (`parity-js-grants.txt`) and their revocation by `/cmcp off`.
+* the **interpreted state** (`cmcpdump.go`: the `session.UI` fields, the live documents, the screen chosen, the bound tree
+  with every node's widget, path, layout, order, visibility, enabled state, actions and bound props, the frame's menu,
+  title, status strip, theme, notice and mnemonics, the focus and `$ui`) is identical, field for field;
+* the **drawn screen** (160x48) is identical cell for cell, colours and attributes included;
+
+and over the whole run every GMCP message both clients send is identical, in order (`testdata/cmcp/parity-sent.txt`), and the
+extension's automatic grants (`parity-js-grants.txt`) are revoked by `/cmcp off`. `WPMU_PARITY_DUMP=<dir>` writes every
+step's model and cells. There is no tolerance list.
 
 Under `-race` the replay waits four times longer and the test client sets `script_deadline` 4000, `script_soft_deadline` 400 and
 `script_load_deadline` 20000 for itself (the player settings; the defaults are unchanged): parsing and checking the 365 KB
 layout pack runs past the default 1 s handler limit when QuickJS runs under the race detector.
 
-Still different (not compared): the screen menu as above; on the damage screen the schematic column (`cell.order` 0) comes
-after the teams column, because cmcp-0.2's translate and waypointmu's ui treat order 0 as absent; per-widget state the native
-renderer keeps (list cursor and scrolling, graph history, the team-assigner's second step) is not kept by front/tui; colours
-approximate the native theme gradients; pictures (radar dish, viewscreen, schematic sprites) are simple text forms.
+Not covered by the extension yet (it falls back as described, the built-in client does them): announced theme packs newer
+than the embedded copy are not downloaded (the embedded theme of the same name is used), and pane contexts shown as the main
+screen through the menu are wrapped by wpmu with node paths of its own.

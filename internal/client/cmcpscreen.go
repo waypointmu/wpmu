@@ -15,6 +15,7 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/focus"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/textport"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/theme"
+	"maps"
 	"os"
 	"slices"
 	"sort"
@@ -28,9 +29,9 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/raster"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
 	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/wpmu/internal/cmcpui"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
+	cmcpui "github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell"
+	clayout "github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell/layout"
+	wui "github.com/itsnotyoutoday/waypointmu/ui"
 )
 
 // cmcpScr is the per-connection screen state.
@@ -41,6 +42,8 @@ type cmcpScr struct {
 	frame        *cmcpui.Frame
 	override     string // a client-local {"show":...} screen, until the server names another
 	lastSrv      string
+	jsNodes      map[*pack.Node]wui.NodeID // the cmcp-0.2 screen: the ui node each pack node's events go to
+	model        string                    // the interpreted state of the last draw (cmcpModel), for the parity test
 	effects      []cmcpui.Effect
 	sprites      *raster.Cache
 	packs        map[string]*pack.Pack // layout packs verified, validated and consented (cmcppacks.go)
@@ -367,7 +370,8 @@ func (c *Client) cmcpLayoutTitle(cs *cmcpScr, id, given string) string {
 // cmcpShowMenu applies a menu choice: a pane becomes the local main screen; a screen goes to the core (and ends a pane view).
 func (c *Client) cmcpShowMenu(s *Session, id string) error {
 	cs := s.cmScr()
-	u := s.cm.UI()
+	core := s.cmcore()
+	u := core.UI()
 	if key, ok := strings.CutPrefix(id, "pane:"); ok {
 		for _, pv := range cmcpPanes(u) {
 			if pv.Key == key {
@@ -379,7 +383,7 @@ func (c *Client) cmcpShowMenu(s *Session, id string) error {
 		return session.ErrNoSuchScreen
 	}
 	cs.pane = ""
-	return s.cm.ShowScreen(c.cfg.Now(), id)
+	return core.ShowScreen(c.cfg.Now(), id)
 }
 
 func (c *Client) cmcpPumpDirty(s *Session) {
@@ -521,23 +525,23 @@ func (a *cmAssets) Sprite(id string, w, h int) *cmcpui.Block {
 	if err != nil || cells == nil {
 		return nil
 	}
-	blk := &cmcpui.Block{W: cells.W, H: cells.H, Cells: make([]layout.Cell, len(cells.C))}
+	blk := &cmcpui.Block{W: cells.W, H: cells.H, Cells: make([]clayout.Cell, len(cells.C))}
 	for i, ce := range cells.C {
-		blk.Cells[i] = layout.Cell{R: ce.R, A: layout.Attr{FG: layoutColorC(ce.FG), BG: layoutColorC(ce.BG)}}
+		blk.Cells[i] = clayout.Cell{R: ce.R, A: clayout.Attr{FG: layoutColorC(ce.FG), BG: layoutColorC(ce.BG)}}
 	}
 	return blk
 }
 
-func layoutColorC(t raster.TermColor) layout.Color {
+func layoutColorC(t raster.TermColor) clayout.Color {
 	switch t.Kind {
 	case raster.KindANSI:
-		return layout.Color{Kind: layout.ANSI, N: t.N}
+		return clayout.Color{Kind: clayout.ANSI, N: t.N}
 	case raster.KindIndexed:
-		return layout.Color{Kind: layout.Indexed, N: t.N}
+		return clayout.Color{Kind: clayout.Indexed, N: t.N}
 	case raster.KindRGB:
-		return layout.Color{Kind: layout.RGB, R: t.R, G: t.G, B: t.B}
+		return clayout.Color{Kind: clayout.RGB, R: t.R, G: t.G, B: t.B}
 	}
-	return layout.Color{}
+	return clayout.Color{}
 }
 
 // cmcpSyncSurface draws the screen for the foreground world into the UI (called from syncUI).
@@ -549,16 +553,16 @@ func (c *Client) cmcpSyncSurface() {
 func (c *Client) cmcpSyncSurfaceInner() {
 	c.ui.Surf = nil
 	s := c.fg
-	if s != nil && s.cmcpJS {
-		if c.cmcpScreensOn() && c.ui.Visual {
-			c.jsSyncSurface(s) // the window manager, drawn with front/tui (jsstage.go)
-		}
+	if s == nil || !c.cmcpScreensOn() || !c.ui.Visual {
 		return
 	}
-	if s == nil || s.cm == nil || !c.cmcpScreensOn() || !c.ui.Visual {
+	// the built-in client, or the cmcp-0.2 extension (cmcpjs.go): the same screen code draws both
+	core := s.cmcore()
+	if core == nil {
 		return
 	}
-	u := s.cm.UI()
+	u := core.UI()
+	s.cmScr().model = cmcpModel(u, "", nil, cmcpui.Env{}, s.cmScr().st, "") // no screen (yet)
 	if u.State != session.StateReady || s.cmScr().view.State() == textport.Off {
 		return // the screen is off: data keeps streaming, the text view has the whole area
 	}
@@ -596,11 +600,31 @@ func (c *Client) cmcpSyncSurfaceInner() {
 		h -= 2 // the top row is the notice line (theme.NoticeRows) and the bottom row gtf's own key-hint line
 	}
 	now := c.cfg.Now()
-	env := pack.EnvFromUI(u, cs.st.UI)
-	env.Ctx = c.cmcpCtxOf(s, u) // $ctx: the active context, or the pane being shown
-	budget := 4096
-	env.Budget = &budget
-	tree := scr.Bind(env, cmcpCaps)
+	var env *pack.Env
+	// bind is the screen's bound tree: the built-in client binds the pack screen here; the extension
+	// mounted it as a ui tree whose bindings it gave, which front/tui's CmcpBound reads back
+	bind := func() *pack.BoundNode {
+		if s.cm == nil {
+			cs.st.UI = maps.Clone(s.jsCoreGet().mount.ui)
+			if cs.st.UI == nil {
+				cs.st.UI = map[string]any{}
+			}
+		}
+		env = pack.EnvFromUI(u, cs.st.UI)
+		env.Ctx = c.cmcpCtxOf(s, u) // $ctx: the active context, or the pane being shown
+		budget := 4096
+		env.Budget = &budget
+		if s.cm != nil {
+			return scr.Bind(env, cmcpCaps)
+		}
+		tree, nodes := c.jsCmcpTree(s, u, id, scr, p)
+		cs.jsNodes = nodes
+		return tree
+	}
+	tree := bind()
+	if tree == nil {
+		return // the extension has not mounted the screen yet
+	}
 	plan := c.cmcpPlan(cs, tree)
 	if cs.reenter {
 		cs.reenter = false
@@ -610,7 +634,7 @@ func (c *Client) cmcpSyncSurfaceInner() {
 	}
 	th := c.cmcpResolveTheme(s, u, c.cmcpThemeFor(s, u, scr.SuggestTheme))
 	c.cmcpFxConfig(s, cs, th)
-	look := s.cm.Ambient(now)
+	look := core.Ambient(now)
 	title := scr.Title
 	if n := len(u.Stack); n > 0 && u.Stack[n-1].Kind == "room" && u.Stack[n-1].Name != "" {
 		title = u.Stack[n-1].Name // a ship room: the frame's title is the room's name ($ctx.name, spec 3.3.3)
@@ -638,7 +662,7 @@ func (c *Client) cmcpSyncSurfaceInner() {
 	}
 	pulse := c.cmcpPulse(s, cs, th, u.Alert, now)
 	noteText, noteKind := "", cmcpui.NoticeInfo
-	if n := s.cm.Notice(now); n != nil {
+	if n := core.Notice(now); n != nil {
 		noteText = n.Line()
 		noteKind = noteKindOf(n)
 		time.AfterFunc(250*time.Millisecond, c.scheduleRender) // the line lingers, fades and expires on the clock
@@ -667,11 +691,9 @@ func (c *Client) cmcpSyncSurfaceInner() {
 	f := cmcpui.Draw(tree, w, h, ce, cs.st)
 	if c.cmcpAutoSelect(s, f) {
 		// a picker had nothing selected: its first row was chosen (a $ui write only), draw again
-		env = pack.EnvFromUI(u, cs.st.UI)
-		env.Ctx = c.cmcpCtxOf(s, u) // $ctx: the active context, or the pane being shown
-		budget = 4096
-		env.Budget = &budget
-		tree = scr.Bind(env, cmcpCaps)
+		if tree = bind(); tree == nil {
+			return
+		}
 		ce.Mnemonics = c.cmcpPlan(cs, tree).Mnemonics
 		ce.Assets = &cmAssets{c: c, s: s, p: p, env: env, th: th}
 		f = cmcpui.Draw(tree, w, h, ce, cs.st)
@@ -679,13 +701,14 @@ func (c *Client) cmcpSyncSurfaceInner() {
 	c.cmcpOrderPanels(cs, f, plan)
 	f.Grid = c.cmcpWithHint(f, cs, noteText, noteKind, u.Alert, w, fullH)
 	if dx, dy := c.cmcpShake(s, now); dx != 0 || dy != 0 {
-		f.Grid = shiftGrid(f.Grid, f.Text, dx, dy)
+		f.Grid = cmcpui.ShiftGrid(f.Grid, f.Text, dx, dy)
 	}
-	if s.cm.Shake(now).Active {
-		flashHit(f.Grid) // the jitter alone is easy to miss: the top row says what happened for as long as the shake lasts
+	if core.Shake(now).Active {
+		cmcpui.FlashHit(f.Grid) // the jitter alone is easy to miss: the top row says what happened for as long as the shake lasts
 	}
 	cs.frame = f
-	c.ui.Surf = &ui.Surface{Grid: f.Grid, Text: layout.Rect{X: f.Text.X, Y: f.Text.Y, W: f.Text.W, H: f.Text.H}}
+	c.ui.Surf = surface(f.Grid, f.Text)
+	cs.model = cmcpModel(u, id, tree, ce, cs.st, noteText)
 }
 
 // cmcpNoticef shows a short message in the screen's header.
@@ -709,7 +732,9 @@ func (c *Client) cmcpNoteKey(s *Session, key, text string, kind cmcpui.NoticeKin
 	if n.ID == "" {
 		n.ID = fmt.Sprintf("n%d", c.cfg.Now().UnixNano())
 	}
-	s.cm.Notify(c.cfg.Now(), n)
+	if core := s.cmcore(); core != nil {
+		core.Notify(c.cfg.Now(), n)
+	}
 	c.scheduleRender()
 }
 
@@ -772,7 +797,7 @@ func (c *Client) cmcpPlan(cs *cmcpScr, tree *pack.BoundNode) cmcpui.Plan {
 // key returns to the input line (and is typed there). The input line always works.
 func (c *Client) cmcpKeys(raw string) bool {
 	s := c.fg
-	if s == nil || s.cm == nil {
+	if s == nil || s.cmcore() == nil {
 		return false
 	}
 	name, ok := cmcpui.KeyName(raw)
@@ -849,13 +874,23 @@ func (c *Client) cmcpKeys(raw string) bool {
 			}
 		}
 	}
+	before := maps.Clone(cs.st.UI)
 	r := cmcpui.Dispatch(cs.frame, cs.st, name, empty, c.cfg.Now())
+	if s.cm == nil {
+		// a $ui write of the renderer itself (the team-assigner's first step sets $ui.team) goes to the
+		// extension, which holds the screen's $ui
+		for k, v := range cs.st.UI {
+			if old, ok := before[k]; !ok || fmt.Sprint(old) != fmt.Sprint(v) {
+				s.jsCoreGet().raise("cmcp.uiset", s.jsCoreGet().mount.id, k, v)
+			}
+		}
+	}
 	for _, ev := range r.Events {
 		if ev.Nav != "" {
 			err := c.cmcpShowMenu(s, ev.Nav)
 			if se, ok := errors.AsType[*session.ScreenError](err); ok {
 				title := ev.Nav
-				for _, o := range s.cm.UI().Screens {
+				for _, o := range s.cmcore().UI().Screens {
 					if o.ID == ev.Nav {
 						title = o.Title
 					}
@@ -895,6 +930,15 @@ func (c *Client) cmcpToggleFocus(s *Session) {
 // equivalent typed text), $ui writes, local screen switches and UI sounds.
 func (c *Client) cmcpPerform(s *Session, ev cmcpui.Event) {
 	cs := s.cmScr()
+	if s.cm == nil {
+		// the extension runs the pack's actions (its commands echo themselves)
+		if id, ok := cs.jsNodes[ev.Node]; ok {
+			if err := c.jsCmcpEmit(s, id, ev.Name, ev.Value); err != nil {
+				c.cmcpNotice(s, err.Error())
+			}
+		}
+		return
+	}
 	u := s.cm.UI()
 	env := pack.EnvFromUI(u, cs.st.UI)
 	env.Ctx = c.cmcpCtxOf(s, u) // $ctx: the active context, or the pane being shown
@@ -953,6 +997,14 @@ func (c *Client) cmcpAutoSelect(s *Session, f *cmcpui.Frame) bool {
 		}
 		cs.auto[fmt.Sprintf("%p|%s", cs.st, n.Node.Path)] = true
 		first := cmcpui.FirstKey(groups)
+		if s.cm == nil {
+			// the extension writes $ui for the select (only set actions): the tree is bound again at once
+			if id, ok := cs.jsNodes[n.Node]; ok {
+				_ = c.jsCmcpEmit(s, id, "select", first)
+				did = true
+			}
+			continue
+		}
 		n.Node.Perform("select", first, pack.EnvFromUI(s.cm.UI(), cs.st.UI), cs.st.UI, nil, c.cfg.Now())
 		did = true
 	}
@@ -1003,9 +1055,9 @@ func (a *cmAssets) ContactArt(scene string, contact map[string]any, w, h int) *c
 	if err != nil || cells == nil {
 		return nil
 	}
-	blk := &cmcpui.Block{W: cells.W, H: cells.H, Cells: make([]layout.Cell, len(cells.C))}
+	blk := &cmcpui.Block{W: cells.W, H: cells.H, Cells: make([]clayout.Cell, len(cells.C))}
 	for i, ce := range cells.C {
-		blk.Cells[i] = layout.Cell{R: ce.R, A: layout.Attr{FG: layoutColorC(ce.FG), BG: layoutColorC(ce.BG)}}
+		blk.Cells[i] = clayout.Cell{R: ce.R, A: clayout.Attr{FG: layoutColorC(ce.FG), BG: layoutColorC(ce.BG)}}
 	}
 	return blk
 }
@@ -1197,7 +1249,8 @@ func (c *Client) cmcpStatusStrip(u *session.UI) []string {
 
 // cmcpNavStep shows the previous or next screen of the menu (wrapping).
 func (c *Client) cmcpNavStep(s *Session, d int) {
-	if m := c.cmcpMenu(s, s.cm.UI()); len(cmcpPanes(s.cm.UI())) > 0 && len(m) > 0 {
+	core := s.cmcore()
+	if m := c.cmcpMenu(s, core.UI()); len(cmcpPanes(core.UI())) > 0 && len(m) > 0 {
 		cur := 0
 		for i, e := range m {
 			if e.Active {
@@ -1209,16 +1262,16 @@ func (c *Client) cmcpNavStep(s *Session, d int) {
 	}
 	var err error
 	if d > 0 {
-		_, err = s.cm.NextScreen(c.cfg.Now())
+		_, err = core.NextScreen(c.cfg.Now())
 	} else {
-		_, err = s.cm.PrevScreen(c.cfg.Now())
+		_, err = core.PrevScreen(c.cfg.Now())
 	}
 	c.cmcpNavErr(s, err)
 }
 
 // cmcpNavTo shows the n-th (0-based) screen of the menu; it reports whether there is one.
 func (c *Client) cmcpNavTo(s *Session, n int) bool {
-	menu := c.cmcpMenu(s, s.cm.UI())
+	menu := c.cmcpMenu(s, s.cmcore().UI())
 	if n < 0 || n >= len(menu) {
 		return false
 	}
@@ -1298,15 +1351,12 @@ func (c *Client) cmcpOrderPanels(cs *cmcpScr, f *cmcpui.Frame, plan cmcpui.Plan)
 // cmcpHintText is the key-hint line of a CMCP screen: gtf's own, so it shows in every theme. Not in
 // focus: the keys that start it; in focus: the area and the keys valid there; a pending pack consent
 // or a notice takes the line while it lasts.
-func (c *Client) cmcpHintText(f *cmcpui.Frame, cs *cmcpScr) (string, string) {
+func (c *Client) cmcpHintText(f *cmcpui.Frame, cs *cmcpScr) (string, cmcpui.HintKind) {
 	t, k := c.cmcpHintBase(f, cs)
-	if n := c.scrolledBack(); n > 0 {
-		t = fmt.Sprintf("SCROLLED BACK %d lines (wheel down, PgDn or End: live)   ", n) + t
-	}
-	return t, k
+	return cmcpui.ScrolledHint(c.scrolledBack(), t), k
 }
 
-func (c *Client) cmcpHintBase(f *cmcpui.Frame, cs *cmcpScr) (string, string) {
+func (c *Client) cmcpHintBase(f *cmcpui.Frame, cs *cmcpScr) (string, cmcpui.HintKind) {
 	switch {
 	case cs.alertPick != "":
 		return c.cmcpAlertLine(cs, cs.alertLevel), "consent"
@@ -1317,87 +1367,17 @@ func (c *Client) cmcpHintBase(f *cmcpui.Frame, cs *cmcpScr) (string, string) {
 	case cs.st.Active:
 		return f.Header(), "focus"
 	}
-	return f.Header() + "   F3 log   F4 screen off   F5 alert   F6 close   /cmcp keys", "idle"
+	return cmcpui.IdleHint(f), "idle"
 }
 
-// cmcpWithHint returns the frame's grid with one more row at the bottom holding the hint line.
-func (c *Client) cmcpWithHint(f *cmcpui.Frame, cs *cmcpScr, note string, nk cmcpui.NoticeKind, alert string, w, h int) *layout.Grid {
-	src := f.Grid
-	if src.H >= h {
-		return src
-	}
-	// the screen is drawn one row down: row 0 belongs to the notice line (theme.NoticeRows = 1)
-	dy := 0
-	if h-src.H >= 2 {
-		dy = 1
-	}
-	g := layout.NewGrid(w, h)
-	copy(g.Cells[dy*w:], src.Cells)
-	if dy > 0 {
-		f.Text.Y += dy
-		for i := range f.Items {
-			f.Items[i].Rect.Y += dy
-		}
-		for i := range f.Boxes {
-			f.Boxes[i].Y += dy
-		}
+// cmcpWithHint returns the frame's grid with the notice row on top and the hint line at the bottom
+// (cmcpcell.WithHint).
+func (c *Client) cmcpWithHint(f *cmcpui.Frame, cs *cmcpScr, note string, nk cmcpui.NoticeKind, alert string, w, h int) *clayout.Grid {
+	if f.Grid.H >= h {
+		return f.Grid
 	}
 	txt, kind := c.cmcpHintText(f, cs)
-	a := layout.Attr{FG: layout.Color{R: 200, G: 200, B: 205, Kind: layout.RGB}, BG: layout.Color{R: 30, G: 30, B: 38, Kind: layout.RGB}}
-	switch kind {
-	case "focus":
-		a = layout.Attr{FG: layout.Color{R: 0, G: 0, B: 0, Kind: layout.RGB}, BG: layout.Color{R: 255, G: 255, B: 255, Kind: layout.RGB}, Bold: true}
-	case "consent":
-		a = layout.Attr{FG: layout.Color{R: 0, G: 0, B: 0, Kind: layout.RGB}, BG: layout.Color{R: 255, G: 200, B: 40, Kind: layout.RGB}, Bold: true}
-	case "notice":
-		a.Bold = true
-	}
-	if note != "" {
-		// the notice line: the top row of the screen, the same in every theme
-		na := layout.Attr{FG: layout.Color{R: 0, G: 0, B: 0, Kind: layout.RGB}, BG: layout.Color{R: 170, G: 200, B: 235, Kind: layout.RGB}, Bold: true}
-		switch nk {
-		case cmcpui.NoticeProgress:
-			na.BG = layout.Color{R: 120, G: 170, B: 255, Kind: layout.RGB}
-		case cmcpui.NoticeDone:
-			na.BG = layout.Color{R: 110, G: 215, B: 130, Kind: layout.RGB}
-		case cmcpui.NoticeFail:
-			na.BG = layout.Color{R: 255, G: 90, B: 80, Kind: layout.RGB}
-		}
-		for x := range w {
-			g.Set(x, 0, layout.Cell{R: ' ', A: na})
-		}
-		for i, r := range []rune(" " + note) {
-			if i >= w {
-				break
-			}
-			g.Set(i, 0, layout.Cell{R: r, A: na})
-		}
-	}
-	y := h - 1
-	for x := range w {
-		g.Set(x, y, layout.Cell{R: ' ', A: a})
-	}
-	for i, r := range []rune(" " + txt) {
-		if i >= w {
-			break
-		}
-		g.Set(i, y, layout.Cell{R: r, A: a})
-	}
-	if al := strings.ToLower(alert); al == "red" || al == "yellow" {
-		// the alert is always said in words on gtf's own line, whatever the theme does with colour
-		lab := " " + strings.ToUpper(al) + " ALERT "
-		bg := layout.Color{R: 255, G: 60, B: 50, Kind: layout.RGB}
-		if al == "yellow" {
-			bg = layout.Color{R: 255, G: 200, B: 40, Kind: layout.RGB}
-		}
-		aa := layout.Attr{FG: layout.Color{R: 0, G: 0, B: 0, Kind: layout.RGB}, BG: bg, Bold: true}
-		for i, r := range []rune(lab) {
-			if x := w - len(lab) + i; x >= 0 {
-				g.Set(x, y, layout.Cell{R: r, A: aa})
-			}
-		}
-	}
-	return g
+	return cmcpui.WithHint(f, txt, kind, note, nk, alert, w, h)
 }
 
 // cmcpAlertRecolour is %cmcp_alert_recolour: theme (default: the theme's own, edge for romulan and
@@ -1526,7 +1506,8 @@ func (c *Client) cmcpPulse(s *Session, cs *cmcpScr, th cmcpui.Theme, alert strin
 // It reports whether it took the key.
 func (c *Client) cmcpAlertKey(s *Session, name, raw string) bool {
 	cs := s.cmScr()
-	u := s.cm.UI()
+	core := s.cmcore()
+	u := core.UI()
 	if cs.alertPick != "" {
 		i := 0
 		for j, l := range session.AlertLevels {
@@ -1544,7 +1525,7 @@ func (c *Client) cmcpAlertKey(s *Session, name, raw string) bool {
 			level := cs.alertPick
 			cs.alertPick = ""
 			cmd, args, echo := session.AlertCommand(u.Catalogue, level)
-			if t, err := s.cm.Command(c.cfg.Now(), cmd, args); err != nil {
+			if t, err := core.Command(c.cfg.Now(), cmd, args); err != nil {
 				c.cmcpNotice(s, err.Error())
 			} else if t.Mutating && echo != "" {
 				c.cmcpEcho(s, echo)
@@ -1620,16 +1601,17 @@ func (c *Client) cmcpRoomVars(u *session.UI, v map[string]any, title string) map
 // and let it decide. gtf never hides the screen itself; the update that follows (a pop, or the console
 // unmanned) does, and a refusal or silence shows an error notice (the core posts it).
 func (c *Client) cmcpClose(s *Session) {
-	if s == nil || s.cm == nil {
+	if s == nil || s.cmcore() == nil {
 		return
 	}
+	core := s.cmcore()
 	now := c.cfg.Now()
-	_, err := s.cm.CloseContext(now, session.CloseUser)
+	_, err := core.CloseContext(now, session.CloseUser)
 	switch {
 	case err == nil:
 	case errors.Is(err, session.ErrContextlessClient):
 		// a game that does not speak contexts: the old way of leaving a console
-		if t, e := s.cm.Command(now, "console.unman", nil); e != nil {
+		if t, e := core.Command(now, "console.unman", nil); e != nil {
 			c.cmcpNotice(s, "Close: "+e.Error())
 		} else if t.Mutating && t.Echo != "" {
 			c.cmcpEcho(s, t.Echo)
@@ -1641,12 +1623,4 @@ func (c *Client) cmcpClose(s *Session) {
 	}
 	c.cmcpPump(s)
 	c.scheduleRender()
-}
-
-// flashHit writes "HIT" in reverse red on the top row of the frame (the notice row) while a hit shakes the screen.
-func flashHit(g *layout.Grid) {
-	a := layout.Attr{FG: layout.Color{Kind: layout.RGB, R: 255, G: 255, B: 255}, BG: layout.Color{Kind: layout.RGB, R: 220, G: 40, B: 30}, Bold: true}
-	for i, r := range []rune(" HIT ") {
-		g.Set(1+i, 0, layout.Cell{R: r, A: a})
-	}
 }

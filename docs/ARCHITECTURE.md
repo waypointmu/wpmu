@@ -38,8 +38,6 @@ internal/squatter/   squatter daemon + tf bridge built into wpmu (SquatClient pa
                      glue only: the protocol packages (wire/auth/proto/scrollback/tlsutil) are
                      github.com/itsnotyoutoday/waypointmu/swp/...; imports nothing from wpmu; only
                      internal/client imports it (docs/SQUATTER.md)
-internal/cmcpui/     CMCP cell renderer: a bound screen tree (cmcp core `pack`) -> a grid of truecolor cells, keyboard
-                     operation of the widgets, themes (plain + empire accents); no protocol logic (docs/CMCP.md)
 internal/layout/     panel/layout system: templates, bindings, widgets, layout engine -> cell grids
 help/                wpmu's own documentation: one Markdown file per topic (topics/), the plain-text renderer behind /help and the wiki generator; see help/README.md
 gtflib/              wpmu-only scripts (wpmu-lib) loaded on top of the TinyFugue library; plain files, not compiled in (gtflib/wpmu/layout.tf, gtflib/wpmu/layouts/*.layout)
@@ -57,13 +55,12 @@ in wpmu and is loaded on top of it.
 
 ```
 cmd/wpmu          -> internal/client
-internal/client  -> internal/ui, github.com/itsnotyoutoday/waypointmu/net(/...), internal/layout, internal/cmcpui, internal/update, internal/handoff, help, the engine module
+internal/client  -> internal/ui, github.com/itsnotyoutoday/waypointmu/net(/...), internal/layout, internal/update, internal/handoff, help, the engine module
 internal/handoff -> nothing internal
 internal/client  -> internal/ui, github.com/itsnotyoutoday/waypointmu/{net,swp}(/...), internal/layout, internal/squatter, help, the engine module
 internal/squatter -> github.com/itsnotyoutoday/waypointmu/swp/... only (no wpmu package, no engine)
 internal/ui      -> internal/layout
 internal/layout  -> nothing internal
-internal/cmcpui  -> internal/layout
 internal/update  -> nothing internal
 help             -> nothing internal
 cmd/helpwiki     -> help

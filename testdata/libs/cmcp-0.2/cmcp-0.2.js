@@ -35,6 +35,22 @@ function effectiveLevel(contextLevel, clientCap) {
 function semverMajor(v) {
   return parseInt(String(v).split(".")[0], 10);
 }
+function stripNulls(v) {
+  if (v === null || typeof v !== "object" || Array.isArray(v)) return v;
+  const out = {};
+  for (const [k, e] of Object.entries(v)) if (e !== null) out[k] = stripNulls(e);
+  return out;
+}
+var MAX_KEYS = 4096;
+function truncateKeys(v, depth) {
+  if (v === null || typeof v !== "object" || Array.isArray(v) || depth > 6) return v;
+  const m = v;
+  let keys = Object.keys(m);
+  if (keys.length > MAX_KEYS) keys = keys.sort().slice(0, MAX_KEYS);
+  const out = {};
+  for (const k of keys) out[k] = truncateKeys(m[k], depth + 1);
+  return out;
+}
 function mergePatch(target, patch) {
   if (patch === null || typeof patch !== "object" || Array.isArray(patch)) return patch;
   const out = target !== null && typeof target === "object" && !Array.isArray(target) ? { ...target } : {};
@@ -260,6 +276,7 @@ var Model = class {
     if (Number(m.rev) <= this.lastRev) return ["ignore_old_rev"];
     const op = m.op;
     const acts = [];
+    const orphans = [];
     if (op === "push") {
       const c = m.context;
       const same = this.stack.find((x) => x.key === c.key);
@@ -271,6 +288,7 @@ var Model = class {
       const [e, why] = this.admit(c);
       if (e === null) return [why];
       this.lastRev = Number(m.rev);
+      if (same !== void 0) orphans.push(...same.subscribe);
       this.stack = [...this.stack.filter((x) => x.key !== c.key), e];
       this.override.delete(String(c.key));
       acts.push("push:" + c.key);
@@ -280,9 +298,11 @@ var Model = class {
       this.lastRev = Number(m.rev);
       this.stack = this.stack.filter((x) => x.key !== m.key);
       this.override.delete(String(m.key));
+      orphans.push(...cur.subscribe);
       acts.push("pop:" + m.key);
     } else if (op === "set") {
       this.lastRev = Number(m.rev);
+      for (const x of this.stack) orphans.push(...x.subscribe);
       const nw = [];
       for (const c of m.stack ?? []) {
         const [e, why] = this.admit(c);
@@ -296,8 +316,17 @@ var Model = class {
     } else if (op === "clear") {
       this.lastRev = Number(m.rev);
       const sc = m.scope;
+      for (const x of this.stack) if (!(sc !== void 0 && sc !== null && x.scope !== sc)) orphans.push(...x.subscribe);
       this.stack = this.stack.filter((c) => sc !== void 0 && sc !== null && c.scope !== sc);
       acts.push("clear:" + (sc || "all"));
+    }
+    const held = this.refcounts();
+    for (const p of orphans) {
+      if ((held[p] ?? 0) === 0) {
+        this.data.delete(p);
+        this.seq.delete(p);
+        this.desync.delete(p);
+      }
     }
     this.showChange(acts);
     return acts;
@@ -322,7 +351,7 @@ var Model = class {
     if ((this.refcounts()[pkg] ?? 0) === 0) return ["ignore_unheld"];
     const seq = m.seq;
     if (m.full) {
-      this.data.set(pkg, m.d);
+      this.data.set(pkg, truncateKeys(stripNulls(m.d), 0));
       if (seq !== void 0) this.seq.set(pkg, seq);
       this.desync.delete(pkg);
       return ["apply_full"];
@@ -422,60 +451,114 @@ function layoutOf(l, parentDir) {
   if (l.size !== void 0) out[parentDir === "row" ? "w" : "h"] = units(l.size);
   if (l.cols) out.cols = l.cols;
   if (l.hidden) out.hidden = true;
-  if (l.order) out.order = l.order;
+  if (typeof l.order === "number") out.order = l.order;
   if (l.cell) out.tui = layoutOf(l.cell, parentDir);
   if (l.gpu) out.gui = layoutOf(l.gpu, parentDir);
   return out;
 }
-function translate(root, prefix, dataPrefix, callback, supported) {
+var num = (v) => typeof v === "number" ? v : 0;
+var int = (v) => typeof v === "number" ? Math.trunc(v) : 0;
+var strOf = (v) => typeof v === "string" ? v : "";
+function classLayout(l, cls) {
+  const b = l ?? {};
+  const out = {
+    dir: strOf(b.dir),
+    gap: num(b.gap),
+    pad: num(b.pad),
+    weight: num(b.weight),
+    size: num(b.size),
+    has_size: "size" in b,
+    cols: int(b.cols),
+    rows: int(b.rows),
+    col: int(b.col),
+    row: int(b.row),
+    colspan: int(b.colspan),
+    rowspan: int(b.rowspan),
+    align: strOf(b.align)
+  };
+  const h = cls === "cell" ? b.cell : cls === "gpu" ? b.gpu : void 0;
+  if (h === null || typeof h !== "object") return { layout: out, order: null, hidden: false };
+  if (typeof h.dir === "string") out.dir = h.dir;
+  if (typeof h.align === "string") out.align = h.align;
+  for (const k of ["gap", "pad", "weight"]) if (typeof h[k] === "number") out[k] = h[k];
+  if (typeof h.size === "number") {
+    out.size = h.size;
+    out.has_size = true;
+  }
+  for (const k of ["cols", "rows", "col", "row", "colspan", "rowspan"]) if (typeof h[k] === "number") out[k] = Math.trunc(h[k]);
+  return { layout: out, order: typeof h.order === "number" ? Math.trunc(h.order) : null, hidden: h.hidden === true };
+}
+function sortByOrder(kids, orderOf) {
+  if (!kids.some((k) => orderOf(k) !== null)) return kids;
+  const keyed = kids.map((k, i) => ({ k, i, key: orderOf(k) ?? i }));
+  keyed.sort((a, b) => a.key - b.key || a.i - b.i);
+  return keyed.map((x) => x.k);
+}
+function actionKind(a) {
+  if ("cmd" in a) return { kind: "cmd", cmd: a.cmd };
+  if ("set" in a) return { kind: "set" };
+  if ("sound" in a) return { kind: "sound" };
+  return { kind: "show" };
+}
+function translate(root, prefix, dataPrefix, callback, supported, cls = "cell") {
   const actions = /* @__PURE__ */ new Map();
-  let n = 0;
+  const meta = {};
   const scope = { $ui: `data:${dataPrefix}.ui`, $ctx: `data:${dataPrefix}.ctx` };
   const pick = (p) => {
-    if (CORE_WIDGETS.has(p.widget) || p.widget in OPTIONAL_WIDGETS) return p.widget;
-    for (const f of p.fallback ?? []) if (CORE_WIDGETS.has(f) || f in OPTIONAL_WIDGETS) return f;
-    return null;
+    if (supported(p.widget)) return p.widget;
+    for (const f of p.fallback ?? []) if (supported(f)) return f;
+    return "";
   };
-  const conv = (p, parentDir) => {
-    const id = `${prefix}${p.id ?? "n" + ++n}`;
-    const kids = p.children ?? [];
-    const dir = (p.layout?.dir === "column" ? "col" : p.layout?.dir) || "col";
-    const children = kids.map((c) => conv(c, dir)).filter((c) => c !== null);
+  const seen = /* @__PURE__ */ new Set();
+  const conv = (p, path, parentDir) => {
+    let id = prefix + (p.id || "n" + path);
+    if (seen.has(id)) id = prefix + (p.id || "n") + "~" + path;
+    seen.add(id);
+    const cl = classLayout(p.layout, cls);
     const w = pick(p);
-    if (w === null) {
-      return children.length ? { id, widget: "box", layout: layoutOf(p.layout, parentDir), children } : null;
-    }
-    const isBox = w === "label" && kids.length > 0;
-    const node = { id, widget: isBox ? "box" : w === "textport" ? "textport" : "cmcp." + w };
-    if (!isBox && w !== "textport") {
-      node.props = { ...p.props ?? {} };
-      if (p.label) node.props.label = p.label;
-    }
+    const dir = (p.layout?.dir === "column" ? "col" : p.layout?.dir) || "col";
+    const kids = (p.children ?? []).map((c, i) => ({ c, path: path + "." + i, order: classLayout(c.layout, cls).order }));
+    const children = sortByOrder(kids, (k) => k.order).map((k) => conv(k.c, k.path, dir));
+    const node = { id, widget: w === "textport" ? "textport" : "cmcp." + (w || "none") };
+    if (w !== "textport") node.props = { ...p.props ?? {} };
     const lay = layoutOf(p.layout, parentDir);
     if (Object.keys(lay).length) node.layout = lay;
     const bind = {};
-    if (!isBox && w !== "textport") for (const [k, v] of Object.entries(p.bind ?? {})) bind[k] = "=cmcp:" + v;
+    if (w !== "textport") for (const [k, v] of Object.entries(p.bind ?? {})) bind[k] = "=cmcp:" + v;
     if (p.show_if) bind.show_if = "=cmcp:" + p.show_if;
     if (Object.keys(bind).length) {
       node.bind = bind;
       node.props = { ...node.props ?? {}, scope };
     }
-    if (p.on && Object.keys(p.on).length && !isBox) {
-      const on = {};
-      const acts = {};
-      for (const [ev, a] of Object.entries(p.on)) {
-        on[ev] = { callback };
-        acts[ev] = (Array.isArray(a) ? a : [a]).slice(0, 4);
-      }
+    const on = {};
+    const acts = {};
+    const kinds = {};
+    for (const [ev, a] of Object.entries(p.on ?? {})) {
+      const list = (Array.isArray(a) ? a : [a]).slice(0, 4);
+      on[ev] = { callback };
+      acts[ev] = list;
+      kinds[ev] = list.map(actionKind);
+    }
+    if (Object.keys(on).length && w !== "textport") {
       node.on = on;
       actions.set(id, acts);
     }
     if (children.length) node.children = children;
-    if (supported.size && !supported.has(node.widget) && !node.widget.startsWith("cmcp.")) return null;
+    meta[id] = {
+      path,
+      id: p.id ?? "",
+      label: p.label ?? "",
+      widget: w,
+      layout: cl.layout,
+      order: cl.order,
+      hidden: cl.hidden,
+      show_if: !!p.show_if,
+      bound: Object.keys(p.bind ?? {}),
+      on: kinds
+    };
     return node;
   };
-  const r = conv(root, "col") ?? { id: prefix + "root", widget: "box" };
-  return { root: r, actions };
+  return { root: conv(root, "0", "col"), actions, meta };
 }
 function fallbackScreen(prefix, title) {
   return {
@@ -503,13 +586,18 @@ var Core = class {
     this.proto = 0;
     this.welcome = {};
     this.catalogue = /* @__PURE__ */ new Map();
-    this.commandsComplete = true;
+    this.commandsComplete = false;
+    // no verb is offered before the Welcome's catalogue is whole (session catalogComplete)
     this.commandParts = /* @__PURE__ */ new Map();
     this.commandPartsTotal = 1;
     this.packs = /* @__PURE__ */ new Map();
     // id -> entry (latest announced)
     this.packData = /* @__PURE__ */ new Map();
     // sha256 -> verified pack
+    this.packText = /* @__PURE__ */ new Map();
+    // sha256 -> the verified pack's text
+    /** The ship's alert as the Go SDK keeps it: the alert member of the latest document of a scope with always-held packages. */
+    this.alert = "";
     this.packWanted = /* @__PURE__ */ new Set();
     // sha256 being fetched
     this.chunks = /* @__PURE__ */ new Map();
@@ -525,6 +613,31 @@ var Core = class {
     this.model = new Model(info2.surfaces);
     this.now = now;
     this.model.onResync = (pkg, have) => this.resync(pkg, have);
+  }
+  /** session.scopeHasAlert: a scope whose always-held packages carry the ship's status (the ship scope of a space game). */
+  scopeHasAlert(scope) {
+    return Object.values(this.model.defs?.packages ?? {}).some((p) => p.scope === scope && p.always === true);
+  }
+  /** The verbs of the catalogue in the order the game sent them (session catalogOrder). */
+  catalogueOrder() {
+    const out = [];
+    for (const part of [...this.commandParts.keys()].sort((a, b) => a - b)) for (const v of this.commandParts.get(part) ?? []) if (!out.includes(v.name)) out.push(v.name);
+    return out;
+  }
+  /** A layout pack held and verified (session PackAvailable). */
+  packAvailable(id) {
+    return [...this.packData.values()].some((p) => p.id === id);
+  }
+  /** The held pack with this id (the latest verified), without fetching it. */
+  heldPack(id) {
+    const e = this.packs.get(id);
+    if (e) {
+      const p = this.packData.get(e.sha256);
+      if (p) return p;
+    }
+    let out;
+    for (const p of this.packData.values()) if (p.id === id) out = p;
+    return out;
   }
   /** The client kind this core announces (gui, tty, headless). */
   kind() {
@@ -577,8 +690,12 @@ var Core = class {
         this.packWanted.delete(String(m.sha256 ?? ""));
         this.hooks.notice("Could not download pack " + (m.id ?? "") + ": " + (m.err ?? "failed") + ", using built-in");
         return [];
-      case "Cobra.Scope":
-        return this.model.onScope(m);
+      case "Cobra.Scope": {
+        const acts2 = this.model.onScope(m);
+        for (const a of acts2) if (a.startsWith("reset_scope:") && this.scopeHasAlert(a.slice(12))) this.alert = "";
+        if (acts2.length && !acts2[0].startsWith("ignore_")) this.wantOwnerPack(m);
+        return acts2;
+      }
       case "Cobra.Context":
         return this.model.onContext(m);
       case "Cobra.Layout":
@@ -599,7 +716,15 @@ var Core = class {
     }
     if (pkg.startsWith("Cobra.")) return [];
     const acts = this.model.onData(pkg, m);
-    if (acts[0] === "apply_full" || acts[0] === "apply_delta") this.hooks.data(pkg);
+    if (acts[0] === "apply_full" || acts[0] === "apply_delta") {
+      const sc = this.model.scopeOfPkg(pkg);
+      if (sc !== void 0 && this.scopeHasAlert(sc)) {
+        const doc = this.model.data.get(pkg);
+        const al = typeof doc?.alert === "string" ? doc.alert : "";
+        if (al !== "" && al !== this.alert) this.alert = al;
+      }
+      this.hooks.data(pkg);
+    }
     return [];
   }
   // -- negotiation (3.3 to 3.7)
@@ -747,6 +872,40 @@ var Core = class {
     this.hooks.notice("A transfer ended early (" + why + ").");
   }
   // -- packs (10)
+  /**
+   * Gets a pack the client needs now, once (session maybeWant): a held one (by sha256) or one
+   * already on its way is not asked again. An inline pack is asked for with Cobra.Pack.Get, any
+   * other is downloaded from its url (session wpmu's packFetch order).
+   */
+  want(p) {
+    if (!p?.sha256 || this.packData.has(p.sha256) || this.packWanted.has(p.sha256)) return;
+    this.packWanted.add(p.sha256);
+    if (!this.packs.has(p.id) || this.packs.get(p.id).sha256 !== p.sha256) this.packs.set(p.id, p);
+    if (p.inline || !p.url) {
+      this.progress(p);
+      this.send("Cobra.Pack.Get", { id: p.id, version: p.version, sha256: p.sha256 });
+      return;
+    }
+    this.fetchPack(p);
+  }
+  /** The packs needed now (session refreshWanted2): the layout pack of the active context's layout, from the Welcome or the definition. */
+  refreshWanted(activeLayout) {
+    if (this.state !== "ready") return;
+    const i = activeLayout.indexOf("/");
+    if (i <= 0) return;
+    const id = activeLayout.slice(0, i);
+    const inWelcome = (this.welcome.packs ?? []).filter((p) => p.id === id);
+    for (const p of inWelcome) if (p.kind !== "theme" && p.kind !== "sounds") this.want(p);
+    if (!inWelcome.length) {
+      for (const l of this.model.defs?.layouts ?? []) if (l.id === id && l.sha256) this.want({ id: l.id, kind: "layout", version: l.version, sha256: l.sha256 });
+    }
+  }
+  /** A new scope owner names its own layout pack (session wantOwnerPack): it is wanted at once. */
+  wantOwnerPack(m) {
+    const o = m.owner;
+    if (!o?.pack?.sha256) return;
+    for (const p of o.packs ?? []) if (p.sha256 === o.pack.sha256) this.want(p);
+  }
   /** Makes sure the pack with this id is held; fetches it lazily. Returns it when present. */
   pack(id) {
     const e = this.packs.get(id);
@@ -755,20 +914,37 @@ var Core = class {
     if (have) return have;
     if (this.packWanted.has(e.sha256)) return void 0;
     this.packWanted.add(e.sha256);
-    if (e.url) this.fetchPack(e);
-    else this.send("Cobra.Pack.Get", { id: e.id, version: e.version, sha256: e.sha256 });
+    if (e.url && !e.inline) this.fetchPack(e);
+    else {
+      this.progress(e);
+      this.send("Cobra.Pack.Get", { id: e.id, version: e.version, sha256: e.sha256 });
+    }
     return void 0;
   }
   fetchPack(e) {
     if (!e.url) return;
-    this.hooks.notice("Downloading " + e.id + " " + (e.kind || "layout") + " pack...");
+    this.progress(e);
     wpmu.fetch(e.url, { sha256: e.sha256, maxSize: e.size || 1 << 20 }).then(
       (r) => this.packArrived(e.sha256, r.text),
       (err) => {
         this.packWanted.delete(e.sha256);
-        this.hooks.notice("Could not download " + e.id + ": " + String(err) + ", using built-in");
+        this.packFailed(e, String(err));
       }
     );
+  }
+  /** The SDK's notice texts for a pack transfer (session PackProgress, PackDownloaded, PackFailed). */
+  packNotice(e) {
+    const kind = e.kind || "layout";
+    return { id: "pack:" + kind + ":" + e.id, name: e.id + " " + kind + " pack" };
+  }
+  progress(e) {
+    const n = this.packNotice(e);
+    this.hooks.notice("Downloading " + n.name, { id: n.id, kind: "download", state: "active", text: "Downloading " + n.name, done: 0, total: e.size ?? 0 });
+  }
+  packFailed(e, why) {
+    const n = this.packNotice(e);
+    const text = "Could not download " + n.name + ": " + why + ", using built-in";
+    this.hooks.notice(text, { id: n.id, kind: "download", state: "failed", text });
   }
   packArrived(sha256, text) {
     this.packWanted.delete(sha256);
@@ -785,8 +961,10 @@ var Core = class {
       return;
     }
     this.packData.set(sha256, p);
+    this.packText.set(sha256, text);
     const kind = [...this.packs.values()].find((x) => x.sha256 === sha256)?.kind || "layout";
-    this.hooks.notice("Downloaded " + p.id + " " + kind + " pack");
+    const n = this.packNotice({ id: p.id, kind });
+    this.hooks.notice("Downloaded " + n.name, { id: n.id, kind: "download", state: "done", text: "Downloaded " + n.name });
     this.hooks.packReady(p);
   }
   /** Adds a verified pack directly (tests, a local cache). */
@@ -1130,7 +1308,7 @@ var View = class {
     let actions = /* @__PURE__ */ new Map();
     let layout = name;
     if (r.root) {
-      const t = translate(r.root, prefix, dataKey, this.cb(), /* @__PURE__ */ new Set());
+      const t = translate(r.root, prefix, dataKey, this.cb(), (w2) => CORE_WIDGETS.has(w2) || w2 in OPTIONAL_WIDGETS);
       root = t.root;
       actions = t.actions;
     } else {
@@ -1184,19 +1362,18 @@ var View = class {
     top.push("TAB: SCREEN KEYS");
     if (this.noticeText) top.push(this.noticeText);
     const nav = [];
-    const r = this.resolve(a, this.layoutName(a));
-    const console = String(a.source.id ?? "");
-    if (r.pack && r.packId && console) {
-      for (const [id, sc] of Object.entries(r.pack.screens ?? {})) {
-        if (sc.console === console) nav.push({ label: String(sc.title ?? id).toUpperCase(), show: r.packId + "/" + id });
-      }
+    const t = this.core.model.types()[a.type];
+    let allowed = (Array.isArray(a.source.layouts) ? a.source.layouts : t?.layouts) ?? [];
+    if (!allowed.length && a.layout && !a.layout.startsWith("by:")) allowed = [a.layout];
+    for (const id of [...new Set(allowed)]) {
+      if (!id || id.startsWith("by:")) continue;
+      const r = this.resolve(a, id);
+      nav.push({ label: String(r.root ? r.title : id.slice(id.indexOf("/") + 1)).toUpperCase(), show: id });
     }
     return { top, bottom: this.statusStrip(alert), nav, current: s.layout };
   }
   alertText() {
-    let level = this.alert;
-    const st = this.core.model.data.get("Space.Ship.Status");
-    if (!level && typeof st?.alert === "string") level = st.alert;
+    const level = this.core.alert;
     return level && level !== "green" && level !== "normal" ? level.toUpperCase() + " ALERT" : "";
   }
   statusStrip(alert) {
@@ -1285,10 +1462,419 @@ function setPath(o, path, v) {
   cur[path[path.length - 1]] = v;
 }
 
+// cmcp-0.2/src/host.ts
+var raw2 = () => wpmu.ui._raw;
+var SCREEN2 = "cmcp";
+function entryOf(e, t) {
+  const s = e.source;
+  const str = (v) => typeof v === "string" ? v : "";
+  const amb = typeof s.ambient === "boolean" ? s.ambient : null;
+  return {
+    key: e.key,
+    ctx: e.ctx,
+    type: e.type,
+    scope: e.scope,
+    id: str(s.id),
+    name: sanitize(str(s.name)),
+    title: sanitize(str(s.title)),
+    layout: str(s.layout) || str(t?.layout),
+    layouts: Array.isArray(s.layouts) ? s.layouts : null,
+    level: typeof s.level === "number" && s.level !== 0 ? Math.trunc(s.level) : typeof t?.level === "number" ? Math.trunc(t.level) : 0,
+    priority: e.priority,
+    commands: Array.isArray(s.commands) ? s.commands : null,
+    data: s.data ?? null,
+    readonly: s.readonly === true || t?.readonly === true,
+    manned_by: sanitize(str(s.manned_by)),
+    theme: str(s.theme) || str(t?.theme),
+    ambient: amb,
+    ambient_on: amb !== null ? amb : t?.ambient === true
+  };
+}
+function sanitize(s) {
+  return s.replace(/[\u0000-\u0008\u000a-\u001f\u007f-\u009f]/g, "");
+}
+function effectiveLevel2(ctx, cap) {
+  const clamp = (n) => n === 0 || n > 3 ? 3 : n < 0 ? 1 : n;
+  return Math.min(clamp(ctx), clamp(cap));
+}
+var HostView = class {
+  constructor(core2) {
+    this.core = core2;
+    this.seq = 0;
+    this.callback = "";
+    this.mounted = null;
+    this.uiState = /* @__PURE__ */ new Map();
+    // $ui per screen id, cleared with the generation
+    this.generation = 0;
+    this.local = "";
+    // the player's local screen choice (the screen menu), session.ModelV2.local
+    this.packsSent = /* @__PURE__ */ new Set();
+    // sha256 of packs handed to the host
+    this.snapKey = "";
+    this.catKey = "";
+    this.levelCap = 0;
+    /** The full owner records of the scopes (Cobra.Scope), for the frame (name, class, theme). */
+    this.scopes = /* @__PURE__ */ new Map();
+    /** The scope of the active context before a message is applied (a reset of it clears the local screen choice). */
+    this.activeScopeBefore = "";
+    this.dataKey = "";
+  }
+  cb() {
+    if (!this.callback) this.callback = raw2().callback((e) => this.onEvent(e));
+    return this.callback;
+  }
+  /** The model's actions after a message: a scope reset is a new generation (session.applyActions2). */
+  actions(acts) {
+    for (const a of acts) {
+      if (a.startsWith("reset_scope:")) {
+        const scope = a.slice("reset_scope:".length);
+        this.generation++;
+        this.uiState.clear();
+        if (this.activeScopeBefore === scope) this.local = "";
+      } else if (a.startsWith("defs_major_reset:")) {
+        this.generation++;
+        this.uiState.clear();
+      }
+    }
+  }
+  noteBefore() {
+    this.activeScopeBefore = this.core.model.active()?.scope ?? "";
+  }
+  /** Publishes every package document to the "cmcp" data root (the bindings and the host read it). */
+  publishData() {
+    const doc = {};
+    for (const [pkg, d] of this.core.model.data) doc[pkg] = d;
+    const key = JSON.stringify(doc);
+    if (key === this.dataKey) return;
+    this.dataKey = key;
+    raw2().setData("cmcp", doc);
+  }
+  /** Hands verified packs to the host once (their text, for the pictures and the screen choice). */
+  sendPacks() {
+    for (const [sha, text] of this.core.packText) {
+      if (this.packsSent.has(sha)) continue;
+      this.packsSent.add(sha);
+      const p = this.core.packData.get(sha);
+      if (p) wpmu.events.raise("cmcp.pack", { id: p.id, sha256: sha, kind: this.packKind(sha), text });
+    }
+  }
+  packKind(sha) {
+    for (const e of this.core.packs.values()) if (e.sha256 === sha) return e.kind || "layout";
+    return "layout";
+  }
+  // ---- the snapshot (session.UI) ----
+  layoutRef(e, active) {
+    if (e === active && this.local) return this.local;
+    const over = this.core.model.override.get(e.key);
+    if (over) return over;
+    return entryOf(e, this.core.model.types()[e.type]).layout;
+  }
+  allowed(e) {
+    const t = this.core.model.types()[e.type];
+    const en = entryOf(e, t);
+    const src = en.layouts ?? (t?.layouts ?? null);
+    if (!src || src.length === 0) {
+      if (!en.layout || en.layout.startsWith("by:")) return [];
+      return [en.layout];
+    }
+    return [...src];
+  }
+  /** The SDK's active(): the highest priority among the contexts presented as screen, then ctx, then arrival. */
+  active() {
+    let best = null;
+    for (const e of this.core.model.stack) {
+      if ((e.surface ?? "screen") !== "screen") continue;
+      if (best === null || e.priority > best.priority || e.priority === best.priority && (e.ctx > best.ctx || e.ctx === best.ctx && e.serial > best.serial)) best = e;
+    }
+    return best;
+  }
+  /** The interpreted state as session.UI holds it (the fields the host's renderer reads). */
+  snapshot() {
+    const c = this.core;
+    const m = c.model;
+    const types = m.types();
+    const act = this.active();
+    const sorted = [...m.stack].sort((a, b) => a.priority - b.priority || a.ctx - b.ctx || a.serial - b.serial);
+    const stack = sorted.map((e) => ({
+      ...entryOf(e, types[e.type]),
+      active: e === act,
+      effective_layout: this.layoutRef(e, act),
+      surface: e.surface ?? "screen"
+    }));
+    const owner = (scope) => {
+      const o = m.owners.get(scope);
+      if (!o) return null;
+      const rec = this.scopes.get(scope);
+      if (rec && rec.id === o[0]) return { ...rec, epoch: o[1] };
+      return { id: o[0], epoch: o[1] };
+    };
+    const scopes = {};
+    for (const [name, s] of Object.entries(m.defs?.scopes ?? {})) scopes[name] = { title: s.title ?? "", owner: owner(name) };
+    const snap = {
+      proto: c.proto,
+      state: c.state,
+      generation: this.generation,
+      text_client: m.textClient,
+      alert: c.alert,
+      catalogue_complete: c.commandsComplete,
+      stack,
+      scopes,
+      def_layouts: (m.defs?.layouts ?? []).map((l) => ({ id: l.id, version: l.version ?? "", sha256: l.sha256 ?? "" })),
+      theme_packs: [...c.packs.values()].filter((p) => p.kind === "theme").map((p) => ({ id: p.id, version: p.version ?? "" })),
+      packs: [...new Set([...c.packData.values()].map((p) => p.id))].sort(),
+      local_screen: this.local,
+      ship_theme: String(owner("ship")?.theme ?? ""),
+      ambience: false,
+      readonly: false,
+      title: "",
+      console_theme: "",
+      commands: null,
+      layouts: null,
+      screens: [],
+      panes: {},
+      ctx: null,
+      screen: { id: "", resolved: "", pack_id: "", fallback: false },
+      ctx_level: 3,
+      effective_level: effectiveLevel2(0, this.levelCap)
+    };
+    const panes = {};
+    for (const e of m.stack) {
+      const sf = e.surface ?? "screen";
+      if (sf === "screen") continue;
+      const t = types[e.type];
+      const en = entryOf(e, t);
+      (panes[sf] ?? (panes[sf] = [])).push({
+        surface: sf,
+        key: e.key,
+        ctx: e.ctx,
+        type: e.type,
+        scope: e.scope,
+        id: en.id,
+        name: en.name,
+        title: en.title || String(t?.title ?? "") || en.name,
+        layout: this.layoutRef(e, act),
+        priority: e.priority,
+        readonly: en.readonly,
+        commands: en.commands ?? [],
+        data: en.data,
+        layouts: this.allowed(e)
+      });
+    }
+    snap.panes = panes;
+    if (act) {
+      const t = types[act.type];
+      const en = entryOf(act, t);
+      const lay = this.layoutRef(act, act);
+      const ctx = {
+        type: act.type,
+        scope: act.scope,
+        key: act.key,
+        id: en.id,
+        layout: lay,
+        surface: act.surface ?? "screen",
+        layout_by: "",
+        layout_by_value: "",
+        layout_fallback: "",
+        data: en.data,
+        ambient: en.ambient_on,
+        level: effectiveLevel2(en.level, 0)
+      };
+      if (lay.startsWith("by:")) {
+        ctx.layout_by = lay.slice(3);
+        let v = en.id;
+        if (ctx.layout_by !== "id") {
+          const i = act.key.indexOf(":");
+          if (i >= 0) v = act.key.slice(i + 1);
+        }
+        ctx.layout_by_value = v;
+        ctx.layout_fallback = "std." + v;
+      }
+      snap.ctx = ctx;
+      snap.ctx_level = ctx.level;
+      snap.effective_level = effectiveLevel2(en.level, this.levelCap);
+      const ref = { id: lay, resolved: lay, pack_id: "", fallback: false };
+      const slash = lay.indexOf("/");
+      if (slash > 0) {
+        ref.pack_id = lay.slice(0, slash);
+        if (!c.packAvailable(ref.pack_id)) {
+          ref.fallback = true;
+          ref.resolved = String(t?.fallback ?? "") || "std.frame";
+        }
+      }
+      snap.screen = ref;
+      snap.title = en.title || en.name;
+      snap.console_theme = en.theme;
+      snap.readonly = en.readonly;
+      if (!en.readonly && c.commandsComplete) snap.commands = en.commands !== null ? [...en.commands] : c.catalogueOrder();
+      const al = this.allowed(act);
+      snap.layouts = al.length ? al : null;
+      snap.ambience = m.owners.get(act.scope) ? en.ambient_on : false;
+      const seen = /* @__PURE__ */ new Set();
+      const screens = [];
+      for (const id of this.allowed(act)) {
+        if (!id || seen.has(id) || id.startsWith("by:")) continue;
+        seen.add(id);
+        screens.push({ id, active: id === lay });
+      }
+      snap.screens = screens;
+    }
+    return snap;
+  }
+  /** The layout of the active context in force (session layoutRef), "" when none. */
+  activeLayout() {
+    const a = this.active();
+    return a ? this.layoutRef(a, a) : "";
+  }
+  /** Publishes the snapshot when it changed. */
+  publish() {
+    this.sendPacks();
+    const c = this.core;
+    const ck = c.catalogueOrder().join(",") + "|" + c.commandsComplete;
+    if (ck !== this.catKey) {
+      this.catKey = ck;
+      wpmu.events.raise("cmcp.catalogue", c.catalogueOrder().map((n) => c.catalogue.get(n)));
+    }
+    const snap = this.snapshot();
+    const key = JSON.stringify(snap);
+    if (key === this.snapKey) return;
+    this.snapKey = key;
+    wpmu.events.raise("cmcp.ui", snap);
+  }
+  // ---- the mounted screen ----
+  /** Shows the layout the host asks for (id), its tree given by the host or found in a held pack. */
+  mount(req) {
+    const id = typeof req?.id === "string" ? req.id : "";
+    this.unmount();
+    if (!id) {
+      wpmu.events.raise("cmcp.screen", null);
+      return;
+    }
+    let root = req.root && typeof req.root === "object" ? req.root : void 0;
+    if (!root) {
+      const slash = id.indexOf("/");
+      if (slash > 0) {
+        const p = this.core.heldPack(id.slice(0, slash));
+        const s = p?.screens?.[id.slice(slash + 1)];
+        if (s) root = screenRoot(s);
+      }
+    }
+    if (!root) {
+      wpmu.events.raise("cmcp.screen", { id, missing: true });
+      return;
+    }
+    const supported = new Set(Array.isArray(req.supported) ? req.supported : []);
+    const has = (w2) => CORE_WIDGETS.has(w2) || supported.has(w2);
+    const seq = ++this.seq;
+    const prefix = `c${seq}.`;
+    const dataKey = `cmcp.v${seq}`;
+    const a = this.active();
+    const ctx = a ? this.ctxLocal(a) : null;
+    raw2().wm.data.set(dataKey, { ctx, ui: this.uiState.get(id) ?? {} });
+    const t = translate(root, prefix, dataKey, this.cb(), has, "cell");
+    raw2().wm.screen(SCREEN2);
+    const w = raw2().wm.window({ id: "cmcp.host." + seq, title: id, surface: "tile" }, t.root);
+    this.mounted = { id, window: w.id, tree: w.tree, actions: t.actions, meta: t.meta, dataKey };
+    wpmu.events.raise("cmcp.screen", { id, window: w.id, tree: w.tree, meta: t.meta, ui: this.uiState.get(id) ?? {} });
+  }
+  unmount() {
+    const s = this.mounted;
+    this.mounted = null;
+    if (!s) return;
+    try {
+      raw2().wm.op(s.window, "close");
+    } catch {
+    }
+  }
+  /** $ctx of the active context (session.UI.CtxLocal). */
+  ctxLocal(a) {
+    const en = entryOf(a, this.core.model.types()[a.type]);
+    const out = { key: a.key, type: a.type, scope: a.scope, id: en.id, layout: this.layoutRef(a, this.active()) };
+    if (en.name) out.name = en.name;
+    if (en.title) out.title = en.title;
+    out.data = en.data && typeof en.data === "object" ? en.data : {};
+    return out;
+  }
+  /** Keeps $ctx of the mounted screen current (it follows the active context). */
+  syncCtx() {
+    const s = this.mounted;
+    const a = this.active();
+    if (!s) return;
+    const ctx = a ? this.ctxLocal(a) : null;
+    const cur = raw2().wm.data.get(s.dataKey + ".ctx");
+    if (JSON.stringify(cur ?? null) !== JSON.stringify(ctx)) raw2().wm.data.set(s.dataKey + ".ctx", ctx);
+  }
+  /** The screen menu's choice (session.Client.ShowScreen in protocol 2): a layout the active context allows; its own layout clears it. */
+  showLocal(id) {
+    const a = this.active();
+    if (!a) return false;
+    if (!this.allowed(a).includes(id)) return false;
+    const own = entryOf(a, this.core.model.types()[a.type]).layout;
+    this.local = id === own && !this.core.model.override.get(a.key) ? "" : id;
+    return true;
+  }
+  /** A $ui write the host's renderer made (the team-assigner's first step writes $ui.team). */
+  setUI(id, key, value) {
+    const ui = { ...this.uiState.get(id) ?? {} };
+    ui[key] = value;
+    this.uiState.set(id, ui);
+    if (this.mounted?.id === id) raw2().wm.data.set(this.mounted.dataKey + ".ui", ui);
+    wpmu.events.raise("cmcp.uistate", id, ui);
+  }
+  // ---- events: a pack's actions (06 6.9), as pack.Node.Perform runs them ----
+  onEvent(e) {
+    const s = this.mounted;
+    if (!s || s.tree !== e.tree) return;
+    const acts = s.actions.get(e.node)?.[e.name];
+    if (!acts) return;
+    let ui = { ...this.uiState.get(s.id) ?? {} };
+    const locals = () => {
+      return { ui, ctx: raw2().wm.data.get(s.dataKey + ".ctx"), value: e.value };
+    };
+    for (const a of acts) {
+      if ("cmd" in a) {
+        const args = {};
+        for (const [k, v] of Object.entries(a.args ?? {})) {
+          const r = evalArg(v, locals());
+          if (r !== null && r !== void 0) args[k] = r;
+        }
+        void this.core.command(a.cmd, args, a.text);
+      } else if ("set" in a) {
+        if (!a.set.startsWith("ui.")) continue;
+        const key = a.set.slice(3);
+        ui = { ...ui };
+        setPath2(ui, key.split("."), evalArg(a.to, locals()));
+        this.uiState.set(s.id, ui);
+        raw2().wm.data.set(s.dataKey + ".ui", ui);
+        wpmu.events.raise("cmcp.uistate", s.id, ui);
+      } else if ("sound" in a) {
+        wpmu.events.raise("cmcp.sound", "ui", { event: a.sound, params: a.params ?? {} });
+      } else if ("show" in a) {
+        wpmu.events.raise("cmcp.override", a.show);
+      }
+    }
+  }
+};
+function evalArg(v, locals) {
+  if (typeof v === "string" && v.startsWith("=")) return raw2().cmcpEval(v.slice(1), locals);
+  return v;
+}
+function setPath2(o, path, v) {
+  let cur = o;
+  for (const k of path.slice(0, -1)) {
+    if (cur[k] === null || typeof cur[k] !== "object") cur[k] = {};
+    cur = cur[k];
+  }
+  const last = path[path.length - 1];
+  if (v === null || v === void 0) delete cur[last];
+  else cur[last] = v;
+}
+
 // cmcp-0.2/src/index.ts
-var VERSION = "0.2.0";
+var VERSION = "0.3.0";
 var core = null;
 var view = null;
+var host = null;
+var hostCells = false;
 var claims = [];
 var subs = [];
 function clientInfo(display) {
@@ -1317,19 +1903,34 @@ function currentTheme() {
 function start() {
   let claimData = () => {
   };
+  const hostChanged = (acts) => {
+    const h = host;
+    h.actions(acts);
+    h.publishData();
+    const a = c.model.active();
+    if (a) c.refreshWanted(h.activeLayout());
+    h.syncCtx();
+    h.publish();
+  };
   const c = new Core(clientInfo(wpmu.display()), {
-    changed: () => {
+    changed: (acts) => {
       claimData();
-      view.render();
+      if (hostCells) hostChanged(acts);
+      else view.render();
     },
-    data: () => view.publishData(),
-    notice: (t) => {
+    data: () => {
+      if (hostCells) {
+        host.publishData();
+        host.publish();
+      } else view.publishData();
+    },
+    notice: (t, n) => {
       wpmu.log.info("cmcp: " + t);
-      view?.notice(t);
-      wpmu.events.raise("cmcp.notice", t);
+      if (!hostCells) view?.notice(t);
+      wpmu.events.raise("cmcp.notice", n ?? { id: "", kind: "info", text: t });
     },
     event: (e) => {
-      if (e.type === "alert" && typeof e.level === "string") {
+      if (!hostCells && e.type === "alert" && typeof e.level === "string") {
         view.alert = e.level;
         view.syncState();
         view.render();
@@ -1338,10 +1939,14 @@ function start() {
     },
     sound: (pkg, m) => wpmu.events.raise("cmcp.sound", pkg, m),
     echo: (t) => wpmu.events.raise("cmcp.echo", t),
-    packReady: () => view.packReady()
+    packReady: () => {
+      if (hostCells) hostChanged([]);
+      else view.packReady();
+    }
   });
   core = c;
   view = new View(c);
+  host = new HostView(c);
   claims.push(wpmu.gmcp.claim("Cobra", (pkg, data) => c.handle(pkg, data)));
   claims.push(wpmu.gmcp.claim("Sound", (pkg, data) => c.handle(pkg, data)));
   const claimed = /* @__PURE__ */ new Set(["Cobra", "Sound"]);
@@ -1380,12 +1985,41 @@ function start() {
   };
   const handle = c.handle.bind(c);
   c.handle = (pkg, m) => {
-    if (pkg === "Cobra.Scope" && typeof m?.scope === "string") view.scopes.set(m.scope, m.owner ?? null);
+    if (pkg === "Cobra.Scope" && typeof m?.scope === "string") {
+      view.scopes.set(m.scope, m.owner ?? null);
+      host.scopes.set(m.scope, m.owner ?? null);
+    }
+    host.noteBefore();
     handle(pkg, m);
     if (pkg.startsWith("Cobra.Defs") || pkg === "Cobra.Welcome" || pkg === "Cobra.Server") claimData();
   };
   registerThemes();
   subs.push(wpmu.events.on("cmcp.show", (name) => view?.show(typeof name === "string" ? name : "")));
+  subs.push(
+    wpmu.events.on("cmcp.host", (cfg) => {
+      hostCells = true;
+      const o = cfg ?? {};
+      host.levelCap = typeof o.level_cap === "number" ? o.level_cap : 0;
+      host.publish();
+    })
+  );
+  subs.push(
+    wpmu.events.on("cmcp.cmd", (name, args) => {
+      if (typeof name === "string") void c.command(name, args ?? {});
+    })
+  );
+  subs.push(wpmu.events.on("cmcp.close", (reason) => void c.close(typeof reason === "string" ? reason : "user")));
+  subs.push(wpmu.events.on("cmcp.mount", (req) => host?.mount(req ?? {})));
+  subs.push(
+    wpmu.events.on("cmcp.local", (id) => {
+      if (host && typeof id === "string" && host.showLocal(id)) hostChanged([]);
+    })
+  );
+  subs.push(
+    wpmu.events.on("cmcp.uiset", (id, key, value) => {
+      if (host && typeof id === "string" && typeof key === "string") host.setUI(id, key, value);
+    })
+  );
   wpmu.gmcp.supports.add("Cobra 2");
   c.declare();
 }
@@ -1396,8 +2030,11 @@ function stop() {
     wpmu.gmcp.supports.remove("Cobra 2");
   } catch {
   }
+  host?.unmount();
   core = null;
   view = null;
+  host = null;
+  hostCells = false;
 }
 function current() {
   return core;

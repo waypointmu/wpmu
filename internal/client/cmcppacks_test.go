@@ -15,7 +15,7 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/fetch"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
 	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/wpmu/internal/cmcpui"
+	cmcpui "github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell"
 	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 )
 
