@@ -119,10 +119,14 @@ func (c *Client) luaSetupMode(world string, rt *lua.Runtime) {
 		_ = old.Close()
 	}
 	c.ls.homes[world] = home
-	layer := mudlet.New(mudlet.Options{World: world, Dir: dir, Home: home, WindowSize: func() (int, int) {
+	opts := mudlet.Options{World: world, Dir: dir, Home: home, WindowSize: func() (int, int) {
 		return c.ui.W * 8, c.ui.OutRows() * 16
-	}, UI: func() *wm.WM { return c.mudletWM(world) }})
+	}, UI: func() *wm.WM { return c.mudletWM(world) }}
+	c.mudletLayerOptions(world, &opts)
+	layer := mudlet.New(opts)
+	c.ls.mudlet[world] = layer // before Use: the packages it loads look for it
 	if err := rt.Use(layer); err != nil {
+		delete(c.ls.mudlet, world)
 		c.echoLine("% Mudlet mode for " + world + " did not start (" + err.Error() + "); its Lua runs as native wpmu Lua.")
 		return
 	}

@@ -206,7 +206,12 @@ func (c *Client) jsHeadInfo() wm.HeadInfo {
 }
 
 // scriptLib finds an installed script library by id (see the file comment for the order).
-func (c *Client) scriptLib(id string) (string, bool) { return findScriptLib(c.cfg.HomeDir, id) }
+func (c *Client) scriptLib(id string) (string, bool) {
+	if d, ok := c.devLib(id); ok {
+		return d, true // /extensions dev: a development copy in place of the installed one
+	}
+	return findScriptLib(c.cfg.HomeDir, id)
+}
 
 // findScriptLib is scriptLib before a Client exists (the first-run library check).
 func findScriptLib(home, id string) (string, bool) {
@@ -469,6 +474,10 @@ func (c *Client) cmcpUses(s *Session) string {
 // this world only, the Cobra namespace its pack actions send commands through (wpmu.cmcp.cmd).
 func (c *Client) jsCmcpStart(s *Session) {
 	world := s.World.Name
+	if !c.extSwitches().Enabled(world, cmcpExtID) {
+		c.echoLine("% cmcp-0.2 is off in " + world + " (/extensions on cmcp-0.2 turns it on); no CMCP there.")
+		return
+	}
 	st, err := c.jsStageGet()
 	if err != nil {
 		c.echoLine("% cmcp-0.2: " + err.Error())

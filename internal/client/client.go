@@ -33,6 +33,7 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/head"
 	"github.com/itsnotyoutoday/waypointmu/lang/tf"
 	"github.com/itsnotyoutoday/waypointmu/paths"
+	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
 	"github.com/itsnotyoutoday/waypointmu/world"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
@@ -117,6 +118,9 @@ type Client struct {
 	gm              *gmcp.State       // the engine's GMCP layer (gmcplayer.go)
 	ls              *luaStage         // Lua and the trigger dispatch after TF (luastage.go); nil until first used
 	sc              *scriptState      // the trigger dispatch and /scripts switch Lua and JS share (luastage.go); nil until first used
+	pkgs            *mpkg.Manager     // packages (packages.go); nil until first used
+	clip            *osClipboard      // the system clipboard for Mudlet scripts (clipboard.go)
+	exts            *mpkg.ExtSwitches // extension switches (extensions.go)
 	js              *jsStage          // JS (lang/js), the window manager and the cmcp-0.2 path (jsstage.go); nil until first used
 	ws              worldsetState     // per-world settings, /worldset (worldset.go)
 	cmcpWanted      atomic.Bool       // %cmcp as of the last connect (read by the dialer goroutine)

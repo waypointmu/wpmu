@@ -37,6 +37,9 @@ func (c *Client) onKeys(s string) {
 	if c.mxpLinkKey(s) {
 		return
 	}
+	if c.mudletKey(s) {
+		return
+	}
 	for len(s) > 0 {
 		// split after each Enter so we can see the line that was submitted
 		n := len(s)
@@ -54,6 +57,10 @@ func (c *Client) onKeys(s string) {
 				c.in.KeyPressed(seg[:len(seg)-1])
 			}
 			seg = seg[len(seg)-1:]
+		}
+		if (last == '\r' || last == '\n') && c.pastedPackage(c.in.Input().Text()) {
+			c.in.Input().Set("", 0)
+			continue
 		}
 		before := c.in.Input().Text()
 		at := c.ui.Scr.Vis()

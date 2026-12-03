@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Rick Bird
+
+package client
+
+// packages.go: packages in wpmu (waypointmu pkg/mpkg, shared with the WaypointMU Client).
+// /package and /mudletrepo come from waypointmu's TF host (this client implements tf.Packager);
+// installed Mudlet packages go to ~/.wpmu/mudlet/<world>/packages/<name>/, .wpk world packages to
+// ~/.wpmu/packages/<world>/wpk/<id>/. A world with packages gets its Lua state when it connects,
+// so they run without a /lua first. Pasting a package file's path on the input line offers to
+// install it. Games' Client.GUI offers follow mudlet_push (never, ask or automatic; default never),
+// /set for every world and /worldset for one.
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/itsnotyoutoday/waypointmu/fetch"
+	"github.com/itsnotyoutoday/waypointmu/lang/lua"
+	"github.com/itsnotyoutoday/waypointmu/lang/lua/mudlet"
+	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
+	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
+)
+
+// pkgManager returns the package manager, creating it on first use.
+func (c *Client) pkgManager() *mpkg.Manager {
+	if c.pkgs != nil {
+		return c.pkgs
+	}
+	home := wpmuHome(c.cfg.HomeDir)
+	c.pkgs = mpkg.NewManager(mpkg.Options{
+		DataDir:    home,
+		MudletHome: c.mudletHome,
+		Loop:       c.run.loop,
+		Fetch: func() *fetch.Client {
+			return fetch.New(fetch.Config{CacheDir: filepath.Join(home, "cache", "fetch"), UserAgent: "wpmu/" + Version, MaxSize: mpkg.MaxArchive})
+		},
+		Target: func(world string) mpkg.Target {
+			if world == "" {
+				return nil
+			}
+			rt := c.luaRuntime(world)
+			if rt == nil {
+				return nil
+			}
+			return mudlet.TargetFor(rt)
+		},
+		Output:     c.pkgOutput,
+		PushPolicy: c.mudletPush,
+	})
+	return c.pkgs
+}
+
+// Packages implements tf.Packager.
+func (c *Client) Packages() *mpkg.Commands { return c.pkgManager().Commands() }
+
+// pkgOutput shows a package notice in the world's window.
+func (c *Client) pkgOutput(world, text string) {
+	scr := c.screenFor()
+	if s := c.sessions[world]; s != nil && world != "" {
+		scr = s.scr
+	}
+	c.echoTo(scr, "", text)
+	c.scheduleRender()
+}
+
+// mudletPush is a world's setting for packages a game offers (Client.GUI): /worldset
+// mudlet_push, else /set mudlet_push, else never.
+func (c *Client) mudletPush(world string) perm.PushPolicy {
+	if v, ok := c.ws.book.Setting(world, "mudlet_push"); ok && strings.TrimSpace(v) != "" {
+		if p, err := perm.ParsePushPolicy(v); err == nil {
+			return p
+		}
+	}
+	if p, err := perm.ParsePushPolicy(c.in.Var("mudlet_push")); err == nil {
+		return p
+	}
+	return perm.PushNever
+}
+
+// packagesConnect starts a connecting world's Lua state when it has packages to run.
+func (c *Client) packagesConnect(world string) {
+	if c.scriptsDisabled(world) {
+		return
+	}
+	for _, r := range c.pkgManager().List(world) {
+		if r.Enabled {
+			if !c.luaActive(world) {
+				c.luaRuntime(world)
+			}
+			return
+		}
+	}
+}
+
+// packagesNative loads a world's Lua .wpk packages into a native (not Mudlet mode) Lua state; a
+// Mudlet layer loads every package itself when it is installed.
+func (c *Client) packagesNative(world string, rt *lua.Runtime) {
+	if world == "" || c.ls.mudlet[world] != nil {
+		return
+	}
+	for _, r := range c.pkgManager().List(world) {
+		if r.Enabled && r.Kind == mpkg.KindWPK {
+			c.pkgManager().Attach(world, mudlet.TargetFor(rt))
+			return
+		}
+	}
+}
+
+// pastedPackage offers to install a package when the typed line is the path of a package file (a
+// path dropped or pasted into the terminal). It reports whether it took the line.
+func (c *Client) pastedPackage(text string) bool {
+	p := strings.TrimSpace(text)
+	if p == "" || strings.HasPrefix(p, "/") && strings.Count(p, "/") < 2 {
+		return false
+	}
+	p = strings.Trim(p, `"'`)
+	p = strings.ReplaceAll(p, `\ `, " ") // a terminal's drag and drop escapes spaces
+	if strings.HasPrefix(p, "file://") {
+		p = strings.TrimPrefix(p, "file://")
+	}
+	l := strings.ToLower(p)
+	if !mpkg.IsArchiveName(l) && !strings.HasSuffix(l, ".wpk") {
+		return false
+	}
+	if strings.HasPrefix(p, "~/") {
+		if h, err := os.UserHomeDir(); err == nil {
+			p = filepath.Join(h, p[2:])
+		}
+	}
+	st, err := os.Stat(p)
+	if err != nil || st.IsDir() {
+		return false
+	}
+	world := ""
+	if c.fg != nil {
+		world = c.fg.World.Name
+	}
+	if world == "" {
+		c.echoLine("% That is a package file (" + p + "). Open a world, then /package install " + p + " to install it there.")
+		return true
+	}
+	c.echoLine("% That is a package file: installing it in " + world + " asks you first.")
+	c.Packages().Package(world, "install \""+p+"\"")
+	return true
+}
+
+// mudletLinkCells converts a Lua line to cells, making its Mudlet links (echoLink, insertLink,
+// popups) clickable: each gets a link id like an MXP link's, activated through the world's layer.
+func (c *Client) mudletLinkCells(world string, spans []proto.Span) []layout.Cell {
+	cells := spansToCells(spans)
+	i := 0
+	for _, sp := range spans {
+		n := len([]rune(sp.S))
+		if strings.HasPrefix(sp.Link, "mudlet:") {
+			id := c.mudletAddLink(world, sp.Link)
+			for j := i; j < i+n && j < len(cells); j++ {
+				cells[j].L = id
+			}
+		}
+		i += n
+	}
+	return cells
+}
+
+func (c *Client) mudletAddLink(world, href string) uint32 {
+	if c.mx.links == nil {
+		c.mx.links = map[uint32]mxpLink{}
+	}
+	c.mx.next++
+	id := c.mx.next
+	c.mx.links[id] = mxpLink{mudletWorld: world, mudletHref: href}
+	if id > mxpLinkMax {
+		delete(c.mx.links, id-mxpLinkMax)
+	}
+	return id
+}
+
+// mudletActivate runs a Mudlet link through its world's layer.
+func (c *Client) mudletActivate(k mxpLink) {
+	if c.ls == nil {
+		return
+	}
+	if l := c.ls.mudlet[k.mudletWorld]; l != nil {
+		l.ActivateLink(k.mudletHref, 0)
+		c.scheduleRender()
+	}
+}
+
+// mudletLayerOptions are the parts of a world's Mudlet layer this file owns.
+func (c *Client) mudletLayerOptions(world string, o *mudlet.Options) {
+	o.Packages = c.pkgManager()
+	o.Clipboard = c.clipboard()
+	o.LayoutFile = filepath.Join(c.mudletHome(world), "window-layout.json")
+	o.Limits = func() mudlet.UILimits { return mudlet.UILimitsFrom(c.WorldScriptLimits(world)) }
+	o.Breach = func(what string) { c.pkgOutput(world, "% Mudlet limit: "+what) }
+}

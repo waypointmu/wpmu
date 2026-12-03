@@ -90,6 +90,7 @@ func (c *Client) luaRuntime(world string) *lua.Runtime {
 	rt := ls.worlds.Get(world)
 	if !existed && world != "" {
 		c.luaSetupMode(world, rt)
+		c.packagesNative(world, rt)
 	}
 	return rt
 }
@@ -126,7 +127,7 @@ func (c *Client) luaLine(world, text string, cells []layout.Cell, tfGag bool) lu
 	c.sc.reg.DispatchLine(&trigger.Context{Session: world, World: world, Cursor: cur})
 	r := luaResult{gag: cur.gag && !tfGag, text: cur.text, changed: cur.text != text || cur.styled, after: cur.after}
 	if cur.styled {
-		r.cells = spansToCells(cur.spans)
+		r.cells = c.mudletLinkCells(world, cur.spans)
 	} else {
 		r.cells = ui.PlainCells(cur.text, layout.Attr{})
 	}
@@ -136,7 +137,7 @@ func (c *Client) luaLine(world, text string, cells []layout.Cell, tfGag bool) lu
 // showAfter shows the lines a script wrote while a game line was handled, after it.
 func (c *Client) showAfter(s *Session, after [][]proto.Span) {
 	for _, a := range after {
-		c.echoCells(s.scr, spansToCells(a))
+		c.echoCells(s.scr, c.mudletLinkCells(s.World.Name, a))
 	}
 }
 
@@ -383,7 +384,7 @@ func (h *luaHost) Echo(world string, spans []proto.Span) {
 		scr = s.scr
 	}
 	if styled && !strings.Contains(b.String(), "\n") {
-		h.c.echoCells(scr, spansToCells(spans))
+		h.c.echoCells(scr, h.c.mudletLinkCells(world, spans))
 		return
 	}
 	h.c.echoTo(scr, "", b.String())

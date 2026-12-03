@@ -30,8 +30,10 @@ import (
 const mxpLinkMax = 4096
 
 type mxpLink struct {
-	s *Session
-	l line.Link
+	mudletWorld string // a Mudlet link (echoLink, insertLink): its world
+	mudletHref  string // and its href, for the layer's ActivateLink
+	s           *Session
+	l           line.Link
 }
 
 type mxpState struct {
@@ -152,6 +154,10 @@ func (c *Client) mxpActivate(id uint32) bool {
 	k, ok := c.mx.links[id]
 	if !ok {
 		return false
+	}
+	if k.mudletHref != "" {
+		c.mudletActivate(k)
+		return true
 	}
 	switch k.l.Kind {
 	case line.LinkSend:
