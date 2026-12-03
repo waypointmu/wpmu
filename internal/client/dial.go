@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	gnet "github.com/itsnotyoutoday/waypointmu/net"
+	"github.com/itsnotyoutoday/waypointmu/net/certpin"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
 )
 
@@ -33,6 +34,8 @@ type DialTrace struct {
 	Lookup func()                 // the name lookup is taking a while
 	Try    func(addr string)      // about to connect to "ip port"
 	Failed func(addr, why string) // connecting to that address failed, another will be tried
+	// TLS is the certificate policy of a TLS world (tlscheck.go); nil verifies.
+	TLS *certpin.Check
 }
 
 func (t *DialTrace) lookup() {
@@ -58,6 +61,8 @@ type DialError struct {
 	Lookup bool   // the host name could not be resolved
 	Addr   string // "ip port" of the last address tried (not for lookup errors)
 	Why    string // strerror-style text, e.g. "Connection refused"
+	// Cert is set when the server's TLS certificate was refused (verify or pin failed).
+	Cert *certpin.Error
 }
 
 func (e *DialError) Error() string {
@@ -84,7 +89,11 @@ func (d NetDialer) Dial(ctx context.Context, w World, tr *DialTrace) (*gnet.Conn
 	}
 	var tp gnet.Transport = gnet.TCP{Timeout: 15 * time.Second}
 	if w.SSL {
-		tp = gnet.TLS{Timeout: 15 * time.Second, ServerName: w.Host}
+		ck := &certpin.Check{Mode: certpin.ModeVerify, Host: w.Host}
+		if tr != nil && tr.TLS != nil {
+			ck = tr.TLS
+		}
+		tp = gnet.TLS{Timeout: 15 * time.Second, ServerName: w.Host, Check: ck}
 	}
 	env := telnet.NewEnv()
 	if d.Env != nil {
@@ -101,6 +110,9 @@ func (d NetDialer) Dial(ctx context.Context, w World, tr *DialTrace) (*gnet.Conn
 		conn, err := gnet.Dial(ctx, tp, ip, w.Port, gnet.Options{Env: env, Without: without})
 		if err == nil {
 			return conn, nil
+		}
+		if ce, ok := certpin.AsError(err); ok { // another address would not change the verdict
+			return nil, &DialError{Addr: addr, Why: capitalize(ce.Error()), Cert: ce}
 		}
 		last = &DialError{Addr: addr, Why: strerror(err)}
 		if i+1 < len(addrs) {

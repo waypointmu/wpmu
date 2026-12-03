@@ -35,6 +35,7 @@ Where wpmu reads and writes things. `~` is your home folder. On Windows the data
 | `cmcp/packs/` | layout and theme packs fetched from games, filed by host and checksum |
 | `cmcp/consent.json` | your answers to pack questions and the pack signing keys you have trusted |
 | `cmcp/prefs.json` | the saved width of the game output on console screens |
+| `tls-pins.json` | the TLS certificates you pinned for worlds (`/worldset world tls=pin`; shared with the WaypointMU Client) |
 | `squatter/` | the squatter's certificate, paired devices and pairing codes (`squatter_dir`; see [[Squatter security]]) |
 | `restart-<pid>.state` | exists only for a moment during `/restart`, readable by you alone |
 

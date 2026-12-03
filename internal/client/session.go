@@ -15,6 +15,7 @@ import (
 	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/cmcp"
 	gnet "github.com/itsnotyoutoday/waypointmu/net"
+	"github.com/itsnotyoutoday/waypointmu/net/certpin"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
 	wsess "github.com/itsnotyoutoday/waypointmu/session"
 	"github.com/itsnotyoutoday/wpmu/internal/client/data"
@@ -153,7 +154,12 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	s.cancel = cancel
+	var tlsCk *certpin.Check
+	if w.SSL {
+		tlsCk = c.tlsCheck(w)
+	}
 	tr := &DialTrace{
+		TLS: tlsCk,
 		Lookup: func() {
 			c.Post(func(*gtfparser.Interp) {
 				if s.state == gtfparser.SockResolving {
@@ -197,6 +203,9 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 				return
 			}
 			s.conn = conn
+			if tlsCk != nil && tlsCk.Mode == certpin.ModeInsecure {
+				c.tlsInsecureNote(s)
+			}
 			s.w = wsess.NewWriter(sendQueueCap, nil)
 			s.state = gtfparser.SockConnected
 			c.squatConnected(s)
@@ -259,6 +268,9 @@ func (c *Client) connectFailed(s *Session, err error) {
 		return
 	}
 	c.fireWorld(s, gtfparser.HookEvent{Name: "CONFAIL", Args: []string{name, de.Addr + ":", de.Why}, World: name})
+	if de.Cert != nil {
+		c.tlsRefused(s, de.Cert)
+	}
 }
 
 // withWorld runs f with the interpreter acting for s's world.

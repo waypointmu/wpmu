@@ -86,6 +86,9 @@ func (c *Client) cmdWorldset(_ *gtfparser.Interp, args string) gtfparser.Value {
 				c.out("% /worldset: " + a.World + " has no " + n + ".")
 				return gtfparser.Int(0)
 			}
+			if strings.EqualFold(n, tlsVar) {
+				c.tlsSettingChanged(a.World, true, "") //nolint:errcheck // removal cannot fail
+			}
 		}
 	case len(a.Pairs) == 0:
 		l := b.Line(a.World)
@@ -107,6 +110,12 @@ func (c *Client) cmdWorldset(_ *gtfparser.Interp, args string) gtfparser.Value {
 			}
 		}
 		for _, p := range a.Pairs {
+			if strings.EqualFold(p[0], tlsVar) {
+				if err := c.tlsSettingChanged(a.World, false, p[1]); err != nil {
+					c.out("% /worldset: " + p[0] + ": " + err.Error())
+					return gtfparser.Int(0)
+				}
+			}
 			if err := b.Set(a.World, p[0], p[1]); err != nil {
 				c.out("% /worldset: " + p[0] + ": " + err.Error())
 				return gtfparser.Int(0)
