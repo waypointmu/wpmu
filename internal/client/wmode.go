@@ -121,7 +121,6 @@ func (c *Client) enterWindowMode(target ...string) bool {
 	if t == dtKey {
 		c.setFocus("devtools")
 		if c.dtv != nil {
-			c.dtv.menu = nil
 		}
 	}
 	c.hintsUsed("winmode")

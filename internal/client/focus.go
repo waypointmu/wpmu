@@ -94,16 +94,53 @@ func (c *Client) panelFocus(target string) bool {
 	c.setFocus(target)
 	c.badges = false
 	if from != target {
-		c.firePanelHook("PANEL_FOCUS", from+" "+target)
+		c.firePanelHook("PANEL_FOCUS", placeKey(target), placeKey(from))
 	}
 	c.afterTask()
 	return true
 }
 
-// firePanelHook is where the window system's TF hooks (PANEL_FOCUS, PANEL_OPEN, PANEL_CLOSE,
-// PANEL_ATTENTION; 19-window-management.md section 7.5) are raised once gtfparser knows the events;
-// until then it does nothing (an unknown hook event is an error in TF).
-func (c *Client) firePanelHook(hook, args string) { _, _ = hook, args }
+// firePanelHook raises one of the window system's TF hooks (19-window-management.md section 7.5;
+// /help hooks has them):
+//
+//	PANEL_FOCUS     <panel> <previous>   focus moved; "world" is the world's own input
+//	PANEL_OPEN      <panel> <by>         opened or shown; by is user or script
+//	PANEL_CLOSE     <panel> <by>         closed or hidden; by is user or script
+//	PANEL_ATTENTION <panel> <level>      activity, request or urgent
+//
+// A panel is named by its key (DevTools is client/devtools, a /panel is user/panel:<name>, a
+// world's panel is its engine key).
+func (c *Client) firePanelHook(hook string, args ...string) {
+	if c.in == nil {
+		return
+	}
+	c.in.FireHookArgs(hook, args...)
+}
+
+// wmPanelHook turns a world window manager's panel event into its TF hook. The event can come from
+// a script's call, so the hook runs later on the engine goroutine.
+func (c *Client) wmPanelHook(e wm.Event) {
+	if e.Kind != "panel" || e.Key == "" {
+		return
+	}
+	by := "script"
+	if e.ByUser {
+		by = "user"
+	}
+	var hook, arg string
+	switch e.Detail {
+	case "open", "show":
+		hook, arg = "PANEL_OPEN", by
+	case "close", "hide":
+		hook, arg = "PANEL_CLOSE", by
+	case "attention":
+		hook, arg = "PANEL_ATTENTION", orStr(e.Level, wm.AttnActivity)
+	default:
+		return
+	}
+	key := e.Key
+	c.Post(func(*gtfparser.Interp) { c.firePanelHook(hook, key, arg) })
+}
 
 // focusLabel is the focus as the status line shows it: "World w", "DevTools › Network".
 func (c *Client) focusLabel() string {
@@ -149,6 +186,9 @@ func (c *Client) panelByRef(ref string) (string, bool) {
 	if k, ok := wm.ByBadge(rp, ref); ok && len(ref) <= 2 {
 		return k, true
 	}
+	if k, ok := c.displayBadge(ref); ok && len(ref) <= 2 {
+		return k, true
+	}
 	cands := append([]string(nil), ring...)
 	if hl := c.hl; hl != nil {
 		for k := range hl.panels {
@@ -166,7 +206,7 @@ func (c *Client) panelByRef(ref string) (string, bool) {
 	return "", false
 }
 
-const winnavUsage = "% usage: /winnav next|prev|left|right|up|down|goto <n|name>|world|open <panel> [-f]|close [panel]|hide [panel]|show <panel>|numbers|focus [on|off|toggle]|zoom|mode [panel]|menu|dock <edge> [panel]|float [panel]|tab <with>|untab|tab next|prev|resize <+n|-n|N%|N> [panel]|reset [panel]|attention|set <panel> cycle=on|off|list|keys|layout save|load|list|delete|reset|export|import ..."
+const winnavUsage = "% usage: /winnav next|prev|left|right|up|down|goto <n|name>|world|open <panel> [-f]|close [panel]|hide [panel]|show <panel>|numbers|focus [on|off|toggle]|zoom|mode [panel]|menu [panel]|dock <edge> [panel]|float [panel]|tab <with>|untab|tab next|prev|resize <+n|-n|N%|N> [panel]|reset [panel]|attention|set <panel> cycle=on|off|list|keys|layout save|load|list|delete|reset|export|import ..."
 
 // /winnav: move between and arrange panels (19-window-management.md, section 7.1). The panel keys
 // call it; every subcommand returns true or false (and beeps on false).
@@ -331,12 +371,7 @@ func (c *Client) cmdWinnav(_ *gtfparser.Interp, args string) gtfparser.Value {
 	case "mode":
 		ok = c.enterWindowMode(rest)
 	case "menu":
-		if c.dtv != nil {
-			c.openPanelMenu()
-			c.afterTask()
-		} else {
-			ok = false
-		}
+		ok = c.openPanelMenu(rest)
 	case "zoom":
 		if c.dtv == nil {
 			ok = false
@@ -449,7 +484,7 @@ func (c *Client) hidePanel(p string) bool {
 		if c.focused() == p {
 			c.setFocus("world")
 		}
-		c.firePanelHook("PANEL_CLOSE", key+" user")
+		c.firePanelHook("PANEL_CLOSE", key, "user")
 		c.afterTask()
 		return true
 	}
@@ -490,7 +525,7 @@ func (c *Client) showHidden(p string) bool {
 	if pp := prof.Panels[key]; pp != nil && pp.Hidden {
 		pp.Hidden, pp.HiddenByUser = false, false
 		c.saveWorldProfile()
-		c.firePanelHook("PANEL_OPEN", key+" user")
+		c.firePanelHook("PANEL_OPEN", key, "user")
 		c.afterTask()
 		return true
 	}
@@ -888,6 +923,8 @@ func (c *Client) badgeKey(s string) bool {
 		}
 		if k, ok := wm.ByBadge(rp, s); ok {
 			c.panelFocus(k)
+		} else if k, ok := c.displayBadge(s); ok {
+			c.openPanelMenu(k) // a display-only panel takes no focus: its menu opens instead
 		}
 		return true
 	}
@@ -929,13 +966,62 @@ func (c *Client) drawBadges() {
 			}
 		}
 	}
-	for i, p := range c.ringPlaces() {
+	ring := c.ringPlaces()
+	for i, p := range ring {
 		if i == 0 {
 			badge(sf.Text.X, sf.Text.Y, wm.Badge(0))
 			continue
 		}
 		badge(int(p.Box.X), int(p.Box.Y), wm.Badge(i))
 	}
+	// display-only panels go on after the ring, dimmed: their number opens the panel's menu
+	dim := layout.Attr{FG: dtFg, BG: dtBar}
+	if c.ui.Depth < 256 {
+		dim = layout.Attr{Reverse: true, Dim: true}
+	}
+	hl := c.hostLayout()
+	for i, k := range c.displayOnly() {
+		if pl := hl.res.Places[k]; pl != nil {
+			label := wm.Badge(len(ring) + i)
+			x, y := int(pl.Box.X), int(pl.Box.Y)
+			for used[[2]int{x, y}] {
+				x += 4
+			}
+			used[[2]int{x, y}] = true
+			for j, r := range " " + label + " " {
+				if x+j < w && y < h {
+					sf.Grid.Set(x+j, y, layout.Cell{R: r, A: dim})
+					sf.Over[y*w+x+j] = true
+				}
+			}
+		}
+	}
+}
+
+// displayOnly lists the shown panels that are not in the ring (focus none: a gtf /panel, a gauge
+// or a label), in the order window mode arranges them; their badges follow the ring's.
+func (c *Client) displayOnly() []string {
+	ring := c.focusRing()
+	hl := c.hostLayout()
+	var out []string
+	for _, k := range c.arrangeable() {
+		if pl := hl.res.Places[k]; pl != nil && !pl.Hidden && !containsStr(ring, placeName(k)) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// displayBadge finds a display-only panel by its badge label.
+func (c *Client) displayBadge(label string) (string, bool) {
+	label = strings.TrimSpace(label)
+	n := len(c.focusRing())
+	for i, k := range c.displayOnly() {
+		if wm.Badge(n+i) == label {
+			return placeName(k), true
+		}
+	}
+	return "", false
 }
 
 // focusStatus puts the focus at the right end of the status line while a panel is open and the

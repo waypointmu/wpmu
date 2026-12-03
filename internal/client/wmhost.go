@@ -307,7 +307,7 @@ func (c *Client) hostSyncSurface() {
 }
 
 // popupOpen reports whether the emoji picker or the shortcode list is on screen.
-func (c *Client) popupOpen() bool { return c.emo.picker != nil || c.emo.sug != nil }
+func (c *Client) popupOpen() bool { return c.emo.picker != nil || c.emo.sug != nil || c.pmenu != nil }
 
 // drawOrder is docks first, then floats by z (floats draw over docks).
 func (c *Client) drawOrder(hl *hostLayer) []string {

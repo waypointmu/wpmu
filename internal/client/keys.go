@@ -44,6 +44,9 @@ func (c *Client) onKeys(s string) {
 	if c.windowModeKey(s) {
 		return
 	}
+	if c.panelMenuKey(s) { // the panel menu is modal while open (panelmenu.go)
+		return
+	}
 	if c.escapeKey(s) {
 		return
 	}

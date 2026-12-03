@@ -102,8 +102,9 @@ type Client struct {
 	dt           *devtools.Hub
 	dtv          *dtView
 	dtEvaluating bool
-	dtFocus      bool // the DevTools panel has the focus (focus.go), not the world's input
-	badges       bool // the panel numbers are showing (^X ?)
+	dtFocus      bool       // the DevTools panel has the focus (focus.go), not the world's input
+	badges       bool       // the panel numbers are showing (^X ?)
+	pmenu        *panelMenu // the panel menu bar (^X m), when open (panelmenu.go)
 	badgeGen     int
 	cairnNoted   bool // the one-time note that the panel keys come with cairn-tf was shown (focus.go)
 	ctlX         bool // a ^X is held until the next key shows the chord (focuskeys.go)
@@ -253,7 +254,8 @@ func New(cfg Config) (*Client, error) {
 	c.termInit()
 	in.Input().OnChange = c.scheduleRender
 	c.ui.Ed = in.Input()
-	in.EnableHookEvents("GMCP", "GMCP_LOGIN", "MSDP", "SQUAT_CONNECT", "SQUAT_DISCONNECT", "SQUAT_PAIR")
+	in.EnableHookEvents("GMCP", "GMCP_LOGIN", "MSDP", "SQUAT_CONNECT", "SQUAT_DISCONNECT", "SQUAT_PAIR",
+		"PANEL_FOCUS", "PANEL_OPEN", "PANEL_CLOSE", "PANEL_ATTENTION") // the window system's (focus.go)
 	c.install()
 	c.diagInstall() // the diagnostics log follows %diaglog and keeps the Console's script errors
 	c.cmcpKeyDefs(in)
@@ -693,6 +695,7 @@ func (c *Client) syncUI() {
 	c.mudletSyncSurface()
 	c.devtoolsSyncSurface()
 	c.drawBadges()
+	c.drawPanelMenu()
 	if t := c.terminalName(); c.in.Var("wpmu_terminal") != t {
 		c.in.SetVar("wpmu_terminal", t) // read-only: what wpmu knows of the terminal
 	}

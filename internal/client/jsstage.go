@@ -197,6 +197,7 @@ func (c *Client) jsWM(st *jsStage, world string) *wm.WM {
 		if st.rs != nil {
 			st.rs.WMEvent(world, e)
 		}
+		c.wmPanelHook(e) // PANEL_OPEN, PANEL_CLOSE, PANEL_ATTENTION (focus.go)
 		if e.Kind == "panel" && e.ByUser && e.Head == tuiHead {
 			c.saveWMProfile(world) // the user's layout of the world's own panels (19 section 6)
 		}

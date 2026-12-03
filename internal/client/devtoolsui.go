@@ -77,7 +77,6 @@ type dtView struct {
 
 	ed         dtEditor // the console's own input line, or the filter being typed
 	filterEdit bool     // Network/Events: the filter is being typed (/)
-	menu       *dtMenu  // the panel menu (^X m), when open
 	cursor     [2]int   // where the terminal cursor goes while the panel has focus
 }
 
@@ -142,7 +141,7 @@ func (c *Client) devtoolsOpen(panel int, focus bool) {
 	if !focus {
 		c.firstUseOn("devtools") // the one-time hint: ^X n to switch to it
 	}
-	c.firePanelHook("PANEL_OPEN", dtKey+" user")
+	c.firePanelHook("PANEL_OPEN", dtKey, "user")
 	c.cairnNote()
 	c.afterTask()
 }
@@ -160,7 +159,7 @@ func (c *Client) devtoolsClose() {
 	if c.wmode != nil && c.wmode.target == dtKey {
 		c.wmode = nil // window mode ends with the panel
 	}
-	c.firePanelHook("PANEL_CLOSE", dtKey+" user")
+	c.firePanelHook("PANEL_CLOSE", dtKey, "user")
 	c.afterTask()
 }
 
@@ -474,20 +473,6 @@ func (c *Client) dtDraw(v *dtView, g *layout.Grid, x0, x1 int) {
 		}
 	}
 	dtPut(g, x0+1, h-1, x1, hint, keys)
-	if v.menu != nil && focused {
-		v.menu.draw(g, x0, x1)
-		for i, it := range v.menu.items { // each item clickable (drawn from row 2, see draw)
-			if it.label == "" || 2+i >= g.H-1 {
-				continue
-			}
-			v.hit(layout.Rect{X: x0 + 1, Y: 2 + i, W: x1 - x0 - 2, H: 1}, func() {
-				v.menu = nil
-				if it.run != nil {
-					it.run()
-				}
-			})
-		}
-	}
 }
 
 func cellWidth(s string) int {

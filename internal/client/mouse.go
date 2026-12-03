@@ -80,8 +80,9 @@ func (c *Client) mouseHit(b, x, y int) bool {
 		c.dragging = true
 		return true
 	}
-	if c.dtv != nil && c.dtv.menu != nil && (top == nil || !inRect(c.dtPanelRect(), x, y)) {
-		c.dtv.menu = nil
+	if c.pmenu != nil && !c.pmenu.over(x, y) {
+		c.pmenu = nil // a click outside the panel menu closes it
+		c.afterTask()
 	}
 	c.selPress(x, y, top)
 	if c.sel.clicks > 1 {

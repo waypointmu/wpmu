@@ -121,7 +121,7 @@ func (c *Client) hintContexts() []string {
 	if c.ctlX {
 		out = append(out, "prefix:^X")
 	}
-	if c.dtv != nil && c.dtv.menu != nil {
+	if c.pmenu != nil {
 		out = append(out, "menu")
 	}
 	if s := c.fg; s != nil && s.conn == nil && !s.connectedAt.IsZero() {
@@ -153,7 +153,7 @@ func shortcodeAt(text string) (bool, bool) {
 
 // hintModeActive reports whether a window-system mode is on (the bar shows in auto for these).
 func (c *Client) hintModeActive() bool {
-	return c.wmode != nil || c.badges || c.ctlX || c.dtv != nil && c.dtv.menu != nil
+	return c.wmode != nil || c.badges || c.ctlX || c.pmenu != nil
 }
 
 // hintBarWanted decides whether the bar takes a row this frame.

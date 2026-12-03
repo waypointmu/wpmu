@@ -82,8 +82,9 @@ func (c *Client) escapeKey(s string) bool {
 // escapeHome is Esc Esc: close a menu, stop typing a filter, give the focus to the world.
 func (c *Client) escapeHome() {
 	if v := c.dtv; v != nil {
-		v.menu, v.filterEdit = nil, false
+		v.filterEdit = false
 	}
+	c.pmenu = nil
 	c.badges = false
 	c.panelFocus("world")
 	c.afterTask()
@@ -341,7 +342,7 @@ func (c *Client) devtoolsPaste(s string) {
 
 // dtTyping reports whether the focused panel takes typed text now.
 func (c *Client) dtTyping(v *dtView) bool {
-	return v.menu == nil && (v.panel == dtConsole || v.filterEdit)
+	return c.pmenu == nil && (v.panel == dtConsole || v.filterEdit)
 }
 
 // devtoolsKey handles one key in the focused panel; false means s was not one key.
@@ -360,10 +361,6 @@ func (c *Client) devtoolsKey(raw string) bool {
 		name = "backspace"
 	}
 	v.note = ""
-	if v.menu != nil {
-		c.menuKey(name)
-		return true
-	}
 	p := v.panel
 	rows := c.dtRows(v, c.dtRowWidth(v))
 	move := func(d int) {
@@ -520,108 +517,6 @@ func (c *Client) dtExport(v *dtView) {
 		v.note = "export: " + err.Error()
 	} else {
 		v.note = "saved " + path
-	}
-}
-
-// ---- the panel menu (^X m) ----
-
-type dtMenuItem struct {
-	label string
-	run   func()
-}
-
-type dtMenu struct {
-	items []dtMenuItem
-	sel   int
-}
-
-// openPanelMenu opens the focused panel's menu: its tabs and actions, DOS style.
-func (c *Client) openPanelMenu() {
-	v := c.dtv
-	if v == nil {
-		return
-	}
-	c.dtFocus = true
-	m := &dtMenu{}
-	for i, t := range dtTabs {
-		m.items = append(m.items, dtMenuItem{t, func() { v.panel, v.filterEdit = i, false }})
-	}
-	pause := "Pause"
-	if v.paused {
-		pause = "Resume"
-	}
-	m.items = append(m.items,
-		dtMenuItem{},
-		dtMenuItem{"Clear", func() { c.dtClear(v) }},
-		dtMenuItem{pause, func() { v.paused = !v.paused }},
-		dtMenuItem{"Filter...", func() { v.filterEdit = true; v.ed.set(v.filter[v.panel]) }},
-		dtMenuItem{"Export capture", func() { c.dtExport(v) }},
-		dtMenuItem{"Wider", func() { c.cmdWinnav(c.in, "resize +4") }},
-		dtMenuItem{"Narrower", func() { c.cmdWinnav(c.in, "resize -4") }},
-		dtMenuItem{"Zoom", func() { v.zoom = !v.zoom }},
-		dtMenuItem{"Arrange (window mode)", func() { c.enterWindowMode() }},
-		dtMenuItem{"Back to the world", func() { c.panelFocus("world") }},
-		dtMenuItem{"Close", func() { c.devtoolsClose() }},
-	)
-	m.sel = v.panel
-	v.menu = m
-}
-
-func (c *Client) menuKey(name string) {
-	v := c.dtv
-	m := v.menu
-	step := func(d int) {
-		for range m.items {
-			m.sel = (m.sel + d + len(m.items)) % len(m.items)
-			if m.items[m.sel].label != "" {
-				return
-			}
-		}
-	}
-	switch name {
-	case "up":
-		step(-1)
-	case "down", "tab":
-		step(1)
-	case "esc":
-		v.menu = nil
-	case "enter", " ":
-		v.menu = nil
-		if run := m.items[m.sel].run; run != nil {
-			run()
-		}
-	}
-}
-
-func (m *dtMenu) draw(g *layout.Grid, x0, x1 int) {
-	w := 4
-	for _, it := range m.items {
-		w = max(w, cellWidth(it.label)+4)
-	}
-	x := x0 + 1
-	box := layout.Attr{FG: dtFg, BG: dtBar}
-	sel := layout.Attr{FG: dtBg, BG: dtFocusC, Bold: true}
-	y := 1
-	dtPut(g, x, y, x1, "┌"+strings.Repeat("─", w-2)+"┐", box)
-	for i, it := range m.items {
-		y++
-		if y >= g.H-1 {
-			break
-		}
-		if it.label == "" {
-			dtPut(g, x, y, x1, "├"+strings.Repeat("─", w-2)+"┤", box)
-			continue
-		}
-		a := box
-		if i == m.sel {
-			a = sel
-		}
-		dtPut(g, x, y, x1, "│", box)
-		dtPut(g, x+1, y, x1, " "+it.label+strings.Repeat(" ", w-3-cellWidth(it.label)), a)
-		dtPut(g, x+w-1, y, x1, "│", box)
-	}
-	if y+1 < g.H {
-		dtPut(g, x, y+1, x1, "└"+strings.Repeat("─", w-2)+"┘", box)
 	}
 }
 
