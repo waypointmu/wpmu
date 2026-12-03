@@ -23,6 +23,7 @@ vet:
 # the compatibility gate: wpmu against goldens recorded from gtf at dc4b40a (testdata/compat/README.md)
 compat: build
 	python3 scripts/compat.py --bin ./wpmu
+	python3 scripts/compat.py --bin ./wpmu --set wpmu-only
 
 fmt:
 	gofmt -w cmd internal gtflib help

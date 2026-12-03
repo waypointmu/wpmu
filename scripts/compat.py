@@ -29,6 +29,16 @@ class FakeGame:
         # ';;compat-send: TEXT' lines are sent after the greeting (\\e is ESC).
         self.offer = [int(l.split(':', 1)[1]) for l in body.splitlines() if l.startswith(';;compat-offer:')]
         self.extra = [l.split(':', 1)[1].lstrip(' ').replace('\\e', '\x1b') for l in body.splitlines() if l.startswith(';;compat-send:')]
+        # ';;compat-recvlog' makes the game log every text line the client sends it
+        self.recvlog = any(l.startswith(';;compat-recvlog') for l in body.splitlines())
+        # ';;compat-on: CUE => LINE|LINE' makes the game send those lines when the client sends CUE
+        self.on = {}
+        for l in body.splitlines():
+            if l.startswith(';;compat-on:'):
+                cue, _, reply = l.split(':', 1)[1].partition('=>')
+                self.on[cue.strip()] = [r.strip().replace('\\e', '\x1b') for r in reply.split('|')]
+        self.conn = None
+        self.text = b''
         self.sock = socket.socket()
         self.sock.bind(('127.0.0.1', 0))
         self.sock.listen(1)
@@ -41,6 +51,7 @@ class FakeGame:
             c, _ = self.sock.accept()
         except OSError:
             return
+        self.conn = c
         c.sendall(b'Welcome to the fake game.\r\n')
         for opt in self.offer:
             c.sendall(bytes([IAC, WILL, opt]))
@@ -57,6 +68,11 @@ class FakeGame:
             buf += data
             while True:
                 i = buf.find(bytes([IAC]))
+                plain = buf if i < 0 else buf[:i]
+                if plain:
+                    self.take_text(plain)
+                    buf = buf[len(plain):]
+                    i = 0 if i >= 0 else -1
                 if i < 0 or len(buf) < i + 2:
                     buf = buf[i:] if i >= 0 else b''
                     break
@@ -81,6 +97,18 @@ class FakeGame:
                         c.sendall(bytes([IAC, DONT, opt]))
                 else:
                     buf = buf[i + 2:]
+
+    def take_text(self, data):
+        self.text += data
+        while b'\n' in self.text:
+            ln, self.text = self.text.split(b'\n', 1)
+            ln = ln.rstrip(b'\r').decode('utf-8', 'replace')
+            if ln in self.on:
+                for r in self.on[ln]:
+                    self.conn.sendall(r.encode() + b'\r\n')
+                continue
+            if self.recvlog:
+                self.log.append('server got line: ' + ln)
 
     def close(self):
         self.sock.close()
@@ -168,12 +196,16 @@ def main():
     ap.add_argument('--bin', required=True, help='client binary to run')
     ap.add_argument('--record', action='store_true', help='write goldens from --bin (the baseline)')
     ap.add_argument('--timeout', type=float, default=20)
+    ap.add_argument('--set', default='gtf', choices=['gtf', 'wpmu-only'],
+                    help='gtf: cases with goldens from gtf at dc4b40a (the TF gate); wpmu-only: cases for what gtf '
+                         'never had (Lua, the trigger dispatch), goldens recorded from wpmu and reviewed')
     ap.add_argument('cases', nargs='*', help='case files (default: testdata/compat/cases/*.tf)')
     a = ap.parse_args()
-    cases = a.cases or sorted(os.path.join(CDIR, 'cases', f) for f in os.listdir(os.path.join(CDIR, 'cases')) if f.endswith('.tf'))
-    gdir = os.path.join(CDIR, 'golden')
+    base = CDIR if a.set == 'gtf' else os.path.join(CDIR, 'wpmu-only')
+    cases = a.cases or sorted(os.path.join(base, 'cases', f) for f in os.listdir(os.path.join(base, 'cases')) if f.endswith('.tf'))
+    gdir = os.path.join(base, 'golden')
     os.makedirs(gdir, exist_ok=True)
-    dev = deviations()
+    dev = deviations() if a.set == 'gtf' else {}
     bad = ok = known = 0
     for c in cases:
         name = os.path.splitext(os.path.basename(c))[0]

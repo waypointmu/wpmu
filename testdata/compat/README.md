@@ -18,3 +18,9 @@ Each case runs in a pty with an isolated HOME, `-n` (no autoconnect), the client
 ## Scratch files
 
 Cases write scratch files under `/tmp/`. `scripts/compat.py` gives every run its own directory and maps `/tmp/` in the case to it (and back in the output), so two gate runs at once do not interfere and goldens stay the same everywhere.
+
+## wpmu-only cases
+
+`wpmu-only/` holds cases for what gtf never had (Lua and the engine's trigger dispatch, decision C14 in waypointmu `docs/design/01-decisions.md`), so they cannot have gtf goldens. Their goldens are recorded from wpmu and reviewed by hand; a change to one is a behaviour change to explain in the commit. `make compat` runs both sets; `scripts/compat.py --set wpmu-only [--record]` runs only these.
+
+Server cases may use `;;compat-recvlog` (the fake game logs every text line it receives) and `;;compat-on: CUE => LINE|LINE` (the game sends those lines when the client sends CUE), so lines arrive after a case has set up its scripts.

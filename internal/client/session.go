@@ -201,6 +201,7 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 			s.resize(c.nawsCols(s), c.ui.H)
 			c.setEnv(conn)
 			c.fireWorld(s, gtfparser.HookEvent{Name: "CONNECT", Args: []string{w.Name}, World: w.Name})
+			c.luaEvent(w.Name, "connect", map[string]any{"world": w.Name})
 			if !c.cfg.NoLogin && !o.NoLogin && w.Character != "" && w.Password != "" && loginOn(c.in.Var("login")) {
 				c.withWorld(s, func() { c.in.FireHookArgs("LOGIN", w.Name, w.Character, w.Password) })
 			}
@@ -383,6 +384,7 @@ func (c *Client) onNet(s *Session, ev gnet.Event) {
 		}
 		c.zombie(s)
 		c.fireWorld(s, gtfparser.HookEvent{Name: "DISCONNECT", Args: []string{s.World.Name}, World: s.World.Name})
+		c.luaEvent(s.World.Name, "disconnect", map[string]any{"world": s.World.Name})
 	}
 }
 

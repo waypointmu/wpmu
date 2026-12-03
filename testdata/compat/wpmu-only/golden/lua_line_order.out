@@ -1,0 +1,6 @@
+tf saw The orc attacks.
+lua saw The orc attacks. gagged=false
+tf gagged A secret note.
+lua saw A secret note. gagged=true
+lua saw Lua hides this one. gagged=false
+lua saw Lua rewrites this one. gagged=false

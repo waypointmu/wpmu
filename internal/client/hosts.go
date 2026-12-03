@@ -108,6 +108,10 @@ func (c *Client) Send(world, text string) bool {
 	if s == nil || !s.open() {
 		return false
 	}
+	text, ok := c.atSend(s.World.Name, text) // the send boundary: Lua aliases (decision C14)
+	if !ok {
+		return true
+	}
 	return s.sendLine(text) == nil
 }
 
@@ -294,6 +298,12 @@ func (c *Client) processLine(s *Session, line string) {
 	c.inLine = false
 	if res.Bell {
 		c.bell()
+	}
+	if lgag, text, changed := c.luaLine(s.World.Name, plain, res.Gag); lgag {
+		return
+	} else if changed && !res.Gag {
+		c.showWorldLine(s, ui.PlainCells(text, layout.Attr{}), text, res)
+		return
 	}
 	if res.Gag || s.isQuiet(plain) {
 		return

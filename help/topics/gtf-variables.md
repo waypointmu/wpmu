@@ -77,7 +77,7 @@ While a game uses MXP or Pueblo its links are underlined. **Esc-;** (Alt-;) sele
 
 ## Script limits
 
-Limits that stop a runaway Lua or JavaScript package without stopping the game. They are unset (so the defaults apply) until you `/set` them, usually in your rc file. wpmu does not run Lua or JavaScript yet: today they are only checked, and a bad value is reported with a `%` line and ignored. TF macros are never timed: they keep TinyFugue's own `max_iter` and `max_recur`.
+Limits that stop a runaway Lua or JavaScript package without stopping the game. They are unset (so the defaults apply) until you `/set` them, usually in your rc file. They apply to Lua now (JavaScript later); a bad value is reported with a `%` line and ignored. `/worldset` overrides them for one world. TF macros are never timed: they keep TinyFugue's own `max_iter` and `max_recur`.
 
 | variable | default | meaning |
 |---|---|---|

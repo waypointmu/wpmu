@@ -156,7 +156,9 @@ func (c *Client) mxpActivate(id uint32) bool {
 	switch k.l.Kind {
 	case line.LinkSend:
 		if k.s.open() {
-			k.s.sendLine(k.l.Action)
+			if text, ok := c.atSend(k.s.World.Name, k.l.Action); ok { // links enter at the send boundary (C14)
+				k.s.sendLine(text)
+			}
 		}
 	case line.LinkPrompt:
 		c.in.Input().Set(k.l.Action, utf8.RuneCountInString(k.l.Action))

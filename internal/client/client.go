@@ -108,6 +108,7 @@ type Client struct {
 	mx            mxpState          // MXP/Pueblo links and settings (mxp.go)
 	term          termState         // terminal detection and the local head's display record (termdetect.go)
 	gm            *gmcp.State       // the engine's GMCP layer (gmcplayer.go)
+	ls            *luaStage         // Lua and the trigger dispatch after TF (luastage.go); nil until first used
 	ws            worldsetState     // per-world settings, /worldset (worldset.go)
 	cmcpWanted    atomic.Bool       // %cmcp as of the last connect (read by the dialer goroutine)
 	mxpOff        atomic.Bool       // mxp=off as of the last connect (read by the dialer goroutine)

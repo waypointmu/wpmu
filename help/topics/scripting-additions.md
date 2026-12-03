@@ -8,6 +8,19 @@ order: 20
 
 These commands, functions and hooks exist in wpmu and not in TinyFugue. All are ordinary parts of the language: you use them in macros, triggers, expressions and your startup file.
 
+## Lua
+
+wpmu runs Lua 5.1 next to TF, one Lua state per world. TF always runs first: a game line goes through TF's triggers exactly as in TinyFugue, then through Lua's (`wpmu.trigger`, `wpmu.on("line", ...)`), which see TF's gag as `line.gagged`. What TF sends to a world passes Lua's aliases (`wpmu.alias`) last, so an alias can consume or rewrite it; a `/command` never reaches them.
+
+| command | does |
+|---|---|
+| `/lua <code>` | run Lua in the current world's state |
+| `/loadlua <file>` | load a script into the current world (a relative name is looked up in `~/.wpmu/lua`) |
+| `/lua_reload` | restart the current world's Lua state and load its scripts again |
+| `/scripts [on\|off] [-w world]` | the kill switch: `off` stops every Lua state (or one world's) at once; TF macros are untouched |
+
+Lua calls are limited by the script limits below (`script_deadline` and the rest); a runaway handler is stopped and reported, and TF keeps running. The Mudlet compatibility layer is not in wpmu yet.
+
 ## Data the game sends (GMCP, MSDP, MSSP)
 
 Games that speak these protocols send structured data (health, room, exits and so on). wpmu keeps the latest of it for every connection and lets scripts read it:
