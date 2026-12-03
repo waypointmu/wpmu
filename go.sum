@@ -12,10 +12,8 @@ github.com/itsnotyoutoday/cmcp/sdks/go v0.0.3 h1:p6W+0QR4/aCsn9yop0teQP+6/UDByNC
 github.com/itsnotyoutoday/cmcp/sdks/go v0.0.3/go.mod h1:mfXT8RLT+8LNzBOK+5pepcloQHh9b/1oCzesG4hSNd4=
 github.com/itsnotyoutoday/gtfparser v0.0.13 h1:KQmFFk9AfLVpTw44D29MZTfHN/LP9rmzBHyN9+U8V44=
 github.com/itsnotyoutoday/gtfparser v0.0.13/go.mod h1:hEgn5xkOFqtna4Vf2A/HS1XvcSUep/dFddjUH2slacM=
-github.com/itsnotyoutoday/waypointmu v0.0.30 h1:jhUpsmlbJEhGGJs/ri/NeKJc+hgn6RSVhK22YJw8MBg=
-github.com/itsnotyoutoday/waypointmu v0.0.30/go.mod h1:jw7G/R8YfMJLPkChJ2b9Go4i3+BZACHjcesmG+AGRBo=
-github.com/itsnotyoutoday/waypointmu v0.0.31 h1:TiBhBeyDyje/hApC8dzfL4Vpy62DgDLMG2tF72G636A=
-github.com/itsnotyoutoday/waypointmu v0.0.31/go.mod h1:jw7G/R8YfMJLPkChJ2b9Go4i3+BZACHjcesmG+AGRBo=
+github.com/itsnotyoutoday/waypointmu v0.0.32 h1:X+Qx/xTwrPVEF87PaaJi3nHfjrIYsJXKmtjedAyw2DU=
+github.com/itsnotyoutoday/waypointmu v0.0.32/go.mod h1:jw7G/R8YfMJLPkChJ2b9Go4i3+BZACHjcesmG+AGRBo=
 github.com/klauspost/compress v1.20.5 h1:rJj5VjH4xQxbnLphg6eqUcDxRFCw1jpMdDY9qXlrwSs=
 github.com/klauspost/compress v1.20.5/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/mattn/go-isatty v0.0.24 h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsReI=
