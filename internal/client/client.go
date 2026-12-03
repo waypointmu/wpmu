@@ -28,6 +28,7 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/raster"
 
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/cmcp"
 	"github.com/itsnotyoutoday/waypointmu/gmcp"
 	"github.com/itsnotyoutoday/waypointmu/head"
 	"github.com/itsnotyoutoday/waypointmu/lang/tf"
@@ -123,10 +124,11 @@ type Client struct {
 	mxpOff          atomic.Bool       // mxp=off as of the last connect (read by the dialer goroutine)
 	cmWidthPref     int               // the remembered text width (prefs.json)
 	cmWidthLoaded   bool
-	wheelHold       bool       // the player scrolled back with the wheel or PgUp: keep it there even with `more` off
-	nawsWrap        int        // the wrap column the games were last told (NAWS); a /set wrapsize that changes it re-sends NAWS
-	mouseOn         bool       // terminal mouse reporting is on (a CMCP screen is up)
-	cmPacks         *cmcpPacks // CMCP layout packs: cache, consent (cmcppacks.go)
+	wheelHold       bool        // the player scrolled back with the wheel or PgUp: keep it there even with `more` off
+	nawsWrap        int         // the wrap column the games were last told (NAWS); a /set wrapsize that changes it re-sends NAWS
+	mouseOn         bool        // terminal mouse reporting is on (a CMCP screen is up)
+	cmStore         *cmcp.Store // CMCP content cache, signer pins, consent answers (cmcp.go)
+	cmHub           *cmcp.Hub   // the CMCP core of each world's connection, for wpmu.cmcp.* (cmcp.go)
 	// squatter plumbing (squatter.go): command output capture for tf.exec, what kind of line is
 	// being added to a world screen, and remote sends in progress
 	capture                              *[]string

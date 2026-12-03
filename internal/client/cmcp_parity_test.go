@@ -3,18 +3,23 @@
 
 package client
 
-// The CMCP parity check (waypointmu decisions R4, C19): a real CMCP 0.2 session recorded against the
-// reference game (testdata/cmcp/session-ops-native.ndjson: board the Resolute, man ops, live data,
-// a dmg.assign order and its reply, unman; recorded with $WPMU_GMCP_RECORD) is replayed through
-// both CMCP clients: native (wpmu's built-in Go client, enable_builtin_cmcp2=true) and js (the
-// cmcp-0.2 extension, the default). Strict, with no tolerance (docs/CMCP.md):
+// The CMCP parity check (waypointmu decisions R4, C19, C26): a real CMCP 0.2 session recorded against
+// the reference game (testdata/cmcp/session-ops-native.ndjson: board the Resolute, man ops, live
+// data, a dmg.assign order and its reply, unman; recorded with $WPMU_GMCP_RECORD) is replayed with
+// both presentations over the engine's one CMCP core (waypointmu/cmcp): native (wpmu's built-in Go
+// screens, enable_builtin_cmcp2=true) and js (the cmcp-0.2 extension, the default). Strict, with no
+// tolerance (docs/CMCP.md):
 //
 //   - the interpreted state (cmcpModel: what the client made of the JSON, the screen chosen, the
 //     bound tree with every node's widget, layout, order and bound props, the frame's menu, title,
 //     status strip, theme and notice, the keyboard state) is identical at every step;
 //   - the drawn screen is identical cell for cell, colours and attributes included, at every step;
 //   - every GMCP message both clients send is identical, in order;
-//   - the extension's automatic grants are there and /cmcp off revokes them.
+//   - the extension's automatic grant (gmcp:Cobra, for its pack actions' commands) is there and
+//     /cmcp off revokes it;
+//   - both match the goldens recorded at every step from the two clients before the protocol moved
+//     into the engine (testdata/cmcp/parity-steps.txt.gz: the model dump and the cells with colours
+//     of all 86 steps; parity-sent.txt: the bytes sent).
 //
 // A step is each recorded message from the game, and each key of the interactive part that runs
 // where the player gave the damage-team order: the screen keys walk the operations screen to its
@@ -28,9 +33,11 @@ package client
 import (
 	"bufio"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -414,7 +421,7 @@ func replayParity(t *testing.T, mode string, rec []RecordEntry) parityResult {
 			time.Sleep(2 * time.Millisecond)
 			ready := true
 			c.Do(func(*gtfparser.Interp) {
-				if mode == "js" && c.js != nil && (c.js.loading["alice"] || len(c.js.held["alice"]) > 0) {
+				if mode == "js" && c.js != nil && c.js.loading["alice"] {
 					ready = false
 				}
 			})
@@ -491,13 +498,6 @@ func replayParity(t *testing.T, mode string, rec []RecordEntry) parityResult {
 		case "Cobra.Scope":
 			// the native client had the definition already; give a client that downloads it time
 			rd.waitFor(10*time.Second, has("Cobra.Defs.Have", ""))
-			if mode == "js" { // and the extension time to claim the definition's data packages
-				for end := time.Now().Add(parityWait(10 * time.Second)); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
-					if slices.Contains(c.CmcpAutoGrants("alice"), "gmcp:Space.Ship.Status") {
-						break
-					}
-				}
-			}
 		}
 		send(sbGMCP(e.Pkg, data))
 		settle()
@@ -606,6 +606,33 @@ func lineDiff(a, b string, max int) string {
 	return strings.Join(out, "\n")
 }
 
+// paritySteps reads the recorded steps (testdata/cmcp/parity-steps.txt.gz): per step its label, the
+// model dump and the cells, as the two clients drew them before the protocol moved into the engine.
+func paritySteps(t *testing.T) []parityStep {
+	t.Helper()
+	f, err := os.Open(filepath.Join("..", "..", "testdata", "cmcp", "parity-steps.txt.gz"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []parityStep
+	for _, part := range strings.Split(string(b), "=== step ")[1:] {
+		head, rest, _ := strings.Cut(part, "\n--- model\n")
+		model, cells, _ := strings.Cut(rest, "\n--- cells\n")
+		_, label, _ := strings.Cut(head, " ")
+		out = append(out, parityStep{label: label, model: model, cells: cells})
+	}
+	return out
+}
+
 func TestCmcpParity(t *testing.T) {
 	if testing.Short() {
 		t.Skip("replays a recorded session through both CMCP clients")
@@ -669,16 +696,34 @@ func TestCmcpParity(t *testing.T) {
 	if !js.revoked {
 		t.Errorf("js: /cmcp off left automatic grants")
 	}
-	if len(js.grants) == 0 {
-		t.Errorf("js: cmcp-0.2 holds no automatic grants")
+	if !slices.Equal(js.grants, []string{"gmcp:Cobra"}) {
+		t.Errorf("js: cmcp-0.2's automatic grants are %v, want [gmcp:Cobra]", js.grants)
 	}
-	for _, g := range []string{"gmcp:Space.Damage", "gmcp:Space.Power"} {
-		found := false
-		for _, have := range js.grants {
-			found = found || have == g || strings.HasPrefix(have, g+".")
+	// both presentations against the steps recorded before the protocol moved into the engine
+	want := paritySteps(t)
+	for _, r := range []parityResult{native, js} {
+		if len(r.steps) != len(want) {
+			t.Errorf("%s: %d steps, the goldens have %d", r.mode, len(r.steps), len(want))
 		}
-		if !found {
-			t.Errorf("js: %s was not granted automatically (grants %v)", g, js.grants)
+		md, cd := 0, 0
+		for i := 0; i < len(r.steps) && i < len(want); i++ {
+			g, w := r.steps[i], want[i]
+			if g.label != w.label {
+				t.Errorf("%s step %d: label %q, golden %q", r.mode, i, g.label, w.label)
+			}
+			if g.model != w.model {
+				if md++; md <= 3 {
+					t.Errorf("%s step %d (%s): the interpreted state differs from the golden:\n%s", r.mode, i, g.label, lineDiff(w.model, g.model, 12))
+				}
+			}
+			if g.cells != w.cells {
+				if cd++; cd <= 3 {
+					t.Errorf("%s step %d (%s): the drawn screen differs from the golden:\n%s", r.mode, i, g.label, lineDiff(w.cells, g.cells, 12))
+				}
+			}
+		}
+		if md+cd > 0 {
+			t.Errorf("%s: %d of %d steps differ from the goldens in the interpreted state, %d in the drawn screen", r.mode, md, len(want), cd)
 		}
 	}
 	parityGolden(t, "parity-screen.txt", native.screen)

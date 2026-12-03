@@ -46,23 +46,23 @@ func noBundledLibs(t *testing.T) {
 	t.Setenv("WPMU_HOME", "")
 }
 
-// An installed cmcp-0.2 outside wpmu's range (^0.3.0) counts as missing and says why; with the
+// An installed cmcp-0.2 outside wpmu's range (^0.4.0) counts as missing and says why; with the
 // newer one installed too, the newer one is used.
 func TestScriptLibOutsideRangeIsMissing(t *testing.T) {
 	noBundledLibs(t)
 	home := t.TempDir()
-	installFake(t, home, cmcpExtID, "0.2.0")
+	installFake(t, home, cmcpExtID, "0.3.0")
 	if d, ok := findScriptLib(home, cmcpExtID); ok {
-		t.Fatalf("0.2.0 used from %s; wpmu needs %s", d, needFor(cmcpExtID).Range)
+		t.Fatalf("0.3.0 used from %s; wpmu needs %s", d, needFor(cmcpExtID).Range)
 	}
-	if got, want := libMissingWhy(home, cmcpExtID), "cmcp-0.2 0.2.0 is installed; this wpmu needs ^0.3.0"; got != want {
+	if got, want := libMissingWhy(home, cmcpExtID), "cmcp-0.2 0.3.0 is installed; this wpmu needs ^0.4.0"; got != want {
 		t.Fatalf("why %q, want %q", got, want)
 	}
 	if n := missingNeeds(Config{HomeDir: home, LibDir: t.TempDir()}); !needsHave(n, cmcpExtID) {
-		t.Fatalf("missing needs %v: cmcp-0.2 0.2.0 should count as missing", n)
+		t.Fatalf("missing needs %v: cmcp-0.2 0.3.0 should count as missing", n)
 	}
-	// both old and new installed: the lock names 0.3.0, the 0.2.0 folder is still there
-	want := installFake(t, home, cmcpExtID, "0.3.0")
+	// both old and new installed: the lock names 0.4.0, the 0.3.0 folder is still there
+	want := installFake(t, home, cmcpExtID, "0.4.0")
 	if d, ok := findScriptLib(home, cmcpExtID); !ok || d != want {
 		t.Fatalf("found %q %v, want %q", d, ok, want)
 	}
@@ -80,7 +80,7 @@ func needsHave(ns []pkg.Need, id string) bool {
 	return false
 }
 
-// fakeSource is a library registry that offers 0.3.0 of every library and installs it like
+// fakeSource is a library registry that offers 0.4.0 of every library and installs it like
 // installFake; err makes Resolve fail (no network).
 type fakeSource struct {
 	t         *testing.T
@@ -95,7 +95,7 @@ func (f *fakeSource) Resolve(_ context.Context, needs []pkg.Need) ([]pkg.Missing
 	}
 	var out []pkg.Missing
 	for _, n := range needs {
-		out = append(out, pkg.Missing{Need: n, Release: pkg.Release{Version: "0.3.0", Size: 1234, Licence: "MIT", URL: "https://example.org/" + n.ID}})
+		out = append(out, pkg.Missing{Need: n, Release: pkg.Release{Version: "0.4.0", Size: 1234, Licence: "MIT", URL: "https://example.org/" + n.ID}})
 	}
 	return out, nil
 }
@@ -106,7 +106,7 @@ func (f *fakeSource) Install(_ context.Context, m pkg.Missing) (pkg.Found, error
 	return pkg.Found{ID: m.Need.ID, Version: m.Release.Version, Dir: dir}, nil
 }
 
-// firstRunHome is a home where every library but cmcp-0.2 is present and cmcp-0.2 0.2.0 is
+// firstRunHome is a home where every library but cmcp-0.2 is present and cmcp-0.2 0.3.0 is
 // installed; cfg points tf-lib at a folder with a stdlib.tf.
 func firstRunHome(t *testing.T) (Config, *fakeSource) {
 	noBundledLibs(t)
@@ -118,7 +118,7 @@ func firstRunHome(t *testing.T) (Config, *fakeSource) {
 			installFake(t, home, n.ID, "0.1.0")
 		}
 	}
-	installFake(t, home, cmcpExtID, "0.2.0")
+	installFake(t, home, cmcpExtID, "0.3.0")
 	t.Setenv("WPMU_MUDLET_LUA", "") // mudlet-lua stays missing: a fresh library (upgradeQuestion)
 	src := &fakeSource{t: t, home: home}
 	old := newLibSource
@@ -144,14 +144,14 @@ func TestFirstRunAsksToUpgradeOld(t *testing.T) {
 	var out bytes.Buffer
 	firstRunLibs(cfg, strings.NewReader("n\ny\n"), &out) // no to the fresh mudlet-lua, yes to the upgrade
 	q := upgradeQuestion(out.String())
-	if !strings.Contains(q, "cmcp-0.2 0.2.0 is installed; this wpmu needs ^0.3.0. Download 0.3.0? [y/N]") {
+	if !strings.Contains(q, "cmcp-0.2 0.3.0 is installed; this wpmu needs ^0.4.0. Download 0.4.0? [y/N]") {
 		t.Fatalf("question %q in:\n%s", q, out.String())
 	}
-	if strings.Join(src.installed, ",") != "cmcp-0.2 0.3.0" {
+	if strings.Join(src.installed, ",") != "cmcp-0.2 0.4.0" {
 		t.Fatalf("installed %v\n%s", src.installed, out.String())
 	}
 	if _, ok := findScriptLib(cfg.HomeDir, cmcpExtID); !ok {
-		t.Fatal("cmcp-0.2 0.3.0 not found after the upgrade")
+		t.Fatal("cmcp-0.2 0.4.0 not found after the upgrade")
 	}
 }
 
@@ -164,7 +164,7 @@ func TestFirstRunUpgradeDeclined(t *testing.T) {
 	if len(src.installed) != 0 {
 		t.Fatalf("installed %v", src.installed)
 	}
-	if !strings.Contains(out.String(), "Not downloaded; cmcp-0.2 stays unused until `wpmu --fetch-libs` installs 0.3.0.") {
+	if !strings.Contains(out.String(), "Not downloaded; cmcp-0.2 stays unused until `wpmu --fetch-libs` installs 0.4.0.") {
 		t.Fatalf("output:\n%s", out.String())
 	}
 	out.Reset()
@@ -180,7 +180,7 @@ func TestFirstRunUpgradeFetchFails(t *testing.T) {
 	src.err = errors.New("network is unreachable")
 	var out bytes.Buffer
 	firstRunLibs(cfg, strings.NewReader(""), &out)
-	if !strings.Contains(out.String(), "cmcp-0.2 0.2.0 is installed; this wpmu needs ^0.3.0, and a newer one cannot be fetched: network is unreachable") {
+	if !strings.Contains(out.String(), "cmcp-0.2 0.3.0 is installed; this wpmu needs ^0.4.0, and a newer one cannot be fetched: network is unreachable") {
 		t.Fatalf("output:\n%s", out.String())
 	}
 }
@@ -190,7 +190,7 @@ func TestFirstRunUpgradeFetchFails(t *testing.T) {
 func TestCmcpOldLibFallsBackToBuiltin(t *testing.T) {
 	noBundledLibs(t)
 	c, scr, d := newCmcpTest(t, testServerConfig())
-	installFake(t, c.cfg.HomeDir, cmcpExtID, "0.2.0")
+	installFake(t, c.cfg.HomeDir, cmcpExtID, "0.3.0")
 	declineUpgrade(c.cfg.HomeDir, needFor(cmcpExtID))
 	exec(c, "/connect localhost 4101")
 	cmEventually(t, "server ready", func() bool { return d.gm() != nil && d.gm().srv.State() == session.SrvReady })
@@ -203,7 +203,7 @@ func TestCmcpOldLibFallsBackToBuiltin(t *testing.T) {
 		})
 		return st == session.StateReady
 	})
-	const note = "cmcp-0.2 0.2.0 is installed; this wpmu needs ^0.3.0, so (unnamed1) uses"
+	const note = "cmcp-0.2 0.3.0 is installed; this wpmu needs ^0.4.0, so (unnamed1) uses"
 	waitScreen(t, c, scr, note)
 	var native, js bool
 	c.Do(func(*gtfparser.Interp) { native, js = c.fg.cmcpNative, c.fg.cmcpJS })

@@ -96,23 +96,19 @@ func TestSetLegacyCmcpClient(t *testing.T) {
 	}
 }
 
-// With cmcp-0.2 installed, a game that answers the gate at once (Cobra.Server while the extension
-// is still loading) still gets the extension's Cobra.Hello: what arrives during the load is held
-// and fed when it has loaded. A world opened as localhost also lets the extension fetch from the
-// address the connection reached (127.0.0.1), as the built-in client's policy does.
-func TestCmcpJSHeldUntilLoadedAndAddressGrant(t *testing.T) {
+// With cmcp-0.2 installed, the engine's CMCP core answers the gate itself (a game that answers at
+// once gets Cobra.Hello while the extension is still loading); the extension only presents, and its
+// one automatic grant is the Cobra namespace its pack actions send commands through.
+func TestCmcpJSPresentsOverTheEngineCore(t *testing.T) {
 	libs, _ := filepath.Abs(filepath.Join("..", "..", "testdata", "libs"))
 	t.Setenv("WPMU_SCRIPTLIBS", libs)
 	c, _, d := newCmcpTest(t, testServerConfig())
 	exec(c, "/connect localhost 4101")
-	cmEventually(t, "Cobra.Hello from the extension", func() bool { return d.gm() != nil && d.gm().received("Cobra.Hello") == 1 })
+	cmEventually(t, "Cobra.Hello from the core", func() bool { return d.gm() != nil && d.gm().received("Cobra.Hello") == 1 })
 	var js bool
-	c.Do(func(*gtfparser.Interp) { js = c.fg.cmcpJS })
+	c.Do(func(*gtfparser.Interp) { js = c.fg.cmcpJS && c.fg.cm != nil })
 	if !js {
-		t.Fatal("the extension does not run CMCP")
+		t.Fatal("the extension does not present over the core")
 	}
-	g := c.CmcpAutoGrants("(unnamed1)")
-	if !slices.Contains(g, "net:localhost") || !slices.Contains(g, "net:127.0.0.1") {
-		t.Fatalf("grants %v", g)
-	}
+	cmEventually(t, "the extension's grant", func() bool { return slices.Equal(c.CmcpAutoGrants("(unnamed1)"), []string{"gmcp:Cobra"}) })
 }

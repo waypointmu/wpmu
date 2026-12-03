@@ -41,16 +41,14 @@ func (g gmcpSender) SendGMCP(world string, payload []byte) error {
 // gmcpConnect resets a world's GMCP state for a new connection.
 func (c *Client) gmcpConnect(world string) { c.gm.Drop(world) }
 
-// gmcpOption follows telnet option 201 on a world's connection. The CMCP gate is held when the
-// connection was opened with CMCP wanted (its environment says so, as the telnet layer read it
-// before), so Core.Supports.Set carries "Cobra 2" exactly when it used to. With the cmcp-0.2
-// extension (the default; enable_builtin_cmcp2 off) the gate is held the same way on the cmcp-0.2 extension's behalf when it can run (installed,
-// scripts on): the extension loads after GMCP came on, and a game must see the same
-// Core.Supports.Set from either client; its own supports.add is then already advertised and
-// sends nothing. jsCmcpStop lets the hold go.
+// gmcpOption follows telnet option 201 on a world's connection. The CMCP gate is held for the
+// engine's CMCP core when the connection was opened with CMCP wanted (its environment says so, as
+// the telnet layer read it before), so Core.Supports.Set carries "Cobra 2" exactly when it used to,
+// whichever presentation draws the screens; not when the cmcp-0.2 presentation was chosen and
+// scripts are off for the world (the kill switch keeps CMCP off there).
 func (c *Client) gmcpOption(s *Session, on bool) {
 	if on {
-		if s.conn != nil && s.conn.Env().Snapshot().Extra["cmcp"] == "1" && (c.cmcpUses(s) != "js" || c.jsCmcpCanRun(s.World.Name)) {
+		if s.conn != nil && s.conn.Env().Snapshot().Extra["cmcp"] == "1" && (c.cmcpUses(s) != "js" || !c.scriptsDisabled(s.World.Name)) {
 			_ = c.gm.AddSupportsAs(s.World.Name, "cmcp", gmcp.CobraGate)
 		}
 		_ = c.gm.Enable(s.World.Name)
@@ -65,7 +63,7 @@ func (c *Client) gmcpResume(s *Session) {
 	if s.conn == nil || !s.conn.Enabled(telnet.OptGMCP, telnet.Them) {
 		return
 	}
-	if c.cmcpEnabled() && c.cmcpUses(s) != "js" {
+	if c.cmcpEnabled() {
 		_ = c.gm.AddSupportsAs(s.World.Name, "cmcp", gmcp.CobraGate)
 	}
 	c.gm.Resume(s.World.Name)
@@ -74,9 +72,6 @@ func (c *Client) gmcpResume(s *Session) {
 // gmcpFeed merges one received message into the world's tree.
 func (c *Client) gmcpFeed(s *Session, name, raw string) {
 	defer c.luaGMCP(s.World.Name, name, raw)
-	if c.jsHoldGMCP(s.World.Name, name, raw) { // cmcp-0.2 is loading: it is fed when it has
-		return
-	}
 	p := name
 	if raw != "" {
 		p += " " + raw

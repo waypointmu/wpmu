@@ -3,15 +3,16 @@
 
 package client
 
-// cmcp.go attaches the shared CMCP core (github.com/itsnotyoutoday/cmcp/sdks/go/go) to gtf: one
-// session.Client per game connection, fed from the connection's GMCP messages, its output
-// written back through the gmcp handler. Protocol logic lives in the core; this file and
-// cmcpui.go only do platform glue (variables, commands, the terminal bell, drawing).
+// cmcp.go attaches the engine's CMCP core (waypointmu/cmcp, one per connection: handshake, scopes,
+// contexts, live data, packs, commands) to wpmu: it is fed the connection's GMCP messages, writes
+// through the connection, and tells wpmu what to show (a reply that failed, the text-mode notice,
+// a pack question). Presentation is wpmu's: its built-in Go screens (cmcpscreen.go) or the cmcp-0.2
+// extension's (cmcpjs.go), both over this one core.
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -19,11 +20,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/frame"
+	"github.com/itsnotyoutoday/cmcp/sdks/go/fetch"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/cmcp"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
 )
 
@@ -50,28 +52,99 @@ func (c *Client) cmcpEnv() *telnet.Env {
 }
 
 // cmcpConfig describes this client to the server (Cobra.Hello).
-func (c *Client) cmcpConfig(s *Session) session.Config {
-	cfg := session.Config{
+func (c *Client) cmcpConfig() session.Config {
+	return session.Config{
 		Name: WireName, Version: Version, Kind: "tty",
 		Protos:         []int{2}, // CMCP 2 only (spec 20.2): never "Cobra 1"
 		CmcpWait:       c.cmcpWaitFor(),
 		LevelCap:       c.cmcpLevelCap(),
-		Surfaces:       []string{"screen", "panel"}, // spec 20.14.2: gtf draws screens and cell panels, no docks or floats
+		Surfaces:       []string{"screen", "panel"}, // spec 20.14.2: wpmu draws screens and cell panels, no docks or floats
 		Render:         &msg.Render{Kind: "cell", FPS: 4},
 		Themes:         cmcpThemeNames(),
 		Theme:          c.cmcpTheme(),
 		MaxBody:        65536, // the Welcome with the whole catalogue is about 20 KiB
 		PackConsent:    c.consentMode(),
 		ScreenCatalog:  pack.SessionCatalog, // the screen menu: the 14 built-in screens and the packages each needs
-		LayerSendsGate: true,                // the gmcp handler sends Core.Hello and Core.Supports.Set
-		Packs:          &msg.HelloPacks{Formats: []int{1}, Inline: true, HTTPS: true, Cache: c.cachedPacks(s.World.Host)},
+		LayerSendsGate: true,                // the GMCP layer sends Core.Hello and Core.Supports.Set
+		Packs:          &msg.HelloPacks{Formats: []int{1}, Inline: true, HTTPS: true},
 		Logf: func(f string, a ...any) {
 			if c.in.Var("cmcp_debug") != "" {
 				c.Post(func(*gtfparser.Interp) { c.echoLine("% cmcp: " + fmt.Sprintf(f, a...)) })
 			}
 		},
 	}
-	return cfg
+}
+
+// cmcpStore is the client-wide content cache, signer pins and consent answers (data folder cmcp/).
+func (c *Client) cmcpStore() *cmcp.Store {
+	if c.cmStore == nil {
+		c.cmStore = cmcp.NewStore(filepath.Join(dataDir(c.cfg.HomeDir), "cmcp"))
+	}
+	return c.cmStore
+}
+
+// cmcpHub holds each world's current core for scripts (wpmu.cmcp.*).
+func (c *Client) cmcpHub() *cmcp.Hub {
+	if c.cmHub == nil {
+		c.cmHub = cmcp.NewHub()
+	}
+	return c.cmHub
+}
+
+// cmcpNew makes the core of session s's connection.
+func (c *Client) cmcpNew(s *Session) *cmcp.Session {
+	core := cmcp.New(cmcp.Options{
+		World: s.World.Name, Host: s.World.Host, Config: c.cmcpConfig(), Store: c.cmcpStore(), Now: c.cfg.Now,
+		Send: func(pkg string, payload any) error {
+			if s.conn == nil {
+				return fmt.Errorf("no connection")
+			}
+			return s.sendProto("gmcp", pkg, payload)
+		},
+		Async: func(work func(context.Context) ([]byte, error), done func([]byte, error)) {
+			asyncNet(c.run, work, func(b []byte, err error) { done(b, err); c.afterTask() })
+		},
+		Consent: c.consentMode,
+		Policy:  func(a *msg.Assets) fetch.Policy { return c.fetchPolicy(s, a) },
+		Wait:    c.cmcpWaitFor,
+	})
+	core.Listen(func(e cmcp.Event) { c.cmcpEvent(s, core, e) })
+	c.cmcpHub().Set(s.World.Name, core)
+	return core
+}
+
+// cmcpEvent shows what the core reports.
+func (c *Client) cmcpEvent(s *Session, core *cmcp.Session, e cmcp.Event) {
+	if s.cm != core {
+		return // a core this connection replaced (/restart)
+	}
+	switch e.Kind {
+	case cmcp.Note:
+		c.cmcpNote(s, e.Note)
+	case cmcp.Sound:
+		c.cmcpSounds(s, e.Sounds)
+	case cmcp.TextMode:
+		c.echoTo(s.scr, "", "% CMCP: "+e.Text+".")
+	case cmcp.Debug:
+		c.cmcpDebug("%s", e.Text)
+	case cmcp.Echo:
+		c.cmcpEcho(s, e.Text)
+	case cmcp.PackAccepted:
+		kind := "interface pack"
+		if e.Job.Ref.Kind == "theme" {
+			kind = "interface theme"
+		}
+		c.echoTo(s.scr, "", fmt.Sprintf("%% Accepted %s %s %s from %s", kind, e.Job.Ref.ID, e.Job.Ref.Version, s.World.Host))
+	case cmcp.PackAsk:
+		kind := "layout pack"
+		if e.Job.Ref.Kind == "theme" {
+			kind = "theme pack"
+		}
+		c.echoTo(s.scr, "", fmt.Sprintf("%% %s offers a %s %q %s (%d KiB). Use it? /cmcp pack allow | deny   (or F5 / F6)",
+			s.World.Host, kind, e.Job.Ref.ID, e.Job.Ref.Version, (e.Job.Ref.Size+1023)/1024))
+	case cmcp.Changed:
+		c.cmcpDirty(s)
+	}
 }
 
 // cmcpOption reacts to telnet option 201 changing on session s.
@@ -79,67 +152,43 @@ func (c *Client) cmcpOption(s *Session, on bool) {
 	if !c.cmcpEnabled() {
 		return
 	}
-	if c.cmcpUses(s) == "js" { // the cmcp-0.2 extension (decisions R4, C19; jsstage.go)
+	js := c.cmcpUses(s) == "js"
+	if js && c.scriptsDisabled(s.World.Name) {
+		if on {
+			c.echoLine("% cmcp-0.2: scripts are off for " + s.World.Name + "; CMCP stays off.")
+		}
+		return
+	}
+	if s.cm == nil {
+		s.cm = c.cmcpNew(s)
+	}
+	if js { // the cmcp-0.2 extension draws (decisions R4, C19, C26; jsstage.go)
 		if on {
 			c.jsCmcpStart(s)
 		} else {
 			c.jsCmcpStop(s.World.Name, "gmcp off")
 		}
-		return
 	}
-	if s.cm == nil {
-		s.cm = session.NewClient(c.cmcpConfig(s))
-		c.cmcpHoldCachedDefs(s)
-	}
-	now := c.cfg.Now()
-	if on {
-		s.cmScr().waitFrom = now
-		s.cm.TelnetEvent(session.WillGMCP, now)
-	} else {
-		s.cm.TelnetEvent(session.DontGMCP, now)
-	}
-	c.cmcpPump(s)
+	s.cm.Option(on)
 }
 
-// cmcpReceive hands one GMCP message to the session (the generic GMCP store keeps it too).
+// cmcpReceive hands one GMCP message to the core (the generic GMCP store keeps it too).
 func (c *Client) cmcpReceive(s *Session, m telnet.Message) {
 	if s.cm == nil {
 		return
 	}
-	f := frame.Frame{Package: m.Name}
+	var raw json.RawMessage
 	if m.Raw != "" {
-		f.Payload = json.RawMessage(m.Raw)
+		raw = json.RawMessage(m.Raw)
 	}
-	if f.Package == msg.PkgPackData || f.Package == msg.PkgPackFail {
-		c.cmcpPackFrame(s, f)
-		return
-	}
-	s.cm.Receive(c.cfg.Now(), f)
-	c.cmcpPump(s)
-	c.cmcpEnsurePacks(s)
-	c.cmcpDefPacks(s)
+	s.cm.Feed(m.Name, raw)
 }
 
-// cmcpPump moves what the session produced to the game and to the user.
+// cmcpPump moves what the core produced to the game and to the player (after the screen code acted
+// on the core directly).
 func (c *Client) cmcpPump(s *Session) {
-	if s.cm == nil {
-		return
-	}
-	out := s.cm.Drain()
-	for _, f := range out.Frames {
-		if s.conn == nil {
-			break
-		}
-		if err := s.sendProto("gmcp", f.Package, f.Payload); err != nil {
-			c.cmcpDebug("send %s: %v", f.Package, err)
-		}
-	}
-	for _, n := range out.Notes {
-		c.cmcpNote(s, n)
-	}
-	c.cmcpSounds(s, out.Sounds)
-	if !out.Empty() {
-		c.cmcpDirty(s)
+	if s.cm != nil {
+		s.cm.Pump()
 	}
 }
 
@@ -160,21 +209,6 @@ func (c *Client) cmcpNote(s *Session, n session.Note) {
 			s.cmScr().told = true
 			c.echoTo(s.scr, "", "% CMCP: interface available. Tab: screen keys, F3: log view, F4: screen off, /cmcp status.")
 		}
-	case session.NotePackWanted:
-		if n.PackRef != nil {
-			c.cmcpPackWanted(s, *n.PackRef)
-		}
-	case session.NoteBye:
-		// spec 20.2.2: every negotiation outcome is visible, never only under cmcp_debug
-		c.cmcpTextMode(s, byeNotice(n.Text))
-	case session.NoteDefFetch:
-		if n.Blob != nil {
-			c.cmcpDefFetch(s, *n.Blob)
-		}
-	case session.NoteDefApplied:
-		c.cmcpDefApplied(s, n)
-	case session.NoteDefRejected:
-		c.cmcpTextMode(s, defRejectedNotice(n.Text))
 	case session.NoteError:
 		c.cmcpDebug("server error: %s", n.Text)
 	case session.NoteState, session.NoteLog:
@@ -182,33 +216,7 @@ func (c *Client) cmcpNote(s *Session, n session.Note) {
 	}
 }
 
-// byeNotice is the player-facing line for a Cobra.Bye reason (spec 20.2.2, 20.3.4).
-func byeNotice(reason string) string {
-	switch reason {
-	case msg.ByeNoCommonVersion:
-		return "this game speaks CMCP 1 only: text mode"
-	case msg.ByeProtocolError:
-		return "the game and this client disagree about the protocol: text mode"
-	}
-	if reason == "" {
-		return "the game ended CMCP: text mode"
-	}
-	return "the game ended CMCP (" + reason + "): text mode"
-}
-
-// cmcpTextMode tells the player once per connection that CMCP is not in use and the game stays a
-// plain text session. The connection is never touched.
-func (c *Client) cmcpTextMode(s *Session, why string) {
-	cs := s.cmScr()
-	if cs.textNote {
-		return
-	}
-	cs.textNote = true
-	c.cmcpDebug("text mode: %s", why)
-	c.echoTo(s.scr, "", "% CMCP: "+why+".")
-}
-
-// cmcpLevelCap is %cmcp_level: the most gtf draws (1 text, 2 widgets, 3 full console look; default 3, spec 20.14.9).
+// cmcpLevelCap is %cmcp_level: the most wpmu draws (1 text, 2 widgets, 3 full console look; default 3, spec 20.14.9).
 func (c *Client) cmcpLevelCap() int {
 	if n, err := strconv.Atoi(strings.TrimSpace(c.in.Var("cmcp_level"))); err == nil && n >= 1 && n <= 3 {
 		return n
@@ -216,21 +224,8 @@ func (c *Client) cmcpLevelCap() int {
 	return 0
 }
 
-// defRejectedNotice is the line for a definition the client cannot use (spec 20.3.4).
-func defRejectedNotice(why string) string {
-	switch why {
-	case "format":
-		return "this game needs a newer client: text mode"
-	case "hash":
-		return "the game's definition failed its hash check: text mode"
-	case "fetch":
-		return "the game's definition could not be fetched: text mode"
-	}
-	return "the game's definition is not usable (" + why + "): text mode"
-}
-
 // cmcpWaitFor is %cmcp_wait: how long a game that stays silent after GMCP came on is given to
-// answer Cobra.Server before gtf says it is staying a plain MUD client (default 3 s).
+// answer Cobra.Server before wpmu says it is staying a plain MUD client (default 3 s).
 func (c *Client) cmcpWaitFor() time.Duration {
 	if v := strings.TrimSpace(c.in.Var("cmcp_wait")); v != "" {
 		if f, err := strconv.ParseFloat(v, 64); err == nil && f >= 0 {
@@ -240,31 +235,11 @@ func (c *Client) cmcpWaitFor() time.Duration {
 	return 3 * time.Second
 }
 
-// cmcpSilence checks the cmcp_wait timer of one session: GMCP is on, CMCP was offered, nothing
-// came back (a v1-only server never answers "Cobra 2").
-func (c *Client) cmcpSilence(s *Session, now time.Time) {
-	cs := s.cmScr()
-	if cs.textNote || cs.waitFrom.IsZero() {
-		return
-	}
-	if u := s.cm.UI(); u.Server != nil || u.State != session.StateDeclared {
-		cs.waitFrom = time.Time{} // answered (or closed): the timer is done
-		return
-	}
-	if now.Sub(cs.waitFrom) >= c.cmcpWaitFor() {
-		cs.waitFrom = time.Time{}
-		c.cmcpTextMode(s, "this game does not answer CMCP 2 (it may speak CMCP 1 only): text mode")
-	}
-}
-
-// cmcpTick drives the session timers (resync retries, command timeouts).
+// cmcpTick drives the cores' timers (resync retries, command timeouts, the cmcp_wait silence).
 func (c *Client) cmcpTick() {
-	now := c.cfg.Now()
 	for _, s := range c.order {
 		if s.cm != nil {
-			s.cm.Tick(now)
-			c.cmcpSilence(s, now)
-			c.cmcpPump(s)
+			s.cm.Tick()
 		}
 	}
 }
@@ -276,24 +251,70 @@ func (c *Client) cmcpDirty(s *Session) {
 	}
 }
 
+// consentMode is %cmcp_pack_consent: always (default: packs and themes announced by the game's
+// origin are taken; every check stays), ask (the F5/F6 question) or never.
+func (c *Client) consentMode() string {
+	switch v := strings.ToLower(strings.TrimSpace(c.in.Var("cmcp_pack_consent"))); v {
+	case "ask", "never":
+		return v
+	}
+	return "always"
+}
+
+// fetchPolicy is the origin policy of one connection's downloads (packs and definitions).
+func (c *Client) fetchPolicy(s *Session, a *msg.Assets) fetch.Policy {
+	return cmcp.DefaultPolicy(s.World.Host, a, cmcp.PolicyOptions{
+		DevTLS: onVar(c.in.Var("cmcp_dev_tls")),
+		// developer-only (%cmcp_dev_loopback_http, default off): an http:// origin is accepted only when it is
+		// loopback, equal to one THIS connection's Welcome announced, and the game host is loopback too
+		DevLoopbackHTTP: onVar(c.in.Var("cmcp_dev_loopback_http")),
+		Origins:         strings.Fields(c.in.Var("cmcp_origins")),
+	})
+}
+
+// cmcpClock is the poll hook (called every 250 ms from pollLoop).
+func (c *Client) cmcpClock() { c.cmcpTick() }
+
+// cmcpAfterRestore re-handshakes CMCP on the connections a /restart carried over: the new process
+// has no session state, so it declares afresh (Core.Supports.Remove then Set, which a server treats
+// as a new offer) and the server answers with Cobra.Server, Welcome, the console and full snapshots.
+func (c *Client) cmcpAfterRestore() {
+	if !c.cmcpEnabled() {
+		return
+	}
+	for _, s := range c.order {
+		if s.conn == nil || !s.open() || !s.conn.Enabled(telnet.OptGMCP, telnet.Them) {
+			continue
+		}
+		c.cmcpWanted.Store(true)
+		if s.cm != nil {
+			s.cm.Close()
+		}
+		s.cm = nil
+		c.cmcpOption(s, true)
+		s.sendProto("gmcp", "Core.Supports.Remove", []string{"Cobra"})
+		s.sendProto("gmcp", "Core.Supports.Set", c.gm.Supports(s.World.Name))
+	}
+}
+
 // cmcpStatus is /cmcp status.
 func (c *Client) cmcpStatus(s *Session) []string {
 	if !c.cmcpEnabled() {
 		return []string{"% CMCP is off (%cmcp=off)."}
-	}
-	if s != nil && s.cm == nil && c.cmcpClient(s.World.Name) == "js" && !s.cmcpNative {
-		switch {
-		case s.cmcpJS && c.js != nil && c.js.cmcp[s.World.Name] != nil:
-			return []string{"% CMCP: runs through the cmcp-0.2 extension (enable_builtin_cmcp2 is off)."}
-		case s.cmcpJS:
-			return []string{"% CMCP: the cmcp-0.2 extension is loading."}
-		}
 	}
 	if s == nil || s.cm == nil {
 		return []string{"% CMCP: no GMCP connection in the foreground."}
 	}
 	u := s.cm.UI()
 	l := []string{fmt.Sprintf("%% CMCP: %s (protocol %d)", u.State, u.Proto)}
+	switch {
+	case s.cmcpJS && c.js != nil && c.js.cmcp[s.World.Name] != nil:
+		l = append(l, "% screens: drawn by the cmcp-0.2 extension (enable_builtin_cmcp2 is off)")
+	case s.cmcpJS:
+		l = append(l, "% screens: the cmcp-0.2 extension is loading")
+	default:
+		l = append(l, "% screens: wpmu's built-in screens")
+	}
 	if u.Server != nil {
 		l = append(l, fmt.Sprintf("%% server: %s %s %s", u.Server.Server, u.Server.Game, u.Server.Build))
 	}
@@ -319,41 +340,6 @@ func (c *Client) cmcpStatus(s *Session) []string {
 	}
 	l = append(l, fmt.Sprintf("%% commands: %d allowed now, %d in the catalogue, %d pending", len(u.Commands), len(u.Catalogue), u.Pending))
 	return l
-}
-
-// cmcpClock is the poll hook (called every 250 ms from pollLoop).
-func (c *Client) cmcpClock() { c.cmcpTick() }
-
-var _ = time.Second
-
-// cachedPacks lists the packs held for a host (Hello.packs.cache) without creating the cache
-// directory: a player who never met a pack leaves no files behind.
-func (c *Client) cachedPacks(host string) []msg.CacheEntry {
-	if c.cmPacks == nil {
-		if _, err := os.Stat(filepath.Join(dataDir(c.cfg.HomeDir), "cmcp", "packs")); err != nil {
-			return nil
-		}
-	}
-	return c.packStore().cache.Recent(host, 16)
-}
-
-// cmcpAfterRestore re-handshakes CMCP on the connections a /restart carried over: the new process
-// has no session state, so it declares afresh (Core.Supports.Remove then Set, which a server treats
-// as a new offer) and the server answers with Cobra.Server, Welcome, the console and full snapshots.
-func (c *Client) cmcpAfterRestore() {
-	if !c.cmcpEnabled() {
-		return
-	}
-	for _, s := range c.order {
-		if s.conn == nil || !s.open() || !s.conn.Enabled(telnet.OptGMCP, telnet.Them) {
-			continue
-		}
-		c.cmcpWanted.Store(true)
-		s.cm = nil
-		c.cmcpOption(s, true)
-		s.sendProto("gmcp", "Core.Supports.Remove", []string{"Cobra"})
-		s.sendProto("gmcp", "Core.Supports.Set", c.gm.Supports(s.World.Name))
-	}
 }
 
 // cmcpKeyDefs gives the keys the CMCP screen consumes a harmless TF definition, so the engine's

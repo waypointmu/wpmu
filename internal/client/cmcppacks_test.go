@@ -191,7 +191,7 @@ func TestCmcpThemePackOverridesEmbedded(t *testing.T) {
 	exec(f.c, "/set cmcp_pack_consent=always")
 	f.console("std.sensors", "science", func(c *msg.Console) { c.Ship.Theme = "klingon" })
 	cmEventually(t, "downloaded theme installed", func() (ok bool) {
-		f.c.Do(func(*gtfparser.Interp) { ok = f.c.fg.cs != nil && f.c.fg.cs.themes["klingon"] != nil })
+		f.c.Do(func(*gtfparser.Interp) { ok = f.c.fg.cm != nil && f.c.fg.cm.Themes()["klingon"] != nil })
 		return
 	})
 	exec(f.c, "/cmcp themes")
@@ -328,34 +328,34 @@ func TestCmcpThemeGpuOnlyNotFetched(t *testing.T) {
 func TestCmcpDefinitionKindCoexistsWithPacks(t *testing.T) {
 	home := t.TempDir()
 	c := newBareClient(t, home)
-	ps := c.packStore()
+	ps := c.cmcpStore()
 	raw, ref := readPack(t)
 	host := "game.example"
-	if err := ps.cache.Put(host, fetchMeta(ref.ID, ref.Version, "layout", ref.SHA256, raw), raw); err != nil {
+	if err := ps.Cache().Put(host, fetchMeta(ref.ID, ref.Version, "layout", ref.SHA256, raw), raw); err != nil {
 		t.Fatal(err)
 	}
 	def := []byte(`{"format":1,"id":"fspace-std","version":"2.0.0","scopes":{}}`)
 	sum := sha256.Sum256(def)
 	dsha := hex.EncodeToString(sum[:])
-	if err := ps.cache.Put(host, fetchMeta("fspace-std", "2.0.0", fetch.KindDef, dsha, def), def); err != nil {
+	if err := ps.Cache().Put(host, fetchMeta("fspace-std", "2.0.0", fetch.KindDef, dsha, def), def); err != nil {
 		t.Fatal(err)
 	}
-	if m, ok := ps.cache.Latest(host, ref.ID); !ok || m.Kind != "layout" || m.SHA256 != ref.SHA256 {
+	if m, ok := ps.Cache().Latest(host, ref.ID); !ok || m.Kind != "layout" || m.SHA256 != ref.SHA256 {
 		t.Fatalf("a pack lookup must not return the definition: %+v", m)
 	}
-	if d := ps.cache.RecentDefs(host, 16); len(d) != 1 || d[0].SHA256 != dsha {
+	if d := ps.Cache().RecentDefs(host, 16); len(d) != 1 || d[0].SHA256 != dsha {
 		t.Fatalf("recent defs: %+v", d)
 	}
-	if n := len(ps.cache.Recent(host, 16)); n != 1 {
+	if n := len(ps.Cache().Recent(host, 16)); n != 1 {
 		t.Fatalf("pack listing must not include definitions: %d entries", n)
 	}
 	// a second process (a fresh cache over the same directory) reads both back
 	c2 := newBareClient(t, home)
-	if got := c2.cachedPacks(host); len(got) != 1 {
+	if got := c2.cmcpStore().CachedPacks(host); len(got) != 1 {
 		t.Fatalf("after reopen: %+v", got)
 	}
 	// consent.json stays as older builds write it: no definition decision is ever recorded
-	if _, ok := ps.consent[consentKey(host, "fspace-std")]; ok {
+	if ps.Consent(host, "fspace-std") != "" {
 		t.Fatal("a definition must not enter consent.json")
 	}
 }

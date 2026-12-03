@@ -14,7 +14,6 @@ import (
 	"github.com/itsnotyoutoday/cmcp/sdks/go/ambient"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/focus"
 	"github.com/itsnotyoutoday/cmcp/sdks/go/textport"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/theme"
 	"maps"
 	"os"
 	"slices"
@@ -36,6 +35,7 @@ import (
 
 // cmcpScr is the per-connection screen state.
 type cmcpScr struct {
+	s            *Session // the connection this state belongs to
 	st           *cmcpui.State
 	states       map[string]*cmcpui.State // $ui, focus and cursors per screen: leaving a context keeps them (spec 3.3, 16.6)
 	gen          int
@@ -46,34 +46,27 @@ type cmcpScr struct {
 	model        string                    // the interpreted state of the last draw (cmcpModel), for the parity test
 	effects      []cmcpui.Effect
 	sprites      *raster.Cache
-	packs        map[string]*pack.Pack // layout packs verified, validated and consented (cmcppacks.go)
 	zonesFor     map[string][]string
-	jobs         map[string]*packJob
-	view         *textport.View         // the shared LOG / screen-off / textport_default state machine (cmcp/go/textport)
-	tween        tweenState             // the F3 animation in progress
-	themes       map[string]*theme.Pack // downloaded theme packs (verified, consented)
-	themeAsked   map[string]bool
-	shipTheme    string // the one theme of this ship (theme_mode ship), until the next ship hop
+	view         *textport.View // the shared LOG / screen-off / textport_default state machine (cmcp/go/textport)
+	tween        tweenState     // the F3 animation in progress
+	shipTheme    string         // the one theme of this ship (theme_mode ship), until the next ship hop
 	shipThemeGen int
-	told         bool      // the one-line CMCP notice was shown
-	pane         string    // the pane context shown as the main screen locally (a screen-menu choice, spec 20.14.8); "" = the active context
-	paneCtx      string    // the active context key when it was chosen: a change of the server's screen ends the local view
-	textNote     bool      // the "text mode" notice (spec 20.2.2) was shown for this connection
-	waitFrom     time.Time // cmcp_wait: when CMCP was offered and nothing has answered yet
-	lockNote     string    // "MENU x - locked: hint", shown until the next key
-	reenter      bool      // a screen switch from the menu keeps the keyboard focus on the new screen
-	alertPick    string    // the level the alert chooser has highlighted; empty when it is closed
-	fxKey        string    // the ambience/shake settings last given to the core
-	alertLevel   string    // the alert level the pulse counts from
+	told         bool   // the one-line CMCP notice was shown
+	pane         string // the pane context shown as the main screen locally (a screen-menu choice, spec 20.14.8); "" = the active context
+	paneCtx      string // the active context key when it was chosen: a change of the server's screen ends the local view
+	lockNote     string // "MENU x - locked: hint", shown until the next key
+	reenter      bool   // a screen switch from the menu keeps the keyboard focus on the new screen
+	alertPick    string // the level the alert chooser has highlighted; empty when it is closed
+	fxKey        string // the ambience/shake settings last given to the core
+	alertLevel   string // the alert level the pulse counts from
 	alertSince   time.Time
 	pulseAt      time.Time       // the flip a redraw is already scheduled for
-	reg          *theme.Registry // downloaded theme versions, the override rule and the dev force flag (spec 19.9)
 	auto         map[string]bool // group pickers that already got their first group selected
 }
 
 func (s *Session) cmScr() *cmcpScr {
 	if s.cs == nil {
-		s.cs = &cmcpScr{view: textport.NewViewWith(onVar(s.c.in.Var("cmcp_start_collapsed")), textport.State(strings.ToLower(strings.TrimSpace(s.c.in.Var("cmcp_textport"))))), st: cmcpui.NewState(), reg: theme.NewRegistry(theme.ClassCell), sprites: raster.NewCache(32), packs: map[string]*pack.Pack{}, zonesFor: map[string][]string{}}
+		s.cs = &cmcpScr{s: s, view: textport.NewViewWith(onVar(s.c.in.Var("cmcp_start_collapsed")), textport.State(strings.ToLower(strings.TrimSpace(s.c.in.Var("cmcp_textport"))))), st: cmcpui.NewState(), sprites: raster.NewCache(32), zonesFor: map[string][]string{}}
 	}
 	return s.cs
 }
@@ -158,7 +151,7 @@ func (c *Client) cmcpScreenFor(s *Session, u *session.UI) (*pack.Screen, *pack.P
 		return nil, nil, ""
 	}
 	if i := strings.IndexByte(id, '/'); i > 0 {
-		if p := cs.packs[id[:i]]; p != nil {
+		if p := s.cmcpPacks()[id[:i]]; p != nil {
 			if sc := p.Screens[id[i+1:]]; sc != nil {
 				return sc, p, id
 			}
@@ -294,14 +287,13 @@ func (c *Client) cmcpCtxOf(s *Session, u *session.UI) any {
 // cmcpPaneScreen resolves a pane's layout like any other (pack screen, built-in, else the generic frame). A layout with
 // no textport of its own keeps the normal text output: the textport is added below it.
 func (c *Client) cmcpPaneScreen(s *Session, pv *session.PaneView) (*pack.Screen, *pack.Pack, string) {
-	cs := s.cmScr()
 	var sc *pack.Screen
 	var p *pack.Pack
 	id := pv.Layout
 	switch {
 	case strings.Contains(id, "/"):
 		i := strings.IndexByte(id, '/')
-		if pk := cs.packs[id[:i]]; pk != nil && pk.Screens[id[i+1:]] != nil {
+		if pk := s.cmcpPacks()[id[:i]]; pk != nil && pk.Screens[id[i+1:]] != nil {
 			sc, p = pk.Screens[id[i+1:]], pk
 		}
 	case strings.HasPrefix(id, "std."):
@@ -359,7 +351,7 @@ func (c *Client) cmcpLayoutTitle(cs *cmcpScr, id, given string) string {
 	if i < 0 || given != id {
 		return given
 	}
-	if p := cs.packs[id[:i]]; p != nil {
+	if p := cs.s.cmcpPacks()[id[:i]]; p != nil {
 		if sc := p.Screens[id[i+1:]]; sc != nil && sc.Title != "" {
 			return sc.Title
 		}
@@ -426,7 +418,7 @@ func (c *Client) cmcpScreenFor2(s *Session, u *session.UI) (*pack.Screen, *pack.
 	case by != "":
 		if u.Definition != nil {
 			for _, lp := range u.Definition.Layouts {
-				if p := cs.packs[lp.ID]; p != nil {
+				if p := s.cmcpPacks()[lp.ID]; p != nil {
 					if sc := p.Screens[by]; sc != nil {
 						return sc, p, lp.ID + "/" + by
 					}
@@ -441,7 +433,7 @@ func (c *Client) cmcpScreenFor2(s *Session, u *session.UI) (*pack.Screen, *pack.
 		}
 	case strings.Contains(id, "/"):
 		i := strings.IndexByte(id, '/')
-		if p := cs.packs[id[:i]]; p != nil {
+		if p := s.cmcpPacks()[id[:i]]; p != nil {
 			if sc := p.Screens[id[i+1:]]; sc != nil {
 				return sc, p, id
 			}
@@ -593,7 +585,9 @@ func (c *Client) cmcpSyncSurfaceInner() {
 		st := cmcpui.NewState()
 		cs.states[id], cs.st = st, st
 	}
-	c.cmcpDropStale(cs, shipKey(u))
+	if s.cm != nil {
+		s.cm.DropStale(shipKey(u))
+	}
 	w, h := c.ui.W, c.ui.OutRows()
 	fullH := h
 	if h >= 12 {
@@ -604,7 +598,7 @@ func (c *Client) cmcpSyncSurfaceInner() {
 	// bind is the screen's bound tree: the built-in client binds the pack screen here; the extension
 	// mounted it as a ui tree whose bindings it gave, which front/tui's CmcpBound reads back
 	bind := func() *pack.BoundNode {
-		if s.cm == nil {
+		if s.cmcpJS {
 			cs.st.UI = maps.Clone(s.jsCoreGet().mount.ui)
 			if cs.st.UI == nil {
 				cs.st.UI = map[string]any{}
@@ -614,7 +608,7 @@ func (c *Client) cmcpSyncSurfaceInner() {
 		env.Ctx = c.cmcpCtxOf(s, u) // $ctx: the active context, or the pane being shown
 		budget := 4096
 		env.Budget = &budget
-		if s.cm != nil {
+		if !s.cmcpJS {
 			return scr.Bind(env, cmcpCaps)
 		}
 		tree, nodes := c.jsCmcpTree(s, u, id, scr, p)
@@ -686,7 +680,7 @@ func (c *Client) cmcpSyncSurfaceInner() {
 	for _, o := range c.cmcpMenu(s, u) { // only the screens this console may show (6.14), then the pane contexts
 		nav = append(nav, cmcpui.NavEntry{ID: o.ID, Title: o.Title, Active: o.Active, Available: o.Available})
 	}
-	ce := cmcpui.Env{Nav: nav, Consent: c.cmcpConsentLine(cs), Status: c.cmcpStatusStrip(u), Expanded: cs.view.State() == textport.Expanded && !cs.tween.active(now), TextRows: textRows, ScreenID: id, Vars: c.cmcpRoomVars(u, c.cmcpVars(u, id, title), title), Builtin: p != nil && p.Builtin, Title: title, Ship: ctxShipName(u), NoAlert: u.V2 && !u.Ambience, NoNav: u.V2 && !isConsoleCtx(u) && len(nav) == 0, Tags: tags, ASCII: c.cmcpASCII(), Layout: strings.ToLower(strings.TrimSpace(c.in.Var("cmcp_layout"))), Mnemonics: plan.Mnemonics, Theme: th, Now: now, Alert: u.Alert, TextCols: c.cmcpTextWidth(), AlertRecolour: c.cmcpRecolourWith(th, look), PulseDim: pulse.Dim, PulseDepth: pulse.Depth, Header: hdr, Effects: live,
+	ce := cmcpui.Env{Nav: nav, Consent: c.cmcpConsentLine(s), Status: c.cmcpStatusStrip(u), Expanded: cs.view.State() == textport.Expanded && !cs.tween.active(now), TextRows: textRows, ScreenID: id, Vars: c.cmcpRoomVars(u, c.cmcpVars(u, id, title), title), Builtin: p != nil && p.Builtin, Title: title, Ship: ctxShipName(u), NoAlert: u.V2 && !u.Ambience, NoNav: u.V2 && !isConsoleCtx(u) && len(nav) == 0, Tags: tags, ASCII: c.cmcpASCII(), Layout: strings.ToLower(strings.TrimSpace(c.in.Var("cmcp_layout"))), Mnemonics: plan.Mnemonics, Theme: th, Now: now, Alert: u.Alert, TextCols: c.cmcpTextWidth(), AlertRecolour: c.cmcpRecolourWith(th, look), PulseDim: pulse.Dim, PulseDepth: pulse.Depth, Header: hdr, Effects: live,
 		Assets: &cmAssets{c: c, s: s, p: p, env: env, th: th}}
 	f := cmcpui.Draw(tree, w, h, ce, cs.st)
 	if c.cmcpAutoSelect(s, f) {
@@ -818,7 +812,7 @@ func (c *Client) cmcpKeys(raw string) bool {
 			return true
 		}
 	}
-	if c.cmcpScreensOn() && name == cmcpui.FocusKeyName(orStr(c.in.Var("cmcp_key_close"), "F6")) && c.cmcpConsentLine(s.cmScr()) == "" {
+	if c.cmcpScreensOn() && name == cmcpui.FocusKeyName(orStr(c.in.Var("cmcp_key_close"), "F6")) && c.cmcpConsentLine(s) == "" {
 		c.cmcpClose(s) // while a pack question is pending F6 is its REFUSE key instead
 		return true
 	}
@@ -839,7 +833,7 @@ func (c *Client) cmcpKeys(raw string) bool {
 	cs := s.cs
 	empty := c.in.Input().Text() == ""
 	// the consent question answers on F5 / F6 only while a question is pending (F5 is the alert control otherwise)
-	if (name == "f5" || name == "f6") && c.cmcpConsentLine(cs) != "" {
+	if (name == "f5" || name == "f6") && c.cmcpConsentLine(s) != "" {
 		if c.packDecide(s, "", name == "f5") {
 			return true
 		}
@@ -876,12 +870,12 @@ func (c *Client) cmcpKeys(raw string) bool {
 	}
 	before := maps.Clone(cs.st.UI)
 	r := cmcpui.Dispatch(cs.frame, cs.st, name, empty, c.cfg.Now())
-	if s.cm == nil {
+	if s.cmcpJS {
 		// a $ui write of the renderer itself (the team-assigner's first step sets $ui.team) goes to the
 		// extension, which holds the screen's $ui
 		for k, v := range cs.st.UI {
 			if old, ok := before[k]; !ok || fmt.Sprint(old) != fmt.Sprint(v) {
-				s.jsCoreGet().raise("cmcp.uiset", s.jsCoreGet().mount.id, k, v)
+				c.jsRaise(s, "cmcp.uiset", s.jsCoreGet().mount.id, k, v)
 			}
 		}
 	}
@@ -930,7 +924,7 @@ func (c *Client) cmcpToggleFocus(s *Session) {
 // equivalent typed text), $ui writes, local screen switches and UI sounds.
 func (c *Client) cmcpPerform(s *Session, ev cmcpui.Event) {
 	cs := s.cmScr()
-	if s.cm == nil {
+	if s.cmcpJS {
 		// the extension runs the pack's actions (its commands echo themselves)
 		if id, ok := cs.jsNodes[ev.Node]; ok {
 			if err := c.jsCmcpEmit(s, id, ev.Name, ev.Value); err != nil {
@@ -942,7 +936,7 @@ func (c *Client) cmcpPerform(s *Session, ev cmcpui.Event) {
 	u := s.cm.UI()
 	env := pack.EnvFromUI(u, cs.st.UI)
 	env.Ctx = c.cmcpCtxOf(s, u) // $ctx: the active context, or the pane being shown
-	res := ev.Node.Perform(ev.Name, ev.Value, env, cs.st.UI, s.cm, c.cfg.Now())
+	res := ev.Node.Perform(ev.Name, ev.Value, env, cs.st.UI, s.cm.Client, c.cfg.Now())
 	for _, t := range res.Tickets {
 		// every action echoes the typed form it equals (spec 6.12 rule 4, 20.14.3), except the continuous
 		// controls (a slider drag would flood the output); a read-only verb such as "map" echoes too
@@ -997,7 +991,7 @@ func (c *Client) cmcpAutoSelect(s *Session, f *cmcpui.Frame) bool {
 		}
 		cs.auto[fmt.Sprintf("%p|%s", cs.st, n.Node.Path)] = true
 		first := cmcpui.FirstKey(groups)
-		if s.cm == nil {
+		if s.cmcpJS {
 			// the extension writes $ui for the select (only set actions): the tree is bound again at once
 			if id, ok := cs.jsNodes[n.Node]; ok {
 				_ = c.jsCmcpEmit(s, id, "select", first)
@@ -1296,15 +1290,16 @@ func (c *Client) cmcpNavErr(s *Session, err error) {
 }
 
 // cmcpConsentLine is the question of a pending pack or theme consent, on its own prominent line.
-func (c *Client) cmcpConsentLine(cs *cmcpScr) string {
-	for _, j := range cs.jobs {
-		if j.state == "asking" {
-			kind := "LAYOUT PACK"
-			if j.ref.Kind == "theme" {
-				kind = "THEME PACK"
-			}
-			return fmt.Sprintf("%s %s %s: F5 = ALLOW   F6 = REFUSE", kind, strings.ToUpper(j.ref.ID), j.ref.Version)
+func (c *Client) cmcpConsentLine(s *Session) string {
+	if s.cm == nil {
+		return ""
+	}
+	if j := s.cm.Asking(); j != nil {
+		kind := "LAYOUT PACK"
+		if j.Ref.Kind == "theme" {
+			kind = "THEME PACK"
 		}
+		return fmt.Sprintf("%s %s %s: F5 = ALLOW   F6 = REFUSE", kind, strings.ToUpper(j.Ref.ID), j.Ref.Version)
 	}
 	return ""
 }
@@ -1360,8 +1355,8 @@ func (c *Client) cmcpHintBase(f *cmcpui.Frame, cs *cmcpScr) (string, cmcpui.Hint
 	switch {
 	case cs.alertPick != "":
 		return c.cmcpAlertLine(cs, cs.alertLevel), "consent"
-	case c.cmcpConsentLine(cs) != "":
-		return c.cmcpConsentLine(cs), "consent"
+	case c.cmcpConsentLine(cs.s) != "":
+		return c.cmcpConsentLine(cs.s), "consent"
 	case cs.lockNote != "":
 		return cs.lockNote, "notice"
 	case cs.st.Active:
@@ -1399,9 +1394,6 @@ func (c *Client) cmcpAlertRecolour(th cmcpui.Theme) string {
 	return "full"
 }
 
-// cmcpDropStale forgets pack and theme questions that belong to another ship: the consent question
-// is only ever about the current ship's packs (a question left from the previous ship must not
-// survive the hop). A dropped one is asked again if the new ship announces the pack.
 // ---- v1/v2 views of the ship ----
 
 // shipKey identifies the ship scope's owner ("" when nobody).
@@ -1461,14 +1453,6 @@ func consoleID(u *session.UI) string {
 		return u.CtxID
 	}
 	return ""
-}
-
-func (c *Client) cmcpDropStale(cs *cmcpScr, ship string) {
-	for k, j := range cs.jobs {
-		if j.state == "asking" && j.ship != "" && ship != "" && j.ship != ship {
-			delete(cs.jobs, k)
-		}
-	}
 }
 
 // cmcpPulse is the red-alert pulse now (spec 19.3), from the core's pulse package: the phase counts
@@ -1540,7 +1524,7 @@ func (c *Client) cmcpAlertKey(s *Session, name, raw string) bool {
 	if name != "f5" && name != "alt_a" || consoleID(u) == "" {
 		return false
 	}
-	if name == "f5" && c.cmcpConsentLine(cs) != "" {
+	if name == "f5" && c.cmcpConsentLine(s) != "" {
 		return false
 	}
 	st := session.AlertControl(u.Catalogue, consoleID(u), strings.ToLower(u.Alert), u.AI, u.Readonly)

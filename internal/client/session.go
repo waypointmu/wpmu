@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/cmcp"
 	gnet "github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
 	wsess "github.com/itsnotyoutoday/waypointmu/session"
@@ -71,13 +71,13 @@ type Session struct {
 	restartEnd string
 	// resizeAfterRestore: the window changed size while the old and the new process swapped
 	resizeAfterRestore bool
-	dec                *line.Decoder   // MXP and Pueblo decoding for this connection (mxp.go); nil until the first line
-	decSeen            int             // game lines the decoder has seen (Pueblo banner detection: the first 50)
-	cs                 *cmcpScr        // the screen state of cm (cmcpscreen.go)
-	cm                 *session.Client // the CMCP session of this connection (cmcp.go); nil until GMCP is on
-	squatID            string          // this connection's id in the squatter ("" when it is off)
-	remote             *attachRemote   // a session held by the engine this wpmu is attached to (attach.go); no conn
-	endReason          string          // why the connection ended (a squatter end reason), for the squatter
+	dec                *line.Decoder // MXP and Pueblo decoding for this connection (mxp.go); nil until the first line
+	decSeen            int           // game lines the decoder has seen (Pueblo banner detection: the first 50)
+	cs                 *cmcpScr      // the screen state of cm (cmcpscreen.go)
+	cm                 *cmcp.Session // the engine's CMCP core for this connection (cmcp.go); nil until GMCP is on
+	squatID            string        // this connection's id in the squatter ("" when it is off)
+	remote             *attachRemote // a session held by the engine this wpmu is attached to (attach.go); no conn
+	endReason          string        // why the connection ended (a squatter end reason), for the squatter
 	endDetail          string
 }
 

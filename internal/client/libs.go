@@ -39,7 +39,7 @@ import (
 // release of waypointmu-libs listed in the registry.
 var libNeeds = []pkg.Need{
 	{ID: "tf-lib", Range: "^5.0.8"},
-	{ID: cmcpExtID, Range: "^0.3.0"},
+	{ID: cmcpExtID, Range: "^0.4.0"},
 	{ID: "wpmu-ui", Range: "^0.1.0"},
 	{ID: mudletLuaID, Range: "^4.22.0"},
 }
@@ -316,7 +316,7 @@ func declineUpgrade(home string, n pkg.Need) {
 // firstRunLibs runs before the terminal UI starts: when a needed library is missing everywhere
 // wpmu looks, it lists what would be downloaded and asks. A library that is installed in a version
 // this wpmu cannot use is asked about by itself, defaulting to no ("cmcp-0.2 0.2.0 is installed;
-// this wpmu needs ^0.3.0. Download 0.3.0? [y/N]"). Network errors and a no leave wpmu running
+// this wpmu needs ^0.4.0. Download 0.4.0? [y/N]"). Network errors and a no leave wpmu running
 // (limited TF compatibility without tf-lib; the built-in CMCP client without a usable cmcp-0.2,
 // said in one line when a world connects).
 func firstRunLibs(cfg Config, in io.Reader, out io.Writer) {

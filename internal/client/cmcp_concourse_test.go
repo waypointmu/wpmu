@@ -198,8 +198,8 @@ func TestCmcpDefinitionCachedAcrossLaunches(t *testing.T) {
 	if f.d.gm().received("Cobra.Defs.Get") != 1 || f.d.gm().received("Cobra.Defs.Have") != 1 {
 		t.Fatalf("first launch: Get %d Have %d", f.d.gm().received("Cobra.Defs.Get"), f.d.gm().received("Cobra.Defs.Have"))
 	}
-	ps := f.c.packStore()
-	if d := ps.cache.RecentDefs("localhost", 16); len(d) != 1 || d[0].ID != "fspace-test" {
+	ps := f.c.cmcpStore()
+	if d := ps.Cache().RecentDefs("localhost", 16); len(d) != 1 || d[0].ID != "fspace-test" {
 		t.Fatalf("cached definitions: %+v", d)
 	}
 	f.c.Close()
