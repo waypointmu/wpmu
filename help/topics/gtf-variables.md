@@ -61,6 +61,13 @@ Inside tmux, true colour needs `set -as terminal-features ',*:RGB'` in `~/.tmux.
 
 At startup on a terminal wpmu prints the WaypointMU beacon above its banner, in the colours the terminal has (plain ASCII without colour or UTF-8; nothing on a terminal narrower than 50 columns); it scrolls away like any other output. `/set startup_art=off` in your rc file turns it off; it is never shown with `-n` or `-q`, headless, or when the output is not a terminal.
 
+`/restart` plays a short portal as the new binary takes over: a ring of energy opens, the old version is drawn into its rippling pool, a warp and a flash mark the hand-over, and the new version rises out of the pool (about 2 seconds; the connections wait in the meantime and nothing is lost or sent). How it is drawn depends on the terminal: 24-bit colour with UTF-8 gets the full portal (sextant characters on kitty, WezTerm, iTerm2, Ghostty and foot, quadrants elsewhere), 256 colours a simpler one, 16 colours or no UTF-8 an ASCII ring, and a terminal with no colour or smaller than 40 by 14 a one-line notice.
+
+| variable | values | meaning |
+|---|---|---|
+| `restart_art` | full, simple, off | the /restart portal. Unset lets the terminal decide; `full` also uses sextants where they are not known to be safe; `simple` keeps it to the 256-colour portal; `off` skips it |
+| `reduced_motion` | on, off | `on` replaces animations (the /restart portal) with a one-line notice |
+
 ## MXP and Pueblo
 
 | Variable | Values | Default | Meaning |

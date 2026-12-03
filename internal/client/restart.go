@@ -213,6 +213,7 @@ func (c *Client) Restart(force bool) (err error) {
 				f.Close()
 			}
 			c.restarting = false
+			c.ui.Redraw() // the portal may have drawn over the screen
 			c.scheduleRender()
 		}
 	}()
@@ -303,6 +304,9 @@ func (c *Client) Restart(force bool) (err error) {
 	if err = probe(req); err != nil {
 		return fmt.Errorf("the new binary was not ready: %v", err)
 	}
+
+	// the portal's "going in" (portal.go): everything is paused, so nothing arrives or is lost meanwhile
+	c.portalGoIn()
 
 	// 4. commit: end what could not be carried, hand over the descriptors, exec
 	for _, s := range c.order {

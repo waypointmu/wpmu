@@ -20,6 +20,9 @@ import (
 // again, and the carried alert gets its remaining time.
 func (c *Client) startRestored() {
 	c.Post(func(in *gtfparser.Interp) {
+		// the portal's "coming out" (portal.go), before the sockets resume: what the games send
+		// meanwhile waits in them and is shown right after
+		c.portalComeOut()
 		for _, s := range c.order {
 			if s.conn == nil {
 				continue
