@@ -132,24 +132,26 @@ type Client struct {
 
 	panels          *panelState
 	help            *helpData
-	sq              *squatState       // the squatter daemon (squatter.go); inert unless squatter=on
-	att             *attachState      // /attach: this wpmu as a head of another engine (attach.go); nil when not attached
-	sl              scriptLimitsState // script limits from /set (scriptlimits.go)
-	mx              mxpState          // MXP/Pueblo links and settings (mxp.go)
-	term            termState         // terminal detection and the local head's display record (termdetect.go)
-	gm              *gmcp.State       // the engine's GMCP layer (gmcplayer.go)
-	ls              *luaStage         // Lua and the trigger dispatch after TF (luastage.go); nil until first used
-	sc              *scriptState      // the trigger dispatch and /scripts switch Lua and JS share (luastage.go); nil until first used
-	pkgs            *mpkg.Manager     // packages (packages.go); nil until first used
-	clip            *osClipboard      // the system clipboard for Mudlet scripts (clipboard.go)
-	exts            *mpkg.ExtSwitches // extension switches (extensions.go)
-	js              *jsStage          // JS (lang/js), the window manager and the cmcp-0.2 path (jsstage.go); nil until first used
-	ws              worldsetState     // per-world settings, /worldset (worldset.go)
-	tls             tlsState          // TLS certificate pins (tlscheck.go)
-	cmcpWanted      atomic.Bool       // %cmcp as of the last connect (read by the dialer goroutine)
-	cmcpLegacyNoted bool              // the notice about an old /set cmcp_client was shown (builtinCmcp)
-	mxpOff          atomic.Bool       // mxp=off as of the last connect (read by the dialer goroutine)
-	cmWidthPref     int               // the remembered text width (prefs.json)
+	sq              *squatState        // the squatter daemon (squatter.go); inert unless squatter=on
+	att             *attachState       // /attach: this wpmu as a head of another engine (attach.go); nil when not attached
+	sl              scriptLimitsState  // script limits from /set (scriptlimits.go)
+	mx              mxpState           // MXP/Pueblo links and settings (mxp.go)
+	term            termState          // terminal detection and the local head's display record (termdetect.go)
+	gm              *gmcp.State        // the engine's GMCP layer (gmcplayer.go)
+	ls              *luaStage          // Lua and the trigger dispatch after TF (luastage.go); nil until first used
+	sc              *scriptState       // the trigger dispatch and /scripts switch Lua and JS share (luastage.go); nil until first used
+	pkgs            *mpkg.Manager      // packages (packages.go); nil until first used
+	cmdAsks         map[string]*cmdAsk // packages waiting for an answer to add addon commands (addoncmds.go)
+	cmdAnswered     map[string]bool    // world + owner -> the player's answer this session
+	clip            *osClipboard       // the system clipboard for Mudlet scripts (clipboard.go)
+	exts            *mpkg.ExtSwitches  // extension switches (extensions.go)
+	js              *jsStage           // JS (lang/js), the window manager and the cmcp-0.2 path (jsstage.go); nil until first used
+	ws              worldsetState      // per-world settings, /worldset (worldset.go)
+	tls             tlsState           // TLS certificate pins (tlscheck.go)
+	cmcpWanted      atomic.Bool        // %cmcp as of the last connect (read by the dialer goroutine)
+	cmcpLegacyNoted bool               // the notice about an old /set cmcp_client was shown (builtinCmcp)
+	mxpOff          atomic.Bool        // mxp=off as of the last connect (read by the dialer goroutine)
+	cmWidthPref     int                // the remembered text width (prefs.json)
 	cmWidthLoaded   bool
 	wheelHold       bool        // the player scrolled back with the wheel or PgUp: keep it there even with `more` off
 	nawsWrap        int         // the wrap column the games were last told (NAWS); a /set wrapsize that changes it re-sends NAWS
@@ -578,6 +580,7 @@ func (c *Client) readKeys() {
 func (c *Client) onResize() {
 	oldW := c.ui.W
 	c.ui.Resize()
+	c.pickerRefresh() // the emoji picker stays centred (emojipick.go)
 	// tf (tty.c): wrapsize follows the width
 	ws := atoi(c.in.Var("wrapsize"), oldW-1)
 	nw := c.ui.W - (oldW - ws)

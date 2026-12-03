@@ -25,6 +25,10 @@ func (c *Client) onKeys(s string) {
 		}
 		s = rest
 	}
+	if c.emojiPickerKeys(s) { // the emoji picker is modal: every key is its own while it is open (emojipick.go)
+		c.afterTask()
+		return
+	}
 	if c.ui.Sel.On {
 		c.ui.Sel.On = false // a key ends the selection's highlight (the text stays copied)
 		c.scheduleRender()
@@ -60,7 +64,7 @@ func (c *Client) onKeys(s string) {
 	if c.panelKey(s) {
 		return
 	}
-	if c.emojiPickerKeys(s) { // the ^X e picker has the keyboard while it is open (emojipick.go)
+	if c.suggestKeys(s) { // the shortcode list above the input line, while shown (emojisuggest.go)
 		return
 	}
 	if c.emoticonKeys(s) { // Backspace right after an emoticon conversion undoes it (emoji.go)
@@ -95,6 +99,7 @@ func (c *Client) onKeys(s string) {
 		at := c.ui.Scr.Vis()
 		c.in.KeyPressed(seg)
 		c.emoticonTyped(seg)
+		c.suggestUpdate()
 		if last == '\r' || last == '\n' {
 			c.squatLocalInput()
 		}

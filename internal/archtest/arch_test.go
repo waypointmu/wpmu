@@ -109,6 +109,9 @@ func TestImportDirections(t *testing.T) {
 				}
 			case path == core+"/help" || strings.HasPrefix(path, core+"/help/"):
 				// the help topics: a module of their own (waypointmu ADR-0003), not the engine; anything may read them
+			case path == core+"/emoji":
+				// the emoji table and its width measure: data and pure functions, like the help; the
+				// screen code measures emoji with it (waypointmu docs/design/18, A4)
 			case path == core || strings.HasPrefix(path, core+"/"):
 				if !r.core {
 					t.Errorf("%s imports the waypointmu module (%s); only internal/client, internal/squatter and internal/layout may", p, path)

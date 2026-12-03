@@ -6,9 +6,9 @@ WaypointMU clients (waypointmu ruling R5).
 | | |
 |---|---|
 | Upstream | Mudlet, https://github.com/Mudlet/Mudlet |
-| Release tag | `Mudlet-4.22.0` (commit `eff918604d141a75d19a3977d746195d70347dd3`) |
-| Copied from | `src/mudlet-lua/lua/` (as `lua/`), `src/mudlet-lua/CONTRIBS`, `src/mudlet-lua/README.md`, `COPYING`, `translations/lua/mudlet-lua.json` (as `translations/lua/mudlet-lua.json`: the English texts `loadTranslations` reads, Adjustable.Container's menus among them) |
-| Licence | GNU General Public License, version 2 or (at your option) any later version; see `COPYING` |
+| Release tag | `Mudlet-5.1.2` (commit `f1ea3859175d4600d69c5ad427dbf420c1515e71`) |
+| Copied from | `src/mudlet-lua/lua/` (as `lua/`), `src/mudlet-lua/CONTRIBS`, `src/mudlet-lua/README.md`, `COPYING`, `translations/lua/` (as `translations/lua/`: `mudlet-lua.json`, the English texts `loadTranslations` reads, Adjustable.Container's menus among them, and `translated/`, the same texts in 24 languages) |
+| Licence | GNU General Public License, version 2 or (at your option) any later version; `COPYING` is Mudlet's copy, which since Mudlet 5 holds the version 3 text |
 
 Copyright: the Mudlet developers and contributors (see `CONTRIBS` and the Mudlet repository
 history). WaypointMU is GPL-3.0-or-later, which this library's licence permits.

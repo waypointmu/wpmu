@@ -10,7 +10,7 @@ import (
 	"github.com/itsnotyoutoday/gtfparser"
 )
 
-// pinnedMudletLua is the repository's pinned copy of mudlet-lua (mudlet-lua 4.22.1: Mudlet-4.22.0 with its Lua translations, unmodified).
+// pinnedMudletLua is the repository's pinned copy of mudlet-lua (mudlet-lua 5.1.2: Mudlet-5.1.2 with its Lua translations, unmodified).
 func pinnedMudletLua(t *testing.T) string {
 	t.Helper()
 	d, err := filepath.Abs("../../testdata/libs/mudlet-lua")
