@@ -28,6 +28,7 @@ func (c *Client) install() {
 		"command": c.cmdCommandOne, "commands": c.cmdCommands} {
 		in.RegisterCommand(n, f)
 	}
+	in.RegisterCommand("bugreport", c.cmdBugreport) // bugreport.go
 	funcs := map[string]fnf{
 		// gmcp()/msdp() keep real tf's meaning (send); the readers are new names.
 		"gmcp": c.fnGmcpSend, "msdp": c.fnMsdpSend,
