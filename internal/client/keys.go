@@ -25,6 +25,11 @@ func (c *Client) onKeys(s string) {
 		}
 		s = rest
 	}
+	if len(c.asks) > 0 { // a start-up question (/wpask, /lib offer) takes the next key
+		if s = c.answerKey(s); s == "" {
+			return
+		}
+	}
 	if c.emojiPickerKeys(s) { // the emoji picker is modal: every key is its own while it is open (emojipick.go)
 		c.afterTask()
 		return

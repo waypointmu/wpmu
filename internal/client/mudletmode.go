@@ -42,6 +42,9 @@ func (c *Client) luaMode(world string) string {
 
 // mudletLuaDir finds the mudlet-lua library (see the file comment for the order).
 func (c *Client) mudletLuaDir() (string, bool) {
+	if c.boot != nil && c.boot.Mode().Safe {
+		return "", false // safe mode: no libraries
+	}
 	return findMudletLua(c.cfg.HomeDir, c.in.Var("mudlet_lua_dir"))
 }
 

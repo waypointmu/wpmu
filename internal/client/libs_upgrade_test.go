@@ -14,6 +14,8 @@ import (
 
 	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
+	"github.com/itsnotyoutoday/waypointmu/ledger"
 	"github.com/itsnotyoutoday/waypointmu/pkg"
 )
 
@@ -106,82 +108,68 @@ func (f *fakeSource) Install(_ context.Context, m pkg.Missing) (pkg.Found, error
 	return pkg.Found{ID: m.Need.ID, Version: m.Release.Version, Dir: dir}, nil
 }
 
-// firstRunHome is a home where every library but cmcp-0.2 is present and cmcp-0.2 0.3.0 is
-// installed; cfg points tf-lib at a folder with a stdlib.tf.
+// firstRunHome is a home with no library at all and a fake registry.
 func firstRunHome(t *testing.T) (Config, *fakeSource) {
 	noBundledLibs(t)
 	home := t.TempDir()
-	lib := t.TempDir()
-	os.WriteFile(filepath.Join(lib, "stdlib.tf"), nil, 0o644)
-	for _, n := range libNeeds[1:] {
-		if n.ID != cmcpExtID && n.ID != mudletLuaID {
-			installFake(t, home, n.ID, "0.1.0")
-		}
-	}
-	installFake(t, home, cmcpExtID, "0.3.0")
-	t.Setenv("WPMU_MUDLET_LUA", "") // mudlet-lua stays missing: a fresh library (upgradeQuestion)
+	t.Setenv("WPMU_MUDLET_LUA", "")
 	src := &fakeSource{t: t, home: home}
 	old := newLibSource
 	newLibSource = func(string) libSource { return src }
 	t.Cleanup(func() { newLibSource = old })
-	return Config{HomeDir: home, LibDir: lib}, src
+	return Config{HomeDir: home}, src
 }
 
-// upgradeQuestion is the [y/N] question in the output (mudlet-lua is missing too in these homes
-// and is asked about first, as a fresh library, with [Y/n]).
-func upgradeQuestion(out string) string {
-	for _, l := range strings.Split(out, "\n") {
-		if strings.Contains(l, "[y/N]") {
-			return l
-		}
-	}
-	return ""
-}
-
-// An old cmcp-0.2 is not used silently: wpmu asks, defaulting to no, and installs on yes.
-func TestFirstRunAsksToUpgradeOld(t *testing.T) {
+// The terminal's first-run prompt offers only cairn-tf (the boot layer, which offers the rest from
+// inside wpmu), and a yes is recorded in the ledger.
+func TestFirstRunOffersOnlyCairn(t *testing.T) {
 	cfg, src := firstRunHome(t)
 	var out bytes.Buffer
-	firstRunLibs(cfg, strings.NewReader("n\ny\n"), &out) // no to the fresh mudlet-lua, yes to the upgrade
-	q := upgradeQuestion(out.String())
-	if !strings.Contains(q, "cmcp-0.2 0.3.0 is installed; this wpmu needs ^0.4.0. Download 0.4.0? [y/N]") {
-		t.Fatalf("question %q in:\n%s", q, out.String())
-	}
-	if strings.Join(src.installed, ",") != "cmcp-0.2 0.4.0" {
+	firstRunLibs(cfg, strings.NewReader("y\n"), &out)
+	if strings.Join(src.installed, ",") != "cairn-tf 0.4.0" {
 		t.Fatalf("installed %v\n%s", src.installed, out.String())
 	}
-	if _, ok := findScriptLib(cfg.HomeDir, cmcpExtID); !ok {
-		t.Fatal("cmcp-0.2 0.4.0 not found after the upgrade")
+	if !strings.Contains(out.String(), "cairn-tf 0.4.0") || strings.Contains(out.String(), "tf-lib") && !strings.Contains(out.String(), "(tf-lib and the rest)") {
+		t.Fatalf("output:\n%s", out.String())
+	}
+	if ledger.Open(wpmuHome(cfg.HomeDir)).Lib(boot.LibID).Decision != ledger.Installed {
+		t.Fatal("installed not recorded")
 	}
 }
 
-// Declining keeps the old version unused, says so, and is not asked again for the same range;
-// the client then uses the built-in CMCP client (TestCmcpOldLibFallsBackToBuiltin).
-func TestFirstRunUpgradeDeclined(t *testing.T) {
+// A no is recorded and not asked again; -L, --safe and --no-stdlib never ask.
+func TestFirstRunCairnDeclined(t *testing.T) {
 	cfg, src := firstRunHome(t)
 	var out bytes.Buffer
-	firstRunLibs(cfg, strings.NewReader("n\n\n"), &out) // an empty answer is no
-	if len(src.installed) != 0 {
-		t.Fatalf("installed %v", src.installed)
-	}
-	if !strings.Contains(out.String(), "Not downloaded; cmcp-0.2 stays unused until `wpmu --fetch-libs` installs 0.4.0.") {
-		t.Fatalf("output:\n%s", out.String())
+	firstRunLibs(cfg, strings.NewReader("n\n"), &out)
+	if len(src.installed) != 0 || !strings.Contains(out.String(), "/lib install cairn-tf") {
+		t.Fatalf("installed %v\n%s", src.installed, out.String())
 	}
 	out.Reset()
 	firstRunLibs(cfg, strings.NewReader("y\n"), &out)
-	if upgradeQuestion(out.String()) != "" || len(src.installed) != 0 {
+	if out.Len() != 0 || len(src.installed) != 0 {
 		t.Fatalf("asked again after a no:\n%s", out.String())
+	}
+	for _, c := range []Config{{HomeDir: t.TempDir(), LibDir: t.TempDir()}, {HomeDir: t.TempDir(), Mode: boot.Mode{Safe: true}}, {HomeDir: t.TempDir(), Mode: boot.Mode{NoStdlib: true}}} {
+		out.Reset()
+		firstRunLibs(c, strings.NewReader("y\n"), &out)
+		if out.Len() != 0 {
+			t.Fatalf("%+v asked:\n%s", c.Mode, out.String())
+		}
 	}
 }
 
-// A failed fetch says why in one line and leaves the old version unused.
-func TestFirstRunUpgradeFetchFails(t *testing.T) {
+// Offline: one line, nothing recorded, wpmu goes on.
+func TestFirstRunCairnOffline(t *testing.T) {
 	cfg, src := firstRunHome(t)
 	src.err = errors.New("network is unreachable")
 	var out bytes.Buffer
 	firstRunLibs(cfg, strings.NewReader(""), &out)
-	if !strings.Contains(out.String(), "cmcp-0.2 0.3.0 is installed; this wpmu needs ^0.4.0, and a newer one cannot be fetched: network is unreachable") {
+	if !strings.Contains(out.String(), "cannot reach the library registry: network is unreachable") {
 		t.Fatalf("output:\n%s", out.String())
+	}
+	if ledger.Open(wpmuHome(cfg.HomeDir)).Exists() {
+		t.Fatal("an offline start recorded a decision")
 	}
 }
 

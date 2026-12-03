@@ -57,10 +57,14 @@ Things wpmu writes itself live in its data folder, `~/.wpmu` (on Windows `%APPDA
 
 ## Where settings come from, in order
 
-1. the standard library and wpmu's own library, loaded first;
-2. your startup files (`~/.tfrc`, then `~/.wpmurc`);
-3. commands given with `-c` on the command line;
-4. the world you named, if any, which is connected last.
+1. cairn-tf, WaypointMU's own TF library, which checks the other libraries and asks about missing ones;
+2. the TinyFugue library, the panel keys and wpmu's own library;
+3. the saved worlds;
+4. your startup files (`~/.tfrc`, then `~/.wpmurc`);
+5. commands given with `-c` on the command line;
+6. the world you named, if any, which is connected last.
+
+[[How the clients start]] has the details, the start options (`--safe`, `--no-stdlib`, `--no-rc`, `--no-ext`, `--stdlib=<path>`) and how to repair a start that goes wrong.
 
 So a `/set` in `~/.tfrc` can be overridden by a `-c` option, and everything is in place before the connection is made.
 

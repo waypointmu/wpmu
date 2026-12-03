@@ -150,7 +150,11 @@ def run(binary, case, timeout):
         fcntl.ioctl(s, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 100, 0, 0))
     except Exception:
         pass
-    p = subprocess.Popen([binary, '-n', '-L' + os.path.join(REPO, 'testdata', 'libs', 'tf-lib'), '-c', '/load ' + src], stdin=s, stdout=s, stderr=s,
+    # --no-stdlib: never cairn-tf (WaypointMU's TF boot library, waypointmu docs/design/08): its key
+    # bindings take macro numbers, which renumber TF's own output against the gtf baseline. The
+    # pinned libraries in testdata/libs include it, so this must stay explicit; the Go test
+    # TestCompatNeverLoadsCairn checks it.
+    p = subprocess.Popen([binary, '--no-stdlib', '-n', '-L' + os.path.join(REPO, 'testdata', 'libs', 'tf-lib'), '-c', '/load ' + src], stdin=s, stdout=s, stderr=s,
                          env=env, cwd=d, start_new_session=True)
     os.close(s)
     end = time.time() + timeout

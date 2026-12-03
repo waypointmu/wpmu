@@ -8,6 +8,7 @@ package client
 import (
 	"context"
 	"fmt"
+	"github.com/itsnotyoutoday/waypointmu/ledger"
 	"net/http"
 	"os"
 	"runtime"
@@ -120,8 +121,7 @@ func (c *Client) startUpdateCheck() {
 	if !s.UpdateCheck {
 		return
 	}
-	statePath := update.StatePath(dataDir(home))
-	st := update.LoadState(statePath)
+	st, saveState := updateState(home)
 	managed := newUpdater(home).Managed()
 	notice := func(v string) {
 		if managed {
@@ -148,7 +148,7 @@ func (c *Client) startUpdateCheck() {
 		if err == nil && res.Newer {
 			next.Available = res.Latest
 		}
-		_ = next.Save(statePath)
+		saveState(next)
 		return res, err
 	}, func(res update.Result, err error) {
 		if err == nil && res.Newer && st.Available != res.Latest {
@@ -185,4 +185,18 @@ func RunUpdateCLI(args []string) int {
 		fmt.Println("Running wpmu sessions keep the old version until restarted (/restart keeps connections open).")
 	}
 	return 0
+}
+
+// updateState is the remembered result of the last update check: tui.update in the ledger both
+// clients share (~/.wpmu/state.json; waypointmu docs/design/08), else, for one release, the
+// update-state.json of earlier versions. save writes it to the ledger.
+func updateState(home string) (update.State, func(update.State)) {
+	led := ledger.Open(dataDir(home))
+	st := update.State{LastCheck: led.Int(ledger.TUI, "update", "lastCheck") * 1000, Available: led.String(ledger.TUI, "update", "available")}
+	if _, ok := led.Get(ledger.TUI, "update"); !ok {
+		st = update.LoadState(update.StatePath(dataDir(home)))
+	}
+	return st, func(n update.State) {
+		_ = led.Set(ledger.TUI, []string{"update"}, map[string]any{"lastCheck": n.LastCheck / 1000, "available": n.Available})
+	}
 }

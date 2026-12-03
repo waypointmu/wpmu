@@ -35,6 +35,8 @@ amd64 and arm64. This page records how, what differs from Unix, and what has bee
 | world list | `~/.wpmu/worlds.tf` (`~/tiny.world` while that exists alone) | `%APPDATA%\WaypointMU\worlds.tf`, written with `/` separators in `WORLDFILE` |
 | logs | `/log` paths as given; `--headless` in `<data>/logs` | the same |
 | libraries | release archive's `lib/wpmu`, or `<data>/libs` | the zip's `lib\wpmu` (with `install.json`), or `%APPDATA%\WaypointMU\libs` |
+| start-up library | cairn-tf in the libraries (`stdlib.wpmu-tui.tf` is loaded first) | the same, under `%APPDATA%\WaypointMU\libs\cairn-tf` |
+| decisions (ledger) | `~/.wpmu/state.json` (lock file `state.json.lock`) | `%APPDATA%\WaypointMU\state.json`; the lock is a file created exclusively, so it works the same on Windows |
 | installer | `install.sh` | none: the zip (below) |
 | self-update | replaces binary and library | reports the new version; installing in place returns `update.ErrWindows` (a running .exe cannot be replaced yet) |
 | squatter state | `<data>/squatter` | the same folder under `%APPDATA%\WaypointMU` |

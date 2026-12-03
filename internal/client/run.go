@@ -5,17 +5,19 @@ package client
 
 import (
 	"fmt"
+	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
 	"os"
 	"strings"
 
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
 )
 
-const usage = `usage: wpmu [--headless] [-L<dir>] [-f[file]] [-c<cmd>] [-nlq] [-v] [<world> | <host> <port>]
+const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--stdlib=<path>] [-L<dir>] [-f[file]] [-c<cmd>] [-nlq] [-v] [<world> | <host> <port>]
   --headless  run with no terminal: the rc (or -f<file>) script, squatter as configured, output
               logged under the data folder's logs/; stops on SIGINT or SIGTERM (or /quit)
   -L<dir>   use <dir> as the tf library directory (default: $TFLIBDIR, the installed library,
             or tf-lib in the data folder's libs/; see wpmu --fetch-libs)
+` + bootUsage + `
   -f        do not load the personal config file (.tfrc)
   -f<file>  load <file> instead of the personal config
   -c<cmd>   execute <cmd> at startup (repeatable)
@@ -35,9 +37,20 @@ The data folder is ~/.wpmu (Windows: %APPDATA%\WaypointMU); $WPMU_HOME overrides
 func Main(args []string) int {
 	cfg := Config{Interactive: true}
 	headless := false
+	var flags boot.Mode
 	var rest []string
 	for i := 0; i < len(args); i++ {
 		a := args[i]
+		next := ""
+		if i+1 < len(args) {
+			next = args[i+1]
+		}
+		if ok, used := flags.Flag(a, next); ok {
+			if used {
+				i++
+			}
+			continue
+		}
 		switch {
 		case a == "-v" || a == "--version":
 			fmt.Println(VersionLine())
@@ -94,6 +107,7 @@ func Main(args []string) int {
 		}
 	}
 	cfg.World = strings.Join(rest, " ")
+	cfg.Mode = flags.Over(boot.FromEnv(os.Getenv))
 	cfg.Args = os.Args
 	spec, err := RestoreSpecFromEnv(os.Environ())
 	if err != nil {
@@ -114,7 +128,7 @@ func Main(args []string) int {
 		}
 	}
 	if headless {
-		if restoration == nil && findTFLib(cfg) == "" { // headless never prompts (libs.go)
+		if restoration == nil && findTFLib(cfg) == "" && !cfg.Mode.Safe { // headless never prompts (libs.go)
 			fmt.Fprintln(os.Stderr, "wpmu: the TinyFugue library (tf-lib) is not installed; run `wpmu --fetch-libs --yes` first, or pass -L<dir>")
 			return 1
 		}

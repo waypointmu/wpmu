@@ -219,6 +219,9 @@ func (c *Client) jsHeadInfo() wm.HeadInfo {
 
 // scriptLib finds an installed script library by id (see the file comment for the order).
 func (c *Client) scriptLib(id string) (string, bool) {
+	if c.boot != nil && c.boot.Mode().Safe {
+		return "", false // safe mode: no libraries
+	}
 	if d, ok := c.devLib(id); ok {
 		return d, true // /extensions dev: a development copy in place of the installed one
 	}

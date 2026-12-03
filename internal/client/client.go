@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/itsnotyoutoday/waypointmu/devtools"
+	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
 	"io"
 	"io/fs"
 	"os"
@@ -53,7 +54,10 @@ type Config struct {
 	NoUpdateCheck bool
 	// Headless: no terminal and no local head (wpmu --headless); the terminal is a sink.
 	Headless bool
-	NoRC     bool   // -f: do not load the personal config
+	NoRC     bool // -f: do not load the personal config
+	// Mode is the start mode: --safe, --no-stdlib, --no-rc, --no-ext, --stdlib=<path>, and
+	// $WPMU_BOOTMODE / $WPMU_STDLIB (boot.go; docs/design/08).
+	Mode     boot.Mode
 	RCFile   string // -f<file>: load this file instead of the personal config (as tf does)
 	NoLogin  bool   // -l
 	NoAuto   bool   // -n: no autoconnect
@@ -177,6 +181,15 @@ type Client struct {
 	libDir        string
 	closed        atomic.Bool
 
+	// start-up (boot.go)
+	boot         *boot.Boot
+	worldsLoaded bool     // the saved worlds were loaded before the startup files (cairn-tf's step 5)
+	artAt        int      // where the startup art goes, above the banner
+	asks         []keyAsk // questions waiting for a one-key answer
+	startCalled  bool     // Start ran: the restore step's work may run
+	restoreReady bool     // the boot reached its restore step
+	restoreRan   bool
+
 	// restart state (restart*.go)
 	restarting   bool
 	restored     *Restoration
@@ -234,6 +247,7 @@ func New(cfg Config) (*Client, error) {
 	in.EnableHookEvents("GMCP", "GMCP_LOGIN", "MSDP", "SQUAT_CONNECT", "SQUAT_DISCONNECT", "SQUAT_PAIR")
 	c.install()
 	c.cmcpKeyDefs(in)
+	c.newBoot() // /lib, /wpask, /wpstate, %wpstate_* (also after a /restart)
 	if cfg.Restore != nil {
 		if err := c.restore(cfg.Restore); err != nil {
 			return nil, fmt.Errorf("restoring after /restart: %w", err)
@@ -327,40 +341,20 @@ func (c *Client) loadLibrary() error {
 	if c.cfg.Interactive {
 		c.in.Exec("/set visual=on")
 	}
-	artAt := c.base.SB.Logical() // the startup art goes here, above the banner, once the startup files ran
+	c.artAt = c.base.SB.Logical() // the startup art goes here, above the banner, once the startup files ran
 	c.banner()
 	if c.migrateNote != "" {
 		c.echoLine(c.migrateNote)
 	}
-	if dir == "" {
-		c.echoLine(libsMissingNote)
-	} else if c.cfg.LibDir == "" {
+	if dir != "" && c.cfg.LibDir == "" {
 		for _, l := range checkLibs(c.cfg.HomeDir) {
 			c.echoLine(l)
 		}
 	}
-	std := filepath.Join(dir, "stdlib.tf")
-	if _, err := os.Stat(std); err == nil {
-		c.echoLine("% Loading commands from " + std + ".")
-		if err := c.in.LoadFile(std); err != nil {
-			return err
-		}
-	}
-	// wpmu additions (layout.tf etc.) sit on top of the real library
-	c.loadGtfLib()
-	c.setWorldFile()
-	if c.cfg.RCFile != "" {
-		if err := c.in.LoadFile(c.cfg.RCFile); err != nil {
-			c.echoLine("% " + c.cfg.RCFile + ": " + err.Error())
-		}
-		c.loadWorldsets()
-		c.runStartupMacro()
-	} else if !c.cfg.NoRC {
-		c.loadRC()
-		c.loadWorldsets()
-		c.runStartupMacro()
-	}
-	c.startupArt(artAt)
+	// TF is the boot layer (boot.go): cairn-tf's stdlib.wpmu-tui.tf loads tf-lib, wpmu's own
+	// scripts, the saved worlds and the startup files; without it the same steps run in the fixed
+	// order (tf-lib's stdlib.tf, wpmu-lib, WORLDFILE, the startup files, gtf_startup)
+	c.startBoot()
 	return nil
 }
 
@@ -480,14 +474,22 @@ func (c *Client) Start() {
 		}) // the restored variables say whether to listen
 	} else {
 		c.Post(func(in *gtfparser.Interp) {
-			for _, cmd := range c.cfg.Commands {
-				in.Exec(cmd)
+			// the -c commands and the world named on the command line belong to the boot's restore
+			// step (boot.go): they run here when start-up has reached it, else when it does
+			c.startCalled = true
+			if c.restoreReady {
+				for _, cmd := range c.cfg.Commands {
+					in.Exec(cmd)
+				}
 			}
 			c.squatCheck() // the rc file and -c commands have set the squatter variables by now
 			c.scriptLimitsCheck()
 			c.termCheck()
-			if w := c.cfg.World; w != "" && !c.cfg.NoAuto {
-				in.Exec("/connect " + w)
+			if c.restoreReady {
+				c.restoreRan = true
+				if w := c.cfg.World; w != "" && !c.cfg.NoAuto {
+					in.Exec("/connect " + w)
+				}
 			}
 			c.afterTask()
 		})
@@ -519,6 +521,9 @@ func (c *Client) pollLoop() {
 		case <-t.C:
 			c.Post(func(*gtfparser.Interp) {
 				c.in.PollVars() // variable hooks, and %wpmu_front kept read-only after timer work
+				if c.boot != nil {
+					c.boot.Poll() // the ledger, when the other client changed it
+				}
 				c.pollPanels()
 				c.squatCheck()
 				c.scriptLimitsCheck()

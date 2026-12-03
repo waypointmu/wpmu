@@ -101,7 +101,7 @@ Updating needs permission to write where wpmu is installed. If you do not have i
 At startup wpmu tells you in one line when a newer version is known (it asks GitHub at most once a day, never
 blocks, and stays silent when offline). Set `WPMU_NO_UPDATE_CHECK=1` to switch that off for a session.
 
-Settings live in `~/.wpmu/config.json` (`update_check`, `update_channel`); the last check in `~/.wpmu/update-state.json`.
+Settings live in `~/.wpmu/config.json` (`update_check`, `update_channel`); the last check in `~/.wpmu/state.json` (`tui.update`; earlier versions kept it in `update-state.json`, which is still read until the first check writes the new place).
 
 ## Releasing (maintainers)
 

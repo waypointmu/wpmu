@@ -217,6 +217,7 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 			c.fireWorld(s, gtfparser.HookEvent{Name: "CONNECT", Args: []string{w.Name}, World: w.Name})
 			c.packagesConnect(w.Name)
 			c.luaEvent(w.Name, "connect", map[string]any{"world": w.Name})
+			c.fireWorld(s, gtfparser.HookEvent{Name: "WORLD_READY", Args: []string{w.Name}, World: w.Name})
 			if !c.cfg.NoLogin && !o.NoLogin && w.Character != "" && w.Password != "" && loginOn(c.in.Var("login")) {
 				c.withWorld(s, func() { c.in.FireHookArgs("LOGIN", w.Name, w.Character, w.Password) })
 			}

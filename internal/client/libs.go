@@ -21,8 +21,9 @@ package client
 import (
 	"bufio"
 	"context"
-	"errors"
 	"fmt"
+	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
+	"github.com/itsnotyoutoday/waypointmu/ledger"
 	"io"
 	"os"
 	"path/filepath"
@@ -39,6 +40,7 @@ import (
 // release of waypointmu-libs listed in the registry.
 var libNeeds = []pkg.Need{
 	{ID: "tf-lib", Range: "^5.0.8"},
+	{ID: boot.LibID, Range: "^0.1.0"}, // cairn-tf: WaypointMU's TF library, the boot layer (boot.go)
 	{ID: cmcpExtID, Range: "^0.4.0"},
 	{ID: "wpmu-ui", Range: "^0.1.0"},
 	{ID: mudletLuaID, Range: "^5.1.2"}, // 5.1.2: Mudlet 5.1.2 with its translations
@@ -52,6 +54,9 @@ func libPresent(cfg Config, id string) bool {
 		return findTFLib(cfg) != ""
 	case mudletLuaID:
 		_, ok := findMudletLua(cfg.HomeDir, "")
+		return ok
+	case boot.LibID:
+		_, ok := findCairn(cfg.HomeDir)
 		return ok
 	default:
 		_, ok := findScriptLib(cfg.HomeDir, id)
@@ -268,6 +273,8 @@ func LibsMain(cfg Config, out io.Writer) int {
 			ok = dir != ""
 		case mudletLuaID:
 			dir, ok = findMudletLua(cfg.HomeDir, "")
+		case boot.LibID:
+			dir, ok = findCairn(cfg.HomeDir)
 		default:
 			dir, ok = findScriptLib(cfg.HomeDir, n.ID)
 		}
@@ -313,76 +320,55 @@ func declineUpgrade(home string, n pkg.Need) {
 	f.Close()
 }
 
-// firstRunLibs runs before the terminal UI starts: when a needed library is missing everywhere
-// wpmu looks, it lists what would be downloaded and asks. A library that is installed in a version
-// this wpmu cannot use is asked about by itself, defaulting to no ("cmcp-0.2 0.2.0 is installed;
-// this wpmu needs ^0.4.0. Download 0.4.0? [y/N]"). Network errors and a no leave wpmu running
-// (limited TF compatibility without tf-lib; the built-in CMCP client without a usable cmcp-0.2,
-// said in one line when a world connects).
+// firstRunLibs runs before the terminal UI starts. It offers only cairn-tf, WaypointMU's TF
+// library: R6 forbids compiling it in, and it is what offers every other library (from TF, inside
+// the screen, through /lib offer). Not offered when -L is given (the person manages their
+// libraries), in a start mode that does not use it (--safe, --no-stdlib, --stdlib), or after a no
+// (recorded in the ledger, ~/.wpmu/state.json; /lib install cairn-tf fetches it later). Network
+// errors and a no leave wpmu running in the fixed order.
 func firstRunLibs(cfg Config, in io.Reader, out io.Writer) {
-	needs := missingNeeds(cfg)
-	if len(needs) == 0 {
+	if cfg.LibDir != "" || cfg.Mode.Safe || cfg.Mode.NoStdlib || cfg.Mode.Stdlib != "" {
 		return
 	}
-	var fresh, old []pkg.Need
-	oldVer := map[string]string{}
-	for _, n := range needs {
-		if v, ok := outdatedLib(cfg.HomeDir, n); ok {
-			if !upgradeDeclined(cfg.HomeDir, n) {
-				old = append(old, n)
-				oldVer[n.ID] = v
-			}
-		} else {
-			fresh = append(fresh, n)
+	if _, ok := findCairn(cfg.HomeDir); ok {
+		return
+	}
+	led := ledger.Open(wpmuHome(cfg.HomeDir))
+	if led.Lib(boot.LibID).Decision == ledger.Declined {
+		return
+	}
+	if !led.Exists() {
+		if _, err := os.Stat(declinedFile(cfg.HomeDir)); err == nil {
+			return // "not now" from before the ledger: migrated as declined at start
 		}
-	}
-	if _, err := os.Stat(declinedFile(cfg.HomeDir)); err == nil {
-		fresh = nil
-	}
-	if len(fresh) == 0 && len(old) == 0 {
-		return
 	}
 	in = lineReader(in)
 	l := newLibSource(cfg.HomeDir)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if len(fresh) > 0 {
-		miss, err := l.Resolve(ctx, fresh)
-		switch {
-		case err != nil:
-			fmt.Fprintln(out, "wpmu: cannot reach the library registry:", err)
-		case len(miss) == 0:
-		default:
-			describe(out, miss)
-			if !askYes(in, out, "Download now? [Y/n] ") {
-				os.MkdirAll(wpmuHome(cfg.HomeDir), 0o755)
-				os.WriteFile(declinedFile(cfg.HomeDir), []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o644)
-				fmt.Fprintln(out, "Not downloaded; run `wpmu --fetch-libs` later.")
-			} else if err := install(ctx, out, l, miss); err != nil {
-				fmt.Fprintln(out, "wpmu:", err)
-			}
-		}
+	n := needFor(boot.LibID)
+	miss, err := l.Resolve(ctx, []pkg.Need{n})
+	switch {
+	case err != nil:
+		fmt.Fprintln(out, "wpmu: cannot reach the library registry:", err)
+		return
+	case len(miss) == 0:
+		return
 	}
-	for _, n := range old {
-		miss, err := l.Resolve(ctx, []pkg.Need{n})
-		if err != nil || len(miss) == 0 {
-			if err == nil {
-				err = errors.New("no release found")
-			}
-			fmt.Fprintf(out, "wpmu: %s %s is installed; this wpmu needs %s, and a newer one cannot be fetched: %v\n", n.ID, oldVer[n.ID], n.Range, err)
-			continue
-		}
-		m := miss[0]
-		describeOne(out, m)
-		if !askNo(in, out, fmt.Sprintf("%s %s is installed; this wpmu needs %s. Download %s? [y/N] ", n.ID, oldVer[n.ID], n.Range, m.Release.Version)) {
-			declineUpgrade(cfg.HomeDir, n)
-			fmt.Fprintf(out, "Not downloaded; %s stays unused until `wpmu --fetch-libs` installs %s.\n", n.ID, m.Release.Version)
-			continue
-		}
-		if err := install(ctx, out, l, []pkg.Missing{m}); err != nil {
-			fmt.Fprintln(out, "wpmu:", err)
-		}
+	fmt.Fprintln(out, "wpmu starts from its TF library, cairn-tf, which is not part of the program:")
+	describeOne(out, miss[0])
+	fmt.Fprintln(out, "It is checked against the WaypointMU registry signature and its sha256 before it is installed under "+filepath.Join(wpmuHome(""), "libs")+".")
+	fmt.Fprintln(out, "It then offers the other libraries wpmu uses (tf-lib and the rest) from inside wpmu.")
+	if !askYes(in, out, "Download now? [Y/n] ") {
+		_ = led.SetLib(boot.LibID, func(x *ledger.Lib) { x.Decision = ledger.Declined; x.LastOffered = time.Now().Unix() })
+		fmt.Fprintln(out, "Not downloaded; wpmu starts without it. `/lib install cairn-tf` fetches it later.")
+		return
 	}
+	if err := install(ctx, out, l, miss); err != nil {
+		fmt.Fprintln(out, "wpmu:", err)
+		return
+	}
+	_ = led.SetLib(boot.LibID, func(x *ledger.Lib) { x.Decision = ledger.Installed; x.LastOffered = time.Now().Unix() })
 }
 
 // checkLibs reports installed libraries whose files no longer match libs.lock.

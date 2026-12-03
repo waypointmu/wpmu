@@ -1,0 +1,313 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Rick Bird
+
+package client
+
+// boot.go: TF is the boot layer (waypointmu ruling R6a; docs/design/08, "Startup: TF is the boot
+// layer"). wpmu finds and loads cairn-tf's entry point, stdlib.wpmu-tui.tf, which runs the start-up
+// through waypointmu/lang/tf/boot's commands; the steps below are wpmu's part of it. Without
+// cairn-tf (or with --no-stdlib) the same steps run in the fixed order, exactly as before.
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
+	"github.com/itsnotyoutoday/waypointmu/ledger"
+	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/itsnotyoutoday/wpmu/internal/update"
+)
+
+// cairnProbe is the file that marks a folder as cairn-tf.
+const cairnProbe = boot.Common
+
+// findCairn finds cairn-tf: $WPMU_SCRIPTLIBS (<dir>/cairn-tf or a waypointmu-libs checkout's
+// <dir>/cairn-tf/files), the library an installer put next to the binary, a bundled copy, then
+// ~/.wpmu/libs.
+func findCairn(home string) (string, bool) {
+	var dirs []string
+	if d := os.Getenv("WPMU_SCRIPTLIBS"); d != "" {
+		dirs = append(dirs, filepath.Join(d, boot.LibID), filepath.Join(d, boot.LibID, "files"))
+	}
+	if d, _, ok := installedLib(home); ok {
+		dirs = append(dirs, filepath.Join(d, boot.LibID))
+	}
+	if exe := exePath(); exe != "" {
+		if real, err := filepath.EvalSymlinks(exe); err == nil {
+			exe = real
+		}
+		dirs = append(dirs, filepath.Join(filepath.Dir(exe), "..", "share", "waypointmu", "libs", boot.LibID))
+	}
+	for _, d := range dirs {
+		if fileExists(filepath.Join(d, cairnProbe)) {
+			return d, true
+		}
+	}
+	if f, ok := newLibs(home).Find(needFor(boot.LibID)); ok && fileExists(filepath.Join(f.Dir, cairnProbe)) {
+		return f.Dir, true
+	}
+	return "", false
+}
+
+func fileExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && !st.IsDir()
+}
+
+// bootHost is wpmu's side of the boot (boot.Host).
+type bootHost struct{ c *Client }
+
+func (h bootHost) Echo(l string) { h.c.echoLine(l) }
+
+func (h bootHost) Ask(q boot.Question, answer func(bool)) { h.c.askKey(q, answer) }
+
+func (h bootHost) Background(work func(ctx context.Context), done func()) {
+	asyncNet(h.c.run, func(ctx context.Context) (struct{}, error) {
+		work(ctx)
+		return struct{}{}, nil
+	}, func(struct{}, error) {
+		done()
+		h.c.afterTask()
+	})
+}
+
+func (h bootHost) Locate(id string) (string, string, bool) {
+	c := h.c
+	var dir string
+	var ok bool
+	switch id {
+	case "tf-lib":
+		dir = findTFLib(c.cfg)
+		ok = dir != ""
+	case boot.LibID:
+		dir, ok = findCairn(c.cfg.HomeDir)
+	case mudletLuaID:
+		dir, ok = findMudletLua(c.cfg.HomeDir, "")
+	default:
+		dir, ok = findScriptLib(c.cfg.HomeDir, id)
+	}
+	if !ok {
+		return "", "", false
+	}
+	ver := ""
+	if lf, err := newLibs(c.cfg.HomeDir).Lock(); err == nil {
+		if e, found := lf.Libs[id]; found && sameDir(e.Dir, dir) {
+			ver = e.Version
+		}
+	}
+	return dir, ver, true
+}
+
+func (h bootHost) Installed(f pkg.Found, during bool) {
+	c := h.c
+	switch f.ID {
+	case "tf-lib":
+		if c.libDir == "" {
+			c.setupLibDir()
+			c.setLibVars()
+			if !during {
+				c.echoLine("% tf-lib is installed; it loads at the next start (or now: /load " + filepath.ToSlash(filepath.Join(c.libDir, "stdlib.tf")) + ").")
+			}
+		}
+	case boot.LibID:
+		if !during {
+			c.echoLine("% cairn-tf is installed; it runs from the next start.")
+		}
+	}
+}
+
+func (h bootHost) Step(name string) { h.c.bootStep(name) }
+
+// newBoot makes the boot (its commands exist in every start, /restart included).
+func (c *Client) newBoot() {
+	home := c.cfg.HomeDir
+	c.boot = boot.New(c.in, boot.Config{
+		Front:       "tui",
+		Needs:       libNeeds,
+		Source:      newLibs(home),
+		Ledger:      ledger.Open(wpmuHome(home)),
+		Interactive: c.cfg.Interactive && !c.cfg.Headless,
+		Mode:        c.cfg.Mode,
+		Host:        bootHost{c},
+		Legacy: boot.Legacy{
+			Declined:        declinedFile(home),
+			UpgradeDeclined: upgradeDeclinedFile(home),
+			UpdateState:     update.StatePath(dataDir(home)),
+		},
+		Now: c.cfg.Now,
+	})
+}
+
+// startBoot runs start-up through the boot: cairn-tf's entry point, or the fixed order.
+func (c *Client) startBoot() {
+	cairn, _ := findCairn(c.cfg.HomeDir)
+	c.boot.Start(cairn)
+}
+
+// bootStep is wpmu's part of each boot step.
+func (c *Client) bootStep(name string) {
+	mode := c.boot.Mode()
+	switch name {
+	case boot.StepTFLib: // the fixed order: tf-lib's stdlib.tf, as wpmu always loaded it
+		if c.libDir == "" {
+			c.echoLine(libsMissingNote)
+			return
+		}
+		std := filepath.Join(c.libDir, "stdlib.tf")
+		if _, err := os.Stat(std); err == nil {
+			c.echoLine("% Loading commands from " + std + ".")
+			if err := c.in.LoadFile(std); err != nil {
+				c.echoLine("% " + err.Error())
+			}
+		}
+	case boot.StepWorlds:
+		if mode.Safe { // no libraries: define WORLDFILE and load the saved worlds directly
+			c.setWorldFile()
+			if p := worldFilePath(c); p != "" && fileExists(p) {
+				if err := c.in.LoadFile(p); err != nil {
+					c.echoLine("% " + err.Error())
+				}
+			}
+			return
+		}
+		c.loadGtfLib() // wpmu's own scripts (identity, layout, squatcap, startup.tf)
+		c.setWorldFile()
+		if c.boot.Cairn() { // the saved worlds before the startup files (step 5)
+			c.runStartupMacro()
+			c.worldsLoaded = true
+		}
+	case boot.StepStartup:
+		if c.boot.Cairn() && c.libDir == "" {
+			c.echoLine(libsMissingNote)
+		}
+		switch {
+		case mode.NoRC:
+		case c.cfg.RCFile != "":
+			if err := c.in.LoadFile(c.cfg.RCFile); err != nil {
+				c.echoLine("% " + c.cfg.RCFile + ": " + err.Error())
+			}
+			c.loadWorldsets()
+			if !c.worldsLoaded {
+				c.runStartupMacro()
+			}
+		case !c.cfg.NoRC:
+			c.loadRC()
+			c.loadWorldsets()
+			if !c.worldsLoaded {
+				c.runStartupMacro()
+			}
+		}
+		c.startupArt(c.artAt)
+	case boot.StepActivate:
+		// no global extension layer yet: cmcp-0.2 and Lua start per world (docs/design/08)
+	case boot.StepRestore:
+		c.restoreReady = true
+		if c.startCalled { // a late restore (after a start-up question): run it now
+			c.Post(func(*gtfparser.Interp) { c.runRestore(); c.afterTask() })
+		}
+	case boot.StepDone:
+	}
+}
+
+// runRestore runs the restore step's work once: the -c commands and the world named on the
+// command line (unless -n). It waits for Start, as these always ran after the screen started.
+func (c *Client) runRestore() {
+	if c.restoreRan {
+		return
+	}
+	c.restoreRan = true
+	for _, cmd := range c.cfg.Commands {
+		c.in.Exec(cmd)
+	}
+	if w := c.cfg.World; w != "" && !c.cfg.NoAuto {
+		c.in.Exec("/connect " + w)
+	}
+}
+
+// worldFilePath is the file WORLDFILE names (worlds.tf in the data folder, or ~/tiny.world).
+func worldFilePath(c *Client) string {
+	if v := c.in.Exec("/test worldfile()"); v.String() != "" {
+		return v.String()
+	}
+	return filepath.Join(wpmuHome(c.cfg.HomeDir), "worlds.tf")
+}
+
+// ---- one-key questions (/wpask, /lib offer) ----
+
+type keyAsk struct {
+	q      boot.Question
+	answer func(bool)
+}
+
+// askKey asks in the output and takes the answer from the next key: y, n, Enter for the default,
+// Esc for no. Questions queue.
+func (c *Client) askKey(q boot.Question, answer func(bool)) {
+	c.asks = append(c.asks, keyAsk{q, answer})
+	if len(c.asks) == 1 {
+		c.showAsk()
+	}
+}
+
+func (c *Client) showAsk() {
+	q := c.asks[0].q
+	if q.Title != "" {
+		c.echoLine("% " + q.Title + ":")
+	}
+	for _, d := range q.Details {
+		c.echoLine("%   " + d)
+	}
+	keys := "[y/N]"
+	if q.Default {
+		keys = "[Y/n]"
+	}
+	c.echoLine(fmt.Sprintf("%% %s %s (one key)", q.Text, keys))
+	c.scheduleRender()
+}
+
+// answerKey takes the answer to the first waiting question from s; rest is what the input line
+// gets. A key that does not answer goes on to the input line and the question stays.
+func (c *Client) answerKey(s string) (rest string) {
+	if len(c.asks) == 0 || s == "" {
+		return s
+	}
+	var yes bool
+	switch s[0] {
+	case 'y', 'Y':
+		yes = true
+	case 'n', 'N':
+		yes = false
+	case '\r', '\n':
+		yes = c.asks[0].q.Default
+	case 0x1b:
+		if len(s) > 1 { // an escape sequence (an arrow key): not an answer
+			return s
+		}
+		yes = false
+	default:
+		return s
+	}
+	a := c.asks[0]
+	c.asks = c.asks[1:]
+	if yes {
+		c.echoLine("% Yes.")
+	} else {
+		c.echoLine("% No.")
+	}
+	a.answer(yes)
+	if len(c.asks) > 0 {
+		c.showAsk()
+	}
+	return s[1:]
+}
+
+// ---- the start options in Main ----
+
+const bootUsage = `  --safe      start with no libraries, startup files or extensions (only the saved worlds), to repair
+  --no-stdlib start without cairn-tf (WaypointMU's TF library) and its library checks
+  --no-rc     start without the startup files (as -f)
+  --no-ext    start without extensions, enabled modules and automatic connections
+  --stdlib=<path>  boot from another standard library: an entry file, or a folder with
+              stdlib.wpmu.tf and stdlib.wpmu-tui.tf ($WPMU_STDLIB; $WPMU_BOOTMODE=safe|no-stdlib|...)`
