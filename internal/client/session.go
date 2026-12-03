@@ -121,6 +121,7 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 	if old != nil && !old.dead() {
 		return fmt.Errorf("socket to %s already exists", w.Name)
 	}
+	c.diagAddWorldSecret(w.Password) // the diagnostics log never writes it
 	c.cmcpWanted.Store(c.cmcpEnabled())
 	c.mxpOff.Store(c.mxpSettingVar("mxp") == line.Off)
 	c.gmcpConnect(w.Name)
@@ -219,6 +220,7 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 			}
 			s.conn = conn
 			c.devtoolsConnected(s)
+			c.diagConnected(s)
 			if tlsCk != nil && tlsCk.Mode == certpin.ModeInsecure {
 				c.tlsInsecureNote(s)
 			}
@@ -562,6 +564,7 @@ func (c *Client) zombie(s *Session) {
 	if s.dead() {
 		return
 	}
+	c.diagEnded(s)
 	s.state = gtfparser.SockZombie
 	c.squatEnded(s)
 	s.close()

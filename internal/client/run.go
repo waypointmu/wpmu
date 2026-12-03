@@ -117,6 +117,15 @@ func Main(args []string) int {
 	if spec != nil && spec.Probe {
 		return ProbeMain(spec, cfg) // a rehearsal child of /restart: no terminal
 	}
+	// the diagnostics log (diaglog.go): an earlier crash goes in, this run's is caught
+	cfg.DiagLog = OpenDiagLog(cfg.HomeDir)
+	defer func() {
+		cfg.DiagLog.ReleaseCrashes() // a clean exit: no crash to keep
+		cfg.DiagLog.Close()
+	}()
+	if spec != nil {
+		cfg.DiagLog.Infof("run", "", "started by /restart")
+	}
 	var restoration *Restoration
 	if spec != nil {
 		// started by /restart: the connections are in inherited descriptors

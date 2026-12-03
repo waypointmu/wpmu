@@ -137,7 +137,8 @@ func (c *Client) newBoot() {
 			UpgradeDeclined: upgradeDeclinedFile(home),
 			UpdateState:     update.StatePath(dataDir(home)),
 		},
-		Now: c.cfg.Now,
+		Now:  c.cfg.Now,
+		Diag: c.cfg.DiagLog,
 	})
 }
 

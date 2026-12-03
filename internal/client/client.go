@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/itsnotyoutoday/waypointmu/devtools"
+	"github.com/itsnotyoutoday/waypointmu/diaglog"
 	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
 	"io"
 	"io/fs"
@@ -89,6 +90,8 @@ type Config struct {
 	// exec (tests).
 	RestartProbe func(ProbeRequest) error
 	RestartExec  func(exe string, argv, env []string) error
+	// DiagLog is the diagnostics log (diaglog.go; Main opens it with OpenDiagLog). nil: none.
+	DiagLog *diaglog.Log
 }
 
 // Client is the application.
@@ -251,6 +254,7 @@ func New(cfg Config) (*Client, error) {
 	c.ui.Ed = in.Input()
 	in.EnableHookEvents("GMCP", "GMCP_LOGIN", "MSDP", "SQUAT_CONNECT", "SQUAT_DISCONNECT", "SQUAT_PAIR")
 	c.install()
+	c.diagInstall() // the diagnostics log follows %diaglog and keeps the Console's script errors
 	c.cmcpKeyDefs(in)
 	c.newBoot() // /lib, /wpask, /wpstate, %wpstate_* (also after a /restart)
 	if cfg.Restore != nil {

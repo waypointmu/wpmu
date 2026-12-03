@@ -17,6 +17,7 @@ import (
 
 	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/devtools"
+	"github.com/itsnotyoutoday/waypointmu/diaglog"
 )
 
 // /bugreport (waypointmu docs/design/20-bug-reports.md): the facts a bug report needs, gathered into
@@ -36,6 +37,22 @@ const bugErrorsMax = 50
 const bugNoScreenshot = "Screenshot: not available in wpmu (a terminal program cannot capture its terminal's window). " +
 	"Use your terminal's or system's screenshot and add it to the issue, or copy the screen as text."
 
+// The private route for a report that should not be public, as squatClient offered it.
+const (
+	contactName = "Nveid"
+	contactHost = "startrekkin.net"
+	contactPort = 1701
+)
+
+// privateDelivery is the sentence that offers it, printed next to the warning that issues are public.
+func privateDelivery() string {
+	return fmt.Sprintf("If you don't want to attach the file to a public issue, submit the issue without it and say so, "+
+		"or contact %s at %s port %d to arrange another private way to deliver it.", contactName, contactHost, contactPort)
+}
+
+// bugDiagLogName is the diagnostics log's file in the zip.
+const bugDiagLogName = "diaglog.txt"
+
 type bugFile struct {
 	name string
 	data []byte
@@ -47,10 +64,14 @@ type bugReport struct {
 	errors    int
 	capture   bool   // the DevTools network capture is included
 	captureNo string // why it is not, when it is not
+	diagLog   bool   // the diagnostics log is included
+	diagLogNo string // why it is not, when it is not
 }
 
-// gatherBugReport collects the report on the loop. withCapture is false for /bugreport save -n.
-func (c *Client) gatherBugReport(summary string, withCapture bool) *bugReport {
+// gatherBugReport collects the report on the loop. withExtras is false for /bugreport save -n:
+// the optional parts (the diagnostics log and the DevTools capture) stay out.
+func (c *Client) gatherBugReport(summary string, withExtras bool) *bugReport {
+	withCapture := withExtras
 	r := &bugReport{summary: strings.TrimSpace(summary)}
 	var rep strings.Builder
 	fmt.Fprintf(&rep, "Summary: %s\n\n", orDash(r.summary))
@@ -86,6 +107,22 @@ func (c *Client) gatherBugReport(summary string, withCapture bool) *bugReport {
 		errs.WriteString("No errors or warnings recorded since wpmu started.\n")
 	}
 	r.files = append(r.files, bugFile{"errors.txt", []byte(errs.String())})
+
+	switch dl := c.diag(); {
+	case !withExtras:
+		r.diagLogNo = "left out (-n)"
+	case dl == nil:
+		r.diagLogNo = "this wpmu has no diagnostics log"
+	case dl.Level() == diaglog.Off:
+		r.diagLogNo = "off (/set diaglog=normal)"
+	default:
+		if txt := dl.ReportText(); txt == "" {
+			r.diagLogNo = fmt.Sprintf("nothing written in the last %d hours", diaglog.ReportHours)
+		} else {
+			r.files = append(r.files, bugFile{bugDiagLogName, []byte(txt)})
+			r.diagLog = true
+		}
+	}
 
 	switch {
 	case !withCapture:
@@ -279,8 +316,22 @@ func (c *Client) cmdBugreport(_ *gtfparser.Interp, args string) gtfparser.Value 
 				}
 			}
 		}
-		c.echoLine("% Read errors.txt with /bugreport errors. Then /bugreport save [-n] [one-line summary]")
-		c.echoLine("% writes the zip and prints the issue form's address (-n leaves the DevTools capture out).")
+		c.echoLine("% Read errors.txt with /bugreport errors and " + bugDiagLogName + " with /bugreport log. Then /bugreport save [-n]")
+		c.echoLine("% [one-line summary] writes the zip and prints the issue form's address (-n leaves out the diagnostics")
+		c.echoLine("% log and the DevTools capture).")
+		return gtfparser.Int(1)
+	case "log":
+		txt := ""
+		if dl := c.diag(); dl != nil && dl.Level() != diaglog.Off {
+			txt = dl.ReportText()
+		}
+		if txt == "" {
+			c.echoLine("% bugreport: no diagnostics log would go in (/diaglog)")
+			return gtfparser.Int(1)
+		}
+		for _, l := range strings.Split(strings.TrimRight(txt, "\n"), "\n") {
+			c.echoLine("%   " + l)
+		}
 		return gtfparser.Int(1)
 	case "errors":
 		r := c.gatherBugReport("", false)
@@ -293,12 +344,12 @@ func (c *Client) cmdBugreport(_ *gtfparser.Interp, args string) gtfparser.Value 
 		}
 		return gtfparser.Int(1)
 	case "save":
-		withCapture := true
+		withExtras := true
 		if rest == "-n" || strings.HasPrefix(rest, "-n ") {
-			withCapture = false
+			withExtras = false
 			rest = strings.TrimSpace(strings.TrimPrefix(rest, "-n"))
 		}
-		r := c.gatherBugReport(rest, withCapture)
+		r := c.gatherBugReport(rest, withExtras)
 		dir, err := c.bugReportDir()
 		if err != nil {
 			c.echoLine("% bugreport: " + err.Error())
@@ -313,9 +364,10 @@ func (c *Client) cmdBugreport(_ *gtfparser.Interp, args string) gtfparser.Value 
 		c.bugListFiles(r)
 		c.echoLine("% Open this address, describe the problem, and drag the zip into the form (look inside it first):")
 		c.echoLine(r.issueURL())
+		c.echoLine("% The issue is public: anyone can read it and its files. " + privateDelivery())
 		return gtfparser.Int(1)
 	}
-	c.echoLine("% usage: /bugreport [show], /bugreport errors, /bugreport save [-n] [one-line summary]")
+	c.echoLine("% usage: /bugreport [show], /bugreport errors, /bugreport log, /bugreport save [-n] [one-line summary]")
 	return gtfparser.Int(0)
 }
 
@@ -327,8 +379,13 @@ func (c *Client) bugListFiles(r *bugReport) {
 			note = fmt.Sprintf(" (%d recent errors and warnings)", r.errors)
 		case "devtools-capture" + devtools.CaptureExt:
 			note = " (the DevTools capture, passwords and echo-off input removed)"
+		case bugDiagLogName:
+			note = fmt.Sprintf(" (the diagnostics log, last %d hours, passwords removed)", diaglog.ReportHours)
 		}
 		c.echoLine(fmt.Sprintf("%%   %-24s %7d bytes%s", f.name, len(f.data), note))
+	}
+	if !r.diagLog {
+		c.echoLine("%   Diagnostics log: " + r.diagLogNo)
 	}
 	if !r.capture {
 		c.echoLine("%   DevTools capture: " + r.captureNo)

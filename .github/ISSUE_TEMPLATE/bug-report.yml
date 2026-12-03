@@ -8,7 +8,8 @@ body:
     attributes:
       value: |
         Thank you for reporting a problem. **This repository is public: everything you write here, and every file you attach, can be read by anyone.**
-        The zip from `/bugreport save` can hold game text (the DevTools capture, if you were recording). Open it and look before you attach it.
+        The zip from `/bugreport save` can hold game text (the DevTools capture, if you were recording) and the last day of the diagnostics log. Open it and look before you attach it.
+        If you don't want to attach the file to a public issue, submit the issue without it and say so, or contact Nveid at startrekkin.net port 1701 to arrange another private way to deliver it.
   - type: textarea
     id: what
     attributes:
