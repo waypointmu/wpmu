@@ -115,16 +115,25 @@ func TestStartupLookAndTfKeys(t *testing.T) {
 	c.Do(func(*gtfparser.Interp) { c.onKeys("abc def") })
 	c.Do(func(*gtfparser.Interp) { c.onKeys("\x01X") }) // ^A then X
 	c.Flush()
-	l := scr.Lines()
-	if !strings.HasPrefix(l[20], "_________(no world)") || l[21] != "Xabc def" {
-		t.Fatalf("\n%s", scr.Dump())
+	// The screen is read on the client's goroutine: a render scheduled by the keys may still be
+	// queued after Flush, and it writes the screen there (reading it from the test races under -race).
+	var l []string
+	var y, x int
+	var dump string
+	snap := func() {
+		c.Do(func(*gtfparser.Interp) { l, y, x, dump = scr.Lines(), scr.Y, scr.X, scr.Dump() })
 	}
-	if scr.Y != 21 || scr.X != 1 {
-		t.Fatalf("cursor %d,%d", scr.Y, scr.X)
+	snap()
+	if !strings.HasPrefix(l[20], "_________(no world)") || l[21] != "Xabc def" {
+		t.Fatalf("\n%s", dump)
+	}
+	if y != 21 || x != 1 {
+		t.Fatalf("cursor %d,%d", y, x)
 	}
 	c.Do(func(*gtfparser.Interp) { c.onKeys("\x1b[3~") }) // delete key via kbbind.tf macros
 	c.Flush()
-	if got := scr.Lines()[21]; got != "Xbc def" && got != "Xabc def" {
+	snap()
+	if got := l[21]; got != "Xbc def" && got != "Xabc def" {
 		t.Fatalf("%q", got)
 	}
 }
