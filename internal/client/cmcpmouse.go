@@ -48,6 +48,7 @@ func (c *Client) mouseEvents(s string) (string, bool) {
 func (c *Client) mouseEvent(b, x, y int) {
 	if b&64 == 0 {
 		if b&(3|32) == 0 { // a left press (not a drag): an MXP/Pueblo link under it is activated
+			c.devtoolsClick(x, y) // and the panel under it takes the focus
 			if !c.mudletClick(x, y) {
 				c.mxpClick(x, y)
 			}

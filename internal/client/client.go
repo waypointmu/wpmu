@@ -16,6 +16,7 @@ package client
 import (
 	"errors"
 	"fmt"
+	"github.com/itsnotyoutoday/waypointmu/devtools"
 	"io"
 	"io/fs"
 	"os"
@@ -89,7 +90,16 @@ type Config struct {
 // Client is the application.
 type Client struct {
 	migrateNote string // a line about moving ~/.gtf to ~/.wpmu, shown after the banner
-	cfg         Config
+	// Developer Tools (devtools.go): the hub every tap and bus reports to, the open view, and
+	// whether a DevTools evaluation is running (its errors go to its result, not the screen)
+	dt           *devtools.Hub
+	dtv          *dtView
+	dtEvaluating bool
+	dtFocus      bool // the DevTools panel has the focus (focus.go), not the world's input
+	badges       bool // the panel numbers are showing (^X ?)
+	badgeGen     int
+	cairnNoted   bool // the one-time note that the panel keys come with cairn-tf was shown (focus.go)
+	cfg          Config
 	// experimental vector sprites (/sprite): rendered-cell cache
 	spriteCache *raster.Cache
 	in          *gtfparser.Interp
@@ -177,7 +187,7 @@ func New(cfg Config) (*Client, error) {
 	c.gm = c.newGMCP()
 	c.ws.book = world.NewBook(world.Options{})
 	if nd, ok := cfg.Dialer.(NetDialer); cfg.Dialer == nil || (ok && nd.Env == nil) {
-		c.cfg.Dialer = NetDialer{Env: c.cmcpEnv, Without: c.mxpWithout}
+		c.cfg.Dialer = NetDialer{Env: c.cmcpEnv, Without: c.mxpWithout, Tap: c.devtoolsTap}
 	}
 	c.ui = ui.New(cfg.Term)
 	c.base = ui.NewScreen("", 20000)
@@ -637,6 +647,8 @@ func (c *Client) Flush() { c.Do(func(*gtfparser.Interp) { c.checkLayoutDeps(); c
 func (c *Client) syncUI() {
 	c.cmcpSyncSurface()
 	c.mudletSyncSurface()
+	c.devtoolsSyncSurface()
+	c.drawBadges()
 	in := c.in
 	u := c.ui
 	ts := in.TermSettings()
@@ -677,6 +689,8 @@ func (c *Client) syncUI() {
 	}
 	cells := c.statusCells(u.W)
 	c.applyAlert(cells)
+	c.focusStatus(cells)
+	c.focusPrompt(u)
 	u.SetStatus(cells)
 	u.Layout = c.panels.current(c)
 	u.Resolver = c.panels

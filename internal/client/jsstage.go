@@ -84,9 +84,10 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 	})
 	st.trees.Subscribe(func(u wui.Update) { c.scheduleRender(); c.postTreeUpdate(u) })
 	st.pm = perm.NewManager(perm.Options{Asker: jsAsker{c}})
-	bus := &hostBus{subs: map[string]map[int]func(args ...any){}, hook: c.jsCmcpEvent}
+	bus := &hostBus{subs: map[string]map[int]func(args ...any){}, hook: c.jsBusRaised}
 	st.stores = js.NewStores(c.jsStorageDir())
 	rs, err := js.New(js.Options{
+		Focus:    c.winnavAPI, // wpmu.ui.focus
 		Storage:  st.stores.Open,
 		Events:   bus,
 		Loop:     c.run.loop,
@@ -154,6 +155,9 @@ func (c *Client) jsRunCommand(world, command string) {
 }
 
 func (c *Client) jsLog(level, pkg, text string) {
+	if c.devtoolsLog(level, "js", pkg, text) {
+		return
+	}
 	who := "js"
 	if pkg != "" && pkg != "console" {
 		who = "js " + pkg
@@ -671,6 +675,12 @@ func findNodeID(n *wui.Node, id string) (wui.NodeID, bool) {
 		}
 	}
 	return "", false
+}
+
+// jsBusRaised sees every raise on the JS host bus: the cmcp-0.2 extension's events, and DevTools.
+func (c *Client) jsBusRaised(world, name string, args []any) {
+	c.devtoolsEvent(world, name, "js", args...)
+	c.jsCmcpEvent(world, name, args)
 }
 
 // hostBus is the event bus of wpmu's JavaScript: wpmu.events between scripts of a world, and the

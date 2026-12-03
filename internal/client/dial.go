@@ -77,6 +77,8 @@ type NetDialer struct {
 	Env func() *telnet.Env
 	// Without lists telnet options to refuse on the new connection (MXP when mxp=off).
 	Without func() []byte
+	// Tap, when set, gives the developer-tools tap for a new connection to a world.
+	Tap func(world string) telnet.Tap
 }
 
 // Dial implements Dialer. Like the reference tf (built without IPv6) it tries
@@ -104,11 +106,15 @@ func (d NetDialer) Dial(ctx context.Context, w World, tr *DialTrace) (*gnet.Conn
 	if d.Without != nil {
 		without = d.Without()
 	}
+	var tap telnet.Tap
+	if d.Tap != nil {
+		tap = d.Tap(w.Name)
+	}
 	var last *DialError
 	for i, ip := range addrs {
 		addr := ip + " " + w.Port
 		tr.try(addr)
-		conn, err := gnet.Dial(ctx, tp, ip, w.Port, gnet.Options{Env: env, Without: without})
+		conn, err := gnet.Dial(ctx, tp, ip, w.Port, gnet.Options{Env: env, Without: without, Tap: tap})
 		if err == nil {
 			return conn, nil
 		}

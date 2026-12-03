@@ -25,6 +25,13 @@ func (c *Client) onKeys(s string) {
 		}
 		s = rest
 	}
+	if c.badgeKey(s) {
+		return
+	}
+	if c.devtoolsInput(s) {
+		c.afterTask()
+		return
+	}
 	if c.cmcpPageKeys(s) {
 		return
 	}

@@ -24,6 +24,8 @@ What wpmu itself provides, with a pointer to the topic that explains it. Everyth
 | `/squatter` | the remote-access server | [[Squatter]] |
 | `/pair` | pair a device with the squatter | [[Pairing devices]] |
 | `/attach`, `/detach` | be a display of a headless wpmu | [[Attaching to a headless wpmu]] |
+| `/devtools` | the Developer Tools panel: console, protocol inspector, events | [[/devtools]] |
+| `/winnav` | move between panels; the keys Ctrl-O and Ctrl-X ... call it | [[Moving between panels]] |
 
 ## Macros that come with wpmu
 

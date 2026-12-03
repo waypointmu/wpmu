@@ -88,6 +88,9 @@ func (c *Client) luaRuntime(world string) *lua.Runtime {
 	}
 	_, existed := ls.worlds.Lookup(world)
 	rt := ls.worlds.Get(world)
+	if !existed {
+		rt.SetFocus(c.winnavAPI) // wpmu.ui.focus
+	}
 	if !existed && world != "" {
 		c.luaSetupMode(world, rt)
 		c.packagesNative(world, rt)
@@ -152,6 +155,7 @@ func (c *Client) atSend(world, text string) (string, bool) {
 
 // luaEvent delivers an event (connect, disconnect, gmcp) to world's Lua handlers, if it has Lua.
 func (c *Client) luaEvent(world, name string, payload any) {
+	c.devtoolsEvent(world, name, "lua", payload)
 	if !c.luaActive(world) {
 		return
 	}
@@ -409,6 +413,16 @@ func (h *luaHost) Notify(title, body string) {
 }
 
 func (h *luaHost) Log(level lua.LogLevel, plugin, text string) {
+	lv := "info"
+	switch level {
+	case lua.LogError:
+		lv = "error"
+	case lua.LogWarn:
+		lv = "warn"
+	}
+	if h.c.devtoolsLog(lv, "lua", plugin, text) {
+		return
+	}
 	who := "lua"
 	if plugin != "" && plugin != "console" {
 		who = "lua " + plugin

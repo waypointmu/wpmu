@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/itsnotyoutoday/waypointmu/devtools"
 	"github.com/itsnotyoutoday/waypointmu/line"
 	"io"
 	"strings"
@@ -203,6 +204,7 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 				return
 			}
 			s.conn = conn
+			c.devtoolsConnected(s)
 			if tlsCk != nil && tlsCk.Mode == certpin.ModeInsecure {
 				c.tlsInsecureNote(s)
 			}
@@ -245,6 +247,13 @@ func (s *Session) isQuiet(line string) bool {
 
 // fireWorld fires an event on behalf of s's world.
 func (c *Client) fireWorld(s *Session, ev gtfparser.HookEvent) *gtfparser.HookResult {
+	if c.dt.Active() {
+		args := make([]any, len(ev.Args))
+		for i, a := range ev.Args {
+			args[i] = a
+		}
+		c.dt.Event(s.World.Name, ev.Name, "tf", args...)
+	}
 	var r *gtfparser.HookResult
 	c.withWorld(s, func() { r = c.in.FireHookEvent(ev) })
 	return r
@@ -380,6 +389,7 @@ func (c *Client) onNet(s *Session, ev gnet.Event) {
 	case gnet.Prompt:
 		s.promptEnd()
 	case gnet.OptionChange:
+		c.devtoolsEvent(s.World.Name, "telnet.option", "engine", devtools.OptionName(e.Opt), map[telnet.Side]string{telnet.Them: "them", telnet.Us: "us"}[e.Side], e.On)
 		if e.Opt == telnet.OptGMCP && e.Side == telnet.Them {
 			c.gmcpOption(s, e.On) // Core.Hello and Core.Supports.Set first, as the telnet layer used to
 			c.cmcpOption(s, e.On)
@@ -403,6 +413,8 @@ func (c *Client) onNet(s *Session, ev gnet.Event) {
 			s.endDetail = e.Err.Error()
 		}
 		c.zombie(s)
+		c.devtoolsHub().Session(s.World.Name).Note("connection closed")
+		c.devtoolsEvent(s.World.Name, "session.disconnected", "engine", s.World.Name, s.endDetail)
 		c.fireWorld(s, gtfparser.HookEvent{Name: "DISCONNECT", Args: []string{s.World.Name}, World: s.World.Name})
 		c.luaEvent(s.World.Name, "disconnect", map[string]any{"world": s.World.Name})
 		c.jsCmcpStop(s.World.Name, "disconnected")
