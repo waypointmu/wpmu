@@ -158,6 +158,9 @@ type peerInfo struct {
 	role   string
 	joined time.Time
 	gtf    *gtfPeer // the gtf extension state; nil for a plain peer
+	// kicked: Kick (or Unpair) closed it; it stays in peers until its connection has ended, but a
+	// later Kick does not count it (nor its device, when that has no other connection)
+	kicked bool
 }
 
 // running is one listener generation.
@@ -598,28 +601,30 @@ func pick(name string, devs []devRef) ([]devRef, error) {
 func (s *Squatter) Kick(name string) (int, error) {
 	var devs []devRef
 	seen := map[string]bool{}
-	var conns []wire.Peer
 	s.pmu.Lock()
 	for _, p := range s.peers {
-		conns = append(conns, p.p)
-		if !seen[p.p.DeviceID()] {
+		if !p.kicked && !seen[p.p.DeviceID()] {
 			seen[p.p.DeviceID()] = true
 			devs = append(devs, devRef{p.p.DeviceID(), p.p.DeviceName()})
 		}
 	}
-	s.pmu.Unlock()
 	hit, err := pick(name, devs)
 	if err != nil || len(hit) == 0 {
+		s.pmu.Unlock()
 		return 0, err
 	}
-	n := 0
-	for _, p := range conns {
-		if p.DeviceID() == hit[0].id {
-			p.Close("kicked from wpmu")
-			n++
+	var conns []wire.Peer
+	for _, p := range s.peers {
+		if !p.kicked && p.p.DeviceID() == hit[0].id {
+			p.kicked = true
+			conns = append(conns, p.p)
 		}
 	}
-	return n, nil
+	s.pmu.Unlock()
+	for _, p := range conns {
+		p.Close("kicked from wpmu")
+	}
+	return len(conns), nil
 }
 
 // Unpair removes the paired device whose name or id (prefix) is name and disconnects it. It returns

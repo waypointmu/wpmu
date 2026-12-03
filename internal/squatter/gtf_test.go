@@ -413,6 +413,19 @@ func nawsRig(t *testing.T, policy string) (*rig, string) {
 	return r, id
 }
 
+// peerInputSince reports whether a peer's input into session was noted after t0 (the NAWS
+// "active" client changed to it).
+func peerInputSince(r *rig, session string, t0 time.Time) bool {
+	r.sq.pmu.Lock()
+	defer r.sq.pmu.Unlock()
+	for _, pi := range r.sq.peers {
+		if pi.gtf != nil && pi.gtf.lastInput[session].After(t0) {
+			return true
+		}
+	}
+	return false
+}
+
 func TestNAWSActiveDebounceAndDetach(t *testing.T) {
 	r, id := nawsRig(t, NAWSActive)
 	a := r.gtfPeer("operator", "A", hello(allFeatures...))
@@ -437,10 +450,15 @@ func TestNAWSActiveDebounceAndDetach(t *testing.T) {
 		t.Fatalf("%v", m)
 	}
 	// local types, A types, local types within one debounce window: one change, to the last
+	// The window is made long enough for the three inputs however slow the machine (A's input
+	// arrives over the connection); the timer runs with it, the later checks with the short one.
+	timing.nawsDebounce.Store(int64(time.Second))
 	r.h.Do(func() { r.sq.LocalInput() })
+	before := time.Now()
 	_ = a.Send(ctx, id, "x")
-	time.Sleep(2 * time.Millisecond)
+	waitFor(t, "A's input noted", func() bool { return peerInputSince(r, id, before) })
 	r.h.Do(func() { r.sq.LocalInput() })
+	timing.nawsDebounce.Store(int64(40 * time.Millisecond))
 	waitFor(t, "back to 80", func() bool { c := r.h.nawsCalls(); return len(c) == 2 && c[1].cols == 80 })
 	time.Sleep(4 * nawsDebounce())
 	if n := len(r.h.nawsCalls()); n != 2 {

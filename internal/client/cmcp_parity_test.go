@@ -388,14 +388,15 @@ func replayParity(t *testing.T, mode string, rec []RecordEntry) parityResult {
 	defer c.Close()
 	d.c = c
 	c.Do(func(in *gtfparser.Interp) {
-		if raceEnabled {
-			// -race slows QuickJS several times over: parsing and checking the 365 KB layout pack
-			// takes longer than the default 1 s handler limit there. This client only (the player's
-			// own setting, as anyone may set it) gets four times the limits; the defaults stay.
-			in.Exec("/set script_deadline=4000")
-			in.Exec("/set script_soft_deadline=400")
-			in.Exec("/set script_load_deadline=20000")
-		}
+		// The handler limits are wall-clock: parsing and checking the 365 KB layout pack is one
+		// handler (Cobra.Context mounting the operations screen), and -race slows QuickJS several
+		// times over while a loaded machine stretches it further. Cut off at the limit, the pack is
+		// never mounted and every later step differs. The replay is about parity, not limits, so
+		// this client only (the player's own setting, as anyone may set it) gets limits no
+		// legitimate run reaches; the defaults stay.
+		in.Exec("/set script_deadline=60000")
+		in.Exec("/set script_soft_deadline=6000")
+		in.Exec("/set script_load_deadline=120000")
 		in.Exec("/set cmcp_dev_loopback_http=on")
 		in.Exec("/set enable_builtin_cmcp2=" + strconv.FormatBool(mode == "native"))
 		in.Exec("/addworld -Ttiny alice alice ember-tide-91 127.0.0.1 4101")
@@ -507,8 +508,11 @@ func replayParity(t *testing.T, mode string, rec []RecordEntry) parityResult {
 	res.grants = c.CmcpAutoGrants("alice")
 	if mode == "js" { // turning CMCP off revokes what was granted automatically
 		c.Do(func(in *gtfparser.Interp) { in.Exec("/cmcp off") })
-		time.Sleep(parityWait(200 * time.Millisecond))
-		res.revoked = len(c.CmcpAutoGrants("alice")) == 0
+		for end := time.Now().Add(parityWait(5 * time.Second)); ; time.Sleep(10 * time.Millisecond) {
+			if res.revoked = len(c.CmcpAutoGrants("alice")) == 0; res.revoked || time.Now().After(end) {
+				break
+			}
+		}
 	}
 	return res
 }

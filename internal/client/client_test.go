@@ -100,8 +100,12 @@ func TestConnectGmcpPanelAndInput(t *testing.T) {
 	scr.Resize(60, 30)
 	c.Do(func(*gtfparser.Interp) { c.onResize() })
 	c.Flush()
-	if strings.Contains(scr.Text(), "Vitals") && !strings.Contains(scr.Text(), "│") {
-		t.Fatalf("unexpected:\n%s", scr.Dump())
+	// read the screen on the client's goroutine, between frames: a render scheduled meanwhile
+	// writes it there, and a frame read half drawn can show the title without its border
+	var text, dump string
+	c.Do(func(*gtfparser.Interp) { text, dump = scr.Text(), scr.Dump() })
+	if strings.Contains(text, "Vitals") && !strings.Contains(text, "│") {
+		t.Fatalf("unexpected:\n%s", dump)
 	}
 }
 
