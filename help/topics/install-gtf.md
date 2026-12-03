@@ -30,6 +30,10 @@ It picks the release file for your operating system and processor (Linux, FreeBS
 
 Make sure the folder with the program (`~/bin` for a personal install) is on your `PATH`, then type `wpmu`.
 
+## Windows
+
+The installer is for Linux, FreeBSD and macOS. On Windows (10 version 1703 or later, or 11), download `wpmu-VERSION-windows-amd64.zip` (or `-arm64`) from the release page, check it against the release's `SHA256SUMS`, and unpack it anywhere: `bin\wpmu.exe` is the program and `lib\wpmu` next to it holds the libraries, so it works offline. Run it in Windows Terminal or a console window. Without the bundled libraries, wpmu offers on first start to download them into `%APPDATA%\WaypointMU\libs`. There is no installer program (MSI) yet, and `/update` only tells you about a new version: unpack the new zip over the old folder. `/restart` and `/suspend` are not available on Windows.
+
 ## Packages and Homebrew
 
 Releases also include `.deb` and `.rpm` packages, and there is a Homebrew formula:

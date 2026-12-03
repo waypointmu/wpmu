@@ -8,6 +8,7 @@ package client
 import (
 	"errors"
 	"os"
+	"runtime"
 )
 
 // Environment variables that carry the handoff to the next process.
@@ -17,7 +18,12 @@ const (
 	envReady = "WPMU_RESTART_READY"
 )
 
-func restartSupported() (bool, string) { return false, "not supported on this platform" }
+func restartSupported() (bool, string) {
+	if runtime.GOOS == "windows" {
+		return false, "not supported on Windows (it needs POSIX exec and inherited sockets)"
+	}
+	return false, "not supported on this platform"
+}
 
 func restartEnv(env []string, _ string, _ []*os.File) []string { return env }
 func prepareHandoverFiles([]*os.File) error                    { return errors.New("not supported on this platform") }

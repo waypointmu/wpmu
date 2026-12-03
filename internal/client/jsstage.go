@@ -30,8 +30,8 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/fetch"
 	"github.com/itsnotyoutoday/waypointmu/gmcp"
 	"github.com/itsnotyoutoday/waypointmu/lang/js"
+	"github.com/itsnotyoutoday/waypointmu/lang/tf"
 	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/pkg"
 	wui "github.com/itsnotyoutoday/waypointmu/ui"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
 )
@@ -84,6 +84,7 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 		Events:   bus,
 		Loop:     c.run.loop,
 		Src:      srcEngine,
+		Front:    tf.FrontTUI, // wpmu.front
 		Limits:   func(world string) core.ScriptLimits { return c.WorldScriptLimits(world) },
 		Cache:    js.NewCache(filepath.Join(wpmuHome(c.cfg.HomeDir), "cache", "js"), nil),
 		Triggers: c.scripts().reg,
@@ -228,7 +229,7 @@ func findScriptLib(home, id string) (string, bool) {
 			return d, true
 		}
 	}
-	if f, ok := newLibs(home).Find(pkg.Need{ID: id, Range: "*"}); ok {
+	if f, ok := newLibs(home).Find(needFor(id)); ok {
 		if st, err := os.Stat(filepath.Join(f.Dir, id+".js")); err == nil && !st.IsDir() {
 			return f.Dir, true
 		}
@@ -460,7 +461,7 @@ func (c *Client) cmcpUses(s *Session) string {
 		return "js"
 	}
 	s.cmcpNative = true
-	c.echoLine("% cmcp-0.2 is not installed, so " + world + " uses wpmu's built-in CMCP client; run `wpmu --fetch-libs` to install it.")
+	c.echoLine("% " + libMissingWhy(c.cfg.HomeDir, cmcpExtID) + ", so " + world + " uses wpmu's built-in CMCP client; run `wpmu --fetch-libs` to install it.")
 	return "native"
 }
 

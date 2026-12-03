@@ -15,9 +15,9 @@ import (
 // restartHook is set by the in-place restart support; nil means this build cannot restart in place.
 var restartHook func(c *Client, force bool) error
 
-// dataDir is ~/.wpmu, where settings and update state live (~/.gtf before the rename; see
-// migrateDataDir).
-func dataDir(home string) string { return filepath.Join(home, ".wpmu") }
+// dataDir is the data folder, where settings and update state live: ~/.wpmu (~/.gtf before the
+// rename; see migrateDataDir), %APPDATA%\WaypointMU on Windows, or $WPMU_HOME (paths.go).
+func dataDir(home string) string { return dataDirFor(home) }
 
 // legacyDataDir is where gtf kept its data before the rename.
 func legacyDataDir(home string) string { return filepath.Join(home, ".gtf") }
@@ -29,6 +29,9 @@ func migrateDataDir(home string) string {
 		return ""
 	}
 	old, cur := legacyDataDir(home), dataDir(home)
+	if cur != filepath.Join(home, ".wpmu") {
+		return "" // $WPMU_HOME, or Windows: gtf never kept its data there
+	}
 	if _, err := os.Stat(cur); err == nil {
 		return ""
 	}

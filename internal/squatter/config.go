@@ -95,13 +95,17 @@ type Config struct {
 	Local       bool   // also forward the client's own text (messages, script errors, /recall output) as system lines (default off: only game text)
 }
 
+// DataDir is wpmu's data folder for a home folder; the squatter keeps its state in squatter/ there.
+// wpmu sets it to its own lookup (~/.wpmu, %APPDATA%\WaypointMU on Windows, $WPMU_HOME).
+var DataDir = func(home string) string { return filepath.Join(home, ".wpmu") }
+
 // DefaultConfig is the configuration with every variable unset.
 func DefaultConfig(home string) Config {
 	name, _ := os.Hostname()
 	if name == "" {
 		name = "gtf"
 	}
-	return Config{Port: DefaultPort, Bind: DefaultBind, Name: name, Dir: filepath.Join(home, ".wpmu", "squatter"),
+	return Config{Port: DefaultPort, Bind: DefaultBind, Name: name, Dir: filepath.Join(DataDir(home), "squatter"),
 		Kind: KindTF, TLS: true, Scrollback: DefaultScrollback, MaxClients: DefaultMaxClients,
 		MaxSessions: DefaultMaxSessions, PairTTL: DefaultPairTTL, PairRole: DefaultPairRole, Commands: true,
 		GTF: true, NAWS: NAWSActive, WorldSave: true}

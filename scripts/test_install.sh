@@ -87,7 +87,27 @@ grep -q "checksum mismatch" "$T/out4" || { cat "$T/out4"; fail "no checksum erro
 [ ! -e "$T/p2/bin/wpmu" ] || fail "binary present after checksum failure"
 ok "checksum mismatch refused"
 
-# 8. uninstall
+# 8. libraries fetched into the data folder by an earlier wpmu: a version outside this wpmu's range
+#    (cmcp-0.2 0.2.0 where ^0.3.0 is needed) is never used, and `wpmu --libs` says why; with the
+#    newer one fetched too (the old folder stays), the newer one is used. The installed release's
+#    own copies win over the data folder, so this also runs the binary without them.
+H2="$T/home2"; L="$H2/.wpmu/libs/cmcp-0.2"
+mkdir -p "$L/0.2.0" "$L/0.3.0" "$T/bare/bin"
+echo '// 0.2.0' > "$L/0.2.0/cmcp-0.2.js"; echo '// 0.3.0' > "$L/0.3.0/cmcp-0.2.js"
+cp "$P/bin/wpmu" "$T/bare/bin/wpmu"
+lock() { printf '{"schema":1,"libs":{"cmcp-0.2":{"version":"%s","dir":"%s"}}}\n' "$1" "$L/$1" > "$H2/.wpmu/libs.lock"; }
+lock 0.2.0
+if HOME="$H2" "$T/bare/bin/wpmu" --libs >"$T/out5" 2>&1; then cat "$T/out5"; fail "--libs: an outdated library counted as present"; fi
+grep -qF 'cmcp-0.2 ^0.3.0: missing (cmcp-0.2 0.2.0 is installed; this wpmu needs ^0.3.0)' "$T/out5" || { cat "$T/out5"; fail "--libs did not say the installed cmcp-0.2 is too old"; }
+lock 0.3.0
+HOME="$H2" "$T/bare/bin/wpmu" --libs >"$T/out6" 2>&1 || true
+grep -qF "cmcp-0.2 ^0.3.0: $L/0.3.0" "$T/out6" || { cat "$T/out6"; fail "--libs: cmcp-0.2 0.3.0 not used"; }
+lock 0.2.0
+HOME="$H2" "$P/bin/wpmu" --libs >"$T/out7" 2>&1 || true
+grep -qF "cmcp-0.2 ^0.3.0: $(cd "$P" && pwd -P)/lib/wpmu/cmcp-0.2" "$T/out7" || { cat "$T/out7"; fail "--libs: the installed release's own cmcp-0.2 not used"; }
+ok "an outdated library in the data folder is not used; the newer one is"
+
+# 9. uninstall
 sh install.sh --yes --prefix "$P" --uninstall >/dev/null 2>&1 || fail "uninstall"
 [ ! -e "$P/bin/wpmu" ] && [ ! -e "$P/lib/wpmu" ] || fail "files left after uninstall"
 ok "uninstall"

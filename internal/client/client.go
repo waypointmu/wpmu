@@ -14,9 +14,10 @@
 package client
 
 import (
+	"errors"
 	"fmt"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/raster"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,10 +25,13 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/itsnotyoutoday/cmcp/sdks/go/raster"
+
 	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/gmcp"
 	"github.com/itsnotyoutoday/waypointmu/head"
 	"github.com/itsnotyoutoday/waypointmu/lang/tf"
+	"github.com/itsnotyoutoday/waypointmu/paths"
 	"github.com/itsnotyoutoday/waypointmu/world"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
@@ -186,6 +190,9 @@ func New(cfg Config) (*Client, error) {
 		c.echoLine("% " + s)
 		c.inWarn = false
 	}
+	// %wpmu_front is "tui" (read-only) before the library or any startup file loads, so a file both
+	// clients share can tell which one runs it
+	tf.SetFront(in, tf.FrontTUI)
 	c.run = newEngine(in) // the loop starts at the end of New; work posted before then waits
 	c.newHeads()
 	c.termInit()
@@ -304,6 +311,7 @@ func (c *Client) loadLibrary() error {
 	}
 	// wpmu additions (layout.tf etc.) sit on top of the real library
 	c.loadGtfLib()
+	c.setWorldFile()
 	if c.cfg.RCFile != "" {
 		if err := c.in.LoadFile(c.cfg.RCFile); err != nil {
 			c.echoLine("% " + c.cfg.RCFile + ": " + err.Error())
@@ -316,6 +324,25 @@ func (c *Client) loadLibrary() error {
 		c.runStartupMacro()
 	}
 	return nil
+}
+
+// setWorldFile makes the world list both WaypointMU clients share, worlds.tf in the data folder,
+// TinyFugue's WORLDFILE (which /saveworld writes and wpmu loads at start, gtflib/wpmu/startup.tf).
+// It runs after the library, which defines WORLDFILE as ~/tiny.world, and before the startup files,
+// which can define it again. A user who has a ~/tiny.world and no worlds.tf yet keeps ~/tiny.world:
+// nothing is moved.
+func (c *Client) setWorldFile() {
+	shared := filepath.Join(wpmuHome(c.cfg.HomeDir), "worlds.tf")
+	if fileMissing(shared) && c.cfg.HomeDir != "" && !fileMissing(filepath.Join(c.cfg.HomeDir, "tiny.world")) {
+		return
+	}
+	// forward slashes: a macro body treats "\" as an escape (Windows accepts "/" in paths)
+	if c.in.FindMacro("WORLDFILE") == nil { // no TinyFugue library
+		c.in.Exec("/def -i WORLDFILE=" + filepath.ToSlash(shared))
+		return
+	}
+	// /edit keeps the library's macro and its number, so /list output stays TinyFugue's
+	c.in.Exec("/edit WORLDFILE=" + filepath.ToSlash(shared))
 }
 
 // runStartupMacro runs the gtf_startup macro (gtflib/gtf/startup.tf) if it is still defined: gtf's own startup steps, written in the language so a
@@ -341,9 +368,12 @@ func (c *Client) banner() {
 	}
 }
 
-// loadRC loads the TinyFugue rc file exactly as tf does (the first of ~/.tfrc, ~/tfrc, ./.tfrc,
-// ./tfrc), then wpmu's own ~/.wpmurc. A ~/.gtfrc from before the rename is read in its place, with a
-// note, while there is no ~/.wpmurc.
+// loadRC loads the startup files (paths.go, waypointmu paths): TinyFugue's own first,
+// exactly as tf looks for it (the first of ~/.tfrc, ~/tfrc, ./.tfrc, ./tfrc; on Windows the home
+// ones are in %USERPROFILE%), then the startup file both WaypointMU clients share (~/.wpmurc;
+// %APPDATA%\WaypointMU\wpmurc.tf on Windows). A ~/.gtfrc from before the rename is read in place
+// of the shared file, with a note, while there is no ~/.wpmurc. When there is neither, the shared
+// file is created as a commented starter (examples only, so it changes nothing) and loaded.
 func (c *Client) loadRC() {
 	load := func(path string) {
 		c.echoLine("% Loading commands from " + path + ".")
@@ -351,11 +381,12 @@ func (c *Client) loadRC() {
 			c.echoLine("% " + err.Error())
 		}
 	}
-	for _, p := range []string{"~/.tfrc", "~/tfrc", "./.tfrc", "./tfrc"} {
-		path := p
-		if strings.HasPrefix(p, "~/") {
-			path = filepath.Join(c.cfg.HomeDir, p[2:])
-		}
+	rcs := rcFiles(c.cfg.HomeDir)
+	tfrc := rcs[0].Paths
+	if c.cfg.HomeDir == "" {
+		tfrc = nil
+	}
+	for _, path := range append(tfrc, "./.tfrc", "./tfrc") {
 		if _, err := os.Stat(path); err == nil {
 			load(path)
 			break
@@ -364,13 +395,37 @@ func (c *Client) loadRC() {
 	if c.cfg.HomeDir == "" {
 		return
 	}
-	own, old := filepath.Join(c.cfg.HomeDir, ".wpmurc"), filepath.Join(c.cfg.HomeDir, ".gtfrc")
+	shared := rcs[1]
+	own, old := shared.Paths[0], filepath.Join(c.cfg.HomeDir, ".gtfrc")
 	if _, err := os.Stat(own); err == nil {
 		load(own)
 	} else if _, err := os.Stat(old); err == nil {
 		load(old)
 		c.echoLine("% " + old + " is from before wpmu became wpmu; rename it to " + own + ".")
+	} else if errors.Is(err, fs.ErrNotExist) && writeStarter(own, shared.Starter) {
+		c.echoLine("% Created " + own + ", the startup file wpmu and the WaypointMU Client share (examples only, in comments).")
+		load(own)
 	}
+}
+
+// writeStarter creates the commented starter of a startup file at path (its folder too); false
+// when it cannot.
+func writeStarter(path, kind string) bool {
+	if kind == "" {
+		return false
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return false
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return false
+	}
+	_, err = f.WriteString(paths.Starter(kind))
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err == nil
 }
 
 // Start begins event processing (keys, resizes, startup connection and
@@ -425,6 +480,7 @@ func (c *Client) pollLoop() {
 			return
 		case <-t.C:
 			c.Post(func(*gtfparser.Interp) {
+				c.in.PollVars() // variable hooks, and %wpmu_front kept read-only after timer work
 				c.pollPanels()
 				c.squatCheck()
 				c.scriptLimitsCheck()
@@ -515,6 +571,7 @@ func (c *Client) afterTask() {
 		c.quit()
 		return
 	}
+	c.in.PollVars() // variable hooks: a /set of the read-only %wpmu_front is undone here
 	c.squatCheck()
 	c.scriptLimitsCheck()
 	c.termCheck()

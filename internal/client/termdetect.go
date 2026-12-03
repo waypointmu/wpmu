@@ -5,6 +5,7 @@ package client
 
 import (
 	"os"
+	"runtime"
 	"strings"
 	"time"
 
@@ -43,10 +44,38 @@ func (c *Client) termInit() {
 	if !t.on {
 		return
 	}
-	t.env = display.ParseEnv(os.Getenv)
+	t.env = display.ParseEnv(termEnv(runtime.GOOS, os.Getenv))
 	t.env.TTY = true
 	t.prober = display.NewProber(display.ProbeOptions{Mux: t.env.Mux(), ThemeChanged: c.termTheme})
 	c.termResolve()
+}
+
+// termEnv is the environment layer 1 reads. A Windows console sets none of TERM, COLORTERM or
+// LANG, yet wpmu only runs there with virtual terminal processing on (internal/ui term_windows.go),
+// and every console that has it (Windows Terminal, conhost and ConPTY on Windows 10 1703 and later)
+// draws xterm sequences in 24-bit colour and Unicode (wpmu writes UTF-16 to the console). So on
+// Windows the missing ones read as xterm-256color, truecolor and UTF-8; what the user did set wins,
+// the DA1 probe still runs, and /set color_depth still overrides.
+func termEnv(goos string, get func(string) string) func(string) string {
+	if goos != "windows" {
+		return get
+	}
+	return func(k string) string {
+		if v := get(k); v != "" {
+			return v
+		}
+		switch k {
+		case "TERM":
+			return "xterm-256color"
+		case "COLORTERM":
+			return "truecolor"
+		case "LANG":
+			if get("LC_ALL") == "" && get("LC_CTYPE") == "" {
+				return "en_US.UTF-8"
+			}
+		}
+		return ""
+	}
 }
 
 // termOverrides reads the six variables; an invalid value keeps the previous setting and is reported

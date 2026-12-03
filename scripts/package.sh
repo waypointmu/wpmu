@@ -6,8 +6,18 @@
 # GOARCH is amd64, arm64, 386 or arm (with GOARM=7). nfpm is run as `nfpm` when it is on PATH, otherwise
 # with `go run` (needs network once). The packages install /usr/bin/wpmu and /usr/lib/wpmu, and record in
 # /usr/lib/wpmu/install.json that the package manager owns them: /update only reports new versions there.
+#
+#   scripts/package.sh --windows VERSION GOARCH   -> dist/wpmu-<version>-windows-<arch>.zip
+#
+# makes the Windows package: the release zip (scripts/dist.sh) with bin/wpmu.exe and the bundled
+# libraries. There is no MSI yet (docs/WINDOWS.md).
 set -eu
 cd "$(dirname "$0")/.."
+
+if [ "${1:-}" = "--windows" ]; then
+  [ $# -ge 3 ] || { echo "usage: $0 --windows VERSION GOARCH" >&2; exit 2; }
+  exec ./scripts/dist.sh "$2" windows "$3"
+fi
 
 [ $# -ge 2 ] || { echo "usage: $0 VERSION GOARCH [GOARM]" >&2; exit 2; }
 ver="${1#v}"; ver="${ver%-rel}"

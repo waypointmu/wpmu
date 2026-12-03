@@ -32,8 +32,8 @@ The next topics explain [[Connecting to a world]] and [[Getting around]].
 ## What happens at startup
 
 1. wpmu loads its library: TinyFugue's standard library files, which define many of the commands you will use, and then wpmu's own additions.
-2. Unless you gave `-f`, it reads your personal startup file, the first of `~/.tfrc`, `~/tfrc`, `./.tfrc` or `./tfrc` that exists. This is where your own settings and macros belong. See [[Configuration and startup files]].
-3. It loads your world file (`~/tiny.world`) if there is one, so your saved worlds are there ([[Worlds and world files]]).
+2. Unless you gave `-f`, it reads your personal startup files: TinyFugue's, the first of `~/.tfrc`, `~/tfrc`, `./.tfrc` or `./tfrc` that exists, then `~/.wpmurc`, which the WaypointMU Client reads too (created the first time as a commented starter). This is where your own settings and macros belong. See [[Configuration and startup files]].
+3. It loads your world list (`worlds.tf` in `~/.wpmu`, shared with the WaypointMU Client; a `~/tiny.world` from before is used while there is no `worlds.tf`), so your saved worlds are there ([[Worlds and world files]]).
 4. It runs any commands given with `-c`.
 5. If you named a world (or a host and port) on the command line, and did not give `-n`, it connects.
 

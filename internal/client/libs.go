@@ -21,6 +21,7 @@ package client
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -69,12 +70,8 @@ func missingNeeds(cfg Config) []pkg.Need {
 	return out
 }
 
-func wpmuHome(home string) string {
-	if home == "" {
-		home, _ = os.UserHomeDir()
-	}
-	return filepath.Join(home, ".wpmu")
-}
+// wpmuHome is the data folder (~/.wpmu; %APPDATA%\WaypointMU on Windows; $WPMU_HOME).
+func wpmuHome(home string) string { return dataDirFor(home) }
 
 func newLibs(home string) *pkg.Libs {
 	var bundled []string
@@ -128,12 +125,25 @@ func humanSize(n int64) string {
 func describe(w io.Writer, miss []pkg.Missing) {
 	fmt.Fprintln(w, "wpmu needs these libraries, which are not part of the program:")
 	for _, m := range miss {
-		fmt.Fprintf(w, "  %s %s  %s  licence: %s\n      from %s\n", m.Need.ID, m.Release.Version, humanSize(m.Release.Size), m.Release.Licence, m.Release.URL)
+		describeOne(w, m)
 	}
-	fmt.Fprintln(w, "Each is checked against the WaypointMU registry signature and its sha256 before it is installed under ~/.wpmu/libs.")
+	fmt.Fprintln(w, "Each is checked against the WaypointMU registry signature and its sha256 before it is installed under "+filepath.Join(wpmuHome(""), "libs")+".")
 }
 
-func install(ctx context.Context, w io.Writer, l *pkg.Libs, miss []pkg.Missing) error {
+func describeOne(w io.Writer, m pkg.Missing) {
+	fmt.Fprintf(w, "  %s %s  %s  licence: %s\n      from %s\n", m.Need.ID, m.Release.Version, humanSize(m.Release.Size), m.Release.Licence, m.Release.URL)
+}
+
+// libSource resolves and installs libraries: the WaypointMU registry (*pkg.Libs), or a fake in tests.
+type libSource interface {
+	Resolve(ctx context.Context, needs []pkg.Need) ([]pkg.Missing, error)
+	Install(ctx context.Context, m pkg.Missing) (pkg.Found, error)
+}
+
+// newLibSource is the library source for a home folder (tests replace it).
+var newLibSource = func(home string) libSource { return newLibs(home) }
+
+func install(ctx context.Context, w io.Writer, l libSource, miss []pkg.Missing) error {
 	for _, m := range miss {
 		f, err := l.Install(ctx, m)
 		if err != nil {
@@ -144,11 +154,69 @@ func install(ctx context.Context, w io.Writer, l *pkg.Libs, miss []pkg.Missing) 
 	return nil
 }
 
+// lineReader is one buffered reader over the answers, so a second question does not lose input
+// the first one's reader had already taken.
+func lineReader(in io.Reader) *bufio.Reader {
+	if br, ok := in.(*bufio.Reader); ok {
+		return br
+	}
+	return bufio.NewReader(in)
+}
+
+// askYes asks a question whose default (an empty answer) is yes.
 func askYes(in io.Reader, w io.Writer, q string) bool {
 	fmt.Fprint(w, q)
-	line, _ := bufio.NewReader(in).ReadString('\n')
+	line, _ := lineReader(in).ReadString('\n')
 	a := strings.ToLower(strings.TrimSpace(line))
 	return a == "" || a == "y" || a == "yes"
+}
+
+// askNo asks a question whose default (an empty answer) is no.
+func askNo(in io.Reader, w io.Writer, q string) bool {
+	fmt.Fprint(w, q)
+	line, _ := lineReader(in).ReadString('\n')
+	a := strings.ToLower(strings.TrimSpace(line))
+	return a == "y" || a == "yes"
+}
+
+// needFor is wpmu's need for a library (libNeeds); any version for one it does not list.
+func needFor(id string) pkg.Need {
+	for _, n := range libNeeds {
+		if n.ID == id {
+			return n
+		}
+	}
+	return pkg.Need{ID: id, Range: "*"}
+}
+
+// outdatedLib reports the version of a library installed under the data folder (libs.lock) that
+// the need's range does not allow: it is there, but too old (or too new) for this wpmu, so it
+// counts as missing.
+func outdatedLib(home string, n pkg.Need) (string, bool) {
+	lf, err := newLibs(home).Lock()
+	if err != nil {
+		return "", false
+	}
+	e, ok := lf.Libs[n.ID]
+	if !ok {
+		return "", false
+	}
+	r, rerr := pkg.ParseRange(n.Range)
+	v, verr := pkg.ParseVersion(e.Version)
+	if rerr != nil || verr != nil {
+		return e.Version, true
+	}
+	return e.Version, !r.Allows(v)
+}
+
+// libMissingWhy says why a needed library cannot be used: not installed, or installed in a
+// version this wpmu cannot use.
+func libMissingWhy(home, id string) string {
+	n := needFor(id)
+	if v, ok := outdatedLib(home, n); ok {
+		return fmt.Sprintf("%s %s is installed; this wpmu needs %s", id, v, n.Range)
+	}
+	return id + " is not installed"
 }
 
 // FetchLibsMain is `wpmu --fetch-libs [--yes]`.
@@ -163,7 +231,7 @@ func FetchLibsMain(args []string, in io.Reader, out io.Writer) int {
 			return 2
 		}
 	}
-	l := newLibs("")
+	l := newLibSource("")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	miss, err := l.Resolve(ctx, libNeeds)
@@ -187,40 +255,133 @@ func FetchLibsMain(args []string, in io.Reader, out io.Writer) int {
 	return 0
 }
 
+// LibsMain is `wpmu --libs`: each library wpmu needs, with the folder it is used from or why it
+// cannot be used (not installed, or installed in a version outside the range). 1 when one is missing.
+func LibsMain(cfg Config, out io.Writer) int {
+	status := 0
+	for _, n := range libNeeds {
+		var dir string
+		var ok bool
+		switch n.ID {
+		case "tf-lib":
+			dir = findTFLib(cfg)
+			ok = dir != ""
+		case mudletLuaID:
+			dir, ok = findMudletLua(cfg.HomeDir, "")
+		default:
+			dir, ok = findScriptLib(cfg.HomeDir, n.ID)
+		}
+		if ok {
+			fmt.Fprintf(out, "%s %s: %s\n", n.ID, n.Range, dir)
+		} else {
+			status = 1
+			fmt.Fprintf(out, "%s %s: missing (%s)\n", n.ID, n.Range, libMissingWhy(cfg.HomeDir, n.ID))
+		}
+	}
+	return status
+}
+
 // declinedFile records that the user said no at the first-run prompt, so it is not asked on every start.
 func declinedFile(home string) string { return filepath.Join(wpmuHome(home), "libs.declined") }
 
+// upgradeDeclinedFile records, one "<id> <range>" a line, the upgrades of an installed library the
+// user said no to; each is asked once for a range (a wpmu that needs a newer one asks again).
+func upgradeDeclinedFile(home string) string {
+	return filepath.Join(wpmuHome(home), "libs.upgrade-declined")
+}
+
+func upgradeDeclined(home string, n pkg.Need) bool {
+	b, err := os.ReadFile(upgradeDeclinedFile(home))
+	if err != nil {
+		return false
+	}
+	for _, l := range strings.Split(string(b), "\n") {
+		if strings.TrimSpace(l) == n.ID+" "+n.Range {
+			return true
+		}
+	}
+	return false
+}
+
+func declineUpgrade(home string, n pkg.Need) {
+	os.MkdirAll(wpmuHome(home), 0o755)
+	f, err := os.OpenFile(upgradeDeclinedFile(home), os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o644)
+	if err != nil {
+		return
+	}
+	fmt.Fprintln(f, n.ID+" "+n.Range)
+	f.Close()
+}
+
 // firstRunLibs runs before the terminal UI starts: when a needed library is missing everywhere
-// wpmu looks, it lists what would be downloaded and asks. Network errors leave wpmu running
-// (limited TF compatibility without tf-lib; the built-in CMCP client without cmcp-0.2).
+// wpmu looks, it lists what would be downloaded and asks. A library that is installed in a version
+// this wpmu cannot use is asked about by itself, defaulting to no ("cmcp-0.2 0.2.0 is installed;
+// this wpmu needs ^0.3.0. Download 0.3.0? [y/N]"). Network errors and a no leave wpmu running
+// (limited TF compatibility without tf-lib; the built-in CMCP client without a usable cmcp-0.2,
+// said in one line when a world connects).
 func firstRunLibs(cfg Config, in io.Reader, out io.Writer) {
 	needs := missingNeeds(cfg)
 	if len(needs) == 0 {
 		return
 	}
+	var fresh, old []pkg.Need
+	oldVer := map[string]string{}
+	for _, n := range needs {
+		if v, ok := outdatedLib(cfg.HomeDir, n); ok {
+			if !upgradeDeclined(cfg.HomeDir, n) {
+				old = append(old, n)
+				oldVer[n.ID] = v
+			}
+		} else {
+			fresh = append(fresh, n)
+		}
+	}
 	if _, err := os.Stat(declinedFile(cfg.HomeDir)); err == nil {
+		fresh = nil
+	}
+	if len(fresh) == 0 && len(old) == 0 {
 		return
 	}
-	l := newLibs(cfg.HomeDir)
+	in = lineReader(in)
+	l := newLibSource(cfg.HomeDir)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	miss, err := l.Resolve(ctx, needs)
-	if err != nil {
-		fmt.Fprintln(out, "wpmu: cannot reach the library registry:", err)
-		return
+	if len(fresh) > 0 {
+		miss, err := l.Resolve(ctx, fresh)
+		switch {
+		case err != nil:
+			fmt.Fprintln(out, "wpmu: cannot reach the library registry:", err)
+		case len(miss) == 0:
+		default:
+			describe(out, miss)
+			if !askYes(in, out, "Download now? [Y/n] ") {
+				os.MkdirAll(wpmuHome(cfg.HomeDir), 0o755)
+				os.WriteFile(declinedFile(cfg.HomeDir), []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o644)
+				fmt.Fprintln(out, "Not downloaded; run `wpmu --fetch-libs` later.")
+			} else if err := install(ctx, out, l, miss); err != nil {
+				fmt.Fprintln(out, "wpmu:", err)
+			}
+		}
 	}
-	if len(miss) == 0 {
-		return
-	}
-	describe(out, miss)
-	if !askYes(in, out, "Download now? [Y/n] ") {
-		os.MkdirAll(wpmuHome(cfg.HomeDir), 0o755)
-		os.WriteFile(declinedFile(cfg.HomeDir), []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o644)
-		fmt.Fprintln(out, "Not downloaded; run `wpmu --fetch-libs` later.")
-		return
-	}
-	if err := install(ctx, out, l, miss); err != nil {
-		fmt.Fprintln(out, "wpmu:", err)
+	for _, n := range old {
+		miss, err := l.Resolve(ctx, []pkg.Need{n})
+		if err != nil || len(miss) == 0 {
+			if err == nil {
+				err = errors.New("no release found")
+			}
+			fmt.Fprintf(out, "wpmu: %s %s is installed; this wpmu needs %s, and a newer one cannot be fetched: %v\n", n.ID, oldVer[n.ID], n.Range, err)
+			continue
+		}
+		m := miss[0]
+		describeOne(out, m)
+		if !askNo(in, out, fmt.Sprintf("%s %s is installed; this wpmu needs %s. Download %s? [y/N] ", n.ID, oldVer[n.ID], n.Range, m.Release.Version)) {
+			declineUpgrade(cfg.HomeDir, n)
+			fmt.Fprintf(out, "Not downloaded; %s stays unused until `wpmu --fetch-libs` installs %s.\n", n.ID, m.Release.Version)
+			continue
+		}
+		if err := install(ctx, out, l, []pkg.Missing{m}); err != nil {
+			fmt.Fprintln(out, "wpmu:", err)
+		}
 	}
 }
 

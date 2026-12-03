@@ -51,7 +51,7 @@ Run it with `/load hello.tf`. Now `/greet Rick` prints a greeting, any line from
 
 wpmu ships the standard TinyFugue library, unmodified, and loads `stdlib.tf` at startup. That is where many everyday commands come from (`/addtelnet`, the status line fields, the key bindings). The library folder also holds optional files you can load when you want them, such as `lisp.tf`, `tools.tf`, `textutil.tf` and `tick.tf`; `/help tf library` describes them. The variable `TFLIBDIR` names the folder, and `GTFLIBDIR` names the folder with wpmu's own additions — [[Files and folders]].
 
-The library is TinyFugue's, with its authors' copyright and the GNU General Public License. It is shown as such by `/help`: see [[License and credits]].
+The library is TinyFugue's own (the `tf-lib` library, downloaded separately), under its own notice and the GNU General Public License: see [[License and credits]].
 
 ## Where to get help while scripting
 

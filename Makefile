@@ -5,7 +5,7 @@ LDFLAGS := -s -w
 # dependencies come from tagged releases (go.mod); a go.work in a parent folder is ignored unless GOWORK is set
 export GOWORK ?= off
 
-.PHONY: all build run test vet fmt wiki helpcheck compat dist dist-all packages clean
+.PHONY: all build run test vet vet-windows fmt wiki helpcheck compat dist dist-all dist-windows packages clean
 
 all: build
 
@@ -21,6 +21,13 @@ test:
 
 vet:
 	go vet ./...
+
+# Windows has no machine here: cross-compile and vet for it (docs/WINDOWS.md)
+vet-windows:
+	GOOS=windows GOARCH=amd64 go vet ./...
+	GOOS=windows GOARCH=arm64 go vet ./...
+	GOOS=windows GOARCH=amd64 go build -o /dev/null ./cmd/wpmu
+	GOOS=windows GOARCH=arm64 go build -o /dev/null ./cmd/wpmu
 
 # the compatibility gate: wpmu against goldens recorded from gtf at dc4b40a (testdata/compat/README.md)
 compat: build
@@ -44,10 +51,17 @@ dist:
 	@./scripts/dist.sh "$(VERSION)" "$$(go env GOOS)" "$$(go env GOARCH)"
 	@./scripts/dist.sh --sums
 
-# Every platform the installer supports.
+# The Windows zips (wpmu.exe and the bundled libraries) for amd64 and arm64
+dist-windows:
+	@mkdir -p dist
+	@./scripts/package.sh --windows "$(VERSION)" amd64
+	@./scripts/package.sh --windows "$(VERSION)" arm64
+	@./scripts/dist.sh --sums
+
+# Every platform the release has (the installer covers all but Windows, which is a zip).
 dist-all:
 	@mkdir -p dist
-	@set -e; for t in linux/amd64 linux/arm64 linux/386 linux/arm/7 freebsd/amd64 freebsd/arm64 darwin/amd64 darwin/arm64; do \
+	@set -e; for t in linux/amd64 linux/arm64 linux/386 linux/arm/7 freebsd/amd64 freebsd/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do \
 	  os=$${t%%/*}; rest=$${t#*/}; arch=$${rest%%/*}; arm=""; case "$$rest" in */*) arm=$${rest#*/};; esac; \
 	  ./scripts/dist.sh "$(VERSION)" "$$os" "$$arch" "$$arm"; \
 	done

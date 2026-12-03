@@ -36,7 +36,9 @@ wpmu -c'/set more=on' mymud      set one thing, then connect
 
 | variable | effect |
 |---|---|
-| `HOME` | where `~/.tfrc`, `~/.wpmu` and `~/tiny.world` are |
+| `HOME` | where `~/.tfrc`, `~/.wpmurc` and `~/.wpmu` are |
+| `WPMU_HOME` | another data folder instead of `~/.wpmu` (or `%APPDATA%\WaypointMU`), for a portable copy or tests |
+| `APPDATA`, `USERPROFILE` | on Windows: the data folder is `%APPDATA%\WaypointMU`; TinyFugue's `.tfrc` is looked for in `%USERPROFILE%` |
 | `TERM` | your terminal type; wpmu tells games about it (it is also the variable `%TERM` inside wpmu) |
 | `LANG`, `LC_ALL`, `LC_CTYPE` | when none of them says UTF-8, console screens draw with ASCII only (see `%cmcp_ascii`) |
 | `WPMU_LIBDIR` | the first place wpmu looks for an installed library — [[Installing wpmu]] |

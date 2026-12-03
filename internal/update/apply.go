@@ -116,6 +116,10 @@ type Updater struct {
 }
 
 // ErrManaged is returned when the installation belongs to the system package manager.
+// ErrWindows: on Windows a running program cannot be replaced in place yet; --update reports the
+// new version and the zip to download instead.
+var ErrWindows = errors.New("updating in place is not supported on Windows yet: download the new wpmu zip and unpack it over this one")
+
 var ErrManaged = errors.New("wpmu was installed by the system package manager (deb/rpm)")
 
 // Managed reports whether this installation may not be changed by /update.
@@ -165,6 +169,9 @@ func (u *Updater) Update(ctx context.Context, rel Release) (Result, error) {
 	res := Result{Current: u.Version, Latest: rel.Version(), Newer: true}
 	if u.Managed() {
 		return res, ErrManaged
+	}
+	if u.GOOS == "windows" {
+		return res, ErrWindows
 	}
 	if err := CanWrite(filepath.Dir(u.ExePath)); err != nil {
 		return res, fmt.Errorf("cannot write to %s: %w", filepath.Dir(u.ExePath), err)

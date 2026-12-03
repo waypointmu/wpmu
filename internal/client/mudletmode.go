@@ -22,7 +22,6 @@ import (
 
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua/mudlet"
-	"github.com/itsnotyoutoday/waypointmu/pkg"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/vfs"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
@@ -71,7 +70,7 @@ func findMudletLua(home, set string) (string, bool) {
 			return d, true
 		}
 	}
-	if f, ok := newLibs(home).Find(pkg.Need{ID: mudletLuaID, Range: "*"}); ok && mudlet.CheckDir(f.Dir) == nil {
+	if f, ok := newLibs(home).Find(needFor(mudletLuaID)); ok && mudlet.CheckDir(f.Dir) == nil {
 		return f.Dir, true
 	}
 	return "", false

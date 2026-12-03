@@ -15,6 +15,7 @@ import (
 
 	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
+	"github.com/itsnotyoutoday/waypointmu/lang/tf"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/trigger"
 	"github.com/itsnotyoutoday/waypointmu/vfs"
@@ -65,6 +66,7 @@ func (c *Client) lua() *luaStage {
 	ls.worlds = lua.NewWorlds(func(world string) lua.Host { return &luaHost{c: c} }, lua.Options{
 		Script:   c.ScriptLimits(),
 		Watchdog: c.run.loop.Watchdog(),
+		Front:    tf.FrontTUI, // wpmu.front
 	})
 	_ = c.scripts().reg.RegisterMatcher(lua.Matcher{Worlds: ls.worlds})
 	c.ls = ls

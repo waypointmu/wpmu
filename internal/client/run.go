@@ -13,9 +13,9 @@ import (
 
 const usage = `usage: wpmu [--headless] [-L<dir>] [-f[file]] [-c<cmd>] [-nlq] [-v] [<world> | <host> <port>]
   --headless  run with no terminal: the rc (or -f<file>) script, squatter as configured, output
-              logged under ~/.wpmu/logs; stops on SIGINT or SIGTERM (or /quit)
+              logged under the data folder's logs/; stops on SIGINT or SIGTERM (or /quit)
   -L<dir>   use <dir> as the tf library directory (default: $TFLIBDIR, the installed library,
-            or ~/.wpmu/libs/tf-lib; see wpmu --fetch-libs)
+            or tf-lib in the data folder's libs/; see wpmu --fetch-libs)
   -f        do not load the personal config file (.tfrc)
   -f<file>  load <file> instead of the personal config
   -c<cmd>   execute <cmd> at startup (repeatable)
@@ -24,7 +24,9 @@ const usage = `usage: wpmu [--headless] [-L<dir>] [-f[file]] [-c<cmd>] [-nlq] [-
   -q        quiet login
   -v        show the version
        wpmu --update [-y] [-channel=stable|prerelease]   check for (or with -y install) a newer wpmu
-       wpmu --fetch-libs [--yes]   download the script libraries wpmu needs (tf-lib) into ~/.wpmu/libs`
+       wpmu --fetch-libs [--yes]   download the script libraries wpmu needs (tf-lib) into the data folder
+       wpmu --libs                 list the libraries wpmu needs and where each is found, or why not
+The data folder is ~/.wpmu (Windows: %APPDATA%\WaypointMU); $WPMU_HOME overrides it.`
 
 // Main is the program entry point (cmd/gtf is only a call to it). It returns
 // the process exit status.
@@ -43,6 +45,8 @@ func Main(args []string) int {
 			return 0
 		case a == "--fetch-libs":
 			return FetchLibsMain(args[i+1:], os.Stdin, os.Stdout)
+		case a == "--libs":
+			return LibsMain(cfg, os.Stdout)
 		case a == "--update":
 			return RunUpdateCLI(args[i+1:])
 		case a == "-h" || a == "--help" || a == "-?":
@@ -134,7 +138,9 @@ func Main(args []string) int {
 	cfg.ProbeTerminal = true
 	cfg.Keys = tty.Input()
 	cfg.Resized = tty.Resized
-	cfg.Suspend = tty.Suspend
+	if ui.CanSuspend { // a Windows console has no job control: /suspend then says it cannot
+		cfg.Suspend = tty.Suspend
+	}
 	cfg.Restore = restoration
 	c, err := New(cfg)
 	if err != nil && restoration != nil {

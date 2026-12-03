@@ -28,7 +28,7 @@ The complete options (world types, a login file, a source address and more) are 
 /loadworld              read the world file
 ```
 
-The world file is `~/tiny.world` unless you redefine the macro `WORLDFILE` (for example `/def WORLDFILE = ~/mine.world` in your startup file). It is a plain text file of `/test addworld(...)` lines and wpmu writes it readable by you alone, because it holds passwords in clear text. You may edit it by hand.
+The world file is `worlds.tf` in wpmu's data folder (`~/.wpmu/worlds.tf`; on Windows `%APPDATA%\WaypointMU\worlds.tf`), the world list wpmu and the WaypointMU Client share. If you already have TinyFugue's `~/tiny.world` and no `worlds.tf` yet, `~/tiny.world` stays the world file and nothing is moved; to share it, `/saveworld ~/.wpmu/worlds.tf` once. Redefine the macro `WORLDFILE` to use another (for example `/def WORLDFILE = ~/mine.world` in your startup file). It is a plain text file of `/test addworld(...)` lines and wpmu writes it readable by you alone, because it holds passwords in clear text. You may edit it by hand.
 
 **wpmu reads the world file at startup**, after your startup file, so the worlds you saved with `/saveworld` are there every time without any setup. (TinyFugue leaves that to a `/loadworld` line in the startup file; a `/loadworld` of your own still works and does no harm.) Worlds your startup file defines come first, so they are the ones wpmu connects to when you name no world. `-f` skips the world file along with the startup file.
 

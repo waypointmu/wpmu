@@ -30,7 +30,8 @@ waypointmu/net/tlsmigrate vendored crypto/tls that can export/import a live TLS 
 internal/handoff     the versioned state file /restart leaves for the next process (envelope only)
 waypointmu/net/nettest fake-server harness: scripts telnet negotiations byte for byte
 internal/ui/         terminal UI: raw tty, compositor, scrollback, wrapping, more-pager, input
-                     window, status line, panels
+                     window, status line, panels; term_unix.go (termios) and term_windows.go +
+                     conin.go (the Windows console, its input records as VT bytes; docs/WINDOWS.md)
 internal/ui/vt       small VT100/ANSI screen model used by tests (and by scripts/compare_tf.py)
 internal/update/     self-update: GitHub releases lookup, checksums, atomic replacement of the binary and
                      library directory, install record (used by /update and wpmu --update)

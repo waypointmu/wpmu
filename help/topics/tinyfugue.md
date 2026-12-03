@@ -14,9 +14,9 @@ wpmu is not affiliated with, made by or endorsed by the TinyFugue authors. If so
 
 wpmu is an independent implementation, written from scratch in Go. It was built to behave like TinyFugue: its output and its error messages were checked against what TinyFugue produces, using TinyFugue's own standard library (`stdlib.tf`) as the baseline. Where wpmu and TinyFugue turned out to differ, TinyFugue's source was consulted to understand why.
 
-## The bundled library and manual
+## The TinyFugue library and manual
 
-wpmu ships an unmodified copy of TinyFugue's standard library and its manual (`tf-help`). Those files are copyright Ken Keys and contributors, keep their own notices, and are distributed under the GNU General Public License, as is wpmu. The manual describes TinyFugue, so it can be wrong about wpmu. When `/help` shows text from it, the first line says so. wpmu's own code and help are copyright Rick Bird: `/help copyright` shows wpmu's notice first, then TinyFugue's.
+TinyFugue's standard library and its manual (`tf-help`) come, unmodified, in the `tf-lib` library, which wpmu downloads separately: they are not part of the wpmu program. They are TinyFugue's and keep its notice; `/help copyright` shows wpmu's notice first, then TinyFugue's. The manual describes TinyFugue, so it can be wrong about wpmu. When `/help` shows text from it, the first line says so.
 
 ## Looking something up
 

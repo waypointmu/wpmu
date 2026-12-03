@@ -128,7 +128,37 @@ func TestWorldfileFunction(t *testing.T) {
 		in.Exec("/test echo(worldfile())")
 		c.capture = nil
 	})
-	if got := strings.Join(out, ""); got != filepath.Join(home, "tiny.world") {
+	if got, want := strings.Join(out, ""), filepath.ToSlash(filepath.Join(home, ".wpmu", "worlds.tf")); got != want {
+		t.Fatalf("worldfile() = %q, want %q (the world list both clients share)", got, want)
+	}
+}
+
+// A ~/tiny.world from before, with no worlds.tf yet, stays the world file: nothing moves. Once
+// worlds.tf exists it wins, and /saveworld writes it.
+func TestWorldFileKeepsTinyWorld(t *testing.T) {
+	home := t.TempDir()
+	_ = os.WriteFile(filepath.Join(home, "tiny.world"), []byte("/test addworld(\"mudx\", \"\", \"127.0.0.1\", \"4000\")\n"), 0o600)
+	wf := func(c *Client) string {
+		var out []string
+		c.Do(func(in *gtfparser.Interp) {
+			c.capture = &out
+			in.Exec("/test echo(worldfile())")
+			c.capture = nil
+		})
+		return strings.Join(out, "")
+	}
+	c, _ := startClient(t, home, false)
+	if got := wf(c); got != filepath.Join(home, "tiny.world") {
 		t.Fatalf("worldfile() = %q", got)
+	}
+	shared := filepath.Join(home, ".wpmu", "worlds.tf")
+	os.MkdirAll(filepath.Dir(shared), 0o755)
+	_ = os.WriteFile(shared, []byte("/test addworld(\"shared\", \"\", \"127.0.0.1\", \"4001\")\n"), 0o600)
+	c2, _ := startClient(t, home, false)
+	if got := wf(c2); got != filepath.ToSlash(shared) {
+		t.Fatalf("worldfile() = %q", got)
+	}
+	if w := listWorlds(c2); !strings.Contains(w, "shared") || strings.Contains(w, "mudx") {
+		t.Fatalf("worlds.tf not loaded at start:\n%s", w)
 	}
 }

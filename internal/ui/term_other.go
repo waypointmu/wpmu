@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-//go:build !(darwin || dragonfly || freebsd || netbsd || openbsd || linux)
+//go:build !(darwin || dragonfly || freebsd || netbsd || openbsd || linux || windows)
 
 package ui
 
@@ -16,6 +16,9 @@ import (
 type TTY struct {
 	Resized chan struct{}
 }
+
+// CanSuspend: no terminal, no /suspend.
+const CanSuspend = false
 
 var errNoTTY = errors.New("the interactive terminal is not supported on this platform")
 

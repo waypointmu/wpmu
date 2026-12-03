@@ -1,0 +1,6 @@
+front=tui
+the tui block runs
+lua front=tui
+js front=tui
+after set=tui
+after unset=tui

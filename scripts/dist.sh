@@ -2,6 +2,7 @@
 # Builds the release tarball for one platform:
 #
 #   scripts/dist.sh VERSION GOOS GOARCH [GOARM]     -> dist/wpmu-VERSION-<os>-<arch>.tar.gz
+#                                                      (Windows: dist/wpmu-VERSION-windows-<arch>.zip)
 #
 # The tarball unpacks to wpmu-VERSION-<label>/ with
 #   bin/wpmu             the static client binary
@@ -10,13 +11,16 @@
 # Transition: it also writes dist/gtf-VERSION-<label>.tar.gz in the old layout (bin/gtf, lib/gtf), so gtf
 # binaries from before the rename can still update themselves; drop it once no gtf release is in use.
 #   install.sh README.md LICENSE
+# The Windows zip unpacks to the same layout with bin/wpmu.exe, no install.sh and no gtf archive, and
+# with lib/wpmu/install.json, so the unpacked folder uses the libraries it bundles; without them
+# (or with the zip's lib/ removed) the first start offers to fetch them into %APPDATA%\WaypointMU\libs.
 # and `scripts/dist.sh --sums` writes dist/SHA256SUMS for everything in dist/.
 set -eu
 cd "$(dirname "$0")/.."
 
 if [ "${1:-}" = "--sums" ]; then
   cd dist
-  files=$(ls wpmu-*.tar.gz gtf-*.tar.gz wpmu_*.deb wpmu-*.rpm 2>/dev/null || true)
+  files=$(ls wpmu-*.tar.gz wpmu-*.zip gtf-*.tar.gz wpmu_*.deb wpmu-*.rpm 2>/dev/null || true)
   # shellcheck disable=SC2086
   if command -v sha256sum >/dev/null 2>&1; then sha256sum $files > SHA256SUMS
   else shasum -a 256 $files > SHA256SUMS; fi
@@ -41,10 +45,11 @@ d="wpmu-$ver-$label"
 stage="dist/.stage-$d"
 [ -d "$stage" ] && rm -r "$stage"
 mkdir -p "$stage/$d/bin" "$stage/$d/lib/wpmu"
+exe=wpmu; [ "$os" = windows ] && exe=wpmu.exe
 
 CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" GOARM="$arm" go build -trimpath \
   -ldflags "-s -w $vflag" \
-  -o "$stage/$d/bin/wpmu" ./cmd/wpmu
+  -o "$stage/$d/bin/$exe" ./cmd/wpmu
 
 # Libraries are never compiled into the binary (waypointmu ruling R6); the archive bundles them so an
 # offline install works: tf-lib is the pinned copy of the signed tf-lib release (testdata/libs, checked
@@ -60,6 +65,16 @@ for x in wpmu-ui cmcp-0.2 mudlet-lua; do cp -R "testdata/libs/$x" "$stage/$d/lib
 chmod -R u+w "$stage/$d/lib/wpmu"
 mkdir -p "$stage/$d/lib/wpmu/docs"
 cp docs/*.md "$stage/$d/lib/wpmu/docs/"
+if [ "$os" = windows ]; then
+  cp README.md LICENSE "$stage/$d/"
+  # the unpacked folder is the install: lib/wpmu next to bin/ is found and its libraries used
+  printf '{\n  "scope": "user",\n  "bindir": "",\n  "libdir": "",\n  "version": "%s"\n}\n' "$ver" > "$stage/$d/lib/wpmu/install.json"
+  rm -f "dist/$d.zip"
+  ( cd "$stage" && python3 -m zipfile -c "../$d.zip" "$d" )
+  rm -r "$stage"
+  echo "dist/$d.zip"
+  exit 0
+fi
 cp README.md LICENSE install.sh "$stage/$d/"
 chmod 755 "$stage/$d/bin/wpmu" "$stage/$d/install.sh"
 

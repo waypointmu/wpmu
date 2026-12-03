@@ -20,6 +20,9 @@ import (
 	"golang.org/x/term"
 )
 
+// CanSuspend: /suspend stops the process with SIGSTOP (job control).
+const CanSuspend = true
+
 // TTY is the real terminal: it puts the controlling tty into raw mode and
 // reports window-size changes.
 type TTY struct {

@@ -213,7 +213,11 @@ func LegacyAssetName(version, goos, goarch string) string {
 }
 
 func assetName(prog, version, goos, goarch string) string {
-	return fmt.Sprintf("%s-%s-%s.tar.gz", prog, strings.TrimSuffix(strings.TrimPrefix(version, "v"), "-rel"), AssetLabel(goos, goarch))
+	ext := ".tar.gz"
+	if goos == "windows" {
+		ext = ".zip" // the Windows release is a zip holding wpmu.exe (scripts/dist.sh)
+	}
+	return fmt.Sprintf("%s-%s-%s%s", prog, strings.TrimSuffix(strings.TrimPrefix(version, "v"), "-rel"), AssetLabel(goos, goarch), ext)
 }
 
 // FindAsset returns the release asset called name.

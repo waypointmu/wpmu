@@ -25,8 +25,8 @@ const headlessCols, headlessRows = 100, 40
 
 // runHeadless is `wpmu --headless`: no terminal and no local head. The rc file (or -f<file>) runs
 // as usual, so `/set squatter=on` there makes wpmu the always-on session holder that clients attach
-// to. Everything the screens would show is logged with tf's /log -g under ~/.wpmu/logs/; the
-// process log (start, stop, signals) is ~/.wpmu/logs/headless.log. SIGINT and SIGTERM stop it
+// to. Everything the screens would show is logged with tf's /log -g under the data folder's logs/ (~/.wpmu/logs; %APPDATA%\WaypointMU\logs on Windows); the
+// process log (start, stop, signals) is logs/headless.log there. SIGINT and SIGTERM stop it
 // cleanly, as /quit does.
 func runHeadless(cfg Config, restoration *Restoration) int {
 	home := cfg.HomeDir
@@ -38,7 +38,7 @@ func runHeadless(cfg Config, restoration *Restoration) int {
 		}
 		home = h
 	}
-	logDir := filepath.Join(home, ".wpmu", "logs")
+	logDir := filepath.Join(dataDirFor(home), "logs")
 	if err := os.MkdirAll(logDir, 0o700); err != nil {
 		fmt.Fprintln(os.Stderr, "wpmu:", err)
 		return 1

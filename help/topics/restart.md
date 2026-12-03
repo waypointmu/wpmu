@@ -43,6 +43,6 @@ wpmu first tries the restart on the side: it starts the new program as a test co
 
 The hand-over is a file named `~/.wpmu/restart-<pid>.state` that only you can read. It contains live connection keys and your world passwords, so wpmu deletes it as soon as it has been read, or when the restart is rolled back.
 
-`/restart` works where wpmu can run a program in place (Linux, macOS and other Unix systems). Elsewhere it says that it is not supported.
+`/restart` works where wpmu can run a program in place (Linux, macOS and other Unix systems). It is not available on Windows, which cannot hand open connections and the console to a new program: there `/restart` (and `/update -r`) says that it is not supported and changes nothing. Quit and start wpmu again instead; the game sees a disconnect.
 
 See also: [[Updating wpmu]], [[Several connections]].

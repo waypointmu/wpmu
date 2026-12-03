@@ -14,12 +14,12 @@ wpmu's own code is Copyright (C) 2026 Rick Bird, and is free software: you may u
 
 [TinyFugue](https://tf.tcp.com/~hawkeye/tf/) was written by Ken Keys, with contributors, and is released under the GNU General Public License, version 2 or later. wpmu is not TinyFugue, is not made by its authors and is not supported by them. It is inspired by TinyFugue and aims to stay compatible with it: that is where its scripting language, commands, macros, library and many of its key bindings come from, and TinyFugue's authors deserve the credit for the language that so many players and game builders still use.
 
-wpmu also ships two things that belong to TinyFugue's authors, unmodified:
+Two things wpmu uses are TinyFugue's own work, unmodified, and are not part of the wpmu program: they come in the **tf-lib** library, which wpmu downloads separately (or a release archive bundles next to the program):
 
 * the **standard library** (`stdlib.tf` and the other `.tf` files), which wpmu loads at startup;
 * the **manual** (`tf-help`), which `/help` consults after wpmu's own topics, and always says so when it shows text from it.
 
-Both are Copyright (C) 1993-2007 Ken Keys and contributors and are distributed under the GNU General Public License, version 2 or later, the same family of license as wpmu. `/help copyright` shows TinyFugue's own copyright notice. In the source, `lang/tf/tflib/TF-NOTICE.md` in the waypointmu module records the same.
+They keep TinyFugue's own copyright and license notice (the GNU General Public License, version 2 or later, the same family of license as wpmu): `/help copyright` shows it, after wpmu's. The library's `TF-NOTICE.md` records the same.
 
 ## Other people's work in wpmu
 
