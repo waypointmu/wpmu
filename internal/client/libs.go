@@ -40,7 +40,7 @@ import (
 // release of waypointmu-libs listed in the registry.
 var libNeeds = []pkg.Need{
 	{ID: "tf-lib", Range: "^5.0.8"},
-	{ID: boot.LibID, Range: "^0.1.0"}, // cairn-tf: WaypointMU's TF library, the boot layer (boot.go)
+	{ID: boot.LibID, Range: "^0.1.1"}, // cairn-tf: WaypointMU's TF library, the boot layer (boot.go); 0.1.1: ^X t, ^X T, ^X a
 	{ID: cmcpExtID, Range: "^0.4.0"},
 	{ID: "wpmu-ui", Range: "^0.1.0"},
 	{ID: mudletLuaID, Range: "^5.1.2"}, // 5.1.2: Mudlet 5.1.2 with its translations

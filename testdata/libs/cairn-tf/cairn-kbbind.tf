@@ -35,6 +35,9 @@
 /def -b'^Xz'     = /winnav zoom
 /def -b'^Xw'     = /winnav mode
 /def -b'^Xm'     = /winnav menu
+/def -b'^Xt'     = /winnav tab next
+/def -b'^XT'     = /winnav tab prev
+/def -b'^Xa'     = /winnav attention
 
 ;;; resize the focused panel by 4 columns (rows when it is docked at the top or bottom)
 /def -b'^X-'     = /winnav resize -4
