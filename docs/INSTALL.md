@@ -26,14 +26,20 @@ install is left alone. `--uninstall` removes the program and library (never `~/.
 
 A release tarball unpacks to `wpmu-VERSION-os-arch/` with `bin/wpmu`, `lib/wpmu/`, `install.sh`, `README.md`, `LICENSE`.
 The demos (`/layoutdemo`, `/lcars`) are part of the library and load themselves when you type their names.
-The static binary needs nothing else: the library is also embedded in it, and is used when no installed library of
-the same version is found.
+Libraries are never compiled into the binary (waypointmu ruling R6). The release archive bundles them in `lib/wpmu/`
+(`tf/` is the TinyFugue library, `wpmu/` wpmu's own scripts), so an offline install works. Running the bare binary
+with no library installed, wpmu offers on first start to download `tf-lib` (it lists the version, size, licence and
+source and asks first); `wpmu --fetch-libs [--yes]` does the same from the command line, and `wpmu --headless` refuses
+to start without it rather than ask. Without `tf-lib`, wpmu runs with limited TF compatibility and says so.
 
 ### Where wpmu finds its library
 
-In order: `-L<dir>` on the command line; an installed library next to the binary (`../lib/wpmu`), `$WPMU_LIBDIR`,
-`~/lib/wpmu`, `/usr/local/lib/wpmu`, `/usr/lib/wpmu` (only when its `install.json` says it is the same version as the
-program); otherwise the copy embedded in the binary, extracted to the user cache directory.
+The TinyFugue library (`tf-lib`), in order: `-L<dir>`; `$TFLIBDIR` (as TinyFugue); an installed library next to the
+binary (`../lib/wpmu/tf`, also `~/lib/wpmu`, `/usr/local/lib/wpmu`, `/usr/lib/wpmu`; only when its `install.json` says it
+is the same version as the program); `../share/waypointmu/libs/tf-lib` (package managers); `~/.wpmu/libs/tf-lib/<version>/`
+(downloaded, recorded in `~/.wpmu/libs.lock`, checked against the lock at every start).
+wpmu's own scripts: `$WPMU_LIBDIR` (a folder holding `wpmu/`), the installed library, or `../share/waypointmu/libs/wpmu-lib`.
+They are versioned with wpmu itself, so they ship in wpmu's archive rather than as a separate download.
 Put your own startup commands in `~/.tfrc` (wpmu also reads `~/tfrc`, `./.tfrc` and `./tfrc`; the file name is TinyFugue's), and
 anything meant for every user of a global install in `<libdir>/tf/local.tf`, the file the library loads (it survives updates and
 reinstalls; a `local.tf` at the top of `<libdir>` is kept too).

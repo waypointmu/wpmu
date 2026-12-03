@@ -4,8 +4,10 @@ github.com/itsnotyoutoday/cmcp/sdks/go v0.0.3 h1:p6W+0QR4/aCsn9yop0teQP+6/UDByNC
 github.com/itsnotyoutoday/cmcp/sdks/go v0.0.3/go.mod h1:mfXT8RLT+8LNzBOK+5pepcloQHh9b/1oCzesG4hSNd4=
 github.com/itsnotyoutoday/gtfparser v0.0.13 h1:KQmFFk9AfLVpTw44D29MZTfHN/LP9rmzBHyN9+U8V44=
 github.com/itsnotyoutoday/gtfparser v0.0.13/go.mod h1:hEgn5xkOFqtna4Vf2A/HS1XvcSUep/dFddjUH2slacM=
-github.com/itsnotyoutoday/waypointmu v0.0.20 h1:D+FeqM3m/8rvkNs6XJKnDXJBZXB6oDoKpIT5sIcDi4I=
-github.com/itsnotyoutoday/waypointmu v0.0.20/go.mod h1:P8uxsoMpdCZ75DUF87SBa/1tSzgK7tP12sJdNfDuKbA=
+github.com/itsnotyoutoday/waypointmu v0.0.21 h1:nyZoRFHKv4JraApAKPgc8Hm+kgAiR25Wfsf+i1HqdKw=
+github.com/itsnotyoutoday/waypointmu v0.0.21/go.mod h1:P8uxsoMpdCZ75DUF87SBa/1tSzgK7tP12sJdNfDuKbA=
+github.com/klauspost/compress v1.20.5 h1:rJj5VjH4xQxbnLphg6eqUcDxRFCw1jpMdDY9qXlrwSs=
+github.com/klauspost/compress v1.20.5/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 golang.org/x/crypto v0.59.0 h1:xS2jhqYbzNrpvkWP2YTDf4TJwBy3ykR03i8vFDxEc7c=
 golang.org/x/crypto v0.59.0/go.mod h1:veDyUwATGs3c+vN3VfTbzViMGXeTBk3WyhBOkn+F/4U=
 golang.org/x/image v0.48.0 h1:1AvuPcuoOTJpA7s4VZ5umrb90T3So0rkB/bSGmxkxik=

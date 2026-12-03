@@ -10,24 +10,34 @@ package client
 import (
 	"os"
 	"path/filepath"
-
-	"github.com/itsnotyoutoday/wpmu/gtflib"
 )
 
 var cachedGtfLib string
 
-// gtfLibDir is the directory the gtf-only library was extracted to.
+// gtfLibDir is the directory holding wpmu's own scripts (wpmu-lib, a wpmu/ folder): $WPMU_LIBDIR,
+// the library an installer put next to this binary, or <exe>/../share/waypointmu/libs/wpmu-lib.
+// "" when none is found (libs.go).
 func gtfLibDir() string {
 	if cachedGtfLib == "" {
+		var cands []string
+		if d := os.Getenv("WPMU_LIBDIR"); d != "" {
+			cands = append(cands, d)
+		}
 		if d, rec, ok := installedLib(os.Getenv("HOME")); ok && rec.Version == Version {
-			cachedGtfLib = d // the library an installer put next to this binary
-			return d
+			cands = append(cands, d)
 		}
-		d, err := gtflib.CacheDir()
-		if err != nil {
-			return ""
+		if exe := exePath(); exe != "" {
+			if real, err := filepath.EvalSymlinks(exe); err == nil {
+				exe = real
+			}
+			cands = append(cands, filepath.Join(filepath.Dir(exe), "..", "share", "waypointmu", "libs", "wpmu-lib"))
 		}
-		cachedGtfLib = d
+		for _, d := range cands {
+			if st, err := os.Stat(filepath.Join(d, "wpmu")); err == nil && st.IsDir() {
+				cachedGtfLib = d
+				break
+			}
+		}
 	}
 	return cachedGtfLib
 }

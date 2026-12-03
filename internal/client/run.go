@@ -14,7 +14,8 @@ import (
 const usage = `usage: wpmu [--headless] [-L<dir>] [-f[file]] [-c<cmd>] [-nlq] [-v] [<world> | <host> <port>]
   --headless  run with no terminal: the rc (or -f<file>) script, squatter as configured, output
               logged under ~/.wpmu/logs; stops on SIGINT or SIGTERM (or /quit)
-  -L<dir>   use <dir> as the tf library directory (default: the embedded copy)
+  -L<dir>   use <dir> as the tf library directory (default: $TFLIBDIR, the installed library,
+            or ~/.wpmu/libs/tf-lib; see wpmu --fetch-libs)
   -f        do not load the personal config file (.tfrc)
   -f<file>  load <file> instead of the personal config
   -c<cmd>   execute <cmd> at startup (repeatable)
@@ -22,7 +23,8 @@ const usage = `usage: wpmu [--headless] [-L<dir>] [-f[file]] [-c<cmd>] [-nlq] [-
   -l        no automatic login
   -q        quiet login
   -v        show the version
-       wpmu --update [-y] [-channel=stable|prerelease]   check for (or with -y install) a newer wpmu`
+       wpmu --update [-y] [-channel=stable|prerelease]   check for (or with -y install) a newer wpmu
+       wpmu --fetch-libs [--yes]   download the script libraries wpmu needs (tf-lib) into ~/.wpmu/libs`
 
 // Main is the program entry point (cmd/gtf is only a call to it). It returns
 // the process exit status.
@@ -39,6 +41,8 @@ func Main(args []string) int {
 				fmt.Println("engine: gtfparser " + ev + ", TinyFugue " + TFVersion + " compatible")
 			}
 			return 0
+		case a == "--fetch-libs":
+			return FetchLibsMain(args[i+1:], os.Stdin, os.Stdout)
 		case a == "--update":
 			return RunUpdateCLI(args[i+1:])
 		case a == "-h" || a == "--help" || a == "-?":
@@ -102,11 +106,18 @@ func Main(args []string) int {
 		}
 	}
 	if headless {
+		if restoration == nil && findTFLib(cfg) == "" { // headless never prompts (libs.go)
+			fmt.Fprintln(os.Stderr, "wpmu: the TinyFugue library (tf-lib) is not installed; run `wpmu --fetch-libs --yes` first, or pass -L<dir>")
+			return 1
+		}
 		return runHeadless(cfg, restoration)
 	}
 	if !ui.IsTerminal() {
 		fmt.Fprintln(os.Stderr, "wpmu: standard input and output must be a terminal")
 		return 1
+	}
+	if restoration == nil {
+		firstRunLibs(cfg, os.Stdin, os.Stdout) // before the terminal is put in raw mode
 	}
 	var tty *ui.TTY
 	if restoration != nil && len(restoration.Termios()) > 0 {

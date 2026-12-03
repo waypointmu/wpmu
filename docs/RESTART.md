@@ -83,7 +83,7 @@ why and starts fresh (the connections are lost, the inherited descriptors are cl
   process connects the world again by itself (a line `% Reconnecting W after /restart (reason).` is put on its
   screen). The game sees a normal disconnect and a new login.
 * Anything the interpreter does not carry (engine docs): open pipes, the macro call stack, the random sequence.
-* **Library scripts are not re-run.** A new binary's embedded `stdlib.tf` / `layout.tf` do not replace the
+* **Library scripts are not re-run.** A new library's `stdlib.tf` / `layout.tf` do not replace the
   macros the old process loaded; a changed library needs `/load` or a full restart. `%version`,
   `%TFLIBDIR`, `%GTFLIBDIR` are refreshed.
 * Keys typed *after* the key reader is parked and before the exec are delivered to the new process (they wait in

@@ -76,6 +76,8 @@ class FakeGame:
         self.sock.close()
 
 
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 def run(binary, case, timeout):
     d = tempfile.mkdtemp(prefix='compat-')
     home, out, src = os.path.join(d, 'home'), os.path.join(d, 'out'), os.path.join(d, 'case.tf')
@@ -99,13 +101,16 @@ def run(binary, case, timeout):
     env = {k: v for k, v in os.environ.items() if not k.startswith(('GTF_', 'WPMU_', 'TF'))}
     env.update(HOME=home, TERM='xterm-256color', COLUMNS='100', LINES='30', LANG='en_US.UTF-8',
                TZ='UTC', XDG_CONFIG_HOME=os.path.join(home, '.config'))
+    # Libraries live outside the binary (waypointmu ruling R6): the pinned copies in the repository,
+    # never the network. tf-lib through -L, wpmu's own scripts through WPMU_LIBDIR.
+    env['WPMU_LIBDIR'] = os.path.join(REPO, 'gtflib')
     m, s = pty.openpty()
     try:
         import fcntl, struct, termios
         fcntl.ioctl(s, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 100, 0, 0))
     except Exception:
         pass
-    p = subprocess.Popen([binary, '-n', '-c', '/load ' + src], stdin=s, stdout=s, stderr=s,
+    p = subprocess.Popen([binary, '-n', '-L' + os.path.join(REPO, 'testdata', 'libs', 'tf-lib'), '-c', '/load ' + src], stdin=s, stdout=s, stderr=s,
                          env=env, cwd=d, start_new_session=True)
     os.close(s)
     end = time.time() + timeout

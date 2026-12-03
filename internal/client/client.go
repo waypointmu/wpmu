@@ -28,7 +28,6 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/gmcp"
 	"github.com/itsnotyoutoday/waypointmu/head"
 	"github.com/itsnotyoutoday/waypointmu/lang/tf"
-	"github.com/itsnotyoutoday/waypointmu/lang/tf/tflib"
 	"github.com/itsnotyoutoday/waypointmu/world"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
@@ -234,25 +233,17 @@ func (c *Client) Close() {
 	}
 }
 
-func (c *Client) libraryDir() (string, error) {
-	if c.cfg.LibDir != "" {
-		return c.cfg.LibDir, nil
-	}
-	if d, rec, ok := installedLib(c.cfg.HomeDir); ok && rec.Version == Version {
-		return filepath.Join(d, "tf"), nil // the installed library, for this exact version
-	}
-	return tflib.CacheDir("wpmu")
-}
-
-// setupLibDir finds (and if need be extracts) the tf library directory and
-// adds it to the interpreter's search path.
+// setupLibDir finds the tf library directory (libs.go) and adds it to the interpreter's search
+// path. With none installed, wpmu runs with limited TF compatibility.
 func (c *Client) setupLibDir() error {
-	dir, err := c.libraryDir()
-	if err != nil {
-		return err
-	}
+	dir := findTFLib(c.cfg)
 	c.libDir = dir
-	if c.cfg.LibDir == "" { // the library's local.tf is the user's own, normally absent: provide it empty
+	if dir == "" {
+		return nil
+	}
+	// The library's local.tf is the user's own, normally absent: provide it empty, but only in a
+	// library wpmu downloaded itself (~/.wpmu/libs); never in -L, $TFLIBDIR or a packaged copy.
+	if rel, err := filepath.Rel(filepath.Join(wpmuHome(c.cfg.HomeDir), "libs"), dir); err == nil && !strings.HasPrefix(rel, "..") {
 		if lt := filepath.Join(dir, "local.tf"); fileMissing(lt) {
 			os.WriteFile(lt, nil, 0o644)
 		}
@@ -290,6 +281,13 @@ func (c *Client) loadLibrary() error {
 	c.banner()
 	if c.migrateNote != "" {
 		c.echoLine(c.migrateNote)
+	}
+	if dir == "" {
+		c.echoLine(libsMissingNote)
+	} else if c.cfg.LibDir == "" {
+		for _, l := range checkLibs(c.cfg.HomeDir) {
+			c.echoLine(l)
+		}
 	}
 	std := filepath.Join(dir, "stdlib.tf")
 	if _, err := os.Stat(std); err == nil {

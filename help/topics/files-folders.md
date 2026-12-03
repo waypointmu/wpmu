@@ -42,7 +42,7 @@ A few of these hold secrets: the squatter folder, the world file and a restart s
 
 The library folder has `tf/` (TinyFugue's standard library files and its manual, unmodified), `wpmu/` (wpmu's own scripts: `layout.tf`, `identity.tf`, the demos in `examples/` and the layouts in `layouts/`), `docs/` and `install.json`, which records who installed it. See [[Installing wpmu]].
 
-When wpmu runs without an installed library of its own version, it unpacks the library embedded in the program into your cache folder: `~/Library/Caches/gtf` on macOS, `~/.cache/gtf` on Linux, so that a single copied binary works.
+Libraries are not compiled into the program. When wpmu finds no installed TinyFugue library (`tf-lib`), it offers on first start to download it: it lists the version, size, licence and source and asks first, then installs it under `~/.wpmu/libs/` (recorded in `~/.wpmu/libs.lock` and checked at every start). `wpmu --fetch-libs` does the same from the command line (`--yes` skips the question, for scripts and `--headless`). `-L<dir>` or `$TFLIBDIR` points at another copy. Without it, wpmu still runs but TF compatibility is limited, and it says so.
 
 Inside wpmu the variables `TFLIBDIR` (the TinyFugue library, `tf/`), `GTFLIBDIR` (wpmu's own scripts) and `TFHELP` (the bundled manual) tell you which copy is in use; `/echo %TFLIBDIR` prints one.
 

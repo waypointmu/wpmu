@@ -12,6 +12,7 @@ import (
 	"os"
 	osexec "os/exec"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -26,6 +27,17 @@ import (
 // itself with the real exec and the real rehearsal child (this same binary).
 
 func TestMain(m *testing.M) {
+	// Libraries live outside the binary (libs.go): tests use the pinned copies in the repository.
+	if os.Getenv("TFLIBDIR") == "" {
+		if d, err := filepath.Abs("../../testdata/libs/tf-lib"); err == nil {
+			os.Setenv("TFLIBDIR", d)
+		}
+	}
+	if os.Getenv("WPMU_LIBDIR") == "" {
+		if d, err := filepath.Abs("../../gtflib"); err == nil {
+			os.Setenv("WPMU_LIBDIR", d)
+		}
+	}
 	if os.Getenv("GTF_TEST_HELPER") == "client" {
 		os.Exit(helperClient())
 	}

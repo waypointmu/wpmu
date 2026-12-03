@@ -1,0 +1,288 @@
+{
+  "id": "tf-lib",
+  "version": "5.0.8",
+  "kind": "library",
+  "lang": "tf",
+  "licence": "GPL (TinyFugue)",
+  "source": {
+    "repo": "https://github.com/itsnotyoutoday/waypointmu-libs",
+    "commit": "5e6737f9ece411b2e69f49b802e85a0ebff06be3"
+  },
+  "files": [
+    {
+      "path": "COPYING",
+      "size": 18117,
+      "sha256": "3ac9abbaaf1c7e656f775e7c00daec4341d4f251ca93df847a35f1db3f646d78"
+    },
+    {
+      "path": "README",
+      "size": 335,
+      "sha256": "6ed52aa396366651cefc86ae26a1eb0a5476ee21f558af28de502a3ca0470e56"
+    },
+    {
+      "path": "TF-NOTICE.md",
+      "size": 371,
+      "sha256": "08552c804226e752626992166d7e8b1e88fd041a394aa922c9cbc5a282d2debb"
+    },
+    {
+      "path": "activity_status.tf",
+      "size": 4070,
+      "sha256": "d588c4e6c16fcb4b30039e5b5f1c167f98c79a36bd70a1d48b9986a49f035214"
+    },
+    {
+      "path": "activity_status2.tf",
+      "size": 341,
+      "sha256": "eddde55c5546838fcce225779c8e007e1f6812462aabb5dee0051869ca62dba3"
+    },
+    {
+      "path": "alias.tf",
+      "size": 1136,
+      "sha256": "abab01fd6228330e881d03c705ec7be122749bc1baa5c523d74834266671b28d"
+    },
+    {
+      "path": "at.tf",
+      "size": 1480,
+      "sha256": "046d0c31832b570f5c0fe0bc2b6cb609b94fc414a4826082fb92f31494ebd4f4"
+    },
+    {
+      "path": "changes.tf",
+      "size": 687,
+      "sha256": "aa37db303e730389fde67a60f9dd048a5d913fd20d448bb2a1fdc67cc07b3f0d"
+    },
+    {
+      "path": "color.tf",
+      "size": 3624,
+      "sha256": "93f7284c20833799f9db2386b8154b8aaef3552c8e57179db62a5eaf37a62999"
+    },
+    {
+      "path": "complete.tf",
+      "size": 8558,
+      "sha256": "585ce04d327f7d898ceba2a063a54952b202de2f99d189a162d946c2588f4067"
+    },
+    {
+      "path": "cylon.tf",
+      "size": 2118,
+      "sha256": "ca8c0fec8f7aee8e3d67bf660be8b602863187403960eab7ed63a711118fcddb"
+    },
+    {
+      "path": "examples.old",
+      "size": 10771,
+      "sha256": "4580daac3b5b852059c389d6c609b41b1f81a5f59e508f76416ef88711c2dcc4"
+    },
+    {
+      "path": "factoral.tf",
+      "size": 633,
+      "sha256": "b90207d6005e5d2bdc97dcee16bbed66f076fccd3f2acd931d730fb1ff081eaf"
+    },
+    {
+      "path": "filexfer.tf",
+      "size": 1719,
+      "sha256": "987c09d0d357e219167cc7109415726fd10262d5156f5c75d81c6086de2f5e4b"
+    },
+    {
+      "path": "finger.tf",
+      "size": 1200,
+      "sha256": "b10e48f53cabf39530bb88745d936bea6dec60ff7b09fa6a66548ec47181cd4c"
+    },
+    {
+      "path": "grep.tf",
+      "size": 773,
+      "sha256": "8d060bcf48e5f697909757c7a24eb972c4ab5229565ead323a2c83a751127181"
+    },
+    {
+      "path": "hanoi.tf",
+      "size": 729,
+      "sha256": "e1430590158f82b04a1874b5db7e47f6a7c6609de6ebb39eb62e5a43748ce510"
+    },
+    {
+      "path": "kb-bash.tf",
+      "size": 95,
+      "sha256": "d7baec860dea54de1ab9e5197a5e227ef60b0dfc47def985e106c258a64c4af8"
+    },
+    {
+      "path": "kb-emacs.tf",
+      "size": 1172,
+      "sha256": "7732658ca9f012de99f226734260757d088790766c3bdfb821d1225c2e6b0835"
+    },
+    {
+      "path": "kb-old.tf",
+      "size": 1777,
+      "sha256": "b3334e36798521365a2e304c1168c3cbf970dd938c4db4085c0295b74237d0f3"
+    },
+    {
+      "path": "kb-os2.tf",
+      "size": 2659,
+      "sha256": "17c0a226d5fab81f78cea13fe4a20a70a3b81460e2366d9d15a94f10db037dc7"
+    },
+    {
+      "path": "kb_badterm.tf",
+      "size": 556,
+      "sha256": "2cd3d1d9e0c33a7c4fb12e95916ac8eed0299c2dfb854f48ada6fbfb22278953"
+    },
+    {
+      "path": "kbbind.tf",
+      "size": 15634,
+      "sha256": "26c17434713a7816f5e61de06580e5487304152196f615a14b8957bf1d9d86de"
+    },
+    {
+      "path": "kbfunc.tf",
+      "size": 5759,
+      "sha256": "55cef7fa66f2b0fa36d2537ac23bcb51c4c9a13e39bd67434aad1cbecd724534"
+    },
+    {
+      "path": "kbregion.tf",
+      "size": 1294,
+      "sha256": "0a736a6d660ea14379204460f8bb4a45312b8ac6e62770c2e19af02e52e02c5c"
+    },
+    {
+      "path": "kbstack.tf",
+      "size": 1223,
+      "sha256": "c6066d48e0209a4cf6ad0d59c5ec23b9f29c9e8c3f8e34698be7bea5a78194ce"
+    },
+    {
+      "path": "lisp.tf",
+      "size": 1167,
+      "sha256": "c1b016751fd3a00d480bd543918390ffda75efa96a33a4de72dfd208b0fed8b7"
+    },
+    {
+      "path": "local-eg.tf",
+      "size": 1678,
+      "sha256": "588f6cf7063d8c2ddbcea330995dfb398dffce8f1d5e793e3c4e75fbdd8ac47f"
+    },
+    {
+      "path": "map.tf",
+      "size": 2490,
+      "sha256": "b38d3986191bd34d1f9ec638754e454fff21ea02efcc970aaf930be9bdd60a3f"
+    },
+    {
+      "path": "pcmd.tf",
+      "size": 1947,
+      "sha256": "7bdd6456bbfe14a97590fee00e33eb22c9cd42d2df82f491f30f43e78017b880"
+    },
+    {
+      "path": "psh.tf",
+      "size": 585,
+      "sha256": "50036ac9403f3ad75a4ddcd8a144a69772f25d2a8b505ce8714ab4c9d697b39b"
+    },
+    {
+      "path": "quoter.tf",
+      "size": 2156,
+      "sha256": "5932e38a2d8465ee9f4ccfbd6b00d61afb9c50ba09d5ed98ff38353c198b26fa"
+    },
+    {
+      "path": "relog.tf",
+      "size": 452,
+      "sha256": "da0a5192d64f2e230b31de1bcb824cfeca68db207b4f8b35a90958d3fefa85b3"
+    },
+    {
+      "path": "rwho.tf",
+      "size": 1088,
+      "sha256": "39edbb5e0aa48380d8ba87a778b49ef70eaf07da26e7728ede043720f662c23a"
+    },
+    {
+      "path": "savehist.tf",
+      "size": 5920,
+      "sha256": "c0f64070c1411bcc20a9ca94a74bf721aacf1018f4d8f79a7c9947f430c4401a"
+    },
+    {
+      "path": "self.tf",
+      "size": 314,
+      "sha256": "be6f3e699d09f0822c0ef4a51589b561bda413e25b87f19ab862d63b6dacef7f"
+    },
+    {
+      "path": "spc-page.tf",
+      "size": 424,
+      "sha256": "4b901dd7aa101b907df8c2e3f655aa08f22f2d82302c7e424288f48a0e4d2c36"
+    },
+    {
+      "path": "spedwalk.tf",
+      "size": 1985,
+      "sha256": "09da4e66ea97f16c6f64aaa1c6d138aa3603871dcfd851bdc372be53ef9b2efc"
+    },
+    {
+      "path": "spell.tf",
+      "size": 539,
+      "sha256": "afc345b66a60c0dac6cca091ab1ec63204588354ce83d2acc83fae165f7ff085"
+    },
+    {
+      "path": "stack-q.tf",
+      "size": 743,
+      "sha256": "45381c74caaa6414b2984e0b9ab647214ec60470cf0f8512f5c1936362ae4566"
+    },
+    {
+      "path": "stdlib.tf",
+      "size": 24454,
+      "sha256": "6f4e9b63c157de95a7a0fa26588c0e12e3749f0abdb4f914d1c244809ab40ba2"
+    },
+    {
+      "path": "teraterm.keyboard.cnf",
+      "size": 1727,
+      "sha256": "0e4d6ae5bcd7b68a2c642710ce7c7de452e2def72f7a8cd48dc29dbd8f81d4e6"
+    },
+    {
+      "path": "testcolor.tf",
+      "size": 1473,
+      "sha256": "bbf641425278a4fbf86b1b7f01ac598dea2db6edbd530bfeda009e7f9ed9cd5d"
+    },
+    {
+      "path": "textencode.tf",
+      "size": 688,
+      "sha256": "88a6d5e0c7781ff269c356e853072793ee86899057456554284cadeb3f4d469a"
+    },
+    {
+      "path": "textutil.tf",
+      "size": 4459,
+      "sha256": "32d27341a654f52bb37aaad36f5d6821641793ccbe206751efe9be1f7e780c33"
+    },
+    {
+      "path": "tf-help",
+      "size": 516997,
+      "sha256": "5d6057cf5b627a3b8a46cfe95fbff4752adfa70e195f44468744dbc825f90d05"
+    },
+    {
+      "path": "tf.gdb",
+      "size": 304,
+      "sha256": "858fbaac7b4fb3ba80900b376e517d35ef706611f9dfc91c5872afaac621509b"
+    },
+    {
+      "path": "tfrc",
+      "size": 1012,
+      "sha256": "2e4abe20587310c18e3c04cf0eb81318a3f06fc2cec0b737dbacf568104eb1ab"
+    },
+    {
+      "path": "tfstatus.tf",
+      "size": 3032,
+      "sha256": "66f2e7976ab0ce0bd90622d70f4d3ca6135cdeb0f8b7fd4cb0ad927af6f309d3"
+    },
+    {
+      "path": "tick.tf",
+      "size": 1294,
+      "sha256": "03d676d20e3576ae3893032c4b51152e2b8153942bdd0dbd4151c6214f7851c9"
+    },
+    {
+      "path": "tintin.tf",
+      "size": 2602,
+      "sha256": "e9b530543b56c502e2f3a08de41c826bcd3cb3d6a1b4b43a5c64a520793f457c"
+    },
+    {
+      "path": "tools.tf",
+      "size": 1131,
+      "sha256": "5bb5e98a0ce6666b998e406c62981a830f82e6e61dd8a404b608fd75a1091f56"
+    },
+    {
+      "path": "tr.tf",
+      "size": 883,
+      "sha256": "3b05d7ac566c8a282a2014e3f05972b528adf8c5cb5a50430112f6be6e2a634a"
+    },
+    {
+      "path": "watch.tf",
+      "size": 2351,
+      "sha256": "f8d08b946fab6a21441de1b48b0271c85583befa395636fa1b4b09c55bd2470c"
+    },
+    {
+      "path": "world-q.tf",
+      "size": 2295,
+      "sha256": "a46ee656ac3d39bc21751029cdfd060477c8373d43c73956f68b158c0c02ff8a"
+    }
+  ]
+}

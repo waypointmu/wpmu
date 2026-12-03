@@ -33,10 +33,10 @@ type rule struct {
 
 var rules = []rule{
 	{prefix: ".", allow: nil}, // version.go: the VERSION file, nothing else
-	{prefix: "cmd/wpmu", allow: []string{"internal/client", "gtflib"}},
+	{prefix: "cmd/wpmu", allow: []string{"internal/client"}},
 	{prefix: "cmd/vtdump", allow: []string{"internal/ui/vt"}},
 	{prefix: "cmd/helpwiki", allow: []string{"help"}}, // builds the GitHub wiki pages from the help topics
-	{prefix: "internal/client", allow: []string{"internal/ui", "internal/layout", "internal/cmcpui", "internal/update", "internal/handoff", "internal/squatter", "help", "gtflib"}, engine: true, core: true},
+	{prefix: "internal/client", allow: []string{"internal/ui", "internal/layout", "internal/cmcpui", "internal/update", "internal/handoff", "internal/squatter", "help"}, engine: true, core: true},
 	{prefix: "internal/handoff", allow: nil},
 	{prefix: "internal/squatter", allow: nil, core: true}, // the squatter daemon glue: no wpmu package, no engine; the protocol is waypointmu/swp; only internal/client imports it
 	{prefix: "internal/ui", allow: []string{"internal/layout"}},
@@ -44,7 +44,6 @@ var rules = []rule{
 	{prefix: "internal/cmcpui", allow: []string{"internal/layout"}}, // CMCP cell renderer: bound screen tree -> cells (the core module is external)
 	{prefix: "internal/update", allow: nil},                         // releases, checksums, replacing the binary and library; no gtf imports
 	{prefix: "help", allow: nil},                                    // gtf's own documentation: Markdown topics, the /help renderer and the wiki generator; no gtf package, no engine
-	{prefix: "gtflib", allow: nil},
 }
 
 func moduleRoot(t *testing.T) string {

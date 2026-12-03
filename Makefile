@@ -11,8 +11,8 @@ build:
 	go build -trimpath -ldflags "$(LDFLAGS)" -o wpmu ./cmd/wpmu
 
 # go run, as a development build
-run:
-	go run ./cmd/wpmu
+run:  # with the repository's library copies (libraries are not in the binary)
+	TFLIBDIR=$(CURDIR)/testdata/libs/tf-lib WPMU_LIBDIR=$(CURDIR)/gtflib go run ./cmd/wpmu
 
 test:
 	go test ./...
