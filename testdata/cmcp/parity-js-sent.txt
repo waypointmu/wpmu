@@ -1,8 +1,0 @@
-Core.Hello {"client":"wpmu","version":"0.0.3-beta2"}
-Core.Supports.Set ["Char 1","Room 1","Comm 1","Core 1","Group 1","Client.Media 1"]
-Core.Supports.Add ["Cobra 2"]
-Cobra.Hello {"audio":{"play":false},"client":{"kind":"tty","name":"WaypointMU","version":"0.2.0"},"defs":[],"max":262144,"packs":{"cache":[],"formats":[1],"https":true,"inl...
-Cobra.Defs.Get {"id":"fspace","sha256":"3b67f461f4acd95976b1b109ce2371de48e03482c3e51249414357cca9eb7135","version":"2.0.0"}
-Cobra.Defs.Have {"id":"fspace","sha256":"3b67f461f4acd95976b1b109ce2371de48e03482c3e51249414357cca9eb7135","version":"2.0.0"}
-
-grants: gmcp:Cobra gmcp:Comms.Hails gmcp:Comms.Treaties gmcp:Crew.Away gmcp:Crew.Medical gmcp:Crew.Roster gmcp:Crew.Security gmcp:Mission.Objectives gmcp:Mission.Offers gmcp:Ship.Cargo gmcp:Ship.Log gmcp:Ship.Orders gmcp:Ship.Target gmcp:Ship.Viewscreen gmcp:Sound gmcp:Space.Analysis gmcp:Space.Comms gmcp:Space.Contacts gmcp:Space.Damage.Stat gmcp:Space.Damage.Teams gmcp:Space.Fuel gmcp:Space.Longrange gmcp:Space.Map gmcp:Space.Nav gmcp:Space.Ops.Stat gmcp:Space.Power gmcp:Space.Scan.Report gmcp:Space.Shields gmcp:Space.Ship.Status gmcp:Space.Tractor gmcp:Space.Transporter gmcp:Space.Weapons gmcp:supports net:127.0.0.1

@@ -238,7 +238,7 @@ var Model = class {
     if (c.scope !== void 0 && c.scope !== null && c.scope !== scope) return [null, "ignore_scope_mismatch"];
     if (!this.owners.get(scope)) return [null, "ignore_no_owner"];
     this.serial++;
-    const subs = Array.isArray(c.subscribe) ? c.subscribe.map((s) => s.pkg) : [];
+    const subs2 = Array.isArray(c.subscribe) ? c.subscribe.map((s) => s.pkg) : [];
     return [
       {
         key: String(c.key),
@@ -248,7 +248,7 @@ var Model = class {
         surface: chooseSurface(t.presentation ?? ["screen"], this.surfaces),
         layout: c.layout || t.layout || "",
         priority: c.priority !== void 0 ? Number(c.priority) : t.priority ?? 50,
-        subscribe: subs,
+        subscribe: subs2,
         serial: this.serial,
         source: c
       },
@@ -490,6 +490,7 @@ function fallbackScreen(prefix, title) {
 }
 
 // cmcp-0.2/src/core.ts
+var MAX_BODY = 65536;
 var CHUNK_TIMEOUT_MS = 3e4;
 var REPLY_TIMEOUT_MS = 1e4;
 var CLOSE_TIMEOUT_MS = 5e3;
@@ -524,6 +525,10 @@ var Core = class {
     this.model = new Model(info2.surfaces);
     this.now = now;
     this.model.onResync = (pkg, have) => this.resync(pkg, have);
+  }
+  /** The client kind this core announces (gui, tty, headless). */
+  kind() {
+    return this.info.kind;
   }
   send(pkg, data) {
     wpmu.gmcp.send(pkg, data);
@@ -612,23 +617,25 @@ var Core = class {
     if (m.def) return this.announceDefs(m.def);
     return [];
   }
+  /**
+   * Sends Cobra.Hello. The members go in the order of the CMCP Go SDK's msg.Hello (proto, client,
+   * max, render, widgets, themes, theme, audio, packs, ..., defs) and empty ones are left out as
+   * it leaves them out, so a game sees the same bytes from this extension as from wpmu's built-in
+   * client. No audio is claimed: wpmu.media.play is not implemented, so no Sound.* is wanted.
+   */
   sendHello() {
     const i = this.info;
-    const hello = {
-      proto: 2,
-      client: { name: i.name, version: i.version, kind: i.kind },
-      max: 262144,
-      widgets: i.widgets,
-      audio: { play: false },
-      packs: {
-        formats: [1],
-        inline: true,
-        https: true,
-        cache: [...this.packData.values()].slice(-16).map((p) => ({ id: p.id, version: p.version, sha256: this.shaOf(p) }))
-      },
-      defs: this.model.defs ? [{ id: this.model.defs.id, version: this.model.defs.version, sha256: this.model.defsSha }] : []
-    };
-    if (i.render) hello.render = i.render;
+    const hello = { proto: 2, client: { name: i.name, version: i.version, kind: i.kind }, max: MAX_BODY };
+    if (i.render) hello.render = { kind: i.render.kind, fps: i.render.fps, surfaces: i.render.surfaces };
+    if (Object.keys(i.widgets).length) hello.widgets = canonical(i.widgets);
+    if (i.themes?.length) hello.themes = i.themes;
+    const theme = i.theme?.() ?? "";
+    if (theme) hello.theme = theme;
+    const packs = { formats: [1], inline: true, https: true };
+    const cache = [...this.packData.values()].slice(-16).map((p) => ({ id: p.id, version: p.version, sha256: this.shaOf(p) }));
+    if (cache.length) packs.cache = cache;
+    hello.packs = packs;
+    if (this.model.defs) hello.defs = [{ id: this.model.defs.id, version: this.model.defs.version, sha256: this.model.defsSha }];
     this.send("Cobra.Hello", hello);
     this.state = "hello_sent";
   }
@@ -754,7 +761,7 @@ var Core = class {
   }
   fetchPack(e) {
     if (!e.url) return;
-    this.hooks.notice("Downloading " + e.id + " pack...");
+    this.hooks.notice("Downloading " + e.id + " " + (e.kind || "layout") + " pack...");
     wpmu.fetch(e.url, { sha256: e.sha256, maxSize: e.size || 1 << 20 }).then(
       (r) => this.packArrived(e.sha256, r.text),
       (err) => {
@@ -778,7 +785,8 @@ var Core = class {
       return;
     }
     this.packData.set(sha256, p);
-    this.hooks.notice("Downloaded " + p.id);
+    const kind = [...this.packs.values()].find((x) => x.sha256 === sha256)?.kind || "layout";
+    this.hooks.notice("Downloaded " + p.id + " " + kind + " pack");
     this.hooks.packReady(p);
   }
   /** Adds a verified pack directly (tests, a local cache). */
@@ -817,7 +825,7 @@ var Core = class {
     if (!this.allowRate(cmd, v)) return Promise.resolve({ ok: false, err: "rate_limited" });
     if (v.mutating && v.text) this.hooks.echo(fillTemplate(v.text, args));
     const id = this.nextId = this.nextId % 4294967295 + 1;
-    const msg = { id, cmd, args };
+    const msg = { id, cmd, args: canonical(args) };
     if (text) msg.text = text;
     const scope = this.verbScope(cmd);
     const owner = scope ? this.model.owners.get(scope) : void 0;
@@ -881,6 +889,15 @@ var Core = class {
     this.send("Cobra.Resync", { pkg, have });
   }
 };
+function canonical(v) {
+  if (Array.isArray(v)) return v.map(canonical);
+  if (v && typeof v === "object") {
+    const out = {};
+    for (const k of Object.keys(v).sort()) out[k] = canonical(v[k]);
+    return out;
+  }
+  return v;
+}
 function fillTemplate(t, args) {
   return t.replace(/\{([a-z_][a-z0-9_]*)\}/g, (_, k) => args[k] === void 0 ? "" : String(args[k]));
 }
@@ -925,11 +942,66 @@ function checkArg(spec, v) {
   return "";
 }
 
+// cmcp-0.2/src/themes.ts
+var PALETTES = {
+  tng: {
+    normal: { p: "#ff9900", s: "#ffcc99", t: "#cc99cc", q: "#9999ff", x: "#ffcc66", r: "#cc6666", k: "#99ccff", bg: "#000000" },
+    red: { p: "#ff2a1f", s: "#ff8a7a", t: "#b3202a", q: "#8a1622", x: "#ff5a44", r: "#ff2a1f", k: "#ffb0a0", bg: "#140000" }
+  },
+  klingon: {
+    normal: { p: "#c1121f", s: "#8a8d93", t: "#240709", q: "#3a0a0f", x: "#c9a84c", r: "#e63946", k: "#d4b86a", bg: "#050102" },
+    red: { p: "#ff2a2a", s: "#b0b4ba", t: "#4a0a0c", q: "#5a0d10", x: "#ffd24a", r: "#ff5a5a", k: "#ffe08a", bg: "#120204" }
+  },
+  romulan: {
+    normal: { p: "#4fe39a", s: "#9fd9b8", t: "#2f9f78", q: "#1f6a52", x: "#e8a63a", r: "#c47a2c", k: "#7fc7a5", bg: "#020805" },
+    red: { p: "#ff7a3a", s: "#ffb48a", t: "#c4542a", q: "#7a2a18", x: "#ffcf5a", r: "#ff5a2a", k: "#ffa070", bg: "#0e0502" }
+  },
+  ferengi: {
+    normal: { p: "#d4a017", s: "#e8c872", t: "#8c5a2b", q: "#7a2236", x: "#f0d98c", r: "#b5651d", k: "#e6b655", bg: "#12060a" },
+    red: { p: "#e0561c", s: "#f0a060", t: "#7a2a18", q: "#6a1010", x: "#ffd9a0", r: "#e0561c", k: "#ffb070", bg: "#1a0605" }
+  }
+};
+var INSET = [13, 4, 0, 2];
+var YELLOW = { primary: "#ffcc00", secondary: "#ffee99", tertiary: "#cc9933", quaternary: "#ffdd66", text: "#ffcc00" };
+function roles(p) {
+  return { primary: p.p, secondary: p.s, tertiary: p.t, quaternary: p.q, accent: p.x, alert: p.r, info: p.k, text: p.p, background: p.bg };
+}
+function registerThemes() {
+  const out = [];
+  for (const [name, pal] of Object.entries(PALETTES)) {
+    try {
+      wpmu.ui._raw.wm.theme.get(name);
+      out.push(name);
+      continue;
+    } catch {
+    }
+    try {
+      const red = roles(pal.red);
+      delete red.background;
+      wpmu.ui._raw.wm.theme.extend("lcars", name, { name, roles: roles(pal.normal), states: { red, yellow: YELLOW }, inset: INSET });
+      out.push(name);
+    } catch {
+    }
+  }
+  return out;
+}
+function suggestTheme(name) {
+  if (typeof name !== "string" || !(name in PALETTES)) return false;
+  try {
+    const t = wpmu.ui._raw.wm.theme.get("");
+    if (t.current === name) return false;
+    wpmu.ui._raw.wm.theme.set(name);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // cmcp-0.2/src/view.ts
 var SCREEN = "cmcp";
+var FRAME_NODE = "cmcp.frame";
 var raw = () => wpmu.ui._raw;
 var View = class {
-  // per context key: a local "show" (06 6.9)
   constructor(core2) {
     this.core = core2;
     this.shown = /* @__PURE__ */ new Map();
@@ -941,6 +1013,15 @@ var View = class {
     this.ui = /* @__PURE__ */ new Map();
     // per data key: the screen's $ui state
     this.screenChoice = /* @__PURE__ */ new Map();
+    // per context key: a local "show" (06 6.9)
+    this.frameKey = "";
+    // the frame's props as last set (JSON), "" when there is none
+    /** The ship's state the frame shows: set by the extension from Cobra.Scope and Cobra.Event. */
+    this.scopes = /* @__PURE__ */ new Map();
+    this.alert = "";
+    this.noticeText = "";
+    // the notice the frame shows (06 6.16), until noticeTimer clears it
+    this.noticeTimer = 0;
   }
   cb() {
     if (!this.callback) this.callback = raw().callback((e) => this.onEvent(e));
@@ -951,29 +1032,62 @@ var View = class {
     const doc = {};
     for (const [pkg, d] of this.core.model.data) doc[pkg] = d;
     raw().setData("cmcp", doc);
+    this.updateFrame();
+  }
+  /**
+   * Shows a notice in the frame's title band, replacing the one shown: a finished download lingers
+   * 5.5 s, a failure 8 s, anything else 5 s (the times wpmu's built-in client keeps its notice line).
+   */
+  notice(text) {
+    this.noticeText = text;
+    if (this.noticeTimer) wpmu.timer.cancel(this.noticeTimer);
+    const ms = text.startsWith("Downloaded") ? 5500 : /^(Could not|A download|A pack|Pack .* was refused)/.test(text) ? 8e3 : 5e3;
+    this.noticeTimer = wpmu.timer.after(ms, () => {
+      this.noticeTimer = 0;
+      if (this.noticeText === text) this.noticeText = "";
+      this.updateFrame();
+    });
+    this.updateFrame();
+  }
+  /** Shows a screen of the active context locally (the menu, /cmcp screen); "" returns to the game's choice. */
+  show(name) {
+    const a = this.core.model.active();
+    if (!a) return;
+    if (name) this.screenChoice.set(a.key, name);
+    else this.screenChoice.delete(a.key);
+    this.render();
   }
   /** Brings the screen in line with the model after a control change. */
   render() {
     const m = this.core.model;
-    const live = new Set(m.stack.map((e) => e.key));
+    const active = m.active();
+    const tty = this.core.kind() === "tty";
+    const wanted = (e) => this.isShownSurface(e) && (e.surface === "screen" ? e === active : !tty);
     for (const [key, s] of this.shown) {
       const e = m.stack.find((x) => x.key === key);
-      if (!live.has(key) || !e || e.ctx !== s.ctx || this.layoutName(e) !== s.layout || !this.isShownSurface(e)) this.drop(key);
+      if (!e || e.ctx !== s.ctx || this.layoutName(e) !== s.layout || !wanted(e)) this.drop(key);
     }
-    const active = m.active();
     for (const e of m.stack) {
-      if (!this.isShownSurface(e)) continue;
-      if (e.surface === "screen" && e !== active) continue;
-      if (!this.shown.has(e.key)) this.open(e, e === active);
+      if (wanted(e) && !this.shown.has(e.key)) this.open(e, e === active);
     }
     const info2 = raw().wm.info();
     if (active && this.shown.has(active.key)) {
+      if (suggestTheme(active.source.theme ?? this.ship()?.theme)) this.syncState();
       if (info2.current !== SCREEN) {
         this.before = info2.current;
         raw().wm.show(SCREEN, "");
       }
     } else if (info2.current === SCREEN && this.before) {
       raw().wm.show(this.before, "");
+    }
+    this.updateFrame();
+  }
+  /** Puts the theme in the alert's state (red, yellow) or back to normal; a theme without that state stays as it is. */
+  syncState() {
+    const level = this.alert === "green" || this.alert === "" ? "normal" : this.alert;
+    try {
+      wpmu.ui._raw.wm.theme.state(level);
+    } catch {
     }
   }
   isShownSurface(e) {
@@ -982,20 +1096,27 @@ var View = class {
   layoutName(e) {
     return this.screenChoice.get(e.key) || this.core.model.layoutOf(e);
   }
+  /** The owner record of the active context's scope (the ship: name, class, theme), if any. */
+  ship() {
+    const a = this.core.model.active();
+    return a && this.scopes.get(a.scope) || void 0;
+  }
   /** Resolves a layout name to a pack screen: "pack/screen", "by:<field>" or a bare screen name. */
   resolve(e, name) {
     const src = e.source;
     let want = name;
     if (want.startsWith("by:")) want = String(src[want.slice(3)] ?? "");
     const title = String(src.title ?? src.name ?? src.id ?? e.key);
-    const ids = [...(this.core.model.defs?.layouts ?? []).map((l) => l.id), ...this.core.packs.keys()];
     let packId = "";
     let screen = want;
     if (want.includes("/")) [packId, screen] = want.split("/", 2);
+    if (!packId && (want === "" || want.startsWith("std."))) return { title };
+    const layouts = [...this.core.packs.values()].filter((p) => p.kind === "layout").map((p) => p.id);
+    const ids = [.../* @__PURE__ */ new Set([...(this.core.model.defs?.layouts ?? []).map((l) => l.id), ...layouts])];
     for (const id of packId ? [packId] : ids) {
       const p = this.core.pack(id);
       const s = p?.screens?.[screen];
-      if (p && s) return { pack: p, root: screenRoot(s), title: String(s.title ?? title) };
+      if (p && s) return { pack: p, packId: id, root: screenRoot(s), title: String(s.title ?? title) };
     }
     return { title };
   }
@@ -1026,8 +1147,8 @@ var View = class {
       spec = { id: "cmcp." + e.key + "." + this.seq, title: r.title, surface, dock: String(t.dock ?? "right") };
     }
     const w = raw().wm.window(spec, root);
-    if (main) raw().wm.tile(SCREEN, "column", [w.id, info().console.id]);
-    this.shown.set(e.key, { key: e.key, ctx: e.ctx, layout, window: w.id, tree: w.tree, actions, dataKey });
+    if (main) raw().wm.tile(SCREEN, "column", hasWidget(root, "textport") ? [w.id] : [w.id, info().console.id]);
+    this.shown.set(e.key, { key: e.key, ctx: e.ctx, layout, title: r.title, window: w.id, tree: w.tree, actions, dataKey });
   }
   drop(key) {
     const s = this.shown.get(key);
@@ -1042,6 +1163,68 @@ var View = class {
   packReady() {
     for (const [key, s] of this.shown) if (s.layout === "fallback" || !s.actions.size) this.drop(key);
     this.render();
+  }
+  // -- the frame: the theme's chrome around the main screen
+  /**
+   * The frame's text: a title band (screen, ship, contexts, alert), a status strip (hull,
+   * shields, core, lock, alert: the same items wpmu's built-in client shows) and the screens the
+   * console may show as the nav column, the shown one current.
+   */
+  frameProps() {
+    const a = this.core.model.active();
+    const s = a ? this.shown.get(a.key) : void 0;
+    if (!a || !s) return null;
+    const alert = this.alertText();
+    const ship = this.ship();
+    const top = [s.title.toUpperCase()];
+    const shipName = String(ship?.name ?? a.source.ship ?? "");
+    if (shipName) top.push(shipName.toUpperCase());
+    top.push(this.core.model.stack.length + (this.core.model.stack.length === 1 ? " CONTEXT" : " CONTEXTS"));
+    if (alert) top.push(alert);
+    top.push("TAB: SCREEN KEYS");
+    if (this.noticeText) top.push(this.noticeText);
+    const nav = [];
+    const r = this.resolve(a, this.layoutName(a));
+    const console = String(a.source.id ?? "");
+    if (r.pack && r.packId && console) {
+      for (const [id, sc] of Object.entries(r.pack.screens ?? {})) {
+        if (sc.console === console) nav.push({ label: String(sc.title ?? id).toUpperCase(), show: r.packId + "/" + id });
+      }
+    }
+    return { top, bottom: this.statusStrip(alert), nav, current: s.layout };
+  }
+  alertText() {
+    let level = this.alert;
+    const st = this.core.model.data.get("Space.Ship.Status");
+    if (!level && typeof st?.alert === "string") level = st.alert;
+    return level && level !== "green" && level !== "normal" ? level.toUpperCase() + " ALERT" : "";
+  }
+  statusStrip(alert) {
+    const d = (pkg) => this.core.model.data.get(pkg);
+    const out = [];
+    const hull = d("Space.Damage.Stat")?.hull;
+    if (hull && typeof hull.cur === "number" && typeof hull.max === "number" && hull.max > 0) out.push(`HULL ${pct(hull.cur / hull.max * 100)}%`);
+    const fc = d("Space.Shields")?.facings;
+    if (fc) {
+      const ps = Object.values(fc).map((f) => f?.pct).filter((p) => typeof p === "number");
+      if (ps.length) out.push(`SHIELDS ${pct(ps.reduce((x, y) => x + y, 0) / ps.length)}%`);
+    }
+    const comp = d("Space.Power")?.components?.pct;
+    if (typeof comp === "number") out.push(`CORE ${pct(comp)}%`);
+    const cid = d("Ship.Target")?.cid;
+    out.push(typeof cid === "number" ? `LOCK ${pct(cid)}` : "LOCK -");
+    if (alert) out.push(alert);
+    return out;
+  }
+  updateFrame() {
+    const props = this.frameProps();
+    const key = props ? JSON.stringify(props) : "";
+    if (key === this.frameKey) return;
+    this.frameKey = key;
+    try {
+      raw().wm.frame(SCREEN, props ? { id: FRAME_NODE, widget: "frame", props } : null);
+    } catch {
+    }
   }
   // -- events: a pack's actions (06 6.9)
   onEvent(e) {
@@ -1087,6 +1270,12 @@ var View = class {
 function info() {
   return wpmu.ui._raw.wm.info();
 }
+function pct(v) {
+  return String(Math.round(v));
+}
+function hasWidget(n, widget) {
+  return n.widget === widget || (n.children ?? []).some((c) => hasWidget(c, widget));
+}
 function setPath(o, path, v) {
   let cur = o;
   for (const k of path.slice(0, -1)) {
@@ -1101,13 +1290,29 @@ var VERSION = "0.2.0";
 var core = null;
 var view = null;
 var claims = [];
+var subs = [];
 function clientInfo(display) {
   const front = String(display.Frontend || "headless");
   const kind = front === "gui" ? "gui" : front === "tui" ? "tty" : "headless";
   const surfaces = front === "gui" ? ["screen", "panel", "dock", "float"] : front === "tui" ? ["screen", "panel"] : ["screen"];
-  const ci = { name: "WaypointMU", version: VERSION, kind, surfaces, widgets: front === "headless" ? {} : { ...OPTIONAL_WIDGETS } };
-  if (front !== "headless") ci.render = { kind: front === "gui" ? "gpu" : "cell", fps: front === "gui" ? 60 : 10, surfaces };
+  const name = String(display.Client?.Name || "WaypointMU");
+  const version = String(display.Client?.Version || VERSION);
+  const ci = { name, version, kind, surfaces, widgets: front === "gui" ? { ...OPTIONAL_WIDGETS } : {} };
+  if (front !== "headless") ci.render = { kind: front === "gui" ? "gpu" : "cell", fps: front === "gui" ? 60 : 4, surfaces };
+  if (front !== "headless") {
+    ci.themes = THEME_NAMES;
+    ci.theme = currentTheme;
+  }
   return ci;
+}
+var THEME_NAMES = ["plain", "tng", "klingon", "romulan", "ferengi"];
+function currentTheme() {
+  try {
+    const t = wpmu.ui._raw.wm.theme.get("");
+    if (t.player && THEME_NAMES.includes(t.player)) return t.player;
+  } catch {
+  }
+  return "plain";
 }
 function start() {
   let claimData = () => {
@@ -1120,14 +1325,14 @@ function start() {
     data: () => view.publishData(),
     notice: (t) => {
       wpmu.log.info("cmcp: " + t);
+      view?.notice(t);
       wpmu.events.raise("cmcp.notice", t);
     },
     event: (e) => {
       if (e.type === "alert" && typeof e.level === "string") {
-        try {
-          wpmu.ui._raw.wm.theme.state(e.level === "normal" || e.level === "green" ? "normal" : e.level);
-        } catch {
-        }
+        view.alert = e.level;
+        view.syncState();
+        view.render();
       }
       wpmu.events.raise("cmcp.event", e);
     },
@@ -1150,9 +1355,11 @@ function start() {
     }
   };
   claimData = () => {
-    for (const pkg of Object.keys(c.model.defs?.packages ?? {})) {
+    const pkgs = Object.keys(c.model.defs?.packages ?? {});
+    for (const pkg of pkgs) {
+      const under = pkgs.some((p) => pkg.startsWith(p + "."));
       const top = [...claimed].some((p) => pkg === p || pkg.startsWith(p + "."));
-      if (top || pending.has(pkg)) continue;
+      if (under || top || pending.has(pkg)) continue;
       if (wpmu.perm.has("gmcp:" + pkg)) {
         claim(pkg);
         continue;
@@ -1173,14 +1380,18 @@ function start() {
   };
   const handle = c.handle.bind(c);
   c.handle = (pkg, m) => {
+    if (pkg === "Cobra.Scope" && typeof m?.scope === "string") view.scopes.set(m.scope, m.owner ?? null);
     handle(pkg, m);
     if (pkg.startsWith("Cobra.Defs") || pkg === "Cobra.Welcome" || pkg === "Cobra.Server") claimData();
   };
+  registerThemes();
+  subs.push(wpmu.events.on("cmcp.show", (name) => view?.show(typeof name === "string" ? name : "")));
   wpmu.gmcp.supports.add("Cobra 2");
   c.declare();
 }
 function stop() {
   for (const h of claims.splice(0)) wpmu.gmcp.release(h);
+  for (const h of subs.splice(0)) wpmu.events.off(h);
   try {
     wpmu.gmcp.supports.remove("Cobra 2");
   } catch {
@@ -1194,6 +1405,7 @@ function current() {
 export {
   Core,
   Model,
+  THEME_NAMES,
   VERSION,
   checkPack,
   chooseSurface,
