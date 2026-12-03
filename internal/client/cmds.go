@@ -24,7 +24,8 @@ func (c *Client) install() {
 	for n, f := range map[string]cmdf{"panel": c.cmdPanel, "layout": c.cmdLayout, "canvas": c.cmdCanvas, "sprite": c.cmdSprite, "update": c.cmdUpdate, "version": c.cmdVersion, "restart": c.cmdRestart,
 		"cmcp": c.cmdCmcp, "squatter": c.cmdSquatter, "attach": c.cmdAttach, "detach": c.cmdDetach, "pair": c.cmdPair, "worldset": c.cmdWorldset,
 		"lua": c.cmdLua, "loadlua": c.cmdLoadLua, "lua_reload": c.cmdLuaReload, "scripts": c.cmdScripts, "js": c.cmdJS, "loadjs": c.cmdLoadJS,
-		"emoji": c.cmdEmoji, "speech": c.cmdSpeech, "devtools": c.cmdDevtools, "winnav": c.cmdWinnav} {
+		"emoji": c.cmdEmoji, "speech": c.cmdSpeech, "devtools": c.cmdDevtools, "winnav": c.cmdWinnav,
+		"command": c.cmdCommandOne, "commands": c.cmdCommands} {
 		in.RegisterCommand(n, f)
 	}
 	funcs := map[string]fnf{
