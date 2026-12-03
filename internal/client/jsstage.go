@@ -31,6 +31,7 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/lang/js"
 	"github.com/itsnotyoutoday/waypointmu/lang/tf"
 	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
 	wui "github.com/itsnotyoutoday/waypointmu/ui"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
 )
@@ -209,6 +210,18 @@ func (c *Client) jsWM(st *jsStage, world string) *wm.WM {
 			return wm.ParsePolicy(strings.ToLower(strings.TrimSpace(v)))
 		},
 		Budget: c.wmBudget(),
+		// ui:focus: an extension needs it in its manifest, then focus_installed decides; the
+		// player's own scripts follow focus_user; games never (19 section 5.3)
+		FocusPolicy: wm.PermFocus(wm.FocusHost{Perm: st.pm, World: world,
+			Declared: func(id string) bool {
+				dir, ok := c.scriptLib(id)
+				if !ok {
+					return false
+				}
+				m, _ := mpkg.ReadExtManifest(dir)
+				return m.Declares(string(perm.UIFocus))
+			},
+			Setting: func(s perm.CommandScope) string { return c.focusSetting(world, s) }}),
 	})
 	if err != nil {
 		return nil

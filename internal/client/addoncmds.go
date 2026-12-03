@@ -48,6 +48,20 @@ func (c *Client) commandPolicy(world string, scope perm.CommandScope) perm.Decis
 	return scope.Default()
 }
 
+// focusSetting is a scope's ui:focus setting for world (focus_user, focus_installed: allow | ask
+// | deny), /worldset then /set; "" when neither is set (the scope's default applies). wpmu has no
+// permission prompt yet, so ask answers no with a line in the output.
+func (c *Client) focusSetting(world string, scope perm.CommandScope) string {
+	name := scope.FocusSetting()
+	if v, ok := c.ws.book.Setting(world, name); ok && strings.TrimSpace(v) != "" {
+		return v
+	}
+	if c.in != nil {
+		return c.in.Var(name)
+	}
+	return ""
+}
+
 // commandScope is the scope of a runtime owner in world: a package ("pkg:<name>") is the world's
 // when a game or world delivered it, else installed; anything else is the player's own.
 func (c *Client) commandScope(world, owner string) perm.CommandScope {
