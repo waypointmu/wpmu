@@ -10,7 +10,7 @@ wpmu remembers two kinds of history: **what you typed** (input history) and **wh
 
 ## Lines you typed
 
-Up and Ctrl-P bring back earlier lines, Down and Ctrl-N later ones. Esc p and Esc n search your history for a line that starts like what you have typed so far. `Esc <` and `Esc >` jump to the oldest and newest. A line of the form `^old^new` repeats the last line that contained `old` with `new` in its place. The size of the history is set with `/histsize`.
+Up and Ctrl-P bring back earlier lines, Down and Ctrl-N later ones. Esc p and Esc n search your history for a line that starts like what you have typed so far. `Esc <` and `Esc >` jump to the oldest and newest. A line of the form `^old^new` repeats the last line that contained `old` with `new` in its place. The size of the history is set with `/histsize`. A line typed while the game has turned echo off (a password) is sent but never kept.
 
 ## Lines the game sent
 

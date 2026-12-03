@@ -43,6 +43,7 @@ const tuiHead = "tui"
 
 type jsStage struct {
 	rs      *js.Runtimes
+	stores  *js.Stores // each package's private storage per world (localStorage, wpmu.store, wpmu.fs)
 	trees   *wui.Trees
 	pm      *perm.Manager
 	wms     map[string]*wm.WM
@@ -57,6 +58,9 @@ type jsStage struct {
 
 // jsDir is where /loadjs resolves relative names: ~/.wpmu/js.
 func (c *Client) jsDir() string { return filepath.Join(wpmuHome(c.cfg.HomeDir), "js") }
+
+// jsStorageDir holds each JavaScript package's private storage, per world: ~/.wpmu/js-storage.
+func (c *Client) jsStorageDir() string { return filepath.Join(wpmuHome(c.cfg.HomeDir), "js-storage") }
 
 // jsStage returns the stage, creating it on first use.
 func (c *Client) jsStageGet() (*jsStage, error) {
@@ -81,7 +85,9 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 	st.trees.Subscribe(func(u wui.Update) { c.scheduleRender(); c.postTreeUpdate(u) })
 	st.pm = perm.NewManager(perm.Options{Asker: jsAsker{c}})
 	bus := &hostBus{subs: map[string]map[int]func(args ...any){}, hook: c.jsCmcpEvent}
+	st.stores = js.NewStores(c.jsStorageDir())
 	rs, err := js.New(js.Options{
+		Storage:  st.stores.Open,
 		Events:   bus,
 		Loop:     c.run.loop,
 		Src:      srcEngine,
@@ -113,6 +119,7 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 		},
 	})
 	if err != nil {
+		st.stores.Close()
 		return nil, err
 	}
 	st.rs = rs

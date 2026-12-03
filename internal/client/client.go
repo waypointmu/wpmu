@@ -252,6 +252,9 @@ func (c *Client) Close() {
 			s.close()
 		}
 		c.run.Close()
+		if c.js != nil {
+			c.js.stores.Close() // the packages' storage, once nothing runs on the loop
+		}
 	}
 }
 
