@@ -23,6 +23,7 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua/mudlet"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/itsnotyoutoday/waypointmu/ui/wm"
 	"github.com/itsnotyoutoday/waypointmu/vfs"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
@@ -120,10 +121,12 @@ func (c *Client) luaSetupMode(world string, rt *lua.Runtime) {
 	c.ls.homes[world] = home
 	layer := mudlet.New(mudlet.Options{World: world, Dir: dir, Home: home, WindowSize: func() (int, int) {
 		return c.ui.W * 8, c.ui.OutRows() * 16
-	}})
+	}, UI: func() *wm.WM { return c.mudletWM(world) }})
 	if err := rt.Use(layer); err != nil {
 		c.echoLine("% Mudlet mode for " + world + " did not start (" + err.Error() + "); its Lua runs as native wpmu Lua.")
+		return
 	}
+	c.ls.mudlet[world] = layer
 }
 
 // luaModeChanged restarts a world's Lua state when its lua_mode changes, so the new mode applies.
@@ -135,6 +138,7 @@ func (c *Client) luaModeChanged(world string) {
 		return
 	}
 	c.ls.worlds.Close(world)
+	delete(c.ls.mudlet, world)
 	c.echoLine("% lua_mode for " + world + " is now " + c.luaMode(world) + ": its Lua state was stopped; /lua or /loadlua starts it again in that mode.")
 }
 

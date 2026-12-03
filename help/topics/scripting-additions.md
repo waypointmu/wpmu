@@ -29,7 +29,7 @@ wpmu runs Lua 5.1 next to TF, one Lua state per world. TF always runs first: a g
 | `/worldset <world> lua_mode=mudlet` | Mudlet compatibility for that world (`native` turns it off) |
 | `/set mudlet_lua_dir=<dir>` | where Mudlet's Lua library (`mudlet-lua`) is, when it is not installed next to wpmu |
 
-Mudlet's library is not part of the program: it is the `mudlet-lua` library, Mudlet's files unmodified. Without it wpmu says so once and the world's Lua stays native. A Mudlet script's files (`getMudletHomeDir()` is `/profile`) are kept in `~/.wpmu/mudlet/<world>`; it cannot reach other files. Functions Mudlet draws windows with (miniconsoles, labels, Geyser), the mapper, sounds and HTTP are not supported yet: calling one raises an error naming it, which `pcall` can catch.
+Mudlet's library is not part of the program: it is the `mudlet-lua` library, Mudlet's files unmodified. Without it wpmu says so once and the world's Lua stays native. A Mudlet script's files (`getMudletHomeDir()` is `/profile`) are kept in `~/.wpmu/mudlet/<world>`; it cannot reach other files. Mudlet's windows work too: miniconsoles, labels, gauges, user windows and Geyser (`Geyser.Label`, `Gauge`, `MiniConsole`, `HBox`, `VBox`, `Container`, `UserWindow`, `Adjustable.Container`). wpmu draws them over the output at their positions (8 x 16 pixels to a cell), with their stylesheet's colours, borders and alignment; fonts, sizes and images are the terminal's (an image shows as its file name). `setBorderTop` and the other borders move the game text inside them, and a click on a label with a click callback runs it. The mapper, sounds and HTTP are not supported yet: calling one raises an error naming it, which `pcall` can catch.
 
 ## JavaScript
 

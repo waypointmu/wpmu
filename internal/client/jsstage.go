@@ -69,6 +69,9 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 		cmcp: map[string]*js.Realm{}, loading: map[string]bool{}, held: map[string][][2]string{}, pending: map[string][]func(*js.Realm){}, auto: map[string][]perm.Capability{}}
 	st.trees = wui.NewTrees(wui.Options{
 		Events: uiSink(func(o wui.Owner, e wui.Event) {
+			if c.mudletUIEvent(o, e) {
+				return
+			}
 			if st.rs != nil {
 				st.rs.HandleUIEvent(e.Session, o, e)
 			}

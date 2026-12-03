@@ -15,6 +15,7 @@ import (
 
 	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
+	"github.com/itsnotyoutoday/waypointmu/lang/lua/mudlet"
 	"github.com/itsnotyoutoday/waypointmu/lang/tf"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/trigger"
@@ -30,7 +31,8 @@ import (
 // nothing and TF behaves byte for byte as gtf did.
 type luaStage struct {
 	worlds *lua.Worlds
-	homes  map[string]*vfs.Dir // Mudlet mode: each world's /profile folder (mudletmode.go)
+	homes  map[string]*vfs.Dir      // Mudlet mode: each world's /profile folder (mudletmode.go)
+	mudlet map[string]*mudlet.Layer // Mudlet mode: each world's layer (mudletui.go draws its windows)
 }
 
 // scriptState is what Lua and JS share: the engine's trigger dispatch (one registry, the fixed
@@ -62,7 +64,7 @@ func (c *Client) lua() *luaStage {
 	if c.ls != nil {
 		return c.ls
 	}
-	ls := &luaStage{homes: map[string]*vfs.Dir{}}
+	ls := &luaStage{homes: map[string]*vfs.Dir{}, mudlet: map[string]*mudlet.Layer{}}
 	ls.worlds = lua.NewWorlds(func(world string) lua.Host { return &luaHost{c: c} }, lua.Options{
 		Script:   c.ScriptLimits(),
 		Watchdog: c.run.loop.Watchdog(),

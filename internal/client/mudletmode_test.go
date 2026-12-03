@@ -75,3 +75,33 @@ func TestMudletModeSwitch(t *testing.T) {
 	c.Do(func(in *gtfparser.Interp) { in.Exec(`/lua echo("mudlet " .. type(cecho) .. "\n")`) })
 	waitScreen(t, c, scr, "mudlet function")
 }
+
+// Mudlet's windows show in wpmu's screen: a Geyser label and gauge are drawn over the output, the
+// borders move the game text, and a click on the label runs its callback.
+func TestMudletGeyserDrawn(t *testing.T) {
+	c, srv, scr := luaClient(t, `/set mudlet_lua_dir=`+pinnedMudletLua(t))
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec(`/worldset w lua_mode=mudlet`)
+		in.Exec(`/lua setBorderTop(32) clicks = 0 ` +
+			`hp = Geyser.Gauge:new({name = "hp", x = 0, y = 0, width = 240, height = 16}) hp:setValue(7, 10, "HP 7/10") ` +
+			`btn = Geyser.Label:new({name = "btn", x = 320, y = 0, width = 160, height = 16, message = "CLICK ME"}) ` +
+			`btn:setStyleSheet("background-color: #003300; color: #00ff00;") ` +
+			`btn:setClickCallback(function() clicks = clicks + 1 echo("clicked " .. clicks .. "\n") end)`)
+	})
+	srv.Send([]byte("the game says hello\r\n"))
+	waitScreen(t, c, scr, "CLICK ME")
+	waitScreen(t, c, scr, "HP 7/10")
+	lines := strings.Split(scr.Text(), "\n")
+	if !strings.Contains(lines[0], "HP 7/10") || !strings.Contains(lines[0], "CLICK ME") {
+		t.Fatalf("the labels should be on the first row:\n%s", scr.Dump())
+	}
+	if strings.Contains(lines[0], "the game says hello") || strings.Contains(lines[1], "the game says hello") {
+		t.Fatalf("the border should keep the game text below row 2:\n%s", scr.Dump())
+	}
+	c.Do(func(*gtfparser.Interp) {
+		if !c.mudletClick(42, 0) {
+			t.Error("no Mudlet label under the click")
+		}
+	})
+	waitScreen(t, c, scr, "clicked 1")
+}

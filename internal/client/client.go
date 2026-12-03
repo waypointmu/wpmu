@@ -103,7 +103,8 @@ type Client struct {
 	alertUntil time.Time
 	order      []*Session // creation order
 	fg         *Session
-	xworld     string // world whose text/event is being processed
+	mui        mudletUI // the foreground world's Mudlet windows as last drawn (mudletui.go)
+	xworld     string   // world whose text/event is being processed
 
 	panels          *panelState
 	help            *helpData
@@ -557,6 +558,7 @@ func (c *Client) onResize() {
 		}
 	}
 	c.in.FireHook("RESIZE", fmt.Sprintf("%d %d", c.ui.W, c.ui.H))
+	c.mudletResized()
 	c.termResize()
 }
 
@@ -618,6 +620,7 @@ func (c *Client) Flush() { c.Do(func(*gtfparser.Interp) { c.checkLayoutDeps(); c
 // syncUI copies interpreter state that affects the display into the UI.
 func (c *Client) syncUI() {
 	c.cmcpSyncSurface()
+	c.mudletSyncSurface()
 	in := c.in
 	u := c.ui
 	ts := in.TermSettings()

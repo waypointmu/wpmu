@@ -68,6 +68,9 @@ type UI struct {
 type Surface struct {
 	Grid *layout.Grid // OutRows rows, full width; the Text rectangle is blank in it
 	Text layout.Rect  // where the scrollback goes
+	// Over, when set (one flag per Grid cell), marks cells painted again after the scrollback: a
+	// layer over the game text (Mudlet's labels and miniconsoles, mudletui.go).
+	Over []bool
 }
 
 func (u *UI) surface() *Surface {
@@ -332,6 +335,15 @@ func (u *UI) compose() (*grid, int, int) {
 			line = highlightLink(line, u.HiLink)
 		}
 		g.putLine(main.X, main.Y+main.H-n+i, main.W, line)
+	}
+	if sf := u.surface(); sf != nil && len(sf.Over) == sf.Grid.W*sf.Grid.H {
+		for y := 0; y < sf.Grid.H; y++ {
+			for x := 0; x < sf.Grid.W; x++ {
+				if sf.Over[y*sf.Grid.W+x] {
+					g.put(x, y, sf.Grid.At(x, y))
+				}
+			}
+		}
 	}
 	// status
 	for r := 0; r < u.StatH && u.Visual; r++ {
