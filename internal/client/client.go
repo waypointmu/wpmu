@@ -292,6 +292,7 @@ func (c *Client) loadLibrary() error {
 	if c.cfg.Interactive {
 		c.in.Exec("/set visual=on")
 	}
+	artAt := c.base.SB.Logical() // the startup art goes here, above the banner, once the startup files ran
 	c.banner()
 	if c.migrateNote != "" {
 		c.echoLine(c.migrateNote)
@@ -324,6 +325,7 @@ func (c *Client) loadLibrary() error {
 		c.loadWorldsets()
 		c.runStartupMacro()
 	}
+	c.startupArt(artAt)
 	return nil
 }
 

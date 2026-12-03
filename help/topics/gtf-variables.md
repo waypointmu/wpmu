@@ -59,6 +59,8 @@ The depth decides what the game is told too: the terminal type wpmu sends report
 
 Inside tmux, true colour needs `set -as terminal-features ',*:RGB'` in `~/.tmux.conf`, and CMCP screen clicks need `set -g mouse on`.
 
+At startup on a terminal wpmu prints the WaypointMU beacon above its banner, in the colours the terminal has (plain ASCII without colour or UTF-8; nothing on a terminal narrower than 50 columns); it scrolls away like any other output. `/set startup_art=off` in your rc file turns it off; it is never shown with `-n` or `-q`, headless, or when the output is not a terminal.
+
 ## MXP and Pueblo
 
 | Variable | Values | Default | Meaning |
