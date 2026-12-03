@@ -191,7 +191,21 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 	go func() {
 		defer cancel()
 		conn, err := c.cfg.Dialer.Dial(ctx, w, tr)
+		c.closeMu.RLock() // see closeMu: posted before Close's shutdown, or not at all
+		defer c.closeMu.RUnlock()
+		if c.closed.Load() {
+			if conn != nil {
+				conn.Close()
+			}
+			return
+		}
 		c.Post(func(*gtfparser.Interp) {
+			if c.closed.Load() { // the client closed after the dial: the session is gone, start nothing
+				if conn != nil {
+					conn.Close()
+				}
+				return
+			}
 			defer c.afterTask()
 			if s.dead() { // /dc while connecting
 				if conn != nil {

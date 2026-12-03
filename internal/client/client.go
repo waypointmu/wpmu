@@ -180,6 +180,11 @@ type Client struct {
 	doneOnce      sync.Once
 	libDir        string
 	closed        atomic.Bool
+	// closeMu orders a dial result against Close: the dial goroutine holds it for reading while it
+	// checks closed and posts its result; Close takes it for writing once, after setting closed. So
+	// a result is either queued (and then sees closed when it runs) or never posted, and the
+	// goroutine closes the connection itself. No connection is left open behind a closed client.
+	closeMu sync.RWMutex
 
 	// start-up (boot.go)
 	boot         *boot.Boot
@@ -279,17 +284,34 @@ func (c *Client) Post(f func(*gtfparser.Interp)) {
 func (c *Client) Done() <-chan struct{} { return c.done }
 
 // Close stops everything.
+//
+// The sessions are closed on the engine goroutine, like everything else that touches them. A
+// connection that finishes dialling meanwhile posts its result to the loop (connect); that result
+// sees closed and closes the new connection instead of starting it, whether it runs before or
+// after this, or while run.Close drains the queue.
 func (c *Client) Close() {
 	c.doneOnce.Do(func() { close(c.done) })
 	if c.closed.CompareAndSwap(false, true) {
+		c.closeMu.Lock() // a dial result being posted right now is queued before what follows
+		c.closeMu.Unlock()
+		ran := false
 		func() { // the squatter writes status variables: stop it on the engine goroutine
 			defer func() { recover() }()
-			c.run.Do(func(*gtfparser.Interp) { c.sq.stop(); c.heads.Close() })
+			c.run.Do(func(*gtfparser.Interp) {
+				ran = true
+				c.sq.stop()
+				c.heads.Close()
+				for _, s := range c.order {
+					s.close()
+				}
+			})
 		}()
-		for _, s := range c.order {
-			s.close()
+		if !ran { // the loop is not running: nothing else touches the sessions now
+			for _, s := range c.order {
+				s.close()
+			}
 		}
-		c.run.Close()
+		c.run.Close() // what is still queued runs now
 		if c.js != nil {
 			c.js.stores.Close() // the packages' storage, once nothing runs on the loop
 		}
