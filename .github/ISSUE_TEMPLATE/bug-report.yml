@@ -1,0 +1,60 @@
+name: Bug report
+description: Report a problem with wpmu. /bugreport save in wpmu fills in the grey fields and writes a zip to attach.
+title: "[wpmu] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a problem. **This repository is public: everything you write here, and every file you attach, can be read by anyone.**
+        The zip from `/bugreport save` can hold game text (the DevTools capture, if you were recording). Open it and look before you attach it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, and what did wpmu do?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What to type, in order. Which game, if one is involved. Whether it still happens with `wpmu -f` (no startup files).
+      placeholder: |
+        1. /connect ...
+        2. ...
+    validations:
+      required: false
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Version (filled in by /bugreport, leave as is)
+    validations:
+      required: false
+  - type: input
+    id: os
+    attributes:
+      label: Operating system (filled in by /bugreport, leave as is)
+    validations:
+      required: false
+  - type: textarea
+    id: terminal
+    attributes:
+      label: Terminal (filled in by /bugreport, leave as is)
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: bundle
+    attributes:
+      label: "The report zip: drag it here (look inside it first)"
+      description: The wpmu-bugreport-...zip that /bugreport save wrote to your Downloads folder. A screenshot or a copy of the screen as text helps too.
+    validations:
+      required: false
