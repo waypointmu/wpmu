@@ -57,7 +57,9 @@ type UI struct {
 	Surf *Surface
 	// Overlay is drawn over everything (overlay.go); nil when none is open.
 	Overlay *Overlay
-	frame   layout.Frame
+	// OverlayAt is where the overlay was last drawn (for the mouse).
+	OverlayAt layout.Rect
+	frame     layout.Frame
 
 	shadow   []layout.Cell
 	shW      int

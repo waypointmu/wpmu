@@ -139,6 +139,10 @@ func (c *Client) devtoolsOpen(panel int, focus bool) {
 	c.dtv = v
 	c.dtFocus = c.dtFocus || focus
 	c.dtLay = loadDevtoolsLayout(c.cfg.HomeDir)
+	if !focus {
+		c.firstUseOn("devtools") // the one-time hint: ^X n to switch to it
+	}
+	c.firePanelHook("PANEL_OPEN", dtKey+" user")
 	c.cairnNote()
 	c.afterTask()
 }
@@ -150,7 +154,13 @@ func (c *Client) devtoolsClose() {
 	c.dtv.detach()
 	c.dtv = nil
 	c.dtFocus = false
-	c.wmode = nil // window mode ends with the panel
+	if c.wfocus == "devtools" {
+		c.wfocus = "world"
+	}
+	if c.wmode != nil && c.wmode.target == dtKey {
+		c.wmode = nil // window mode ends with the panel
+	}
+	c.firePanelHook("PANEL_CLOSE", dtKey+" user")
 	c.afterTask()
 }
 

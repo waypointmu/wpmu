@@ -115,6 +115,7 @@ type Client struct {
 	mouseNoted   bool        // the one-time note on selecting text while the mouse is on
 	sel          selState    // wpmu's own text selection (selection.go)
 	wmode        *windowMode // window mode, while it is on (wmode.go)
+	wmState                  // window management (wmhost.go; 19-window-management.md)
 	cfg          Config
 	// experimental vector sprites (/sprite): rendered-cell cache
 	spriteCache *raster.Cache

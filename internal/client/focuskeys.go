@@ -37,6 +37,7 @@ var panelFallbacks = map[string]string{
 	"\x18-": "resize -4", "\x18+": "resize +4", "\x18=": "resize +4",
 	"\x18\x1b[A": "up", "\x18\x1b[B": "down", "\x18\x1b[C": "right", "\x18\x1b[D": "left",
 	"\x18\x1bOA": "up", "\x18\x1bOB": "down", "\x18\x1bOC": "right", "\x18\x1bOD": "left",
+	"\x18t": "tab next", "\x18T": "tab prev", "\x18a": "attention",
 	"\x18e": "/emoji pick", "\x181": "goto 1", "\x182": "goto 2", "\x183": "goto 3", "\x184": "goto 4", "\x185": "goto 5",
 	"\x186": "goto 6", "\x187": "goto 7", "\x188": "goto 8", "\x189": "goto 9",
 }
@@ -119,7 +120,8 @@ func (c *Client) panelKey(s string) bool {
 			c.afterTask()
 			return true
 		}
-		c.ctlX = true // wait for the key that completes the chord
+		c.ctlX = true      // wait for the key that completes the chord
+		c.scheduleRender() // the hint bar shows the ^X keys
 		return true
 	}
 	if strings.HasPrefix(s, "\x18") && len(s) > 1 {

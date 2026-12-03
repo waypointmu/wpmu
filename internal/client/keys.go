@@ -38,6 +38,9 @@ func (c *Client) onKeys(s string) {
 		c.ui.Sel.On = false // a key ends the selection's highlight (the text stays copied)
 		c.scheduleRender()
 	}
+	if s == "\x1b" && c.dragCancel() { // Esc during a mouse drag restores the layout (wmmouse.go)
+		return
+	}
 	if c.windowModeKey(s) {
 		return
 	}

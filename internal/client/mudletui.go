@@ -119,7 +119,7 @@ func (c *Client) mudletSyncSurface() {
 	text := layout.Rect{X: left, Y: top, W: max(w-left-right, 1), H: max(h-top-bottom, 1)}
 	c.ui.Surf = &ui.Surface{Grid: grid, Text: text, Over: over}
 	c.mui.targets = targets
-	c.setMouse(len(targets) > 0)
+	c.mouseWant = len(targets) > 0 // asked for at the end of the frame (wmhost.go)
 }
 
 // tuiCell converts a front/tui cell to one of wpmu's (a wide rune's right half is R 0).

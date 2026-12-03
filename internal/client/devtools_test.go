@@ -87,7 +87,7 @@ func TestDevtoolsNetworkConsoleEvents(t *testing.T) {
 	// Console (Shift-Tab from Network): Lua by default, an expression and a table
 	c.Do(func(*gtfparser.Interp) { c.onKeys("\x1b[Z"); c.onKeys("{hp = 1, name = 'x'}\r") })
 	waitScreen(t, c, scr, "table {2}")
-	waitScreen(t, c, scr, "[DevTools > Console]")
+	waitScreen(t, c, scr, "DevTools > Console │") // the hint bar names the focus (19 §8.4)
 	waitScreen(t, c, scr, "lua@w>")
 	c.Do(func(*gtfparser.Interp) { c.onKeys("\r") }) // empty Enter opens the selected row
 	waitScreen(t, c, scr, `name = "x"`)
@@ -117,7 +117,7 @@ func TestDevtoolsNetworkConsoleEvents(t *testing.T) {
 	if f := focus(); f != "world" {
 		t.Fatalf("after ^O: %s", f)
 	}
-	waitScreen(t, c, scr, "[World w]")
+	waitScreen(t, c, scr, "World w │") // the hint bar names the focus
 	c.Do(func(*gtfparser.Interp) { c.onKeys("look\r") })
 	for deadline := time.Now().Add(3 * time.Second); ; time.Sleep(20 * time.Millisecond) {
 		var sent bool

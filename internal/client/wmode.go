@@ -5,16 +5,17 @@ package client
 import (
 	"encoding/json"
 	"os"
-	"strconv"
+	"sort"
 	"strings"
 
 	cmcpui "github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell"
+	"github.com/itsnotyoutoday/waypointmu/ui/wm"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
 )
 
-// Where the DevTools panel sits (13-ui-api.md, "Panel focus"; window mode below): docked on an
-// edge with a size in columns (left, right) or rows (top, bottom), or floating over the output.
+// Where the DevTools panel sits (19-window-management.md; window mode below): docked on an edge
+// with a size in columns (left, right) or rows (top, bottom), or floating over the output. It is a
+// global panel, remembered in state.json's tui.panels.devtools.
 type dtLayout struct {
 	Dock string `json:"dock,omitempty"` // right (default), left, top, bottom, float
 	Size int    `json:"size,omitempty"` // columns or rows; 0 = the default
@@ -34,39 +35,6 @@ func (l dtLayout) dock() string {
 
 func (l dtLayout) vertical() bool { d := l.dock(); return d == "top" || d == "bottom" }
 
-// dtRects places the panel on a w x h output area: the panel, the game text, and the divider
-// line (its cells, empty when there is none). full: the panel covers everything.
-func (c *Client) dtRects(v *dtView, w, h int) (panel, text layout.Rect, div layout.Rect, full bool) {
-	l := c.dtLay
-	// below about 72 columns a docked panel opens as a drawer over the output (19-window-management)
-	if v.zoom || w < 72 {
-		return layout.Rect{W: w, H: h}, layout.Rect{W: w, H: h}, layout.Rect{}, true
-	}
-	const floorCols, floorRows = 20, 3 // the output never gets narrower or shorter than this
-	switch l.dock() {
-	case "float":
-		fw := max(min(orInt(l.FW, w/2), w), 30)
-		fh := max(min(orInt(l.FH, h*2/3), h), 6)
-		fx := max(min(orInt(l.FX, w-fw-2), w-fw), 0)
-		fy := max(min(l.FY, h-fh), 0)
-		return layout.Rect{X: fx, Y: fy, W: fw, H: fh}, layout.Rect{W: w, H: h}, layout.Rect{}, false
-	case "top", "bottom":
-		ph := orInt(l.Size, h*40/100)
-		ph = max(min(ph, h-1-floorRows), 6)
-		if l.dock() == "top" {
-			return layout.Rect{W: w, H: ph}, layout.Rect{Y: ph + 1, W: w, H: h - ph - 1}, layout.Rect{Y: ph, W: w, H: 1}, false
-		}
-		return layout.Rect{Y: h - ph, W: w, H: ph}, layout.Rect{W: w, H: h - ph - 1}, layout.Rect{Y: h - ph - 1, W: w, H: 1}, false
-	}
-	// by default the output keeps at least half the width or 60 columns, whichever is smaller
-	pw := orInt(l.Size, min(w*45/100, w-1-min(w/2, 60)))
-	pw = max(min(pw, w-1-floorCols), 30)
-	if l.dock() == "left" {
-		return layout.Rect{W: pw, H: h}, layout.Rect{X: pw + 1, W: w - pw - 1, H: h}, layout.Rect{X: pw, W: 1, H: h}, false
-	}
-	return layout.Rect{X: w - pw, W: pw, H: h}, layout.Rect{W: w - pw - 1, H: h}, layout.Rect{X: w - pw - 1, W: 1, H: h}, false
-}
-
 func orInt(v, def int) int {
 	if v > 0 {
 		return v
@@ -74,88 +42,13 @@ func orInt(v, def int) int {
 	return def
 }
 
-// dtPanelRect is the panel's place on the screen now.
-func (c *Client) dtPanelRect() layout.Rect {
-	p, _, _, _ := c.dtRects(c.dtv, c.ui.W, c.ui.OutRows())
-	return p
-}
-
-// devtoolsSyncSurface draws the open DevTools in its place; the game text keeps the rest (so TF's
-// window, wrap and NAWS follow the narrower pane, as with any docked panel).
-func (c *Client) devtoolsSyncSurface() {
-	v := c.dtv
-	if v == nil || !c.ui.Visual {
-		return
-	}
-	w, h := c.ui.W, c.ui.OutRows()
-	if w < 20 || h < 5 {
-		return
-	}
-	pr, tr, div, full := c.dtRects(v, w, h)
-	sub := layout.NewGrid(pr.W, pr.H)
-	for i := range sub.Cells {
-		sub.Cells[i].A = dtA(dtFg)
-	}
-	v.hits = v.hits[:0]
-	c.dtDraw(v, sub, 0, pr.W)
-	c.dtGlow(sub, 0, pr.W)
-	v.cursor[0] += pr.X
-	v.cursor[1] += pr.Y
-	g := layout.NewGrid(w, h)
-	var over []bool
-	if full || c.dtLay.dock() == "float" {
-		over = make([]bool, w*h)
-	}
-	for y := 0; y < pr.H; y++ {
-		for x := 0; x < pr.W; x++ {
-			g.Set(pr.X+x, pr.Y+y, sub.At(x, y))
-			if over != nil {
-				over[(pr.Y+y)*w+pr.X+x] = true
-			}
-		}
-	}
-	// the divider: the focus colour when the panel has focus, a bright outline in window mode
-	ba := layout.Attr{FG: dtDim, BG: dtBg}
-	if c.dtFocus {
-		ba = layout.Attr{FG: dtFocusC, BG: dtBg, Bold: true}
-	}
-	if c.wmode != nil {
-		ba = layout.Attr{FG: dtWarn, BG: dtBg, Bold: true}
-	}
-	bar := layout.Attr{BG: ba.FG}
-	for y := div.Y; y < div.Y+div.H; y++ {
-		for x := div.X; x < div.X+div.W; x++ {
-			g.Set(x, y, layout.Cell{R: ' ', A: bar})
-		}
-	}
-	if c.wmode != nil {
-		outline(g, pr, layout.Attr{BG: dtWarn})
-	}
-	// what the mouse can do: the panel's own regions, the divider to drag, the panel to focus
-	c.hits = c.hits[:0]
-	c.hits = append(c.hits, hitRegion{r: pr, click: func() { c.panelFocus("devtools") }, wheel: func(d int) {
-		if c.dtv != nil {
-			p := c.dtv.panel
-			c.dtv.sel[p] = max(c.dtv.sel[p]+d*3, 0)
-			c.dtv.follow[p] = false
-		}
-	}})
-	for _, hr := range v.hits {
-		hr.r.X += pr.X
-		hr.r.Y += pr.Y
-		c.hits = append(c.hits, hr)
-	}
-	if div.W > 0 {
-		c.hits = append(c.hits, hitRegion{r: div, drag: true})
-	}
-	c.ui.Surf = &ui.Surface{Grid: g, Text: tr, Over: over}
-	c.setMouse(true)
-}
-
 // outline marks the edge of r (window mode's bright outline): its cells keep their text and take
 // the outline colour as background, so no box glyph is needed.
 func outline(g *layout.Grid, r layout.Rect, a layout.Attr) {
 	mark := func(x, y int) {
+		if x < 0 || y < 0 || x >= g.W || y >= g.H {
+			return
+		}
 		cl := g.At(x, y)
 		cl.A.BG = a.BG
 		cl.A.FG = dtBg
@@ -171,22 +64,67 @@ func outline(g *layout.Grid, r layout.Rect, a layout.Attr) {
 	}
 }
 
-// ---- window mode (/winnav mode, ^X w): shape the focused panel ----
+// ---- window mode (/winnav mode, ^X w): arrange the focused panel ----
 
 // windowModeStatus is what the status line says while window mode is on.
-const windowModeStatus = "-- WINDOW --  arrows size | l r u d dock | f float | 1-9 preset | = reset | Enter keep | Esc cancel"
+const windowModeStatus = "-- WINDOW --  arrows size | l r u d dock | f float | t tab | 1-9 preset | = reset | Tab next | Enter keep | Esc cancel"
 
 type windowMode struct {
-	snap dtLayout // restored exactly by Esc
+	target string      // the panel's key
+	snap   dtLayout    // DevTools' place, restored exactly by Esc
+	psnap  *wm.Profile // the world's profile, restored exactly by Esc
 }
 
-func (c *Client) enterWindowMode() bool {
-	if c.dtv == nil {
+// arrangeable lists the host panels window mode can arrange, the ring's first.
+func (c *Client) arrangeable() []string {
+	hl := c.hostLayout()
+	out := append([]string(nil), hl.order...)
+	var rest []string
+	for k := range hl.panels {
+		if !containsStr(out, k) {
+			rest = append(rest, k)
+		}
+	}
+	sort.Strings(rest)
+	return append(out, rest...)
+}
+
+// enterWindowMode starts window mode on a panel: the given one, the focused one, the last one
+// focused, or the first that can be arranged.
+func (c *Client) enterWindowMode(target ...string) bool {
+	all := c.arrangeable()
+	if len(all) == 0 {
 		return false
 	}
-	c.wmode = &windowMode{snap: c.dtLay}
-	c.dtFocus = true
-	c.dtv.menu = nil
+	t := ""
+	if len(target) > 0 && target[0] != "" {
+		t = placeKey(target[0])
+		if !containsStr(all, t) {
+			if k, ok := c.panelByRef(target[0]); ok {
+				t = placeKey(k)
+			}
+		}
+		if !containsStr(all, t) {
+			return false
+		}
+	}
+	if t == "" {
+		if f := placeKey(c.focused()); containsStr(all, f) {
+			t = f
+		} else if containsStr(all, c.lastPanel) {
+			t = c.lastPanel
+		} else {
+			t = all[0]
+		}
+	}
+	c.wmode = &windowMode{target: t, snap: c.dtLay, psnap: c.hostProfile().Clone()}
+	if t == dtKey {
+		c.setFocus("devtools")
+		if c.dtv != nil {
+			c.dtv.menu = nil
+		}
+	}
+	c.hintsUsed("winmode")
 	c.afterTask()
 	return true
 }
@@ -197,12 +135,55 @@ func (c *Client) windowModeKey(raw string) bool {
 	if m == nil {
 		return false
 	}
-	if c.dtv == nil { // the panel closed: the mode ends with it
-		c.wmode = nil
+	if _, ok := c.hostLayout().panels[m.target]; !ok {
+		c.wmode = nil // the panel closed: the mode ends with it
 		return false
 	}
 	defer c.afterTask()
 	name, _ := cmcpui.KeyName(raw)
+	switch name {
+	case "esc":
+		c.dtLay = m.snap
+		c.setWorldProfile(c.fgName(), m.psnap)
+		c.wmode = nil
+		return true
+	case "enter":
+		c.wmode = nil
+		if c.dtv != nil {
+			c.dtv.zoom = false
+		}
+		if m.target == dtKey {
+			saveDevtoolsLayout(c.cfg.HomeDir, c.dtLay)
+		} else {
+			c.saveWorldProfile()
+		}
+		return true
+	case "tab", "shift_tab":
+		all := c.arrangeable()
+		at := 0
+		for i, k := range all {
+			if k == m.target {
+				at = i
+			}
+		}
+		d := 1
+		if name == "shift_tab" {
+			d = len(all) - 1
+		}
+		m.target = all[(at+d)%len(all)]
+		return true
+	}
+	if m.target == dtKey {
+		c.dtWindowKey(name)
+		c.dtv.zoom = false
+		return true
+	}
+	c.profileWindowKey(m.target, name)
+	return true // every other key is swallowed
+}
+
+// dtWindowKey arranges DevTools (a global panel: its place is dtLay).
+func (c *Client) dtWindowKey(name string) {
 	w, h := c.ui.W, c.ui.OutRows()
 	l := &c.dtLay
 	pr := c.dtPanelRect()
@@ -228,15 +209,6 @@ func (c *Client) windowModeKey(raw string) bool {
 		}
 	}
 	switch {
-	case name == "esc":
-		c.dtLay = m.snap
-		c.wmode = nil
-		return true
-	case name == "enter":
-		c.wmode = nil
-		c.dtv.zoom = false
-		saveDevtoolsLayout(c.cfg.HomeDir, c.dtLay)
-		return true
 	case l.dock() == "float" && (name == "left" || name == "right" || name == "up" || name == "down"):
 		moveFloat(map[string]int{"left": -2, "right": 2}[name], map[string]int{"up": -1, "down": 1}[name])
 	case l.dock() == "float" && strings.HasPrefix(name, "shift_"):
@@ -289,19 +261,124 @@ func (c *Client) windowModeKey(raw string) bool {
 	case name == "=":
 		*l = dtLayout{Dock: l.Dock}
 	}
-	c.dtv.zoom = false
-	return true // every other key is swallowed
 }
 
-// windowModeStatusRow shows the mode on the status line.
+// profileWindowKey arranges a world panel through the world's profile (pinning it).
+func (c *Client) profileWindowKey(key, name string) {
+	hl := c.hostLayout()
+	pl := hl.res.Places[key]
+	if pl == nil {
+		return
+	}
+	p := c.hostProfile()
+	edge := pl.Edge
+	whole := float64(hl.w)
+	if edge == "top" || edge == "bottom" {
+		whole = float64(hl.h)
+	}
+	pin := func() {
+		if _, _, _, _, ok := p.Where(key); !ok {
+			if pl.Float {
+				p.FloatAt(key, wm.Rect{X: pl.Box.X / float64(hl.w), Y: pl.Box.Y / float64(hl.h), W: pl.Box.W / float64(hl.w), H: pl.Box.H / float64(hl.h)}, pl.Box)
+			} else {
+				p.DockTo(key, edge, wm.Depth{Frac: hl.res.Depths[edge] / whole, Cells: hl.res.Depths[edge]})
+			}
+		}
+	}
+	depth := func(d float64) {
+		pin()
+		n := max(hl.res.Depths[edge]+d, 3)
+		p.SetDepth(edge, wm.Depth{Frac: n / whole, Cells: n})
+	}
+	moveFloat := func(dx, dy float64) {
+		pin()
+		for i := range p.Floats {
+			if p.Floats[i].Key == key {
+				f := &p.Floats[i].Frac
+				f.X = min(max(f.X+dx/float64(hl.w), 0), 1-f.W)
+				f.Y = min(max(f.Y+dy/float64(hl.h), 0), 1-f.H)
+			}
+		}
+	}
+	sign := map[string]float64{"left": 1, "right": -1, "top": 1, "bottom": -1}[edge]
+	switch {
+	case pl.Float && (name == "left" || name == "right" || name == "up" || name == "down"):
+		moveFloat(map[string]float64{"left": -2, "right": 2}[name], map[string]float64{"up": -1, "down": 1}[name])
+	case name == "left" || name == "h":
+		if edge == "left" || edge == "right" {
+			depth(-2 * sign)
+		}
+	case name == "right":
+		if edge == "left" || edge == "right" {
+			depth(2 * sign)
+		}
+	case name == "up" || name == "k":
+		if edge == "top" || edge == "bottom" {
+			depth(-1 * sign)
+		}
+	case name == "down" || name == "j":
+		if edge == "top" || edge == "bottom" {
+			depth(1 * sign)
+		}
+	case name == "l", name == "r", name == "u", name == "d":
+		p.DockTo(key, map[string]string{"l": "left", "r": "right", "u": "top", "d": "bottom"}[name], wm.Depth{})
+	case name == "f":
+		p.FloatAt(key, wm.Rect{X: 0.25, Y: 0.25, W: 0.5, H: 0.5}, wm.Rect{})
+	case name == "t":
+		pin()
+		// join the neighbouring slot's group on the same edge
+		for _, k := range c.arrangeable() {
+			o := hl.res.Places[k]
+			if k != key && o != nil && !o.Float && o.Edge == edge && (o.Slot == pl.Slot-1 || o.Slot == pl.Slot+1) {
+				c.ensureProfiled(k)
+				p.TabWith(key, k)
+				break
+			}
+		}
+	case len(name) == 1 && name[0] >= '1' && name[0] <= '9':
+		pin()
+		f := float64(name[0]-'0') / 10
+		p.SetDepth(edge, wm.Depth{Frac: f, Cells: f * whole})
+	case name == "=":
+		p.Remove(key)
+		delete(p.Panels, key)
+	}
+}
+
+// ensureProfiled writes a panel's current place into the world's profile.
+func (c *Client) ensureProfiled(key string) bool {
+	p := c.hostProfile()
+	if _, _, _, _, ok := p.Where(key); ok {
+		return true
+	}
+	pl := c.hostLayout().res.Places[key]
+	if pl == nil || pl.Float || pl.Edge == "" {
+		return false
+	}
+	p.DockTo(key, pl.Edge, wm.Depth{})
+	return true
+}
+
+// windowModeStatusRow shows the mode on the status line, with the panel's size.
 func (c *Client) windowModeStatusRow(rows [][]layout.Cell) {
 	if c.wmode == nil || len(rows) == 0 {
 		return
 	}
 	row := rows[0]
 	a := layout.Attr{FG: dtBg, BG: dtWarn, Bold: true}
+	text := windowModeStatus
+	if hl := c.hl; hl != nil {
+		if pl := hl.res.Places[c.wmode.target]; pl != nil && !pl.Hidden {
+			sz, unit := int(pl.Box.W), "c"
+			if pl.Edge == "top" || pl.Edge == "bottom" {
+				sz, unit = int(pl.Box.H), "r"
+			}
+			text = "-- WINDOW -- " + c.panelTitle(placeName(c.wmode.target)) + " ─ " + itoa(sz) + unit + " | " +
+				strings.TrimPrefix(windowModeStatus, "-- WINDOW --  ")
+		}
+	}
 	x := 0
-	for _, r := range windowModeStatus {
+	for _, r := range text {
 		if x >= len(row) {
 			break
 		}
@@ -343,5 +420,3 @@ func dockArg(s string) (string, bool) {
 	}
 	return "", false
 }
-
-var _ = strconv.Itoa

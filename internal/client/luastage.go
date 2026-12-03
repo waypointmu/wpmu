@@ -90,6 +90,8 @@ func (c *Client) luaRuntime(world string) *lua.Runtime {
 	rt := ls.worlds.Get(world)
 	if !existed {
 		rt.SetFocus(c.winnavAPI)           // wpmu.ui.focus
+		rt.SetHints(c.hintsAPI)            // wpmu.hints (hintbar.go)
+		rt.SetPanels(c.panelsAPI)          // wpmu.ui.panels
 		rt.SetClipboard(c.scriptClipboard) // wpmu.clipboard.set
 	}
 	if !existed && world != "" {

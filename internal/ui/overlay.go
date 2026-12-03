@@ -36,6 +36,7 @@ func (u *UI) paintOverlay(g *grid, inputTop, cx int) (ox, oy int, ok bool) {
 		x = min(max(cx-o.Back, 0), max(u.W-o.Grid.W, 0))
 		y = max(inputTop-o.Grid.H, 0)
 	}
+	u.OverlayAt = layout.Rect{X: x, Y: y, W: o.Grid.W, H: o.Grid.H}
 	for gy := 0; gy < o.Grid.H; gy++ {
 		for gx := 0; gx < o.Grid.W; gx++ {
 			g.put(x+gx, y+gy, o.Grid.At(gx, gy))

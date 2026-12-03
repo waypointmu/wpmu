@@ -88,6 +88,7 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 	st.stores = js.NewStores(c.jsStorageDir())
 	rs, err := js.New(js.Options{
 		Focus:     c.winnavAPI, // wpmu.ui.focus
+		Hints:     c.hintsAPI,  // wpmu.hints (hintbar.go)
 		Clipboard: func(_, text string) error { return c.clipFromScript(text) },
 		Storage:   st.stores.Open,
 		Events:    bus,
@@ -196,13 +197,24 @@ func (c *Client) jsWM(st *jsStage, world string) *wm.WM {
 		if st.rs != nil {
 			st.rs.WMEvent(world, e)
 		}
+		if e.Kind == "panel" && e.ByUser && e.Head == tuiHead {
+			c.saveWMProfile(world) // the user's layout of the world's own panels (19 section 6)
+		}
 		c.scheduleRender()
-	}})
+	},
+		// /worldset <world> ui_place=allow|ask|deny: what a game's new panel does (19 section 5.3)
+		Policy: func(string) wm.Policy {
+			v, _ := c.ws.book.Setting(world, "ui_place")
+			return wm.ParsePolicy(strings.ToLower(strings.TrimSpace(v)))
+		},
+		Budget: c.wmBudget(),
+	})
 	if err != nil {
 		return nil
 	}
 	if !c.cfg.Headless {
 		m.AttachHead(c.jsHeadInfo())
+		m.SetProfile(tuiHead, c.profileFor(world)) // shared with wpmu's own panels (wmhost.go)
 	}
 	c.attachRemotesTo(m)
 	st.wms[world] = m

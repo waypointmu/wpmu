@@ -539,7 +539,7 @@ func layoutColorC(t raster.TermColor) clayout.Color {
 // cmcpSyncSurface draws the screen for the foreground world into the UI (called from syncUI).
 func (c *Client) cmcpSyncSurface() {
 	c.cmcpSyncSurfaceInner()
-	c.setMouse(c.ui.Surf != nil)
+	c.mouseWant = c.ui.Surf != nil // the host layer asks for mouse reports at the end of the frame (wmhost.go)
 }
 
 func (c *Client) cmcpSyncSurfaceInner() {
