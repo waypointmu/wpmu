@@ -6,7 +6,7 @@ require (
 	github.com/itsnotyoutoday/cmcp/sdks/go v0.0.3
 	github.com/itsnotyoutoday/gtfparser v0.0.14
 	github.com/itsnotyoutoday/waypointmu v0.0.42
-	github.com/itsnotyoutoday/waypointmu/help v0.0.1
+	github.com/itsnotyoutoday/waypointmu/help v0.0.2
 	golang.org/x/image v0.48.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.48.0

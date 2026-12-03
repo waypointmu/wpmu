@@ -16,6 +16,8 @@ github.com/itsnotyoutoday/waypointmu v0.0.42 h1:dc5uAF/l9zUu9S2IS5ZaJBPlhtRZbuMn
 github.com/itsnotyoutoday/waypointmu v0.0.42/go.mod h1:s2n2XaUGaW8QXZGVCDhHcSMNtyTo3TAjWLTkHRWLNnQ=
 github.com/itsnotyoutoday/waypointmu/help v0.0.1 h1:V8H52Tg2iCpd+MHK889YhEupqvuSaeJ4HSSDA1XJkRM=
 github.com/itsnotyoutoday/waypointmu/help v0.0.1/go.mod h1:MOLUsLiCzqfO4qU816/wq8548u9muqtOnCIEZGGtm1g=
+github.com/itsnotyoutoday/waypointmu/help v0.0.2 h1:9o9crYXHxD/H1r9ca9NA3ZrHxoB3BGkE+0a8ZHFETU4=
+github.com/itsnotyoutoday/waypointmu/help v0.0.2/go.mod h1:MOLUsLiCzqfO4qU816/wq8548u9muqtOnCIEZGGtm1g=
 github.com/klauspost/compress v1.20.5 h1:rJj5VjH4xQxbnLphg6eqUcDxRFCw1jpMdDY9qXlrwSs=
 github.com/klauspost/compress v1.20.5/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/mattn/go-isatty v0.0.24 h1:tGZZoVgT/KiqK1c8ocVLeDS8BSWMRd47J3Lbz7vsReI=
