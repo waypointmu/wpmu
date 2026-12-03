@@ -88,8 +88,9 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 	bus := &hostBus{subs: map[string]map[int]func(args ...any){}, hook: c.jsBusRaised}
 	st.stores = js.NewStores(c.jsStorageDir())
 	rs, err := js.New(js.Options{
-		Focus:     c.winnavAPI, // wpmu.ui.focus
-		Hints:     c.hintsAPI,  // wpmu.hints (hintbar.go)
+		Focus:     c.winnavAPI,   // wpmu.ui.focus
+		Hints:     c.hintsAPI,    // wpmu.hints (hintbar.go)
+		Sessions:  jsSessions{c}, // wpmu.session
 		Clipboard: func(_, text string) error { return c.clipFromScript(text) },
 		Input:     termInput{c},      // wpmu.input (scriptinput.go)
 		Settings:  scriptSettings{c}, // wpmu.settings
