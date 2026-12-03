@@ -40,6 +40,15 @@ func (c *Client) onKeys(s string) {
 	if c.mudletKey(s) {
 		return
 	}
+	if c.emojiPickerKeys(s) { // the ^X e picker has the keyboard while it is open (emojipick.go)
+		return
+	}
+	if c.emoticonKeys(s) { // Backspace right after an emoticon conversion undoes it (emoji.go)
+		return
+	}
+	if c.emojiTab(s) { // Tab after :sm completes an emoji shortcode (emoji.go)
+		return
+	}
 	for len(s) > 0 {
 		// split after each Enter so we can see the line that was submitted
 		n := len(s)
@@ -65,6 +74,7 @@ func (c *Client) onKeys(s string) {
 		before := c.in.Input().Text()
 		at := c.ui.Scr.Vis()
 		c.in.KeyPressed(seg)
+		c.emoticonTyped(seg)
 		if last == '\r' || last == '\n' {
 			c.squatLocalInput()
 		}

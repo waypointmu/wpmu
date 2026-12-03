@@ -63,3 +63,8 @@ environment (`termenv_test.go`) and cmd.exe's command line (gtfparser `shell_tes
 Not run on real Windows: the console modes, `ReadConsoleInputW` and the wait/pause, resizes, mouse
 in conhost and Windows Terminal, the DA1 probe's answers, `/sh` through cmd.exe, and the zip's first
 start.
+
+## Speech to text
+
+wpmu has none on any platform (it is a WaypointMU Client feature): its builds never set the `wpmu_speech` tag, and
+`/speech` says so.

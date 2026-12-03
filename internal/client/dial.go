@@ -99,6 +99,7 @@ func (d NetDialer) Dial(ctx context.Context, w World, tr *DialTrace) (*gnet.Conn
 	if d.Env != nil {
 		env = d.Env()
 	}
+	gnet.ApplyCharset(env, w.Charset) // the world's charset, until the game negotiates one
 	var without []byte
 	if d.Without != nil {
 		without = d.Without()

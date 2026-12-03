@@ -212,6 +212,11 @@ func (c *Client) termResolve() {
 	in := display.TerminalInput{Env: t.env, Probe: t.res, Overrides: t.over, Cols: c.ui.W, Rows: c.ui.H}
 	in.Client.Name, in.Client.Version = WireName, Version
 	caps := display.ResolveTerminal(in)
+	if a := c.speechMgr().Availability(); a.Backend != "" {
+		caps.Speech = a.Key
+	} else {
+		caps.SpeechWhy = a.Why
+	}
 	old := t.caps
 	t.caps = caps
 	if layout.Depth(caps.Depth) != c.ui.Depth {

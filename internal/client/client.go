@@ -34,6 +34,7 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/lang/tf"
 	"github.com/itsnotyoutoday/waypointmu/paths"
 	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
+	"github.com/itsnotyoutoday/waypointmu/speech"
 	"github.com/itsnotyoutoday/waypointmu/world"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
@@ -99,6 +100,8 @@ type Client struct {
 	base        *ui.Screen
 
 	sessions   map[string]*Session
+	speechM    *speech.Manager       // speech.go
+	emo        emojiState            // emoji.go
 	wscreens   map[string]*ui.Screen // each world's screen outlives its socket (tf: world->screen)
 	alert      *alertState
 	alertSeq   uint64

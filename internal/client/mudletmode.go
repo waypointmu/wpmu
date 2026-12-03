@@ -22,6 +22,7 @@ import (
 
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua/mudlet"
+	"github.com/itsnotyoutoday/waypointmu/perm"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
 	"github.com/itsnotyoutoday/waypointmu/vfs"
@@ -131,6 +132,9 @@ func (c *Client) luaSetupMode(world string, rt *lua.Runtime) {
 		return
 	}
 	c.ls.mudlet[world] = layer
+	// Mudlet 5's stt table over the engine's recognizer (speech.go); it installs after the layer
+	_ = rt.Use(&mudlet.STT{Layer: layer, Speech: c.speechMgr,
+		Principal: func(w, owner string) perm.Principal { return (&luaHost{c: c}).SpeechPrincipal(w, owner) }})
 }
 
 // luaModeChanged restarts a world's Lua state when its lua_mode changes, so the new mode applies.

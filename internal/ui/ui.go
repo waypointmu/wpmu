@@ -45,8 +45,10 @@ type UI struct {
 	// Surf, when set (and sized for the current output area), is a drawn screen (a CMCP console)
 	// that replaces the docked panels: its grid is painted first and the scrollback is drawn on
 	// top inside Surf.Text, so the text pane is never covered.
-	Surf  *Surface
-	frame layout.Frame
+	Surf *Surface
+	// Overlay is drawn over everything (overlay.go); nil when none is open.
+	Overlay *Overlay
+	frame   layout.Frame
 
 	shadow   []layout.Cell
 	shW      int
@@ -372,6 +374,9 @@ func (u *UI) compose() (*grid, int, int) {
 	}
 	for i, r := range rows {
 		g.putLine(0, top+i, u.W, r)
+	}
+	if ox, oy, ok := u.paintOverlay(g); ok && u.Visual {
+		return g, ox, oy
 	}
 	return g, cx, top + cy
 }

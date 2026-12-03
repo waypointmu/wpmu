@@ -42,6 +42,9 @@ Needs Go 1.27 or newer.
 
     go build -o wpmu ./cmd/wpmu      # or: make build / make run
 
+Speech to text is only in the WaypointMU Client: wpmu never sets the `wpmu_speech` build tag (waypointmu's design
+doc 18), links no recognizer, and `/speech` says so.
+
 wpmu imports the shared engine module github.com/itsnotyoutoday/waypointmu (its connection stack is
 `waypointmu/net`) at a tagged release. To change both at once, use a `go.work` listing both checkouts.
 
