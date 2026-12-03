@@ -24,7 +24,11 @@ class FakeGame:
     every ECHO request (DO ECHO -> WILL ECHO, DONT ECHO -> WONT ECHO), refuses every other option,
     and logs the ECHO requests it received so the gate checks what the client sent."""
 
-    def __init__(self):
+    def __init__(self, body=''):
+        # ';;compat-offer: N' makes the game offer option N (IAC WILL N) and log the answer;
+        # ';;compat-send: TEXT' lines are sent after the greeting (\\e is ESC).
+        self.offer = [int(l.split(':', 1)[1]) for l in body.splitlines() if l.startswith(';;compat-offer:')]
+        self.extra = [l.split(':', 1)[1].lstrip(' ').replace('\\e', '\x1b') for l in body.splitlines() if l.startswith(';;compat-send:')]
         self.sock = socket.socket()
         self.sock.bind(('127.0.0.1', 0))
         self.sock.listen(1)
@@ -38,6 +42,10 @@ class FakeGame:
         except OSError:
             return
         c.sendall(b'Welcome to the fake game.\r\n')
+        for opt in self.offer:
+            c.sendall(bytes([IAC, WILL, opt]))
+        for line in self.extra:
+            c.sendall(line.encode() + b'\r\n')
         buf = b''
         while True:
             try:
@@ -59,7 +67,9 @@ class FakeGame:
                         break
                     opt = buf[i + 2]
                     buf = buf[i + 3:]
-                    if opt == 1:
+                    if opt in self.offer:
+                        self.log.append('server got %s %d' % (NAMES[cmd], opt))
+                    elif opt == 1:
                         self.log.append('server got %s ECHO' % NAMES[cmd])
                         if cmd == DO:
                             c.sendall(bytes([IAC, WILL, 1]))
@@ -88,7 +98,7 @@ def run(binary, case, timeout):
     scratch = os.path.join(d, 'tmp')
     os.mkdir(scratch)
     body = open(case).read().replace('/tmp/', scratch + '/')
-    game = FakeGame() if body.startswith(';;compat-server') else None
+    game = FakeGame(body) if body.startswith(';;compat-server') else None
     with open(src, 'w') as f:
         f.write('/test _o := tfopen("%s", "w")\n' % out)
         f.write('/set compat_out=%s\n' % out)  # cases print <out> for it, so goldens do not depend on the OS temp path

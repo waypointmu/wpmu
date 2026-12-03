@@ -68,7 +68,11 @@ func (e *DialError) Error() string {
 }
 
 // NetDialer dials over TCP/TLS.
-type NetDialer struct{ Env func() *telnet.Env }
+type NetDialer struct {
+	Env func() *telnet.Env
+	// Without lists telnet options to refuse on the new connection (MXP when mxp=off).
+	Without func() []byte
+}
 
 // Dial implements Dialer. Like the reference tf (built without IPv6) it tries
 // a name's IPv4 addresses one after the other; IPv6 addresses are used only
@@ -86,11 +90,15 @@ func (d NetDialer) Dial(ctx context.Context, w World, tr *DialTrace) (*gnet.Conn
 	if d.Env != nil {
 		env = d.Env()
 	}
+	var without []byte
+	if d.Without != nil {
+		without = d.Without()
+	}
 	var last *DialError
 	for i, ip := range addrs {
 		addr := ip + " " + w.Port
 		tr.try(addr)
-		conn, err := gnet.Dial(ctx, tp, ip, w.Port, gnet.Options{Env: env})
+		conn, err := gnet.Dial(ctx, tp, ip, w.Port, gnet.Options{Env: env, Without: without})
 		if err == nil {
 			return conn, nil
 		}

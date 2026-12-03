@@ -15,7 +15,7 @@ The repository's `docs/COMMAND-STATUS.md` keeps the command-by-command table; th
 * `/reboot`: wpmu answers "not supported by this client". Use [[Restarting without dropping connections]], which keeps your connections.
 * The Lua and Python bridges that some patched TinyFugue builds have: `/loadlua` and `/calllua` answer "not supported by this client", and `/python` does nothing when tried.
 * One shared window for all worlds (`virtscreen` off): not implemented. wpmu always keeps a window per world.
-* MCCP version 1 and MXP. wpmu uses MCCP version 2 compression, which is what current games offer — [[Network protocols]].
+* MCCP version 1. wpmu uses MCCP version 2 compression, which is what current games offer — [[Network protocols]].
 * `/xtitle` (setting the terminal window title) is not defined.
 * Your terminal's termcap entry is not used. wpmu reads keys as an xterm sends them; see [[Key bindings]].
 

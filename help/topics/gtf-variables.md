@@ -59,6 +59,16 @@ The depth decides what the game is told too: the terminal type wpmu sends report
 
 Inside tmux, true colour needs `set -as terminal-features ',*:RGB'` in `~/.tmux.conf`, and CMCP screen clicks need `set -g mouse on`.
 
+## MXP and Pueblo
+
+| Variable | Values | Default | Meaning |
+|---|---|---|---|
+| `mxp` | `auto`, `on`, `off` | `auto` | `auto` accepts MXP when the game offers it (telnet option 91); `on` also parses open tags without negotiation; `off` refuses MXP, as wpmu did before |
+| `pueblo` | `auto`, `on`, `off` | `auto` | `auto` answers a Pueblo game's banner in its first 50 lines; `off` never does |
+| `mxp_link_key` | `on`, `off` | `on` | `off` leaves Esc-; to TinyFugue's /complete binding even while links are shown |
+
+While a game uses MXP or Pueblo its links are underlined. **Esc-;** (Alt-;) selects the newest link on screen and each further Esc-; the one before it (the selection is shown reversed); **Enter** activates it and **Esc** leaves. With the mouse on, a click on a link activates it. A send link goes to the game as one typed line, never as a TF command; a prompt link fills the input line; a web address is printed. Esc-; is TinyFugue's `/complete user_defined` key: wpmu takes it only while a link is on screen. TF triggers see the text with the markup removed; a game without MXP or Pueblo is shown exactly as before.
+
 ## Other places to look
 
 * `/set` with no arguments lists every variable, and `/listvar` searches them.

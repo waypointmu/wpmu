@@ -18,8 +18,12 @@ import (
 type AnsiParser struct {
 	Cur     layout.Attr
 	TabSize int
-	Bells   int // BELs seen since last reset
+	Bells   int    // BELs seen since last reset
+	Link    uint32 // the open OSC 8 link (wpmu-link:N), 0 = none
 }
+
+// LinkScheme is the OSC 8 URI prefix the client uses for MXP/Pueblo links it rendered itself.
+const LinkScheme = "wpmu-link:"
 
 // Parse converts one logical line (without its newline).
 func (p *AnsiParser) Parse(s string) []layout.Cell {
@@ -47,10 +51,12 @@ func (p *AnsiParser) Parse(s string) []layout.Cell {
 				} else {
 					i = j
 				}
-			} else if i < len(s) && s[i] == ']' { // OSC: skip to BEL or ST
+			} else if i < len(s) && s[i] == ']' { // OSC: skip to BEL or ST; OSC 8 wpmu-link:N marks a link
+				start := i + 1
 				for i < len(s) && s[i] != 7 && !(s[i] == 0x1b && i+1 < len(s) && s[i+1] == '\\') {
 					i++
 				}
+				p.osc(s[start:min(i, len(s))])
 				if i < len(s) && s[i] == 7 {
 					i++
 				} else {
@@ -62,7 +68,7 @@ func (p *AnsiParser) Parse(s string) []layout.Cell {
 		case c == '\t':
 			n := tab - col%tab
 			for range n {
-				out = append(out, layout.Cell{R: ' ', A: p.Cur})
+				out = append(out, p.cell(' '))
 			}
 			col += n
 			i++
@@ -81,14 +87,14 @@ func (p *AnsiParser) Parse(s string) []layout.Cell {
 			if w == 0 {
 				if len(out) > 0 {
 					// combining mark: keep with previous cell by appending as its own zero-width cell
-					out = append(out, layout.Cell{R: r, A: p.Cur})
+					out = append(out, p.cell(r))
 				}
 				continue
 			}
-			out = append(out, layout.Cell{R: r, A: p.Cur})
+			out = append(out, p.cell(r))
 			col += w
 			if w == 2 {
-				out = append(out, layout.Cell{R: 0, A: p.Cur}) // placeholder for the right half
+				out = append(out, p.cell(0)) // placeholder for the right half
 			}
 		}
 	}
@@ -200,4 +206,32 @@ func PlainCells(s string, a layout.Attr) []layout.Cell {
 		}
 	}
 	return out
+}
+
+// osc handles an OSC body: only "8;params;URI" with the client's own link scheme is used.
+func (p *AnsiParser) osc(body string) {
+	if !strings.HasPrefix(body, "8;") {
+		return
+	}
+	rest := body[2:]
+	j := strings.IndexByte(rest, ';')
+	if j < 0 {
+		return
+	}
+	uri := rest[j+1:]
+	p.Link = 0
+	if id, ok := strings.CutPrefix(uri, LinkScheme); ok {
+		if n, err := strconv.ParseUint(id, 10, 32); err == nil {
+			p.Link = uint32(n)
+		}
+	}
+}
+
+// cell is one character in the current style; inside a link it carries the link id and is underlined.
+func (p *AnsiParser) cell(r rune) layout.Cell {
+	a := p.Cur
+	if p.Link != 0 {
+		a.Underline = true
+	}
+	return layout.Cell{R: r, A: a, L: p.Link}
 }

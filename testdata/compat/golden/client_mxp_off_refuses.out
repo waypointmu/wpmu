@@ -1,0 +1,3 @@
+line: Welcome to the fake game.
+line: <b>bold</b> <send href="look">look</send>
+server got DONT 91

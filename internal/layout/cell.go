@@ -43,6 +43,7 @@ type Attr struct {
 type Cell struct {
 	R rune
 	A Attr
+	L uint32 // the link this character belongs to (an MXP/Pueblo link id), 0 = none
 }
 
 // Grid is a w x h rectangle of cells (row-major).

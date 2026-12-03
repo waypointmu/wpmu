@@ -47,7 +47,10 @@ func (c *Client) mouseEvents(s string) (string, bool) {
 // mouseEvent handles one press or wheel report at the 0-based cell x, y.
 func (c *Client) mouseEvent(b, x, y int) {
 	if b&64 == 0 {
-		return // buttons and drags: nothing yet (the terminal's selection needs Shift while this is on)
+		if b&(3|32) == 0 { // a left press (not a drag): an MXP/Pueblo link under it is activated
+			c.mxpClick(x, y)
+		}
+		return // other buttons and drags: nothing yet (the terminal's selection needs Shift while this is on)
 	}
 	dir := 1 // 64: wheel up (back in the history), 65: wheel down
 	if b&3 == 0 {

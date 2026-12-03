@@ -29,7 +29,9 @@ type UI struct {
 	// Ed supplies the input line; a client that owns the editor elsewhere
 	// (the engine's InputBuffer) plugs it in here.
 	Ed     Editor
-	Hidden bool   // do not echo typed text (password mode)
+	Hidden bool // do not echo typed text (password mode)
+	// HiLink is the MXP/Pueblo link selected with the link key (drawn reversed), 0 = none.
+	HiLink uint32
 	Prompt string // text shown before the input
 	// PromptCells is the same prompt with its colours and attributes (the server's @prompt text is ANSI);
 	// when set and equal to Prompt it is drawn instead of the plain text.
@@ -326,6 +328,9 @@ func (u *UI) compose() (*grid, int, int) {
 	n := max(min(s.vis-u.hideAll, main.H), 0)
 	for i := range n {
 		line := s.SB.Phys(s.vis - n + i)
+		if u.HiLink != 0 {
+			line = highlightLink(line, u.HiLink)
+		}
 		g.putLine(main.X, main.Y+main.H-n+i, main.W, line)
 	}
 	// status
@@ -478,4 +483,21 @@ func (u *UI) renderNonVisual() {
 	}
 	u.CursorX, u.CursorY = cx, u.H-1
 	u.term.Write([]byte(b.String()))
+}
+
+// highlightLink returns line with the cells of link id reversed (a copy only when it has any).
+func highlightLink(line []layout.Cell, id uint32) []layout.Cell {
+	var out []layout.Cell
+	for i, c := range line {
+		if c.L == id {
+			if out == nil {
+				out = append([]layout.Cell(nil), line...)
+			}
+			out[i].A.Reverse = !out[i].A.Reverse
+		}
+	}
+	if out == nil {
+		return line
+	}
+	return out
 }

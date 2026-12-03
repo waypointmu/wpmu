@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/itsnotyoutoday/waypointmu/line"
 	"io"
 	"strings"
 	"time"
@@ -67,6 +68,8 @@ type Session struct {
 	restartEnd string
 	// resizeAfterRestore: the window changed size while the old and the new process swapped
 	resizeAfterRestore bool
+	dec                *line.Decoder   // MXP and Pueblo decoding for this connection (mxp.go); nil until the first line
+	decSeen            int             // game lines the decoder has seen (Pueblo banner detection: the first 50)
 	cs                 *cmcpScr        // the screen state of cm (cmcpscreen.go)
 	cm                 *session.Client // the CMCP session of this connection (cmcp.go); nil until GMCP is on
 	squatID            string          // this connection's id in the squatter ("" when it is off)
@@ -114,6 +117,7 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 		return fmt.Errorf("socket to %s already exists", w.Name)
 	}
 	c.cmcpWanted.Store(c.cmcpEnabled())
+	c.mxpOff.Store(c.mxpSettingVar("mxp") == line.Off)
 	c.gmcpConnect(w.Name)
 	toFg := o.Foreground || (!o.Background && c.fgContext())
 	// a dead socket of the same world is recycled: same place in the list, same screen
@@ -428,7 +432,9 @@ func (s *Session) feed(txt string) {
 		line := strings.TrimRight(s.pend[:i], "\r")
 		s.pend = s.pend[i+1:]
 		s.setPrompt("")
-		s.c.processLine(s, line)
+		for _, l := range s.c.mxpLines(s, line) {
+			s.c.processLine(s, l)
+		}
 	}
 	if s.pendTimer != nil {
 		s.pendTimer.Stop()
@@ -463,6 +469,14 @@ func (s *Session) promptEnd() {
 	}
 	line := strings.TrimRight(s.pend, "\r")
 	s.pend = ""
+	if ls := s.c.mxpLines(s, line); len(ls) != 1 {
+		for _, l := range ls { // markup that broke or swallowed the prompt: show it as lines
+			s.c.processLine(s, l)
+		}
+		return
+	} else {
+		line = ls[0]
+	}
 	var p ui.AnsiParser
 	pcells := p.Parse(line)
 	plain := ui.StripCells(pcells)
@@ -480,7 +494,9 @@ func (s *Session) flushPartial() {
 	if s.pend != "" {
 		line := s.pend
 		s.pend = ""
-		s.c.processLine(s, line)
+		for _, l := range s.c.mxpLines(s, line) {
+			s.c.processLine(s, l)
+		}
 	}
 	s.prompt = ""
 }

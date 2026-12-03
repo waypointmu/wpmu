@@ -173,6 +173,8 @@ func layoutFloat(v any) (float64, bool) {
 // onMessage stores GMCP/MSDP/MSSP data and raises the script hooks.
 func (c *Client) onMessage(s *Session, m gnet.Message) {
 	switch m.Proto {
+	case "mxp":
+		c.mxpOption(s, m.Name)
 	case "gmcp":
 		c.gmcpFeed(s, m.Name, m.Raw)
 		c.cmcpReceive(s, m)

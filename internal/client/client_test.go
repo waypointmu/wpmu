@@ -31,8 +31,14 @@ func (d *fakeDialer) Dial(ctx context.Context, w World, tr *DialTrace) (*gnet.Co
 
 func newTestClient(t *testing.T) (*Client, *vt.Screen, *fakeDialer) {
 	t.Helper()
-	scr := vt.New(100, 30)
 	d := &fakeDialer{t: t, srv: make(chan *nettest.Server, 4)}
+	c, scr, _ := newTestClientWith(t, d)
+	return c, scr, d
+}
+
+func newTestClientWith(t *testing.T, d Dialer) (*Client, *vt.Screen, Dialer) {
+	t.Helper()
+	scr := vt.New(100, 30)
 	c, err := New(Config{Term: scr, HomeDir: t.TempDir(), NoRC: true, Quiet: true, Dialer: d, Interactive: true, NoUpdateCheck: true})
 	if err != nil {
 		t.Fatal(err)

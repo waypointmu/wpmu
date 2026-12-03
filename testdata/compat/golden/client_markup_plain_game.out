@@ -1,0 +1,4 @@
+line: Welcome to the fake game.
+line: <b>bold</b> &amp; <send href="x">y</send> &hp;
+line: <!ENTITY hp 42> secure-looking line
+line: red plain

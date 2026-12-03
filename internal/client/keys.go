@@ -34,6 +34,9 @@ func (c *Client) onKeys(s string) {
 	if c.cmcpKeys(s) {
 		return
 	}
+	if c.mxpLinkKey(s) {
+		return
+	}
 	for len(s) > 0 {
 		// split after each Enter so we can see the line that was submitted
 		n := len(s)

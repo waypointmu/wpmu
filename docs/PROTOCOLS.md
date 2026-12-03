@@ -41,7 +41,7 @@ A protocol is one package implementing `telnet.Handler` and registering itself i
 | `msdp`    | 69  | VAR/VAL/TABLE/ARRAY parsing (nested) -> `Message{Proto:"msdp"}` per top-level variable; `SendProto("msdp", "REPORT", []any{"HEALTH","MANA"})` encodes arrays as repeated VALs. |
 | `mssp`    | 70  | VAR/VAL pairs -> `Message{Proto:"mssp"}`. |
 
-MXP is not implemented.
+MXP (option 91, wave 1: styles, links, entities, line modes) and Pueblo (handshake and HTML subset) are decoded by waypointmu/line (internal/client/mxp.go): the raw line goes through untouched until MXP or Pueblo is active, so other games are unaffected. `mxp=off` refuses option 91 (net.Options.Without). Pending: MXP state across /restart (the decoder starts fresh), forwarding links to squatter clients (they get the rendered text), /log raw markup, MXP menus (the first command is used), and wave 2 (images, sound, frames, gauges).
 
 ## Testing
 

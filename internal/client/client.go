@@ -105,10 +105,12 @@ type Client struct {
 	help          *helpData
 	sq            *squatState       // the squatter daemon (squatter.go); inert unless squatter=on
 	sl            scriptLimitsState // script limits from /set (scriptlimits.go)
+	mx            mxpState          // MXP/Pueblo links and settings (mxp.go)
 	term          termState         // terminal detection and the local head's display record (termdetect.go)
 	gm            *gmcp.State       // the engine's GMCP layer (gmcplayer.go)
 	ws            worldsetState     // per-world settings, /worldset (worldset.go)
 	cmcpWanted    atomic.Bool       // %cmcp as of the last connect (read by the dialer goroutine)
+	mxpOff        atomic.Bool       // mxp=off as of the last connect (read by the dialer goroutine)
 	cmWidthPref   int               // the remembered text width (prefs.json)
 	cmWidthLoaded bool
 	wheelHold     bool       // the player scrolled back with the wheel or PgUp: keep it there even with `more` off
@@ -155,7 +157,7 @@ func New(cfg Config) (*Client, error) {
 	c.gm = c.newGMCP()
 	c.ws.book = world.NewBook(world.Options{})
 	if nd, ok := cfg.Dialer.(NetDialer); cfg.Dialer == nil || (ok && nd.Env == nil) {
-		c.cfg.Dialer = NetDialer{Env: c.cmcpEnv}
+		c.cfg.Dialer = NetDialer{Env: c.cmcpEnv, Without: c.mxpWithout}
 	}
 	c.ui = ui.New(cfg.Term)
 	c.base = ui.NewScreen("", 20000)

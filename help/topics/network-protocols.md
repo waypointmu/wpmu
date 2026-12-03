@@ -21,7 +21,7 @@ wpmu connects over plain TCP, or over TLS when a world has the `x` flag or you u
 | MSSP | reads the game's status report |
 | CMCP | consoles inside GMCP — [[CMCP console protocol]] |
 
-Not implemented: MXP, MCCP version 1, ATCP, and any option not listed (wpmu refuses them politely, so the game falls back).
+MXP (option 91) and Pueblo: links and styles, see the `mxp` and `pueblo` variables. Not implemented: MCCP version 1, ATCP, and any option not listed (wpmu refuses them politely, so the game falls back).
 
 ## TLS
 
