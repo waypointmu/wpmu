@@ -89,6 +89,8 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 	rs, err := js.New(js.Options{
 		Focus:     c.winnavAPI, // wpmu.ui.focus
 		Clipboard: func(_, text string) error { return c.clipFromScript(text) },
+		Input:     termInput{c},      // wpmu.input (scriptinput.go)
+		Settings:  scriptSettings{c}, // wpmu.settings
 		Storage:   st.stores.Open,
 		Events:    bus,
 		Loop:      c.run.loop,
