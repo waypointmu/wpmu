@@ -25,6 +25,7 @@ wpmu runs Lua 5.1 next to TF, one Lua state per world. TF always runs first: a g
 
 | setting | does |
 |---|---|
+| `/reconnect [world]` | connect the current (or named) world again at the address it last connected to, also an unnamed world; the LOGIN and CONNECT hooks run as for `/connect`; a connected world is left alone |
 | `/worldset <world> lua_mode=mudlet` | Mudlet compatibility for that world (`native` turns it off) |
 | `/set mudlet_lua_dir=<dir>` | where Mudlet's Lua library (`mudlet-lua`) is, when it is not installed next to wpmu |
 
