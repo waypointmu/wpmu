@@ -31,6 +31,7 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/display"
 	"github.com/itsnotyoutoday/waypointmu/fetch"
 	"github.com/itsnotyoutoday/waypointmu/front/tui"
+	"github.com/itsnotyoutoday/waypointmu/gmcp"
 	"github.com/itsnotyoutoday/waypointmu/lang/js"
 	"github.com/itsnotyoutoday/waypointmu/perm"
 	"github.com/itsnotyoutoday/waypointmu/pkg"
@@ -164,13 +165,14 @@ func (c *Client) jsLog(level, pkg, text string) {
 // jsCaps is the local terminal's display record (a 24-bit cell terminal when there is none, as
 // in tests and headless).
 func (c *Client) jsCaps() display.Caps {
-	if c.term.on {
-		return c.term.caps
-	}
 	caps := display.Caps{Frontend: display.TUI, Depth: display.Depth24, Cols: c.ui.W, Rows: c.ui.OutRows(), UTF8: true}
-	if c.cfg.Headless {
+	if c.term.on {
+		caps = c.term.caps
+	} else if c.cfg.Headless {
 		caps.Frontend, caps.Depth = display.Headless, 0
 	}
+	// the application, as scripts and protocols name it (Core.Hello, Cobra.Hello's client)
+	caps.Client.Name, caps.Client.Version = WireName, Version
 	return caps
 }
 
@@ -446,16 +448,49 @@ func (c *Client) jsCmcpStart(s *Session) {
 		if err != nil {
 			c.echoLine("% cmcp-0.2: " + err.Error())
 			c.jsRevokeAuto(st, world)
+			c.jsReleaseGate(world)
 			return
 		}
 		if c.scriptsDisabled(world) || !s.cmcpJS {
 			r.Close()
 			c.jsRevokeAuto(st, world)
+			c.jsReleaseGate(world)
 			return
 		}
 		st.cmcp[world] = r
+		c.jsApplyTheme(st, world)
 		c.scheduleRender()
 	})
+}
+
+// jsCmcpCanRun reports whether the cmcp-0.2 extension can run for a world (installed, scripts on):
+// then the CMCP gate is held for it from the start (gmcpOption).
+func (c *Client) jsCmcpCanRun(world string) bool {
+	if c.scriptsDisabled(world) {
+		return false
+	}
+	_, ok := c.scriptLib(cmcpExtID)
+	return ok
+}
+
+// jsReleaseGate lets go of the gate wpmu held for the extension (gmcpOption); the game is told
+// when nothing else holds it.
+func (c *Client) jsReleaseGate(world string) {
+	_ = c.gm.RemoveSupportsAs(world, "cmcp", gmcp.CobraGate)
+}
+
+// jsApplyTheme makes %cmcp_theme the player's theme in the world's window manager when it names
+// one the extension registered (cmcp-0.2 announces the player's choice in Cobra.Hello, as wpmu's
+// built-in client announces %cmcp_theme); unset or plain leaves the window manager's choice.
+func (c *Client) jsApplyTheme(st *jsStage, world string) {
+	name := strings.TrimSpace(c.in.Var("cmcp_theme"))
+	m := st.wms[world]
+	if m == nil || name == "" {
+		return
+	}
+	if _, ok := m.ThemeByName(name); ok {
+		_ = m.SetTheme("user", name)
+	}
 }
 
 // jsCmcpStop ends the extension for a world (CMCP off, the world disconnected, scripts off) and
@@ -473,6 +508,7 @@ func (c *Client) jsCmcpStop(world, why string) {
 		delete(st.cmcp, world)
 	}
 	c.jsRevokeAuto(st, world)
+	c.jsReleaseGate(world)
 	_ = why
 	c.scheduleRender()
 }
@@ -574,6 +610,12 @@ func (c *Client) jsSyncSurface(s *Session) bool {
 	}
 	if others == 0 && sc.Frame == nil {
 		return false // only the console: the text view has the whole area
+	}
+	// A screen with a textport (a CMCP pack's game-output panel) gets the text view there, as
+	// wpmu's built-in client draws it: the real text pane inside the console's own layout.
+	if tp := tui.WidgetRects(sc, "textport"); len(tp) > 0 && tp[0].Rect.W > 0 && tp[0].Rect.H > 0 {
+		b := wm.Rect{X: float64(tp[0].Rect.X), Y: float64(tp[0].Rect.Y), W: float64(tp[0].Rect.W), H: float64(tp[0].Rect.H)}
+		text = &b
 	}
 	buf, _ := tui.Compose(sc)
 	if text == nil || buf.W != w || buf.H != h {
@@ -693,6 +735,68 @@ func (c *Client) jsActivate(acts []tui.Activation) {
 				c.jsLog("warn", "", err.Error())
 			}
 		}
+	}
+}
+
+// JSPress fires a widget's event in a world's drawn screen exactly as pressing that widget does
+// (the tree's event goes to its owner, so cmcp-0.2 runs the pack's actions): node is the widget's
+// id in its tree, with or without the mount prefix ("teams" finds "c3.teams"), among the windows
+// visible on the terminal head; value is the event's value (a team-assigner's {team, system}).
+// For the CMCP parity replay and for scripted operation of a screen.
+func (c *Client) JSPress(world, node, event string, value any) error {
+	errc := make(chan error, 1)
+	c.Do(func(*gtfparser.Interp) { errc <- c.jsPress(world, node, event, value) })
+	return <-errc
+}
+
+func (c *Client) jsPress(world, node, event string, value any) error {
+	st := c.js
+	if st == nil || st.wms[world] == nil {
+		return fmt.Errorf("%s: no screen drawn by the window manager", world)
+	}
+	m := st.wms[world]
+	m.AttachHead(c.jsHeadInfo())
+	sc, err := tui.SceneFromWM(m, tuiHead)
+	if err != nil {
+		return err
+	}
+	for _, v := range sc.Views {
+		id, ok := findNodeID(v.Root, node)
+		if !ok {
+			continue
+		}
+		tree, ok := m.WindowTree(v.Window)
+		if !ok {
+			continue
+		}
+		err := st.trees.Emit(tree, id, event, value)
+		c.scheduleRender()
+		return err
+	}
+	return fmt.Errorf("%s: no widget %q on the screen", world, node)
+}
+
+// findNodeID finds a node by id or by the id after its mount prefix ("c3.teams" for "teams").
+func findNodeID(n *wui.Node, id string) (wui.NodeID, bool) {
+	if n == nil {
+		return "", false
+	}
+	if s := string(n.ID); s == id || strings.HasSuffix(s, "."+id) {
+		return n.ID, true
+	}
+	for _, k := range n.Children {
+		if got, ok := findNodeID(k, id); ok {
+			return got, true
+		}
+	}
+	return "", false
+}
+
+// jsShowScreen shows a screen of the active console through the extension (/cmcp screen <id> with
+// cmcp_client=js): a local choice, as with the built-in client; "" returns to the game's choice.
+func (c *Client) jsShowScreen(world, id string) {
+	if st := c.js; st != nil && st.rs != nil {
+		st.rs.Raise(world, "cmcp.show", id)
 	}
 }
 

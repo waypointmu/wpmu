@@ -148,6 +148,15 @@ func (c *Client) cmcpSubcommand(in *gtfparser.Interp, s *Session, sub, rest stri
 			echo("% usage: /cmcp pack allow|deny [id]")
 		}
 	case "screen":
+		if s != nil && s.cmcpJS { // cmcp-0.2 shows it (a local choice; no id returns to the game's)
+			c.jsShowScreen(s.World.Name, rest)
+			if rest == "" {
+				echo("% screen: the game's choice")
+			} else {
+				echo("% screen: showing " + rest)
+			}
+			break
+		}
 		if s == nil || s.cm == nil {
 			echo("% /cmcp screen: no CMCP connection in the foreground")
 			break

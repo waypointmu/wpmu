@@ -204,10 +204,37 @@ the window manager's console and stays wpmu's own. While CMCP is on, the extensi
 `gmcp:Cobra`, `gmcp:Sound`, `gmcp:supports`, `net:<the game's host>` and every data package its game's definition declares;
 they are recorded as automatic and revoked when CMCP goes off or the connection ends.
 
+The extension draws the same console look as the native client: the screen is framed by the theme's chrome (the CMCP
+reference themes tng, klingon, romulan and ferengi are window-manager themes extending LCARS, with the native frame's geometry;
+the ship's suggested theme is shown and a red or yellow alert recolours it), with a title band (screen, ship, contexts, alert,
+`TAB: SCREEN KEYS`, the notice), a status strip (hull, shields, core, lock, alert) and a column of screens. front/tui draws
+every `cmcp.*` widget in the native text forms and lays a CMCP window out with the native arranger; the game text goes where
+the pack's textport is, framed as GAME OUTPUT. `/cmcp screen <id>` shows another screen of the console (a local choice).
+Both clients send the same bytes: wpmu holds `Cobra 2` for the extension from the start (it is in `Core.Supports.Set`),
+the extension's `Cobra.Hello` is the native one (the CMCP Go SDK's member order, `wpmu` and its version as the client,
+`max` 65536, four frames a second, no optional widgets, no audio, the themes and `%cmcp_theme`), and `Cobra.Cmd` arguments go
+in sorted order.
+
 `internal/client/cmcp_parity_test.go` replays a real session (testdata/cmcp/session-ops-native.ndjson, recorded from the
-reference Evennia game with `$WPMU_GMCP_RECORD`) through both clients. The goldens `testdata/cmcp/parity-*.txt` show what each
-drew at 160x48 and what each sent. Known differences: the native client draws the console look (frame, station bar, contacts,
-power) while the extension draws plain wpmu-ui windows with some widget kinds (`cmcp.log`, `cmcp.table`) not yet rendered by
-front/tui; the native client announces `Cobra 2` in Core.Supports.Set, the extension with Core.Supports.Add; their Cobra.Hello
-bodies differ (client name, max, render/packs capabilities); the replay does not press an extension widget, so the js run sends
-no Cobra.Cmd.
+reference Evennia game with `$WPMU_GMCP_RECORD`) through both clients and checks, with and without `-race`:
+
+* **Bytes sent**: every GMCP message, in order, identical (`testdata/cmcp/parity-sent.txt`), the damage-team order included:
+  the native run sends it with `/cmcp send`, the js run shows the damage-control screen and presses its team-assigner
+  (`Client.JSPress`, the same event a press makes) with team 3 to Port_Nacelle.
+* **Drawn screen** (160x48, console manned): by content, with an explicit tolerance. Decoration glyphs (block elements, box
+  drawing, pill ends, markers) and where a phrase stands are not compared; every other phrase must be on both screens except
+  these two, listed by name in `screenTolerance`: the **screen menu's entries** (the native column lists the core's catalogue
+  screens the console's data allows, the extension the pack's screens for this console; both show OPERATIONS and DAMAGE CO…),
+  and the **native keyboard model** (its hint row `INPUT - Tab or F2 ...` and the `N HIDDEN: F3 LOG, F4 OFF` band segment: the
+  extension's screen keys are front/tui's, Tab, Esc and Alt-;, with no F2 to F6). Each client's screen is also a golden
+  (`parity-native-screen.txt`, `parity-js-screen.txt`).
+* **Grants**: the automatic grants (`parity-js-grants.txt`) and their revocation by `/cmcp off`.
+
+Under `-race` the replay waits four times longer and the test client sets `script_deadline` 4000, `script_soft_deadline` 400 and
+`script_load_deadline` 20000 for itself (the player settings; the defaults are unchanged): parsing and checking the 365 KB
+layout pack runs past the default 1 s handler limit when QuickJS runs under the race detector.
+
+Still different (not compared): the screen menu as above; on the damage screen the schematic column (`cell.order` 0) comes
+after the teams column, because cmcp-0.2's translate and waypointmu's ui treat order 0 as absent; per-widget state the native
+renderer keeps (list cursor and scrolling, graph history, the team-assigner's second step) is not kept by front/tui; colours
+approximate the native theme gradients; pictures (radar dish, viewscreen, schematic sprites) are simple text forms.

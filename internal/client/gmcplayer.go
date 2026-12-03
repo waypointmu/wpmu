@@ -43,10 +43,14 @@ func (c *Client) gmcpConnect(world string) { c.gm.Drop(world) }
 
 // gmcpOption follows telnet option 201 on a world's connection. The CMCP gate is held when the
 // connection was opened with CMCP wanted (its environment says so, as the telnet layer read it
-// before), so Core.Supports.Set carries "Cobra 2" exactly when it used to.
+// before), so Core.Supports.Set carries "Cobra 2" exactly when it used to. With cmcp_client=js
+// the gate is held the same way on the cmcp-0.2 extension's behalf when it can run (installed,
+// scripts on): the extension loads after GMCP came on, and a game must see the same
+// Core.Supports.Set from either client; its own supports.add is then already advertised and
+// sends nothing. jsCmcpStop lets the hold go.
 func (c *Client) gmcpOption(s *Session, on bool) {
 	if on {
-		if s.conn != nil && s.conn.Env().Snapshot().Extra["cmcp"] == "1" && c.cmcpClient(s.World.Name) != "js" { // the extension declares its own gate
+		if s.conn != nil && s.conn.Env().Snapshot().Extra["cmcp"] == "1" && (c.cmcpClient(s.World.Name) != "js" || c.jsCmcpCanRun(s.World.Name)) {
 			_ = c.gm.AddSupportsAs(s.World.Name, "cmcp", gmcp.CobraGate)
 		}
 		_ = c.gm.Enable(s.World.Name)
