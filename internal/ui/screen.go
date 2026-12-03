@@ -140,6 +140,16 @@ func (s *Screen) Refilter() int {
 	return s.SB.Len()
 }
 
+// InsertLive puts a live block (Line.Live) before the last `unseen` logical lines; it is drawn
+// again for the width whenever the screen rewraps.
+func (s *Screen) InsertLive(unseen int, cells []layout.Cell, live func(width int) [][]layout.Cell) {
+	idx := s.SB.Logical() - min(unseen, s.SB.Logical())
+	at, k := s.SB.InsertLiveAt(idx, cells, live)
+	if s.vis >= at {
+		s.vis += k
+	}
+}
+
 // InsertDivider puts a divider line (tf's textdiv_str) before the last `unseen`
 // logical lines, so the lines that arrived while the screen was in the
 // background are set apart; the divider itself is shown at once.

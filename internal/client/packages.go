@@ -197,5 +197,4 @@ func (c *Client) mudletLayerOptions(world string, o *mudlet.Options) {
 	o.LayoutFile = filepath.Join(c.mudletHome(world), "window-layout.json")
 	o.Limits = func() mudlet.UILimits { return mudlet.UILimitsFrom(c.WorldScriptLimits(world)) }
 	o.Breach = func(what string) { c.pkgOutput(world, "% Mudlet limit: "+what) }
-	o.CommandPermission = c.commandPermission(world)
 }

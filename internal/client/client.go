@@ -99,6 +99,15 @@ type Client struct {
 	badges       bool // the panel numbers are showing (^X ?)
 	badgeGen     int
 	cairnNoted   bool // the one-time note that the panel keys come with cairn-tf was shown (focus.go)
+	ctlX         bool // a ^X is held until the next key shows the chord (focuskeys.go)
+	escAt        time.Time
+	escHeld      bool        // an Esc was pressed at escAt: a second one soon after is Esc Esc (focuskeys.go)
+	dtLay        dtLayout    // where the DevTools panel sits (wmode.go), remembered
+	hits         []hitRegion // what the mouse can click on screen now (mouse.go)
+	dragging     bool        // the panel divider is being dragged
+	mouseNoted   bool        // the one-time note on selecting text while the mouse is on
+	sel          selState    // wpmu's own text selection (selection.go)
+	wmode        *windowMode // window mode, while it is on (wmode.go)
 	cfg          Config
 	// experimental vector sprites (/sprite): rendered-cell cache
 	spriteCache *raster.Cache
@@ -123,26 +132,24 @@ type Client struct {
 
 	panels          *panelState
 	help            *helpData
-	sq              *squatState        // the squatter daemon (squatter.go); inert unless squatter=on
-	att             *attachState       // /attach: this wpmu as a head of another engine (attach.go); nil when not attached
-	sl              scriptLimitsState  // script limits from /set (scriptlimits.go)
-	mx              mxpState           // MXP/Pueblo links and settings (mxp.go)
-	term            termState          // terminal detection and the local head's display record (termdetect.go)
-	gm              *gmcp.State        // the engine's GMCP layer (gmcplayer.go)
-	ls              *luaStage          // Lua and the trigger dispatch after TF (luastage.go); nil until first used
-	sc              *scriptState       // the trigger dispatch and /scripts switch Lua and JS share (luastage.go); nil until first used
-	pkgs            *mpkg.Manager      // packages (packages.go); nil until first used
-	cmdAsks         map[string]*cmdAsk // packages waiting for an answer to add addon commands (addoncmds.go)
-	cmdAnswered     map[string]bool    // world + owner -> the player's answer this session
-	clip            *osClipboard       // the system clipboard for Mudlet scripts (clipboard.go)
-	exts            *mpkg.ExtSwitches  // extension switches (extensions.go)
-	js              *jsStage           // JS (lang/js), the window manager and the cmcp-0.2 path (jsstage.go); nil until first used
-	ws              worldsetState      // per-world settings, /worldset (worldset.go)
-	tls             tlsState           // TLS certificate pins (tlscheck.go)
-	cmcpWanted      atomic.Bool        // %cmcp as of the last connect (read by the dialer goroutine)
-	cmcpLegacyNoted bool               // the notice about an old /set cmcp_client was shown (builtinCmcp)
-	mxpOff          atomic.Bool        // mxp=off as of the last connect (read by the dialer goroutine)
-	cmWidthPref     int                // the remembered text width (prefs.json)
+	sq              *squatState       // the squatter daemon (squatter.go); inert unless squatter=on
+	att             *attachState      // /attach: this wpmu as a head of another engine (attach.go); nil when not attached
+	sl              scriptLimitsState // script limits from /set (scriptlimits.go)
+	mx              mxpState          // MXP/Pueblo links and settings (mxp.go)
+	term            termState         // terminal detection and the local head's display record (termdetect.go)
+	gm              *gmcp.State       // the engine's GMCP layer (gmcplayer.go)
+	ls              *luaStage         // Lua and the trigger dispatch after TF (luastage.go); nil until first used
+	sc              *scriptState      // the trigger dispatch and /scripts switch Lua and JS share (luastage.go); nil until first used
+	pkgs            *mpkg.Manager     // packages (packages.go); nil until first used
+	clip            *osClipboard      // the system clipboard for Mudlet scripts (clipboard.go)
+	exts            *mpkg.ExtSwitches // extension switches (extensions.go)
+	js              *jsStage          // JS (lang/js), the window manager and the cmcp-0.2 path (jsstage.go); nil until first used
+	ws              worldsetState     // per-world settings, /worldset (worldset.go)
+	tls             tlsState          // TLS certificate pins (tlscheck.go)
+	cmcpWanted      atomic.Bool       // %cmcp as of the last connect (read by the dialer goroutine)
+	cmcpLegacyNoted bool              // the notice about an old /set cmcp_client was shown (builtinCmcp)
+	mxpOff          atomic.Bool       // mxp=off as of the last connect (read by the dialer goroutine)
+	cmWidthPref     int               // the remembered text width (prefs.json)
 	cmWidthLoaded   bool
 	wheelHold       bool        // the player scrolled back with the wheel or PgUp: keep it there even with `more` off
 	nawsWrap        int         // the wrap column the games were last told (NAWS); a /set wrapsize that changes it re-sends NAWS
@@ -571,7 +578,6 @@ func (c *Client) readKeys() {
 func (c *Client) onResize() {
 	oldW := c.ui.W
 	c.ui.Resize()
-	c.pickerRefresh() // the emoji picker stays centred (emojipick.go)
 	// tf (tty.c): wrapsize follows the width
 	ws := atoi(c.in.Var("wrapsize"), oldW-1)
 	nw := c.ui.W - (oldW - ws)
@@ -652,6 +658,9 @@ func (c *Client) syncUI() {
 	c.mudletSyncSurface()
 	c.devtoolsSyncSurface()
 	c.drawBadges()
+	if t := c.terminalName(); c.in.Var("wpmu_terminal") != t {
+		c.in.SetVar("wpmu_terminal", t) // read-only: what wpmu knows of the terminal
+	}
 	in := c.in
 	u := c.ui
 	ts := in.TermSettings()
@@ -693,7 +702,8 @@ func (c *Client) syncUI() {
 	cells := c.statusCells(u.W)
 	c.applyAlert(cells)
 	c.focusStatus(cells)
-	c.focusPrompt(u)
+	c.windowModeStatusRow(cells)
+	c.focusCursor(u)
 	u.SetStatus(cells)
 	u.Layout = c.panels.current(c)
 	u.Resolver = c.panels

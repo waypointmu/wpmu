@@ -41,7 +41,7 @@ var libNeeds = []pkg.Need{
 	{ID: "tf-lib", Range: "^5.0.8"},
 	{ID: cmcpExtID, Range: "^0.4.0"},
 	{ID: "wpmu-ui", Range: "^0.1.0"},
-	{ID: mudletLuaID, Range: "^5.1.2"}, // 5.1.2: Mudlet 5.1.2 with its translations
+	{ID: mudletLuaID, Range: "^4.22.1"}, // 4.22.1: Mudlet 4.22.0 plus the translations Adjustable.Container reads
 }
 
 // libPresent reports whether a needed library is already reachable by the lookup wpmu uses for it

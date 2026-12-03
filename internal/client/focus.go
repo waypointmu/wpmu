@@ -122,6 +122,10 @@ func (c *Client) cmdWinnav(_ *gtfparser.Interp, args string) gtfparser.Value {
 	case "up", "down":
 		ok = false // no panel above or below yet
 	case "goto":
+		if strings.EqualFold(rest, "devtools") && c.dtv == nil && c.ui.Visual && !c.cfg.Headless {
+			c.devtoolsOpen(dtConsole, true) // open and focus in one step
+			break
+		}
 		p, found := c.panelByRef(rest)
 		ok = found && c.panelFocus(p)
 	case "close":
@@ -138,7 +142,7 @@ func (c *Client) cmdWinnav(_ *gtfparser.Interp, args string) gtfparser.Value {
 		default:
 			ok = false // the world's own pane never closes
 		}
-	case "hints":
+	case "numbers", "hints": // hints: the old name
 		c.showBadges()
 	case "focus":
 		on := !c.focusMode()
@@ -154,6 +158,33 @@ func (c *Client) cmdWinnav(_ *gtfparser.Interp, args string) gtfparser.Value {
 		}
 		c.in.Exec("/set focus_mode=" + onOff(on))
 		c.afterTask()
+	case "resize":
+		ok = c.resizePanel(rest)
+	case "dock":
+		if d, good := dockArg(rest); good && c.dtv != nil {
+			c.dtLay.Dock, c.dtLay.Size = d, 0
+			saveDevtoolsLayout(c.cfg.HomeDir, c.dtLay)
+			c.afterTask()
+		} else {
+			ok = false
+		}
+	case "float":
+		if c.dtv != nil {
+			c.dtLay.Dock = "float"
+			saveDevtoolsLayout(c.cfg.HomeDir, c.dtLay)
+			c.afterTask()
+		} else {
+			ok = false
+		}
+	case "mode":
+		ok = c.enterWindowMode()
+	case "menu":
+		if c.dtv != nil {
+			c.openPanelMenu()
+			c.afterTask()
+		} else {
+			ok = false
+		}
 	case "zoom":
 		if c.dtv == nil {
 			ok = false
@@ -182,7 +213,7 @@ func (c *Client) cmdWinnav(_ *gtfparser.Interp, args string) gtfparser.Value {
 			c.echoLine(cairnMissingNote)
 		}
 	default:
-		c.echoLine("% usage: /winnav next|prev|left|right|up|down|goto <n|name>|close [panel]|world|focus [on|off|toggle]|hints|zoom|list|keys")
+		c.echoLine("% usage: /winnav next|prev|left|right|up|down|goto <n|name>|close [panel]|world|focus [on|off|toggle]|numbers|zoom|resize <+n|-n|N%|N>|dock <left|right|top|bottom>|float|mode|menu|list|keys")
 		return gtfparser.Int(0)
 	}
 	if !ok {
@@ -264,10 +295,11 @@ func (c *Client) drawBadges() {
 	}
 	badge(0, 1)
 	if c.dtv != nil {
-		if pw := c.dtPanelWidth(c.dtv, w); pw > 0 {
-			badge(w-pw, 2)
+		r := c.dtPanelRect()
+		if r.X == 0 && r.Y == 0 {
+			badge(4, 2) // over the world's corner: beside its badge
 		} else {
-			badge(4, 2)
+			badge(r.X, 2)
 		}
 	}
 }
@@ -297,22 +329,13 @@ func (c *Client) focusStatus(rows [][]layout.Cell) {
 	}
 }
 
-// focusPrompt makes the input line show where a typed line goes while the DevTools panel has
-// focus: "lua@w›" in the Console, "filter›" in the panels that filter.
-func (c *Client) focusPrompt(u *ui.UI) {
+// focusCursor puts the cursor where the focus is: in the bottom input line for the world, inside
+// the panel otherwise, with the world's input line dimmed (13-ui-api.md, "Panel focus").
+func (c *Client) focusCursor(u *ui.UI) {
 	v := c.dtv
-	if v == nil || !c.dtFocus {
-		return
-	}
-	u.Hidden = false // code and filters are never a password
-	u.PromptCells = nil
-	switch v.panel {
-	case dtConsole:
-		u.Prompt = v.lang + "@" + orStr(v.world, "-") + "› "
-	case dtNet, dtEvents:
-		u.Prompt = "filter› "
-	default:
-		u.Prompt = "devtools› "
+	u.InputAway = v != nil && c.dtFocus && u.Visual && u.Surf != nil
+	if u.InputAway {
+		u.Cursor = v.cursor
 	}
 }
 

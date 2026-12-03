@@ -50,10 +50,9 @@ end
 ---
 --- @see display
 function printTable( map )
-  assert(type(map) == 'table', 'printTable: bad argument #1 type (table expected, got '..type(map)..'!)')
   echo("-------------------------------------------------------\n");
   for k, v in pairs( map ) do
-    echo( "key=" .. tostring(k) .. " value=" .. tostring(v) .. "\n" )
+    echo( "key=" .. k .. " value=" .. v .. "\n" )
   end
   echo("-------------------------------------------------------\n");
 end
@@ -61,9 +60,7 @@ end
 
 
 -- NOT LUADOC
--- Prints a single key/value pair into the main console at the cursor. Named as
--- a helper for printTable(), but printTable() has never called it and formats
--- its own lines; kept because it is reachable from scripts.
+-- This is supporting function for printTable().
 function __printTable( k, v )
   insertText("\nkey = " .. tostring(k) .. " value = " .. tostring( v )  )
 end
@@ -138,10 +135,9 @@ end
 --- @see display
 --- @see printTable
 function listPrint( map )
-  assert(type(map) == 'table', 'listPrint: bad argument #1 type (table expected, got '..type(map)..'!)')
   echo("-------------------------------------------------------\n");
   for k, v in ipairs( map ) do
-    echo( k .. ". ) " .. tostring(v) .. "\n" );
+    echo( k .. ". ) " .. v .. "\n" );
   end
   echo("-------------------------------------------------------\n");
 end
@@ -157,10 +153,8 @@ end
 
 --- <b><u>TODO</u></b> listRemove( list, what )
 function listRemove( list, what )
-  -- iterate backwards so removing an element does not shift a following match
-  -- down into an index the loop has already passed
-  for k = #list, 1, -1 do
-    if list[k] == what then
+  for k, v in ipairs( list ) do
+    if v == what then
       table.remove( list, k )
     end
   end
@@ -190,48 +184,27 @@ end
 
 
 
--- Tables that reach themselves are ordinary here: every Geyser object holds its
--- container, which holds it back again, so the descent has to remember where it
--- has been or it never ends. The set is kept out of table._contains' own
--- signature, which ignores anything past the value to look for.
--- The set is only made on the first descent, so searching a flat list - the
--- usual case - allocates nothing.
-local function containsValue(t, value, seen)
-  for k, v in pairs(t) do
-    if v == value then
-      return true
-    elseif k == value then
-      return true
-    elseif type(v) == "table" then
-      if not seen then
-        seen = { [t] = true }
-      end
-      if not seen[v] then
-        seen[v] = true
-        if containsValue(v, value, seen) then
-          return true
-        end
-      end
-    end
-  end
-  return false
-end
-
 --- Determines if a table contains a value as a key or as a value (recursive).
 function table._contains(t, value)
   if type(t) ~= "table" then
     return nil, "first parameter passed isn't a table"
   end
 
-  return containsValue(t, value, nil)
+  for k, v in pairs(t) do
+    if v == value then
+      return true
+    elseif k == value then
+      return true
+    elseif type(v) == "table" then
+      if table.contains(v, value) then
+        return true
+      end
+    end
+  end
+  return false
 end
 
 function table.contains(tbl, ...)
-  -- one value to look for is the usual call, and needs no table built for it
-  if select("#", ...) == 1 then
-    local item = ...
-    return item ~= nil and table._contains(tbl, item) and true or false
-  end
   for _,item in ipairs({...}) do
     if table._contains(tbl, item) then return true end
   end
@@ -257,10 +230,6 @@ function table.collect(tbl, func)
   return matches
 end
 
--- debug.getmetatable, as getmetatable returns a __metatable field instead of
--- the metatable whose __eq == would use; without it, compare one by one
-local getRawMetatable = debug and debug.getmetatable
-
 --- Checks each item in a table against a provided function and returns a table of items
 --- for which the function returns true. Unlike table.collect it ignores keys and returns 
 --- a table which is guaranteed to be traversable using ipairs()
@@ -273,45 +242,9 @@ function table.n_collect(tbl, func)
   local func_type = type(func)
   assert(func_type == "function", string.format("table.n_collect: bad argument #2 type (function to run against each item in tbl as function expected, got %s)", func_type))
   local matches = {}
-  -- A value is kept unless it == one already kept. Strings, booleans and
-  -- numbers other than NaN are == exactly when they are the same table key,
-  -- so a set finds their duplicates without rescanning `matches`. Tables,
-  -- functions and userdata can only == one another, and until one with an
-  -- __eq metamethod turns up, == between them is identity, so the same set
-  -- works for them too. From then on they are compared one by one, in the
-  -- same order, but only against each other. NaN equals nothing and is
-  -- always kept.
-  local seen = {}
-  local others
-  local compareOthers = not getRawMetatable
   for key,value in pairs(tbl) do
-    if func(value) == true then
-      local valueType = type(value)
-      if valueType == "string" or valueType == "boolean" or (valueType == "number" and value == value) then
-        if not seen[value] then
-          seen[value] = true
-          matches[#matches + 1] = value
-        end
-      elseif valueType == "number" then
-        matches[#matches + 1] = value
-      else
-        others = others or {}
-        if not compareOthers then
-          local metatable = getRawMetatable(value)
-          compareOthers = metatable ~= nil and rawget(metatable, "__eq") ~= nil
-        end
-        local kept
-        if compareOthers then
-          kept = table.index_of(others, value)
-        else
-          kept = seen[value]
-        end
-        if not kept then
-          seen[value] = true
-          others[#others + 1] = value
-          matches[#matches + 1] = value
-        end
-      end
+    if func(value) == true and not table.contains(matches, value) then
+      table.insert(matches, value)
     end
   end
   return matches
@@ -361,21 +294,13 @@ function table.n_matches(tbl, ...)
   assert(tbl_type == "table", string.format("table.n_matches: bad argument #1 type (table to check using string.match as table expected, got %s)", tbl_type))
   local patterns = {...}
   local matches = {}
-  -- only strings and numbers are kept, and those are == exactly when they are
-  -- the same table key, except NaN, which equals nothing and is always kept
-  local seen = {}
   for index,pattern in ipairs(patterns) do
     local ptype = type(pattern)
     assert(ptype == "string", string.format("table.n_matches: bad argument #%d type (pattern to check as string expected, got %s)", index+1, ptype))
     for key,value in pairs(tbl) do
       local valueType = type(value)
-      if (valueType == "string" or valueType == "number") and string.match(value, pattern) then
-        if value ~= value then
-          matches[#matches + 1] = value
-        elseif not seen[value] then
-          seen[value] = true
-          matches[#matches + 1] = value
-        end
+      if (valueType == "string" or valueType == "number") and string.match(value, pattern) and not table.index_of(matches, value) then
+        table.insert(matches, value)
       end
     end
   end
@@ -423,31 +348,20 @@ end
 ---      ["test2"] = function() return true end,
 ---   }
 ---   </pre>
----
---- When several tables hold different values for the same key, those values are
---- collected into a new subtable, and any further collision on that key is
---- appended to it. The tables you pass in are never modified.
 function table.union(...)
   local sets = { ... }
   local union = {}
-  -- `pairs()` never yields a nil value, so `union[key] == nil` is an exact
-  -- presence test and stays correct for a legitimate `false`. `merged` tracks
-  -- which keys hold a subtable that we created, so a table that came from a
-  -- caller is never appended to -- doing that both flattened the result and
-  -- modified the caller's table in place.
-  local merged = {}
 
   for _, set in ipairs(sets) do
     for key, val in pairs(set) do
-      if union[key] == nil then
-        union[key] = val
-      elseif union[key] ~= val then
-        if merged[key] then
+      if union[key] and union[key] ~= val then
+        if type(union[key]) == 'table' then
           table.insert(union[key], val)
         else
           union[key] = { union[key], val }
-          merged[key] = true
         end
+      else
+        union[key] = val
       end
     end
   end
@@ -551,39 +465,6 @@ end
 
 
 
--- _comp() matches these types by raw ==, which a table key reproduces, so only tables
--- and userdata (which may have __eq) need comparing one by one. NaN equals nothing and
--- cannot be a key, so it is left out.
-local hashable = { string = true, number = true, boolean = true, ["function"] = true, thread = true }
-
-local function indexValues(set)
-  local plain, others = {}, {}
-  for _, val in pairs(set) do
-    if hashable[type(val)] then
-      if val == val then
-        plain[val] = true
-      end
-    else
-      others[#others + 1] = val
-    end
-  end
-  return plain, others
-end
-
-local function holdsValue(plain, others, val)
-  if hashable[type(val)] then
-    return plain[val] == true
-  end
-  for i = 1, #others do
-    if _comp(val, others[i]) then
-      return true
-    end
-  end
-  return false
-end
-
-
-
 --- Table Intersection.
 ---
 --- @return Returns a numerically indexed table that is the intersection of the provided tables.
@@ -600,14 +481,12 @@ function table.n_intersection(...)
   local function intersect(set1, set2)
     local intersection_keys = {}
     local result = {}
-    local plain, others
     for _, val1 in pairs(set1) do
-      if not plain then
-        plain, others = indexValues(set2)
-      end
-      if not intersection_keys[val1] and holdsValue(plain, others, val1) then
-        table.insert(result, val1)
-        intersection_keys[val1] = true
+      for _, val2 in pairs(set2) do
+        if _comp(val1, val2) and not intersection_keys[val1] then
+          table.insert(result, val1)
+          intersection_keys[val1] = true
+        end
       end
     end
     return result
@@ -660,13 +539,15 @@ function table.n_complement(set1, set2)
   end
 
   local complement = {}
-  local plain, others
 
   for _, val1 in pairs(set1) do
-    if not plain then
-      plain, others = indexValues(set2)
+    local insert = true
+    for _, val2 in pairs(set2) do
+      if _comp(val1, val2) then
+        insert = false
+      end
     end
-    if not holdsValue(plain, others, val1) then
+    if insert then
       table.insert(complement, val1)
     end
   end
@@ -700,84 +581,21 @@ function table.index_of(table, element)
   return nil
 end
 
--- Both walks keep their own stack instead of recursing, so a long chain such as a linked list
--- cannot overflow the Lua stack.
-local function reachesItself(root)
-  local onPath, finished = { [root] = true }, {}
-  local path, resumeKey, depth = { root }, {}, 1
-  while depth > 0 do
-    local t = path[depth]
-    local k, v = next(t, resumeKey[depth])
-    while k ~= nil and type(v) ~= 'table' do
-      k, v = next(t, k)
-    end
-    if k == nil then
-      onPath[t], finished[t] = nil, true
-      path[depth], resumeKey[depth] = nil, nil
-      depth = depth - 1
-    else
-      resumeKey[depth] = k
-      if onPath[v] then
-        return true
-      end
-      if not finished[v] then
-        depth = depth + 1
-        path[depth], onPath[v] = v, true
-      end
-    end
-  end
-  return false
-end
-
--- held here so a script that later removes debug cannot break table.deepcopy
-local metatableOf = getRawMetatable or getmetatable
-
--- A cycle copied once per path is copied again for every way into it, exponentially, so each
--- table in it gets one copy; acyclic input gets one per reference, as callers edit them apart.
-local function deepcopy(root, oncePerTable)
-  local rootCopy = {}
-  local copies = oncePerTable and { [root] = rootCopy }
-  local pending, count = { root, rootCopy }, 2
-  while count > 0 do
-    local t, res = pending[count - 1], pending[count]
-    pending[count - 1], pending[count], count = nil, nil, count - 2
-    for k, v in pairs(t) do
-      if type(v) == 'table' then
-        local copy = copies and copies[v]
-        if not copy then
-          copy = {}
-          if copies then
-            copies[v] = copy
-          end
-          pending[count + 1], pending[count + 2], count = v, copy, count + 2
-        end
-        v = copy
-      end
-      res[k] = v
-    end
-    -- after the fields, so a __newindex in it never sees them
-    setmetatable(res, metatableOf(t))
-  end
-  return rootCopy
-end
-
 -- returns a deep copy of the table with the metatable intact. Credit to Steve Donovan of Penlight.
--- Keys are not copied. If any table reachable from t reaches itself (t.parent.child == t, or a
--- cache.self == cache anywhere inside), every table gets one copy, so references that met at one
--- table still do. Otherwise a table referenced from two places gets a separate copy for each.
 function table.deepcopy(t)
   if type(t) ~= 'table' then
     return t
   end
-  -- the flat tables most callers pass need neither walk
-  local copy = {}
+  local mt = getmetatable(t)
+  local res = {}
   for k, v in pairs(t) do
     if type(v) == 'table' then
-      return deepcopy(t, reachesItself(t))
+      v = table.deepcopy(v)
     end
-    copy[k] = v
+    res[k] = v
   end
-  return setmetatable(copy, metatableOf(t))
+  setmetatable(res, mt)
+  return res
 end
 
 -- Table keys

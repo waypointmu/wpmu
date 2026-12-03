@@ -40,20 +40,19 @@ func (c *Client) mouseEvents(s string) (string, bool) {
 		y, _ := strconv.Atoi(m[3])
 		if m[4] == "M" {
 			c.mouseEvent(b, x-1, y-1)
+		} else if b&64 == 0 {
+			c.mouseRelease(x-1, y-1)
 		}
 	}
 }
 
 // mouseEvent handles one press or wheel report at the 0-based cell x, y.
 func (c *Client) mouseEvent(b, x, y int) {
+	if c.mouseHit(b, x, y) {
+		return
+	}
 	if b&64 == 0 {
-		if b&(3|32) == 0 { // a left press (not a drag): an MXP/Pueblo link under it is activated
-			c.devtoolsClick(x, y) // and the panel under it takes the focus
-			if !c.mudletClick(x, y) {
-				c.mxpClick(x, y)
-			}
-		}
-		return // other buttons and drags: nothing yet (the terminal's selection needs Shift while this is on)
+		return // presses are handled on release (mouse.go: a click, or the end of a selection)
 	}
 	dir := 1 // 64: wheel up (back in the history), 65: wheel down
 	if b&3 == 0 {
@@ -80,8 +79,20 @@ func (c *Client) mouseEvent(b, x, y int) {
 
 // setMouse switches terminal mouse reporting; it is on only while a CMCP screen is shown.
 func (c *Client) setMouse(on bool) {
+	// %mouse: auto (the default) asks for mouse reports only while a panel, popup, menu or window
+	// mode is on screen; on keeps them on; off never asks
+	switch strings.ToLower(strings.TrimSpace(c.in.Var("mouse"))) {
+	case "off":
+		on = false
+	case "on":
+		on = true
+	}
 	if on && (strings.EqualFold(strings.TrimSpace(c.in.Var("cmcp_mouse")), "off") || !c.mouseAllowed()) {
 		on = false
+	}
+	if on && !c.mouseOn && !c.mouseNoted && c.term.on {
+		c.mouseNoted = true
+		c.echoLine("% Mouse on while panels are open: " + c.selectionHint() + ". /set mouse=off turns it off.")
 	}
 	if on == c.mouseOn {
 		return
@@ -92,9 +103,9 @@ func (c *Client) setMouse(on bool) {
 		return
 	}
 	if c.cfg.Term != nil {
-		seq := "\x1b[?1006l\x1b[?1000l"
+		seq := "\x1b[?1006l\x1b[?1002l\x1b[?1000l"
 		if on {
-			seq = "\x1b[?1000h\x1b[?1006h"
+			seq = "\x1b[?1000h\x1b[?1002h\x1b[?1006h"
 		}
 		fmt.Fprint(c.cfg.Term, seq)
 	}

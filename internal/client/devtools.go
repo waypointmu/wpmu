@@ -152,7 +152,12 @@ func devtoolsLangs() []string {
 
 // /devtools [panel] | eval <lang> <code> | record on|off | export [file] | close
 func (c *Client) cmdDevtools(_ *gtfparser.Interp, args string) gtfparser.Value {
-	verb, rest, _ := strings.Cut(strings.TrimSpace(args), " ")
+	args = strings.TrimSpace(args)
+	focus := false
+	if a, ok := strings.CutPrefix(args, "-f"); ok && (a == "" || a[0] == ' ') {
+		focus, args = true, strings.TrimSpace(a) // open and focus in one step
+	}
+	verb, rest, _ := strings.Cut(args, " ")
 	rest = strings.TrimSpace(rest)
 	switch strings.ToLower(verb) {
 	case "eval":
@@ -201,10 +206,10 @@ func (c *Client) cmdDevtools(_ *gtfparser.Interp, args string) gtfparser.Value {
 			c.echoLine("% devtools: needs the visual screen (/visual on); /devtools eval and /devtools export work anywhere.")
 			return gtfparser.Int(0)
 		}
-		c.devtoolsOpen(panelByName(strings.ToLower(verb)))
+		c.devtoolsOpen(panelByName(strings.ToLower(verb)), focus)
 		return gtfparser.Int(1)
 	}
-	c.echoLine("% usage: /devtools [console|net|events|elements|sources|storage|perf], /devtools eval <lang> <code>, /devtools record on|off, /devtools export [file]")
+	c.echoLine("% usage: /devtools [-f] [console|net|events|elements|sources|storage|perf|close], /devtools eval <lang> <code>, /devtools record on|off, /devtools export [file]")
 	return gtfparser.Int(0)
 }
 

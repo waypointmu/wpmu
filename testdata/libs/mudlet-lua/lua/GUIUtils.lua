@@ -332,43 +332,14 @@ function setGaugeWindow(windowName, gaugeName, x, y, show)
   windowName = windowName or "main"
   x = x or 0
   y = y or 0
-  -- `show or true` would turn an explicit false into true, since false is the
-  -- one value the `x or default` idiom cannot carry
-  if show == nil then
-    show = true
-  end
+  show = show or true
   assert(gaugesTable[gaugeName], "setGaugeWindow: no such gauge exists.")
-  for _, part in ipairs({"_back", "_front", "_text"}) do
-    -- setWindow numbers its arguments as this function does, so only its name needs swapping
-    local ok, moved, message = pcall(setWindow, windowName, gaugeName .. part, x, y, show)
-    if not ok then
-      error((tostring(moved):gsub("^setWindow:", "setGaugeWindow:")), 2)
-    end
-    if not moved then
-      return nil, message
-    end
-  end
+  setWindow(windowName, gaugeName .. "_back", x, y, show)
+  setWindow(windowName, gaugeName .. "_front", x, y, show)
+  setWindow(windowName, gaugeName .. "_text", x, y, show)
   -- save new values in table
   gaugesTable[gaugeName].x, gaugesTable[gaugeName].y = x, y
   setGauge(gaugeName, gaugesTable[gaugeName].value, 1)
-end
-
-local function namedColorError(message)
-  -- 1 is this function, 2 namedColorRGB, 3 getRGB or the wrapper that called it, 4 their caller.
-  -- A C caller, as in pcall(getRGB, name), or a tail call has no line, so blame the library line then
-  local caller = debug.getinfo(4, "l")
-  error(message, (caller and caller.currentline > 0) and 4 or 3)
-end
-
-local function namedColorRGB(colorName)
-  if type(colorName) ~= 'string' then
-    namedColorError('getRGB: bad argument #1 type (expected string, got '..type(colorName)..'!)')
-  end
-  local color = color_table[colorName]
-  if not color then
-    namedColorError('getRGB: bad argument #1 value (unknown color name "'..colorName..'")')
-  end
-  return color[1], color[2], color[3]
 end
 
 --- Set the text on a custom gauge.
@@ -393,7 +364,7 @@ function setGaugeText(gaugeName, gaugeText, r, g, b)
   assert(gaugesTable[gaugeName], "setGaugeText: no such gauge exists.")
   if r ~= nil then
     if g == nil then
-      r, g, b = namedColorRGB(r)
+      r, g, b = getRGB(r)
     end
   else
     r, g, b = 0, 0, 0
@@ -430,8 +401,6 @@ end
 function setGaugeToolTip(gaugeName, text, duration)
   duration = duration or 0
   assert(gaugesTable[gaugeName], "setGaugeToolTip: no such gauge exists.")
-  assert(type(text) == 'string' or type(text) == 'number', 'setGaugeToolTip: bad argument #2 type (text as string expected, got '..type(text)..'!)')
-  assert(tonumber(duration), 'setGaugeToolTip: bad argument #3 type (duration as number expected, got '..type(duration)..'!)')
   setLabelToolTip(gaugeName .. "_text", text, duration)
 end
 
@@ -444,45 +413,28 @@ end
 
 --- Pads a hex number to ensure a minimum of 2 digits.
 ---
---- @usage Following command will return "0F".
+--- @usage Following command will returns "F0".
 ---   <pre>
 ---   PadHexNum("F")
 ---   </pre>
 function PadHexNum(incString)
   assert(type(incString) == 'string', 'PadHexNum: bad argument #1 type (expected string, got '..type(incString)..'!)')
-  assert(tonumber(incString, 16) ~= nil, 'PadHexNum: bad argument #1 value (hex number as string expected, got "'..incString..'"!)')
-
-  -- the pad goes on the front, and it is the width that decides whether one is
-  -- needed: "00" is already two digits wide even though its value is below 16
-  if #incString < 2 then
-    return "0" .. incString
-  end
-
-  return incString
-end
-
-
--- %X of an out of range component is not two digits (-5 gives FFFFFFFFFFFFFFFB)
-local function clampColorComponent(value)
-  return math.min(255, math.max(0, math.floor(value)))
-end
-
-local rgbComponentNames = {"red", "green", "blue"}
-
--- from a colour name the position is not an argument the caller passed, so name the component
-local function rgb2HexComponent(value, position, colorName)
-  if not tonumber(value) then
-    if colorName then
-      error(string.format("RGB2Hex: colour %q has a bad %s component (number expected, got %s!)", tostring(colorName), rgbComponentNames[position], type(value)), 3)
+  local l_Return = incString
+  if tonumber(incString, 16) < 16 then
+    if tonumber(incString, 16) < 10 then
+      l_Return = "0" .. l_Return
+    elseif tonumber(incString, 16) > 10 then
+      l_Return = l_Return .. "0"
     end
-    error(string.format("RGB2Hex: bad argument #%d type (number expected, got %s!)", position, type(value)), 3)
   end
-  return PadHexNum(string.format("%X", clampColorComponent(value)))
+
+  return l_Return
 end
+
+
 
 --- Converts an RGB value into an HTML compliant(label usable) HEX number.
 --- This function is colorNames aware and can take any defined global color as its first argument.
---- Components are rounded down and clamped to 0-255.
 ---
 --- @usage Both following commands will returns "FFFFFF".
 ---   <pre>
@@ -494,23 +446,21 @@ end
 function RGB2Hex(red, green, blue)
   assert(red, "RGB2Hex: require at least one argument (color_name or r,g,b)!")
   local l_Red, l_Green, l_Blue = 0, 0, 0
-  local colorName
   if green == nil then
     -- Not an RGB but a "color" instead!
-    colorName = red
-    l_Red, l_Green, l_Blue = namedColorRGB(red)
+    l_Red, l_Green, l_Blue = getRGB(red)
   else -- Nope, true color here
     l_Red, l_Green, l_Blue = red, green, blue
   end
 
-  return rgb2HexComponent(l_Red, 1, colorName) .. rgb2HexComponent(l_Green, 2, colorName) .. rgb2HexComponent(l_Blue, 3, colorName)
+  return PadHexNum(string.format("%X", l_Red)) ..
+  PadHexNum(string.format("%X", l_Green)) ..
+  PadHexNum(string.format("%X", l_Blue))
 end
 
 
 
 --- Get RGB component from color name.
----
---- Raises an error if colorName is not a string, or is not a key of color_table (see showColors).
 ---
 --- @usage Following will display "0.255.0" on your screen.
 ---   <pre>
@@ -518,8 +468,10 @@ end
 ---   echo(red .. "." .. green .. "." .. blue )
 ---   </pre>
 function getRGB(colorName)
-  -- not a tail call: namedColorError counts this frame
-  local red, green, blue = namedColorRGB(colorName)
+  assert(type(colorName) == 'string', 'getRGB: bad argument #1 type (expected string, got '..type(colorName)..'!)')
+  local red = color_table[colorName][1]
+  local green = color_table[colorName][2]
+  local blue = color_table[colorName][3]
   return red, green, blue
 end
 
@@ -562,7 +514,7 @@ function createGauge(windowname, gaugeName, width, height, x, y, gaugeText, r, g
   gaugeText = gaugeText or ""
   if type(r) == "string" then
     orientation = g
-    r, g, b = namedColorRGB(r)
+    r, g, b = getRGB(r)
   elseif r == nil then
     orientation = orientation or g
     -- default colors
@@ -639,72 +591,6 @@ end
 
 
 
---- Answers whether a create...() call left the element the caller asked for in place.
--- The native creators refuse a parent window they cannot resolve before they ever look at the
--- element's name, so an element that already exists under that name is no proof that the call
--- did what was asked - the parent window's own refusal is what tells the two apart, as does,
--- when kind is given, another kind of element holding the name. Any other refusal counts as in
--- place when an element holds the name: a call over a name the creator's own kind holds, which
--- some creators answer by moving or resizing that element and others by leaving it as it was.
--- @param windowName the parent window name given to the creator
--- @param name the element's name
--- @param ok the creator's first return value
--- @param err the creator's second return value
--- @param[opt] kind the kind the creator makes, as mudlet.nameTakenByOtherKind takes it
-function mudlet.elementCreated(windowName, name, ok, err, kind)
-  if ok then
-    return true
-  end
-  if err == string.format("window '%s' not found", windowName) then
-    return false
-  end
-  if kind and mudlet.nameTakenByOtherKind(name, kind) then
-    return false
-  end
-  return windowType(name) ~= nil
-end
-
---- Answers whether another kind of element holds a name, which a creator of this kind refuses.
--- A label cannot share its name with any other element, and the other kinds cannot share theirs
--- with a label. Geyser asks before it adds the element to its container, because adding it moves,
--- resizes and shows whatever window the name reaches.
--- @param name the element's name
--- @param kind "label", or the kind of element being made otherwise
--- @param[opt] windowName the parent window the element is to go in, which the native creator checks first
--- @return the refusal the native creator gives, or nil when the name is free to use
-function mudlet.nameTakenByOtherKind(name, kind, windowName)
-  if type(name) ~= "string" then
-    return nil
-  end
-  local held = windowType(name)
-  if not held or held == "main" then
-    return nil
-  end
-  local taken
-  if kind == "label" then
-    if held == "label" then
-      return nil
-    end
-    if held == "miniconsole" or held == "userwindow" or held == "buffer" then
-      taken = string.format("a miniconsole/userwindow with the name '%s' already exists", name)
-    else
-      taken = string.format("a scroll box, command line or text edit with the name '%s' already exists", name)
-    end
-  elseif held == "label" then
-    taken = string.format("label with the name '%s' already exists", name)
-  else
-    return nil
-  end
-  if type(windowName) == "string" and windowName ~= "" and windowName:lower() ~= "main" then
-    local parent = windowType(windowName)
-    if parent ~= "userwindow" and parent ~= "scrollbox" then
-      return string.format("window '%s' not found", windowName)
-    end
-  end
-  return taken
-end
-
-
 --- Make a new console window with ease. The default background is black and text color white.
 --- If you wish to change the color you can easily do this when updating your text or manually somewhere, using
 --- setFgColor() and setBackgroundColor().
@@ -728,15 +614,10 @@ function createConsole(windowName, consoleName, fontSize, charsPerLine, numberOf
   assert(type(consoleName) == 'string', 'createConsole: invalid type for consoleName (expected string, got '..type(consoleName)..'!)')
   assert(type(fontSize) == 'number', 'createConsole: invalid type for fontSize (expected number, got '..type(fontSize)..'!)')
   assert(type(charsPerLine) == 'number', 'createConsole: invalid type for charsPerLine (expected number, got '..type(charsPerLine)..'!)')
-  assert(charsPerLine >= 1, 'createConsole: charsPerLine must be 1 or more, got '..charsPerLine..'!')
   assert(type(numberOfLines) == 'number', 'createConsole: invalid type for numberOfLines (expected number, got '..type(numberOfLines)..'!)')
   assert(type(Xpos) == 'number', 'createConsole: invalid type for Xpos (expected number, got '..type(Xpos)..'!)')
   assert(type(Ypos) == 'number', 'createConsole: invalid type for Ypos (expected number, got '..type(Ypos)..'!)')
-  local ok, err = createMiniConsole(windowName, consoleName, 0, 0, 1, 1)
-  if not mudlet.elementCreated(windowName, consoleName, ok, err, "miniconsole") then
-    printError(string.format("createConsole: '%s' was not created: %s", consoleName, err or "unknown error"), false, false)
-    return false, err
-  end
+  createMiniConsole(windowName, consoleName, 0, 0, 1, 1)
   setMiniConsoleFontSize(consoleName, fontSize)
   local x, y = calcFontSize( fontSize )
   resizeWindow(consoleName, x * charsPerLine, y * numberOfLines)
@@ -745,66 +626,16 @@ function createConsole(windowName, consoleName, fontSize, charsPerLine, numberOf
 
   setBackgroundColor(consoleName, 0, 0, 0, 0)
   setFgColor(consoleName, 255, 255, 255)
-  return true
 end
 
 
 
 
 --- Function will gag the whole line. <b>Use deleteLine() instead.</b>
---- @param window optional name of the window to gag the line in, the main console if not given
---- @return what deleteLine() answers: true, or nil and an error message for a window that does not exist
-function gagLine(window)
-  if window then
-    return deleteLine(window)
-  end
-  return deleteLine()
+function gagLine()
+  deleteLine()
 end
 
-
-
--- Cursor columns count UTF-16 code units: one per character, two for one outside the BMP.
--- Each byte of a malformed sequence becomes its own U+FFFD when Qt decodes the text.
-local function utf16Length(str)
-  local length, i, n = 0, 1, #str
-  while i <= n do
-    local lead = str:byte(i)
-    local size, low, high = 1, 0x80, 0xBF
-    if lead >= 0xC2 and lead <= 0xDF then
-      size = 2
-    elseif lead >= 0xE0 and lead <= 0xEF then
-      size = 3
-      if lead == 0xE0 then low = 0xA0 elseif lead == 0xED then high = 0x9F end
-    elseif lead >= 0xF0 and lead <= 0xF4 then
-      size = 4
-      if lead == 0xF0 then low = 0x90 elseif lead == 0xF4 then high = 0x8F end
-    end
-    local valid = size > 1 and i + size - 1 <= n
-    if valid then
-      local second = str:byte(i + 1)
-      valid = second >= low and second <= high
-      for j = i + 2, i + size - 1 do
-        local byte = str:byte(j)
-        valid = valid and byte >= 0x80 and byte <= 0xBF
-      end
-    end
-    if valid then
-      length = length + (size == 4 and 2 or 1)
-      i = i + size
-    else
-      length = length + 1
-      i = i + 1
-    end
-  end
-  return length
-end
-
--- lead-byte-only, which holds for the getCurrentLine() text copy2color() walks: Qt keeps it valid UTF-8
-local utf8Char = "[%z\1-\127\194-\244][\128-\191]*"
-
-local function utf16Units(char)
-  return char:byte() >= 240 and 2 or 1
-end
 
 
 --- Replaces all occurrences of what in the current line with <i>with</i>.
@@ -820,28 +651,15 @@ function replaceAll(word, what, keepColor)
   assert(type(word) == 'string', 'replaceAll: bad argument #1 type (expected string, got '..type(word)..'!)')
   assert(type(what) == 'string', 'replaceAll: bad argument #2 type (expected string, got '..type(what)..'!)')
   local getCurrentLine, selectSection, replace = getCurrentLine, selectSection, replace
-  local whatLength = utf8.len(what)
-  local resumeAt = 1
+  local startp, endp = 1, 1
   while true do
-    -- utf8.find() reports character offsets, which resumeAt and whatLength also count;
-    -- selectSection() wants them in UTF-16 units
-    local line = getCurrentLine()
-    local startp, endp = utf8.find(line, word, resumeAt)
+    startp, endp = getCurrentLine():find(word, endp)
     if not startp then
       break
     end
-    if endp < startp then
-      -- an empty match replaces nothing, so stepping over it is the only way to advance
-      resumeAt = startp + 1
-    elseif not selectSection(utf16Length(utf8.sub(line, 1, startp - 1)), utf16Length(utf8.sub(line, startp, endp))) then
-      -- a refused selection would leave replace() splicing into line 0 column 0
-      break
-    else
-      replace(what, keepColor)
-      -- resume past what was written: advancing by the pattern's length instead can
-      -- land back inside the replacement and match it forever
-      resumeAt = startp + whatLength
-    end
+    selectSection(startp - 1, endp - startp + 1)
+    replace(what, keepColor)
+    endp = endp + (#what - #word) + 1 -- recalculate the new word ending to start search from there
   end
 end
 
@@ -857,7 +675,7 @@ function replaceLine(window, text)
   else
     selectCurrentLine(window)
   end
-  return replace(window, text)
+  replace(window, text)
 end
 
 
@@ -1254,19 +1072,23 @@ function getHTMLformat(fmt)
   return result
 end
 
--- what getLabelFormat() last read out of each label's stylesheet, by label name, kept
--- with the stylesheet it was read from so a changed one is read afresh
-local labelStyleSheetFormats = {}
-local labelDeletedHandler
-
-local function parseLabelStyleSheet(stylesheet)
-  local parsed = {
+-- https://wiki.mudlet.org/w/Manual:Lua_Functions#getLabelFormat
+-- used by xEcho for getting the default format for a label, taking into account
+-- the background color setting and stylesheet
+function getLabelFormat(win)
+  assert(win, "getLabelFormat: requires at least one argument")
+  local r,g,b = 192, 192, 192
+  local reset = {
+    foreground = { r, g, b },
+    background = "rgba(0, 0, 0, 0)",
     bold = false,
     italic = false,
     overline = false,
+    reverse = false,
     strikeout = false,
     underline = false,
   }
+  local stylesheet = getLabelStyleSheet(win)
   if stylesheet ~= "" then
     if stylesheet:find(";") then
       local styleTable = {}
@@ -1280,77 +1102,37 @@ local function parseLabelStyleSheet(stylesheet)
       end
 
       if styleTable.color then
-        parsed.foreground = styleTable.color
+        reset.foreground = styleTable.color
       end
 
       if styleTable["text-decoration"] then
         local td = styleTable["text-decoration"]
         if td:match("underline") then
-          parsed.underline = true
+          reset.underline = true
         end
         if td:match("overline") then
-          parsed.overline = true
+          reset.overline = true
         end
         if td:match("line%-through") then
-          parsed.strikeout = true
+          reset.strikeout = true
         end
       end
 
       if styleTable.font then
-        parsed.bold = styleTable.font:match("bold") and true or false
-        parsed.italic = styleTable.font:match("italic") and true or false
+        reset.bold = styleTable.font:match("bold") and true or false
+        reset.italic = styleTable.font:match("italic") and true or false
       end
 
       if styleTable["font-weight"] and styleTable["font-weight"]:match("bold") then
-        parsed.bold = true
+        reset.bold = true
       end
 
       if styleTable["font-style"] and styleTable["font-style"]:match("italic") then
-        parsed.italic = true
+        reset.italic = true
       end
     end
   end
-  return parsed
-end
-
--- https://wiki.mudlet.org/w/Manual:Lua_Functions#getLabelFormat
--- used by xEcho for getting the default format for a label, taking into account
--- the background color setting and stylesheet; nil and an error message for a name that is not a label
-function getLabelFormat(win)
-  assert(win, "getLabelFormat: requires at least one argument")
-  local winType = type(win)
-  assert(winType == "string" or winType == "number", "getLabelFormat: bad argument #1 type (label as string expected, got " .. winType .. "!)")
-  -- registered here rather than at load, as this file loads before Other.lua lets
-  -- registerAnonymousEventHandler take a function
-  labelDeletedHandler = labelDeletedHandler or registerAnonymousEventHandler("sysLabelDeleted", function(_, name)
-    labelStyleSheetFormats[name] = nil
-  end)
-  -- keyed by the name as a string, which is how sysLabelDeleted names it
-  local key = tostring(win)
-  local stylesheet, err = getLabelStyleSheet(win)
-  if not stylesheet then
-    labelStyleSheetFormats[key] = nil
-    return nil, err
-  end
-  local cached = labelStyleSheetFormats[key]
-  local parsed
-  if cached and cached.stylesheet == stylesheet then
-    parsed = cached.parsed
-  else
-    parsed = parseLabelStyleSheet(stylesheet)
-    labelStyleSheetFormats[key] = { stylesheet = stylesheet, parsed = parsed }
-  end
-  -- a new table every call, as callers are free to change the one they get
-  return {
-    foreground = parsed.foreground or { 192, 192, 192 },
-    background = "rgba(0, 0, 0, 0)",
-    bold = parsed.bold,
-    italic = parsed.italic,
-    overline = parsed.overline,
-    reverse = false,
-    strikeout = parsed.strikeout,
-    underline = parsed.underline,
-  }
+  return reset
 end
 
 _Echos = {
@@ -1375,13 +1157,11 @@ _Echos = {
   Process = function(str, style)
     local t = {}
     local tonumber, _Echos, color_table = tonumber, _Echos, color_table
-    local patterns = _Echos.Patterns[style]
-    local capturePattern = patterns[2]
 
     -- s: A subject section (can be an empty string)
     -- c: colour code
     -- r: reset code
-    for s, c, r in rex.split(str, patterns[1]) do
+    for s, c, r in rex.split(str, _Echos.Patterns[style][1]) do
       if c and (c:byte(1) == 92) then
         c = c:sub(2)
         if s then
@@ -1417,17 +1197,7 @@ _Echos = {
       end
       if c then
         if style == 'Hex' or style == 'Decimal' then
-          -- try the common single-foreground form with a native match first,
-          -- falling back to PCRE for combined/background/alpha forms
-          local fr, fg, fb, br, bg, bb, ba
-          if style == 'Decimal' then
-            fr, fg, fb = c:match("^<(%d%d?%d?),(%d%d?%d?),(%d%d?%d?)>$")
-          else
-            fr, fg, fb = c:match("^#(%x%x)(%x%x)(%x%x)$")
-          end
-          if not fr then
-            fr, fg, fb, br, bg, bb, ba = capturePattern:match(c)
-          end
+          local fr, fg, fb, br, bg, bb, ba = _Echos.Patterns[style][2]:match(c)
           local color = {}
           if style == 'Hex' then
             -- hex has alpha value in front
@@ -1482,10 +1252,7 @@ _Echos = {
           elseif c == "</o>" then
             t[#t + 1] = "\27overlineoff"
           else
-            local fcolor, bcolor = c:match("^<([%w_]+)>$")
-            if not fcolor then
-              fcolor, bcolor = capturePattern:match(c)
-            end
+            local fcolor, bcolor = _Echos.Patterns[style][2]:match(c)
             local color = {}
             if fcolor and color_table[fcolor] then
               color.fg = color_table[fcolor]
@@ -1521,8 +1288,8 @@ local processedEchoToHTML = function(t, reset)
     underline = false
   }
   local format = table.deepcopy(reset)
-  local parts = { getHTMLformat(format) }
-  for i,v in ipairs(t) do
+  local result = getHTMLformat(format)
+  for _,v in ipairs(t) do
     local formatChanged = false
     if type(v) == "table" then
       if v.fg then
@@ -1567,18 +1334,18 @@ local processedEchoToHTML = function(t, reset)
       format = table.deepcopy(reset)
       formatChanged = true
     end
-    parts[i + 1] = formatChanged and getHTMLformat(format) or v
+    v = formatChanged and getHTMLformat(format) or v
+    result = result .. v
   end
-  return table.concat(parts)
+  return result
 end
 
 --- Generic color echo and insert function (allowing hecho, decho, cecho, hinsertText, dinsertText and cinsertText).
 ---
 --- @param style Hex, Decimal or Color
---- @param func name of the function to write with: echo, insertText, echoLink, insertLink, echoPopup or insertPopup
+--- @param insert boolean flag to determine echo/insert behaviour
 --- @param win windowName optional
 --- @param str text with embedded color information
---- @return true, or nil and an error message if the window does not exist or a label is asked for anything but echo
 ---
 --- @see cecho
 --- @see decho
@@ -1587,60 +1354,54 @@ end
 --- @see dinsertText
 --- @see hinsertText
 function xEcho(style, func, ...)
-  local publicName = style:sub(1, 1):lower() .. func
-  local arg1, arg2 = ...
-  if type(arg1) ~= 'string' then
-    error(publicName .. ': bad argument #1, string expected, got '..type(arg1)..'!)')
-  end
-
   local win, str, cmd, hint, fmt
-  local windowLeftOut = false
-  local plain = func == "echo" or func == "insertText"
-  if not plain and string.find(func, "Link") then
-    local args = { ... }
-    local n = #args
+  local out
+  local args = { ... }
+  local n = #args
+
+  assert(type(args[1]) == 'string', style:sub(1,1):lower() .. func .. ': bad argument #1, string expected, got '..type(args[1])..'!)')
+
+  if string.find(func, "Link") then
     if n < 3 then
-      error(publicName .. ': Insufficient arguments, usage: ([window, ] string, command, hint)')
+      error 'Insufficient arguments, usage: ([window, ] string, command, hint)'
     elseif n == 3 then
       str, cmd, hint = ...
-      windowLeftOut = true
     elseif n == 4 and type(args[4]) == 'boolean' then
       str, cmd, hint, fmt = ...
-      windowLeftOut = true
     elseif n >= 4 and type(args[4]) == 'string' then
       win, str, cmd, hint, fmt = ...
     else
-      error(publicName .. ': Improper arguments, usage: ([window, ] string, command, hint)')
+      error 'Improper arguments, usage: ([window, ] string, command, hint)'
     end
-  elseif not plain and string.find(func, "Popup") then
-    local args = { ... }
-    local n = #args
+  elseif string.find(func, "Popup") then
     if n < 3 then
-      error(publicName .. ': Insufficient arguments, usage: ([window, ] string, {commands}, {hints})')
+      error 'Insufficient arguments, usage: ([window, ] string, {commands}, {hints})'
     elseif n == 3 then
       str, cmd, hint = ...
-      windowLeftOut = true
     elseif n == 4 and type(args[4]) == 'boolean' then
       str, cmd, hint, fmt = ...
-      windowLeftOut = true
     elseif n >= 4 and type(args[4]) == 'table' then
       win, str, cmd, hint, fmt = ...
     else
-      error(publicName .. ': Improper arguments, usage: ([window, ] string, {commands}, {hints})')
+      error 'Improper arguments, usage: ([window, ] string, {commands}, {hints})'
     end
 
   else
-    if arg1 and arg2 and arg1 ~= "main" then
-      win, str = arg1, arg2
-    elseif arg1 and arg2 and arg1 == "main" then
-      str = arg2
+    if args[1] and args[2] and args[1] ~= "main" then
+      win, str = args[1], args[2]
+    elseif args[1] and args[2] and args[1] == "main" then
+      str = args[2]
     else
-      str = arg1
+      str = args[1]
     end
   end
   win = win or "main"
 
-  if win ~= "main" and windowType(win) == "label" then
+  out = function(...)
+    _G[func](...)
+  end
+
+  if windowType(win) == "label" and win ~= "main" then
     str = str:gsub("\n", "<br>")
     local t = _Echos.Process(str, style)
     if func ~= "echo" then
@@ -1648,13 +1409,11 @@ function xEcho(style, func, ...)
     end
     local reset = getLabelFormat(win)
     local result = processedEchoToHTML(t, reset)
-    return echo(win, result)
+    echo(win, result)
   else
-    local reset, resetError = resetFormat(win)
-    if not reset then
-      return nil, resetError
-    end
     local t = _Echos.Process(str, style)
+    deselect(win)
+    resetFormat(win)
     for _, v in ipairs(t) do
       if type(v) == 'table' then
         if v.fg then
@@ -1689,32 +1448,18 @@ function xEcho(style, func, ...)
       elseif v == "\27reset" then
         resetFormat(win)
       else
-        if plain then
-          _G[func](win, v)
+        if func == 'echo' or func == 'insertText' then
+          out(win, v)
           if func == 'insertText' then
-            moveCursor(win, getColumnNumber(win) + utf16Length(v), getLineNumber(win))
+            moveCursor(win, getColumnNumber(win) + string.len(v), getLineNumber(win))
           end
-        elseif v ~= "" then
-          -- a tag at the start or two tags in a row leave an empty run, which would be a link on no text
+        else
           -- if fmt then setUnderline(win, true) end -- not sure if underline is necessary unless asked for
-          local ok, err = pcall(_G[func], win, v, cmd, hint, fmt == true)
-          if not ok then
-            -- named and numbered for the call the script made: the primitive is
-            -- always handed a window, which that call may have left out
-            if type(err) == "string" and err:sub(1, #func + 1) == func .. ":" then
-              err = style:sub(1, 1):lower() .. err
-              if windowLeftOut then
-                -- covers "bad argument #N" and "bad item #i in table argument #N"
-                err = err:gsub("argument #(%d+)", function(position) return "argument #" .. (tonumber(position) - 1) end, 1)
-              end
-            end
-            error(err, 0)
-          end
+          out(win, v, cmd, hint, (fmt == true and true or false))
         end
       end
     end
     resetFormat(win)
-    return true
   end
 end
 
@@ -1734,7 +1479,7 @@ end
 --- @see xEcho
 --- @see hinsertText
 function hecho(...)
-  return xEcho("Hex", "echo", ...)
+  xEcho("Hex", "echo", ...)
 end
 
 
@@ -1752,7 +1497,7 @@ end
 --- @see xEcho
 --- @see dinsertText
 function decho(...)
-  return xEcho("Decimal", "echo", ...)
+  xEcho("Decimal", "echo", ...)
 end
 
 
@@ -1767,7 +1512,7 @@ end
 --- @see xEcho
 --- @see cinsertText
 function cecho(...)
-  return xEcho("Color", "echo", ...)
+  xEcho("Color", "echo", ...)
 end
 
 
@@ -1776,7 +1521,7 @@ end
 --- @see xEcho
 --- @see hecho
 function hinsertText(...)
-  return xEcho("Hex", "insertText", ...)
+  xEcho("Hex", "insertText", ...)
 end
 
 
@@ -1785,7 +1530,7 @@ end
 --- @see xEcho
 --- @see decho
 function dinsertText(...)
-  return xEcho("Decimal", "insertText", ...)
+  xEcho("Decimal", "insertText", ...)
 end
 
 
@@ -1794,7 +1539,7 @@ end
 --- @see xEcho
 --- @see cecho
 function cinsertText(...)
-  return xEcho("Color", "insertText", ...)
+  xEcho("Color", "insertText", ...)
 end
 
 
@@ -1805,7 +1550,7 @@ end
 --- @see xEcho
 --- @see hecho
 function hechoLink(...)
-  return xEcho("Hex", "echoLink", ...)
+  xEcho("Hex", "echoLink", ...)
 end
 
 
@@ -1816,7 +1561,7 @@ end
 --- @see xEcho
 --- @see decho
 function dechoLink(...)
-  return xEcho("Decimal", "echoLink", ...)
+  xEcho("Decimal", "echoLink", ...)
 end
 
 
@@ -1827,7 +1572,7 @@ end
 --- @see xEcho
 --- @see cecho
 function cechoLink(...)
-  return xEcho("Color", "echoLink", ...)
+  xEcho("Color", "echoLink", ...)
 end
 
 --- Inserts a link with embedded color name information at the current position
@@ -1837,7 +1582,7 @@ end
 --- @see xEcho
 --- @see cecho
 function cinsertLink(...)
-  return xEcho("Color", "insertLink", ...)
+  xEcho("Color", "insertLink", ...)
 end
 
 --- Inserts a link with embedded decimal color information at the current position
@@ -1847,7 +1592,7 @@ end
 --- @see xEcho
 --- @see decho
 function dinsertLink(...)
-  return xEcho("Decimal", "insertLink", ...)
+  xEcho("Decimal", "insertLink", ...)
 end
 
 --- Inserts a link with embedded hex color information at the current position
@@ -1857,7 +1602,7 @@ end
 --- @see xEcho
 --- @see hecho
 function hinsertLink(...)
-  return xEcho("Hex", "insertLink", ...)
+  xEcho("Hex", "insertLink", ...)
 end
 
 --- Echos a popup with embedded color name information.
@@ -1867,7 +1612,7 @@ end
 --- @see xEcho
 --- @see cecho
 function cechoPopup(...)
-  return xEcho("Color", "echoPopup", ...)
+  xEcho("Color", "echoPopup", ...)
 end
 
 --- Echos a popup with embedded color name information.
@@ -1877,7 +1622,7 @@ end
 --- @see xEcho
 --- @see decho
 function dechoPopup(...)
-  return xEcho("Decimal", "echoPopup", ...)
+  xEcho("Decimal", "echoPopup", ...)
 end
 
 --- Echos a popup with embedded hex color information.
@@ -1887,7 +1632,7 @@ end
 --- @see xEcho
 --- @see hecho
 function hechoPopup(...)
-  return xEcho("Hex", "echoPopup", ...)
+  xEcho("Hex", "echoPopup", ...)
 end
 
 --- Echos a popup with embedded color name information.
@@ -1897,7 +1642,7 @@ end
 --- @see xEcho
 --- @see cecho
 function cinsertPopup(...)
-  return xEcho("Color", "insertPopup", ...)
+  xEcho("Color", "insertPopup", ...)
 end
 
 --- Echos a popup with embedded decimal color information.
@@ -1907,7 +1652,7 @@ end
 --- @see xEcho
 --- @see decho
 function dinsertPopup(...)
-  return xEcho("Decimal", "insertPopup", ...)
+  xEcho("Decimal", "insertPopup", ...)
 end
 
 --- Echos a popup with embedded hex color information.
@@ -1917,7 +1662,7 @@ end
 --- @see xEcho
 --- @see hecho
 function hinsertPopup(...)
-  return xEcho("Hex", "insertPopup", ...)
+  xEcho("Hex", "insertPopup", ...)
 end
 
 
@@ -2051,16 +1796,14 @@ end
 function cecho2ansi(text)
   assert(type(text) == 'string', 'cecho2ansi: bad argument #1 type (expected string, got '..type(text)..'!)')
   local colorPattern = _Echos.Patterns.Color[1]
-  local parts, n = {}, 0
+  local result = ""
   for str, color in rex.split(text, colorPattern) do
-    n = n + 1
-    parts[n] = str
+    result = result .. str
     if color then
-      n = n + 1
-      parts[n] = colorToAnsi(color:match("<(.+)>"))
+      result = result .. colorToAnsi(color:match("<(.+)>"))
     end
   end
-  return table.concat(parts, "", 1, n)
+  return result
 end
 
 --- feedTriggers with cecho style color information.
@@ -2086,21 +1829,17 @@ end
 function decho2ansi(text)
   assert(type(text) == 'string', 'decho2ansi: bad argument #1 type (expected string, got '..type(text)..'!)')
   local colorPattern = _Echos.Patterns.Decimal[1]
-  local parts, n = {}, 0
+  local result = ""
   for str, color, res in rex.split(text, colorPattern) do
-    n = n + 1
-    parts[n] = str
+    result = result .. str
     if color then
-      n = n + 1
-      parts[n] = rgbToAnsi(color:match("<(.+)>"))
+      result = result .. rgbToAnsi(color:match("<(.+)>"))
     end
     if res then
-      n = n + 1
-      -- concatenated so that a tag with no ANSI equivalent, like </r>, still errors here
-      parts[n] = resets[res] .. ""
+      result = result .. resets[res]
     end
   end
-  return table.concat(parts, "", 1, n)
+  return result
 end
 
 --- feedTriggers with decho style color information.
@@ -2124,22 +1863,18 @@ end
 function hecho2ansi(text)
   assert(type(text) == 'string', 'hecho2ansi: bad argument #1 type (expected string, got '..type(text)..'!)')
   local colorPattern = _Echos.Patterns.Hex[1]
-  local parts, n = {}, 0
+  local result = ""
   for str, color, res in rex.split(text, colorPattern) do
-    n = n + 1
-    parts[n] = str
+    result = result .. str
     if color then
       if color:sub(1,1) == "|" then color = color:gsub("|c", "#") end
-      n = n + 1
-      parts[n] = hexToAnsi(color:sub(2,-1))
+      result = result .. hexToAnsi(color:sub(2,-1))
     end
     if res then
-      n = n + 1
-      -- concatenated so that a tag with no ANSI equivalent, like </r>, still errors here
-      parts[n] = resets[res] .. ""
+      result = result .. resets[res]
     end
   end
-  return table.concat(parts, "", 1, n)
+  return result
 end
 
 --- feedTriggers with hecho style color information.
@@ -2171,22 +1906,18 @@ do
       text = arg1
     end
 
-    local selected, start, length = getSelection(windowname)
-    if selected == "" and start == 0 and length == 0 then
+    local selection = {getSelection(windowname)}
+    if _comp(selection, {"", 0, 0}) then
       return nil, "replace: nothing is selected to be replaced. Did selectString return -1?"
     end
     text = text or ""
 
     if keepcolor then
-      local r, g, b = getBgColor(windowname)
-      if not r and g then
-        return nil, g
-      end
-      setBgColor(windowname, r, g, b)
+      setBgColor(windowname, getBgColor(windowname))
       setFgColor(windowname, getFgColor(windowname))
     end
 
-    return oldreplace(windowname, text)
+    oldreplace(windowname, text)
   end
 end
 
@@ -2194,15 +1925,13 @@ end
 -- function for converting a color formatted string to 'plaintext' string
 local function x2string(text, style)
   local ttbl = _Echos.Process(text, style)
-  local parts, n = {}, 0
+  local result = ""
   for _, val in ipairs(ttbl) do
-    -- 27 is the "\27" that starts every control token
-    if type(val) == "string" and val:byte(1) ~= 27 then
-      n = n + 1
-      parts[n] = val
+    if type(val) == "string" and not val:starts("\27") then
+      result = result .. val
     end
   end
-  return table.concat(parts, "", 1, n)
+  return result
 end
 
 -- function to convert a cecho formatted string to a nonformatted string
@@ -2223,74 +1952,13 @@ function hecho2string(text)
   return x2string(text, "Hex")
 end
 
--- captures an SGR, an MXP line mode, a cursor forward, a line ending or a run of text; the uncaptured
--- alternatives are dropped: a string sequence, any other CSI, a charset, ESC 7/8/c/\, a stray ESC
-local ansiTokenPattern = rex.new("\\e\\[([0-9:;]*)m|(\\e\\[[0-9:;]*z)|\\e\\[([0-9]+)C"
-  .. "|\\e[\\]PX^_](?:[^\\a\\e\\n\\x04\\xff]++|\\e(?!\\\\))*+(?:\\a|\\e\\\\)?|\\e\\[[\\x20-\\x3F]*[\\x40-\\x7E]?|\\e[()*+][\\x30-\\x7E]?|\\e[78c\\\\]|\\e"
-  .. "|([\\n\\r\\x04\\xff])|([^\\e\\n\\r\\x04\\xff]+)")
--- TBuffer's widest line; as there, a cursor forward stops at its last column
-local ansiLineWidth = 1000
-
-local function convertAnsi(text, onSgr, onMxp, onCursorForward)
-  local column = 0
-  return (rex.gsub(text, ansiTokenPattern, function(sgr, mxp, cursorForward, lineEnding, plain)
-    if plain then
-      column = (column + (utf8.len(plain) or #plain)) % ansiLineWidth
-      return nil
-    elseif lineEnding then
-      column = 0
-      return nil
-    elseif sgr then
-      return onSgr(sgr)
-    elseif mxp then
-      return onMxp(mxp)
-    elseif cursorForward then
-      local requested = tonumber(cursorForward)
-      -- TBuffer ignores a count that does not fit an int
-      if requested > 2147483647 then
-        return ""
-      end
-      local spaces = math.max(0, math.min(requested, ansiLineWidth - 1 - column))
-      column = column + spaces
-      return onCursorForward(spaces)
-    end
-    return ""
-  end))
-end
-
-local function dropAnsiToken()
-  return ""
-end
-
-local function ansiSpaces(count)
-  return string.rep(" ", count)
-end
+local ansiPattern = rex.new("\\e\\[([0-9:;]*?)m")
 
 -- function for converting a raw ANSI string into plain strings
 function ansi2string(text)
   assert(type(text) == 'string', 'ansi2string: bad argument #1 type (expected string, got '..type(text)..'!)')
-  return convertAnsi(text, dropAnsiToken, dropAnsiToken, ansiSpaces)
-end
-
-local ansiColorNames = {}
-for index = 0, 255 do
-  ansiColorNames[index] = string.format("ansi_%03d", index)
-end
-local basicColourNames, brightColourNames = {}, {}
-for index = 0, 7 do
-  basicColourNames[index] = ansiColorNames[index]
-  brightColourNames[index] = ansiColorNames[index + 8]
-end
-
--- given an xterm256 index, returns an rgb string for decho use
-local function convertindex(tag)
-  local name = ansiColorNames[tag] or string.format("ansi_%03d", tag)
-  return color_table[name] or false
-end
-
--- a field left empty or out, as in 38;2;;5m or 38;2m, counts as 0
-local function rgbComponent(field)
-  return tonumber(field) or 0
+  local result = rex.gsub(text, ansiPattern, "")
+  return result
 end
 
 -- function for converting a raw ANSI string into something decho can process
@@ -2299,17 +1967,31 @@ end
 function ansi2decho(text, ansi_default_color)
   assert(type(text) == 'string', 'ansi2decho: bad argument #1 type (expected string, got '..type(text)..'!)')
   local lastColour = ansi_default_color
-  local namesToUse = basicColourNames
-  local decorations = {}
+  local coloursToUse = nil
 
   -- match each set of ansi tags, ie [0;36;40m and convert to decho equivalent.
   -- this works since both ansi colours and echo don't need closing tags and map to each other
-  local result = convertAnsi(text, function(s)
+  local result = rex.gsub(text, ansiPattern, function(s)
     local output = {} -- assemble the output into this table
 
     local delim = ";"
     if s:find(":") then delim = ":" end
     local t = string.split(s, delim) -- split the codes into an indexed table
+
+    -- given an xterm256 index, returns an rgb string for decho use
+    local function convertindex(tag)
+      local ansi = string.format("ansi_%03d", tag)
+      return color_table[ansi] or false
+    end
+    local colours = {}
+    for i = 0, 7 do
+      colours[i] = convertindex(i)
+    end
+    local lightColours = {}
+    for i = 0, 7 do
+      lightColours[i] = convertindex(i+8)
+    end
+    coloursToUse = coloursToUse or colours
 
     -- since fg/bg can come in different order and we need them as fg:bg for decho, collect
     -- the data first, then assemble it in the order we need at the end
@@ -2324,16 +2006,15 @@ function ansi2decho(text, ansi_default_color)
       if code == '0' or code == '00' or code == '' then
         -- reset attributes
         output[#output + 1] = "<r>"
-        decorations = {}
         fg, bg = nil, nil
-        namesToUse = basicColourNames
+        coloursToUse = colours
         lastColour = ansi_default_color
       elseif code == "1" then
         -- light or bold
-        namesToUse = brightColourNames
+        coloursToUse = lightColours
       elseif code == "22" then
         -- not light or bold
-        namesToUse = basicColourNames
+        coloursToUse = colours
       elseif code == "3" then
         formatCodeHandled = true
         output[#output+1] = "<i>"
@@ -2345,32 +2026,26 @@ function ansi2decho(text, ansi_default_color)
         -- underline
         formatCodeHandled = true
         output[#output+1] = "<u>"
-        decorations.u = true
       elseif code == "24" then
         -- turn off underline
         formatCodeHandled = true
         output[#output+1] = "</u>"
-        decorations.u = nil
       elseif code == "9" then
         -- strikethrough
         formatCodeHandled = true
         output[#output+1] = "<s>"
-        decorations.s = true
       elseif code == "29" then
         -- turn off strikethrough
         formatCodeHandled = true
         output[#output+1] = "</s>"
-        decorations.s = nil
       elseif code == "53" then
         -- turn on overline
         formatCodeHandled = true
         output[#output+1] = "<o>"
-        decorations.o = true
       elseif code == "55" then
         -- turn off overline
         formatCodeHandled = true
         output[#output+1] = "</o>"
-        decorations.o = nil
       else
         formatCodeHandled = true
         local layerCode = floor(code / 10)  -- extract the "layer": 3 is fore
@@ -2378,37 +2053,32 @@ function ansi2decho(text, ansi_default_color)
         local cmd = code - (layerCode * 10) -- extract the actual "command"
         -- 0-7 is a colour, 8 is xterm256
         local colour = nil
-        local cutShort = false
 
         if cmd == 8 and t[i + 1] == '5' then
           -- xterm256, colour indexed
-          local index = tonumber(t[i + 2])
-          cutShort = index == nil
-          colour = index and convertindex(index)
+          colour = convertindex(tonumber(t[i + 2]))
           i = i + 2
 
         elseif cmd == 8 and t[i + 1] == '2' then
           -- xterm256, rgb
           if delim == ";" then
-            colour = { rgbComponent(t[i + 2]), rgbComponent(t[i + 3]), rgbComponent(t[i + 4]) }
+            colour = { t[i + 2] or '0', t[i + 3] or '0', t[i + 4] or '0' }
             i = i + 4
           elseif delim == ":" then
-            colour = { rgbComponent(t[i + 3]), rgbComponent(t[i + 4]), rgbComponent(t[i + 5]) }
+            colour = { t[i + 3] or '0', t[i + 4] or '0', t[i + 5] or '0' }
             i = i + 5
           end
         elseif layerCode == 9 or layerCode == 10 then
           --light colours
-          colour = color_table[brightColourNames[cmd]]
+          colour = lightColours[cmd]
         elseif layerCode == 4 then
           -- background colours know no "bright" for
-          colour = color_table[basicColourNames[cmd]]  -- mudlet
+          colour = colours[cmd]  -- mudlet
         else -- usual ANSI colour index
-          colour = color_table[namesToUse[cmd]]
+          colour = coloursToUse[cmd]
         end
 
-        if cutShort then
-          -- a sequence cut short, like 38;5m, names no colour, so nothing changes
-        elseif layerCode == 3 or layerCode == 9 then
+        if layerCode == 3 or layerCode == 9 then
           fg = colour
           lastColour = cmd
         elseif layerCode == 4 or layerCode == 10 then
@@ -2420,10 +2090,8 @@ function ansi2decho(text, ansi_default_color)
       -- code such as 'bold' or 'dim'.
       -- In those cases, if there's a previous color, we are supposed to
       -- modify it
-      -- only the eight basic colours have a bright form: after an xterm256 or
-      -- rgb foreground lastColour is 8, and that colour stays as it is
-      if not formatCodeHandled then
-        fg = color_table[namesToUse[lastColour]] or fg
+      if not formatCodeHandled and lastColour then
+        fg = coloursToUse[lastColour]
       end
 
       i = i + 1
@@ -2445,16 +2113,6 @@ function ansi2decho(text, ansi_default_color)
     end
 
     return table.concat(output)
-  end, function() end, function(count)
-    -- the console draws these spaces in the background colour, so no line through or under them shows
-    local closing, opening = {}, {}
-    for _, tag in ipairs({"u", "s", "o"}) do
-      if decorations[tag] then
-        closing[#closing + 1] = "</" .. tag .. ">"
-        opening[#opening + 1] = "<" .. tag .. ">"
-      end
-    end
-    return count > 0 and table.concat(closing) .. string.rep(" ", count) .. table.concat(opening) or ""
   end)
 
   return result, lastColour
@@ -2463,7 +2121,6 @@ end
 --- Form of setFgColor that accepts a hex color string instead of decimal values
 --- @param windowName Optional name of the window to use the function on
 --- @param colorString hex string for the color to use
---- @return what setFgColor() answers: true, or nil and an error message for a window that does not exist
 function setHexFgColor(windowName, colorString)
   assert(type(windowName) == 'string', 'setHexFgColor: bad argument #1 type (expected string, got '..type(windowName)..'!)')
 
@@ -2474,7 +2131,7 @@ function setHexFgColor(windowName, colorString)
     win = nil
   end
 
-  if type(col) ~= "string" or not col:match("^%x%x%x%x%x%x$") then
+  if #col ~= 6 then
     error("setHexFgColor needs a 6 digit hex color code.")
   end
 
@@ -2485,15 +2142,15 @@ function setHexFgColor(windowName, colorString)
   }
 
   if win then
-    return setFgColor(win, colTable.r, colTable.g, colTable.b)
+    setFgColor(win, colTable.r, colTable.g, colTable.b)
+  else
+    setFgColor(colTable.r, colTable.g, colTable.b)
   end
-  return setFgColor(colTable.r, colTable.g, colTable.b)
 end
 
 --- Form of setBgColor that accepts a hex color string instead of decimal values
 --- @param windowName Optional name of the window to use the function on
 --- @param colorString hex string for the color to use
---- @return what setBgColor() answers: true, or nil and an error message for a window that does not exist
 function setHexBgColor(windowName, colorString)
   assert(type(windowName) == 'string', 'setHexBgColor: bad argument #1 type (expected string, got '..type(windowName)..'!)')
 
@@ -2504,7 +2161,7 @@ function setHexBgColor(windowName, colorString)
     win = nil
   end
 
-  if type(col) ~= "string" or not col:match("^%x%x%x%x%x%x$") then
+  if #col ~= 6 then
     error("setHexBgColor needs a 6 digit hex color code.")
   end
 
@@ -2515,9 +2172,10 @@ function setHexBgColor(windowName, colorString)
   }
 
   if win then
-    return setBgColor(win, colTable.r, colTable.g, colTable.b)
+    setBgColor(win, colTable.r, colTable.g, colTable.b)
+  else
+    setBgColor(colTable.r, colTable.g, colTable.b)
   end
-  return setBgColor(colTable.r, colTable.g, colTable.b)
 end
 
 
@@ -2530,11 +2188,8 @@ function suffix(what, func, fgc, bgc, window)
   assert(type(what) == 'string', 'suffix: bad argument #1 type (expected string, got '..type(what)..'!)')
   window = window or "main"
   func = insertFuncs[func] or func or insertText
-  local length = utf16Length(getCurrentLine(window))
-  moveCursor(window, length, getLineNumber(window))
-  -- fg()/bg() also repaint whatever is selected in the window, so drop any
-  -- live selection first - only the text being added is meant to be coloured
-  deselect(window)
+  local length = utf8.len(getCurrentLine(window))
+  moveCursor(window, length - 1, getLineNumber(window))
   if fgc then fg(window,fgc) end
   if bgc then bg(window,bgc) end
   func(window,what)
@@ -2556,8 +2211,6 @@ function prefix(what, func, fgc, bgc, window)
   window = window or "main"
   func = insertFuncs[func] or func or insertText
   moveCursor(window, 0, getLineNumber(window))
-  -- see suffix() - colouring must not leak onto the current selection
-  deselect(window)
   if fgc then fg(window,fgc) end
   if bgc then bg(window,bgc) end
   func(window,what)
@@ -2571,7 +2224,7 @@ end
 function moveCursorUp(window, lines, keep_horizontal)
   if type(window) ~= "string" then lines, window, keep_horizontal = window, "main", lines end
   lines = tonumber(lines) or 1
-  if type(keep_horizontal) ~= "boolean" then keep_horizontal = false end
+  if not type(keep_horizontal) == "boolean" then keep_horizontal = false end
   local curLine = getLineNumber(window)
   if not curLine then return nil, "window does not exist" end
   local x = 0
@@ -2586,7 +2239,7 @@ end
 function moveCursorDown(window, lines, keep_horizontal)
   if type(window) ~= "string" then lines, window, keep_horizontal = window, "main", lines end
   lines = tonumber(lines) or 1
-  if type(keep_horizontal) ~= "boolean" then keep_horizontal = false end
+  if not type(keep_horizontal) == "boolean" then keep_horizontal = false end
   local curLine = getLineNumber(window)
   if not curLine then return nil, "window does not exist" end
   local x = 0
@@ -2601,9 +2254,6 @@ function xReplace(window, text, type)
     window = "main"
   end
   local str, start, stop = getSelection(window)
-  if not str then
-    return nil, start
-  end
 	if window ~= "main" then
 		replace(window, "")
     moveCursor(window, start, getLineNumber(window))
@@ -2612,13 +2262,13 @@ function xReplace(window, text, type)
     moveCursor(start, getLineNumber())
 	end
   if type == 'c' then
-    return cinsertText(window, text)
+    cinsertText(window, text)
   elseif type == 'd' then
-    return dinsertText(window, text)
+    dinsertText(window, text)
   elseif type == 'h' then
-    return hinsertText(window, text)
+    hinsertText(window, text)
   else
-    return insertText(window, text)
+    insertText(window, text)
   end
 end
 
@@ -2627,7 +2277,7 @@ end
 --- @param text The text to replace the selection with.
 function creplace(window, text)
   assert(type(window) == 'string', 'creplace: bad argument #1 type (expected string, got '..type(window)..'!)')
-  return xReplace(window, text, 'c')
+  xReplace(window, text, 'c')
 end
 
 --- version of replaceLine function that allows for color, by way of cinsertText
@@ -2635,14 +2285,12 @@ end
 --- @param text The text to replace the selection with.
 function creplaceLine(window, text)
   assert(type(window) == 'string', 'creplaceLine: bad argument #1 type (expected string, got '..type(window)..'!)')
-  -- checked before the line is selected and blanked, which xReplace does first
-  assert(text == nil or type(text) == 'string' or type(text) == 'number', 'creplaceLine: bad argument #2 type (text as string expected, got '..type(text)..'!)')
   if not text then
     selectCurrentLine()
   else
     selectCurrentLine(window)
   end
-  return creplace(window, text)
+  creplace(window, text)
 end
 
 --- version of replace function that allows for color, by way of dinsertText
@@ -2650,7 +2298,7 @@ end
 --- @param text The text to replace the selection with.
 function dreplace(window, text)
   assert(type(window) == 'string', 'dreplace: bad argument #1 type (expected string, got '..type(window)..'!)')
-  return xReplace(window, text, 'd')
+  xReplace(window, text, 'd')
 end
 
 --- version of replaceLine function that allows for color, by way of dinsertText
@@ -2658,13 +2306,12 @@ end
 --- @param text The text to replace the selection with.
 function dreplaceLine(window, text)
   assert(type(window) == 'string', 'dreplaceLine: bad argument #1 type (expected string, got '..type(window)..'!)')
-  assert(text == nil or type(text) == 'string' or type(text) == 'number', 'dreplaceLine: bad argument #2 type (text as string expected, got '..type(text)..'!)')
   if not text then
     selectCurrentLine()
   else
     selectCurrentLine(window)
   end
-  return dreplace(window, text)
+  dreplace(window, text)
 end
 
 --- version of replace function that allows for color, by way of hinsertText
@@ -2672,7 +2319,7 @@ end
 --- @param text The text to replace the selection with.
 function hreplace(window, text)
   assert(type(window) == 'string', 'hreplace: bad argument #1 type (expected string, got '..type(window)..'!)')
-  return xReplace(window, text, 'h')
+  xReplace(window, text, 'h')
 end
 
 --- version of replaceLine function that allows for color, by way of hinsertText
@@ -2680,17 +2327,15 @@ end
 --- @param text The text to replace the selection with.
 function hreplaceLine(window, text)
   assert(type(window) == 'string', 'hreplaceLine: bad argument #1 type (expected string, got '..type(window)..'!)')
-  assert(text == nil or type(text) == 'string' or type(text) == 'number', 'hreplaceLine: bad argument #2 type (text as string expected, got '..type(text)..'!)')
   if not text then
     selectCurrentLine()
   else
     selectCurrentLine(window)
   end
-  return hreplace(window, text)
+  hreplace(window, text)
 end
 
 function resetLabelToolTip(label)
-  assert(type(label) == 'string' or type(label) == 'number', 'resetLabelToolTip: bad argument #1 type (label name as string expected, got '..type(label)..'!)')
   return setLabelToolTip(label, "")
 end
 
@@ -2719,12 +2364,7 @@ function getRoomNameOffset(room)
   local d = getRoomUserData(room, "room.ui_nameOffset")
   if d == nil or d == "" then return 0,0 end
   local split = {}
-  -- the minus has to be part of the match: T2DMap parses the same user data with
-  -- QString::toDouble(), so a negative offset the renderer honours must read
-  -- back negative here too. This still only scrapes numbers out of the string,
-  -- so malformed user data reads back as a plausible pair the renderer will not
-  -- draw - unchanged by the sign fix
-  for w in string.gfind(d, '%-?[%.%d]+') do split[#split+1] = tonumber(w) end
+  for w in string.gfind(d, '[%.%d]+') do split[#split+1] = tonumber(w) end
   if #split == 1 then return 0,split[1] end
   if #split >= 2 then return split[1],split[2] end
   return 0,0
@@ -2778,16 +2418,12 @@ local function copy2color(name,win,str,inst)
     -- happens when you try to use copy2decho() on an empty line
     return ""
   end
-  local start = selectString(win, str, inst)
-  if start < 0 then
-    -- happens when the text is not on the current line, which is all selectString() searches
-    return ""
+  local start, len = selectString(win, str, inst), utf8.len(str)
+  if not start then
+    error(name..": string not found",3)
   end
-  -- the selection's length is in the same UTF-16 units as start, and is what Qt made
-  -- of str, so it also holds for a number or for bytes that are not valid UTF-8
-  local _, _, len = getSelection(win)
-  local style, endspan, r, g, b, rb, gb, bb, ab, cr, cg, cb, crb, cgb, cbb, cab, char, format
-  local selectSection, getFgColor, getBgColor, getTextFormat = selectSection, getFgColor, getBgColor, getTextFormat
+  local style, endspan, result, r, g, b, rb, gb, bb, cr, cg, cb, crb, cgb, cbb, char
+  local selectSection, getFgColor, getBgColor = selectSection, getFgColor, getBgColor
   local conversions = {
     ["¦"] = "&brvbar;",
     ["×"] = "&times;",
@@ -2799,88 +2435,41 @@ local function copy2color(name,win,str,inst)
     ["'"] = "&#39;",
     ["&"] = "&amp;"
   }
-  local html = name == "copy2html"
-  if html then
-    style = "%s<span style=\'color: rgb(%d,%d,%d);background: rgb(%d,%d,%d);'>"
+  if name == "copy2html" then
+    style = "%s<span style=\'color: rgb(%d,%d,%d);background: rgb(%d,%d,%d);'>%s"
     endspan = "</span>"
-  else
-    style = "%s<%d,%d,%d:%d,%d,%d%s>"
+  elseif name == "copy2decho" then
+    style = "%s<%d,%d,%d:%d,%d,%d>%s"
     endspan = "<r>"
   end
-  -- getTextFormat() keys and the decho tags for them, in the order tags are written;
-  -- decho has no tag for the other attributes
-  local dechoFlags = { { "bold", "b" }, { "italic", "i" }, { "underline", "u" }, { "strikeout", "s" }, { "overline", "o" } }
-  local flags, currentFlags = {}, {}
-  -- walk the line once, tracking the UTF-16 offset: utf8.sub() would index by
-  -- character instead, and rescans the line from its start on every call
-  local pieces = {}
-  local offset, stop = 0, start + len
-  for lineChar in line:gmatch(utf8Char) do
-    if offset >= stop then
-      break
+  for index = start + 1, start + len do
+    if win ~= "main" then
+      selectSection(win, index - 1, 1)
+      r,g,b = getFgColor(win)
+      rb,gb,bb = getBgColor(win)
+    else
+      selectSection(index - 1, 1)
+      r,g,b = getFgColor()
+      rb,gb,bb = getBgColor()
     end
-    if offset >= start then
-      if win ~= "main" then
-        selectSection(win, offset, 1)
-      else
-        selectSection(offset, 1)
-      end
 
-      char = lineChar
-      if html then
-        char = conversions[char] or char
-        if win ~= "main" then
-          r,g,b = getFgColor(win)
-          rb,gb,bb = getBgColor(win)
-        else
-          r,g,b = getFgColor()
-          rb,gb,bb = getBgColor()
-        end
-      else
-        if win ~= "main" then
-          format = getTextFormat(win)
-        else
-          format = getTextFormat()
-        end
-        r,g,b = format.foreground[1], format.foreground[2], format.foreground[3]
-        rb,gb,bb,ab = format.background[1], format.background[2], format.background[3], format.backgroundAlpha
-        for i, flag in ipairs(dechoFlags) do
-          flags[i] = format[flag[1]]
-        end
-      end
-
-      if r ~= cr or g ~= cg or b ~= cb or rb ~= crb or gb ~= cgb or bb ~= cbb or ab ~= cab then
-        cr,cg,cb,crb,cgb,cbb,cab = r,g,b,rb,gb,bb,ab
-        if html then
-          pieces[#pieces + 1] = string.format(style, #pieces > 0 and endspan or "", r, g, b, rb, gb, bb)
-        else
-          pieces[#pieces + 1] = string.format(style, #pieces > 0 and endspan or "", r, g, b, rb, gb, bb, (ab and ab ~= 255) and "," .. ab or "")
-          -- every colour but the first comes after an <r>, which ends formatting, so restate what is on
-          for i, flag in ipairs(dechoFlags) do
-            if flags[i] then
-              pieces[#pieces + 1] = "<" .. flag[2] .. ">"
-            end
-            currentFlags[i] = flags[i]
-          end
-        end
-      elseif not html then
-        for i, flag in ipairs(dechoFlags) do
-          if flags[i] ~= currentFlags[i] then
-            pieces[#pieces + 1] = flags[i] and "<" .. flag[2] .. ">" or "</" .. flag[2] .. ">"
-            currentFlags[i] = flags[i]
-          end
-        end
-      end
-      pieces[#pieces + 1] = char
+    char = utf8.sub(line, index, index)
+    if name == "copy2html" then
+      char = conversions[char] or char -- replace HTML entities (if they are in the table)
     end
-    offset = offset + utf16Units(lineChar)
+
+    if r ~= cr or g ~= cg or b ~= cb or rb ~= crb or gb ~= cgb or bb ~= cbb then
+      cr,cg,cb,crb,cgb,cbb = r,g,b,rb,gb,bb
+      result = string.format(style, result and (result..endspan) or "", r, g, b, rb, gb, bb, char)
+    else
+      result = result .. char
+    end
   end
-  pieces[#pieces + 1] = endspan
-  return table.concat(pieces)
+  result = result .. endspan
+  return result
 end
 
---- copies text with color information in decho format, keeping bold, italic, underline,
---- strikeout and overline as decho tags and a translucent background's alpha
+--- copies text with color information in decho format
 --- @param win optional, the window to copy from. Defaults to the main window
 --- @param str optional, the string to copy. Defaults to copying the entire line
 --- @param inst optional, the instance of the string to copy. Defaults to the first instance.
@@ -2922,8 +2511,7 @@ end
 local setLabelCursorLayer = setLabelCursor
 function setLabelCursor(labelname, cursorShape)
   if type(cursorShape) == "string" then
-    -- a name not in mudlet.cursor goes on as a string, for the C++ layer to refuse once it has checked the label
-    cursorShape = mudlet.cursor[cursorShape] or cursorShape
+    cursorShape = mudlet.cursor[cursorShape]
   end
   return setLabelCursorLayer(labelname, cursorShape)
 end
@@ -2933,21 +2521,15 @@ mudlet.BgImageMode ={
   ["center"] = 2,
   ["tile"]   = 3,
   ["style"]  = 4,
-  ["cover"]  = 5,
 }
 
 local setConsoleBackgroundImageLayer = setBackgroundImage
 function setBackgroundImage(...)
-  -- fullWindow, if given, is always the last argument - mode is whatever precedes it
-  local modePos = arg.n
-  if type(arg[arg.n]) == "boolean" then
-    modePos = arg.n - 1
-  end
-  local mode = arg[modePos]
+  local mode = arg[arg.n]
   if type(mode) == "string" then
     mode = mudlet.BgImageMode[mode] or mode
   end
-  arg[modePos] = mode
+  arg[arg.n] = mode
   return setConsoleBackgroundImageLayer(unpack(arg))
 end
 
@@ -2973,12 +2555,7 @@ local function setActionCallback(callbackFunc, funcName, name, func, ...)
   local nr = arg.n + 1
   arg.n = arg.n + 1
   if type(func) == "string" then
-    -- chunk named after the user's text so the error is labelled with it rather than the
-    -- "return ...(...)" wrapper; Lua reads a leading "=" or "@" as a literal or file name
-    local chunkName = func:find("^[=@]") and string.format('=[string "%s"]', func) or func
-    local compiled, compileError = loadstring("return "..func.."(...)", chunkName)
-    assert(compiled, string.format('<%s: bad argument #2 value (%s)>', funcName, tostring(compileError)))
-    func = compiled
+    func = loadstring("return "..func.."(...)")
   end
   assert(type(func) == 'function', string.format('<%s: bad argument #2 type (function expected, got %s!)>', funcName, type(func)))
   if nr > 1 then
@@ -3003,7 +2580,6 @@ for i = 1, #callBackFunc do
 end
 
 function resetUserWindowTitle(windowname)
-  assert(type(windowname) == 'string' or type(windowname) == 'number', 'resetUserWindowTitle: bad argument #1 type (name as string expected, got '..type(windowname)..'!)')
   return setUserWindowTitle(windowname, "")
 end
 
@@ -3011,72 +2587,28 @@ function resetMapWindowTitle()
   return setMapWindowTitle("")
 end
 
--- closestColor() answers for whole-number r, g, b, keyed by r * 65536 + g * 256 + b.
--- Equidistant colours are decided by which one pairs() reaches first, so the answers are
--- only reused while color_table still iterates as the same names holding the same
--- values in the same order as the snapshot taken when they were cached.
-local closestColorCache, closestColorCacheSize = {}, 0
--- flat list of name, colour, r, g, b per color_table entry in pairs() order; false while
--- color_table holds anything other than tables
-local colorTableSnapshot = nil
--- its length, as a missing colour component leaves a hole that # cannot see past
-local colorTableSnapshotLength = 0
-
--- true when the cached answers can be used, retaking the snapshot if color_table changed
-local function closestColorCacheUsable()
-  local snapshot = colorTableSnapshot
-  if snapshot then
-    local i = 1
-    for name, color in pairs(color_table) do
-      if snapshot[i] ~= name or snapshot[i + 1] ~= color or snapshot[i + 2] ~= color[1]
-        or snapshot[i + 3] ~= color[2] or snapshot[i + 4] ~= color[3] then
-        snapshot = nil
-        break
-      end
-      i = i + 5
-    end
-    if snapshot and i - 1 == colorTableSnapshotLength then
-      return true
-    end
-  end
-  closestColorCache, closestColorCacheSize = {}, 0
-  snapshot = {}
-  local i = 1
-  for name, color in pairs(color_table) do
-    if type(color) ~= "table" then
-      colorTableSnapshot = false
-      return false
-    end
-    local r, g, b = color[1], color[2], color[3]
-    snapshot[i], snapshot[i + 1], snapshot[i + 2], snapshot[i + 3], snapshot[i + 4] = name, color, r, g, b
-    i = i + 5
-  end
-  colorTableSnapshot = snapshot
-  colorTableSnapshotLength = i - 1
-  return true
-end
-
--- cacheChecked: the caller has already had closestColorCacheUsable() answer true, and
--- nothing could have changed color_table since
-local function findClosestColor(cacheChecked, r, g, b)
+--- This function takes in a color and returns the closest color from color_table. The following all return "ansi_001"
+--- closestColor({127,0,0})
+--- closestColor(127,0,0)
+--- closestColor("#7f0000")
+--- closestColor("|c7f0000")
+--- closestColor("<127,0,0>")
+function closestColor(r,g,b)
   local rtype = type(r)
   local rgb
   if rtype == "table" then
-    local tmp = r
-    if #tmp ~= 3 then
-      return nil, f"Could not parse {table.concat(tmp, ',')} into RGB coordinates to look for.\n"
-    end
     rgb = {}
+    local tmp = r
+    local err = f"Could not parse {table.concat(tmp, ',')} into RGB coordinates to look for.\n"
+    if #tmp ~= 3 then
+      return nil, err
+    end
     for index,coord in ipairs(tmp) do
       local num = tonumber(coord)
       if not num or num < 0 or num > 255 then
-        return nil, f"Could not parse {table.concat(tmp, ',')} into RGB coordinates to look for.\n"
+        return nil, err
       end
       rgb[index] = num
-    end
-    if not rgb[3] then
-      -- a hole in tmp, which table.concat() refuses just as it always has here
-      return nil, f"Could not parse {table.concat(tmp, ',')} into RGB coordinates to look for.\n"
     end
   elseif rtype == "string" and not tonumber(r) then
     if color_table[r] then
@@ -3097,35 +2629,10 @@ local function findClosestColor(cacheChecked, r, g, b)
   else
     return nil, f"Could not parse your parameters into RGB coordinates.\n"
   end
-  local sqrt = math.sqrt
   local least_distance = math.huge
   local cname = ""
-  local cr, cg, cb = rgb[1], rgb[2], rgb[3]
-  if type(cr) == "number" and type(cg) == "number" and type(cb) == "number"
-    and cr % 1 == 0 and cg % 1 == 0 and cb % 1 == 0 and cr >= 0 and cr <= 255 and cg >= 0 and cg <= 255
-    and cb >= 0 and cb <= 255 and (cacheChecked or closestColorCacheUsable()) then
-    local key = (cr * 256 + cg) * 256 + cb
-    local cached = closestColorCache[key]
-    if cached then
-      return cached
-    end
-    local snapshot = colorTableSnapshot
-    for i = 1, colorTableSnapshotLength, 5 do
-      local color_distance = sqrt((snapshot[i + 2] - cr) ^ 2 + (snapshot[i + 3] - cg) ^ 2 + (snapshot[i + 4] - cb) ^ 2)
-      if color_distance < least_distance then
-        least_distance = color_distance
-        cname = snapshot[i]
-      end
-    end
-    if closestColorCacheSize >= 4096 then
-      closestColorCache, closestColorCacheSize = {}, 0
-    end
-    closestColorCache[key] = cname
-    closestColorCacheSize = closestColorCacheSize + 1
-    return cname
-  end
   for name, color in pairs(color_table) do
-    local color_distance = sqrt((color[1] - cr) ^ 2 + (color[2] - cg) ^ 2 + (color[3] - cb) ^ 2)
+    local color_distance = math.sqrt((color[1] - rgb[1]) ^ 2 + (color[2] - rgb[2]) ^ 2 + (color[3] - rgb[3]) ^ 2)
     if color_distance < least_distance then
       least_distance = color_distance
       cname = name
@@ -3134,16 +2641,29 @@ local function findClosestColor(cacheChecked, r, g, b)
   return cname
 end
 
---- This function takes in a color and returns the closest color from color_table. The following all return "ansi_001"
---- closestColor({127,0,0})
---- closestColor(127,0,0)
---- closestColor("#7f0000")
---- closestColor("|c7f0000")
---- closestColor("<127,0,0>")
-function closestColor(r,g,b)
-  return findClosestColor(false, r, g, b)
+--- Scrolls the given window up a specified number of lines
+--- @param windowName Optional name of the window to use the function on
+--- @param lines Number of lines to scroll
+function scrollUp(window, lines)
+  if type(window) ~= "string" then window, lines = "main", window end
+  lines = tonumber(lines) or 1
+  local numLines = getLastLineNumber(window)
+  if not numLines then return nil, "window does not exist" end
+  local curScroll = getScroll(window)
+  scrollTo(window, math.max(curScroll - lines, 0))
 end
-local builtinClosestColor = closestColor
+
+--- Scrolls the given window down a specified number of lines
+--- @param windowName Optional name of the window to use the function on
+--- @param lines Number of lines to scroll
+function scrollDown(window, lines)
+  if type(window) ~= "string" then window, lines = "main", window end
+  lines = tonumber(lines) or 1
+  local numLines = getLastLineNumber(window)
+  if not numLines then return nil, "window does not exist" end
+  local curScroll = getScroll(window)
+  scrollTo(window, math.min(curScroll + lines, numLines))
+end
 
 --[[
 The following functions are to allow easily and efficiently converting from
@@ -3203,35 +2723,26 @@ local echoProcess = _Echos.Process
 --- internal function responsible for taking the color information
 -- returned as part of the table by _Echos.Process and outputting
 -- it for a specific Xecho formatting type.
--- cacheChecked: as for findClosestColor(), and closestColor() is still the one defined above
-local function processedColorsToEchoString(colorType, colors, cacheChecked)
+local function processedColorsToEchoString(colorType, colors)
   colorType = colorType:lower()
   local result
   if colorType == "hex" then
     local fg,bg = "", ""
     if colors.fg then
-      fg = string.format("%02x%02x%02x", clampColorComponent(colors.fg[1]), clampColorComponent(colors.fg[2]), clampColorComponent(colors.fg[3]))
+      fg = string.format("%02x%02x%02x", unpack(colors.fg))
     end
     if colors.bg then
-      bg = string.format(",%02x%02x%02x", clampColorComponent(colors.bg[1]), clampColorComponent(colors.bg[2]), clampColorComponent(colors.bg[3]))
+      bg = string.format(",%02x%02x%02x", unpack(colors.bg))
     end
     result = string.format("#%s%s", fg, bg)
   elseif colorType == "color" then
     local fg,bg = "",""
     if colors.fg then
-      if cacheChecked then
-        fg = findClosestColor(true, colors.fg)
-      else
-        fg = closestColor(colors.fg)
-      end
+      fg = closestColor(colors.fg)
     end
     if colors.bg then
       -- closestColor chokes if you provide an alpha channel for the background
-      if cacheChecked then
-        bg = ":" .. findClosestColor(true, colors.bg[1], colors.bg[2], colors.bg[3])
-      else
-        bg = ":" .. closestColor(colors.bg[1], colors.bg[2], colors.bg[3])
-      end
+      bg = ":" .. closestColor(colors.bg[1], colors.bg[2], colors.bg[3])
     end
     result = string.format("<%s%s>", fg, bg)
   elseif colorType == "decimal" then
@@ -3294,24 +2805,18 @@ local function echoConverter(str, from, to, resetFormat)
     local msg = "argument #3 (to) must be a valid echo type. Valid types are: " .. table.concat(table.keys(echoOutputs), ",")
     printError(msg, true, true)
   end
-  local parts = {}
-  -- only checked once a colour turns up, and then once for the whole string
-  local cacheChecked
-  for i, token in ipairs(processed) do
-    -- every key of outputs is a "\27..." control token
+  local result = ""
+  for _, token in ipairs(processed) do
     local formatter = outputs[token]
-    if formatter then
-      parts[i] = formatter
+    if formatter and token:find("\27") then
+      result = result .. formatter
     elseif type(token) == "table" then
-      if cacheChecked == nil then
-        cacheChecked = to == "Color" and closestColor == builtinClosestColor and closestColorCacheUsable()
-      end
-      parts[i] = processedColorsToEchoString(to, token, cacheChecked)
+      result = result .. processedColorsToEchoString(to, token)
     else
-      parts[i] = token
+      result = result .. token
     end
   end
-  return table.concat(parts)
+  return result
 end
 
 -- converts cecho formatted string to html
@@ -3413,20 +2918,15 @@ function selectAll(windowName, str, func)
   end
 
   local count = 1
-  while true do
-    local pos, err
-    if windowName then
-      pos, err = selectString(windowName, str, count)
-    else
-      pos, err = selectString(str, count)
+  if windowName then
+    while selectString(windowName, str, count) > -1 do
+      func()
+      count = count + 1
     end
-    if not pos then
-      return nil, err
+  else
+    while selectString(str, count) > -1 do
+      func()
+      count = count + 1
     end
-    if pos == -1 then
-      return
-    end
-    func()
-    count = count + 1
   end
 end

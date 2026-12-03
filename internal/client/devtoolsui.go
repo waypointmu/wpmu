@@ -10,7 +10,6 @@ import (
 
 	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/devtools"
-	cmcpui "github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
 )
@@ -72,8 +71,14 @@ type dtView struct {
 	top    [dtPanels]int // first row shown
 	follow [dtPanels]bool
 	open   map[string]bool
-	note   string // a one-off message in the hint row
-	zoom   bool   // the panel covers the whole output area for now (^X z)
+	hits   []hitRegion // what the mouse can click, as last drawn (in panel coordinates)
+	note   string      // a one-off message in the hint row
+	zoom   bool        // the panel covers the whole output area for now (^X z)
+
+	ed         dtEditor // the console's own input line, or the filter being typed
+	filterEdit bool     // Network/Events: the filter is being typed (/)
+	menu       *dtMenu  // the panel menu (^X m), when open
+	cursor     [2]int   // where the terminal cursor goes while the panel has focus
 }
 
 // dtRow is one line of a panel.
@@ -85,7 +90,9 @@ type dtRow struct {
 	depth int
 }
 
-func (c *Client) devtoolsOpen(panel int) {
+// devtoolsOpen shows the panel; it takes the focus only when focus is set (/devtools -f): the
+// world keeps it otherwise (^X n moves in).
+func (c *Client) devtoolsOpen(panel int, focus bool) {
 	h := c.devtoolsHub()
 	for _, l := range devtoolsLangs() {
 		h.RegisterEval(l, func(session, code string) devtools.Result {
@@ -96,7 +103,7 @@ func (c *Client) devtoolsOpen(panel int) {
 	}
 	if c.dtv != nil {
 		c.dtv.panel = panel
-		c.dtFocus = true
+		c.dtFocus = c.dtFocus || focus
 		c.afterTask()
 		return
 	}
@@ -130,7 +137,8 @@ func (c *Client) devtoolsOpen(panel int) {
 		}
 	})
 	c.dtv = v
-	c.dtFocus = true
+	c.dtFocus = c.dtFocus || focus
+	c.dtLay = loadDevtoolsLayout(c.cfg.HomeDir)
 	c.cairnNote()
 	c.afterTask()
 }
@@ -142,6 +150,7 @@ func (c *Client) devtoolsClose() {
 	c.dtv.detach()
 	c.dtv = nil
 	c.dtFocus = false
+	c.wmode = nil // window mode ends with the panel
 	c.afterTask()
 }
 
@@ -209,60 +218,6 @@ var (
 
 func dtA(c layout.Color) layout.Attr { return layout.Attr{FG: c, BG: dtBg} }
 
-// dtPanelWidth is the docked panel's width for a screen w columns wide; 0 means the panel takes
-// the whole output area (zoomed, or a screen too narrow to split).
-func (c *Client) dtPanelWidth(v *dtView, w int) int {
-	if v.zoom || w < 72 {
-		return 0
-	}
-	return max(min(w*45/100, 110), 34)
-}
-
-// devtoolsSyncSurface draws the open DevTools as a panel docked on the right of the world's
-// output; the game text keeps the left part (so TF's window, wrap and NAWS follow the narrower
-// pane, as with any docked panel). Zoomed it covers the output area.
-func (c *Client) devtoolsSyncSurface() {
-	v := c.dtv
-	if v == nil || !c.ui.Visual {
-		return
-	}
-	w, h := c.ui.W, c.ui.OutRows()
-	if w < 20 || h < 5 {
-		return
-	}
-	g := layout.NewGrid(w, h)
-	pw := c.dtPanelWidth(v, w)
-	if pw == 0 {
-		over := make([]bool, w*h)
-		for i := range over {
-			over[i] = true
-			g.Cells[i].A = dtA(dtFg)
-		}
-		c.dtDraw(v, g, 0, w)
-		c.dtGlow(g, 0, w)
-		c.ui.Surf = &ui.Surface{Grid: g, Text: layout.Rect{W: w, H: h}, Over: over}
-	} else {
-		x0 := w - pw
-		for y := 0; y < h; y++ {
-			for x := x0 - 1; x < w; x++ {
-				g.Set(x, y, layout.Cell{R: ' ', A: dtA(dtFg)})
-			}
-		}
-		// the border between the world and the panel: accent when the panel has focus
-		ba := layout.Attr{FG: dtDim, BG: dtBg}
-		if c.dtFocus {
-			ba = layout.Attr{FG: dtFocusC, BG: dtBg, Bold: true}
-		}
-		for y := 0; y < h; y++ {
-			g.Set(x0-1, y, layout.Cell{R: '│', A: ba})
-		}
-		c.dtDraw(v, g, x0, w)
-		c.dtGlow(g, x0, w)
-		c.ui.Surf = &ui.Surface{Grid: g, Text: layout.Rect{W: x0 - 1, H: h}}
-	}
-	c.setMouse(true)
-}
-
 // dtGlow tints the focused panel's background in focus mode: a faint green in 24-bit colour, the
 // nearest dim shade in 256 colours, nothing below that (the title and border mark it there).
 func (c *Client) dtGlow(g *layout.Grid, x0, x1 int) {
@@ -286,6 +241,7 @@ func (c *Client) dtGlow(g *layout.Grid, x0, x1 int) {
 // dtPut writes s at x,y clipped to maxX; it returns the next column.
 func dtPut(g *layout.Grid, x, y, maxX int, s string, a layout.Attr) int {
 	for _, r := range s {
+		r = safeGlyph(r)
 		wd := ui.RuneWidth(r)
 		if wd <= 0 {
 			continue
@@ -313,7 +269,7 @@ var dtShortTabs = [dtPanels]string{"Console", "Net", "Events", "Elem", "Src", "S
 
 // dtFocusText is what the status line and the panel title say about the focus: "DevTools ›
 // Network".
-func (v *dtView) focusText() string { return "DevTools › " + dtTabs[v.panel] }
+func (v *dtView) focusText() string { return "DevTools > " + dtTabs[v.panel] }
 
 func (c *Client) dtDraw(v *dtView, g *layout.Grid, x0, x1 int) {
 	h := g.H
@@ -333,7 +289,13 @@ func (c *Client) dtDraw(v *dtView, g *layout.Grid, x0, x1 int) {
 	if focused {
 		mark = "▶ "
 	}
-	x := dtPut(g, x0, 0, x1, mark+v.focusText()+" ", title)
+	// the title's close and zoom buttons, clickable
+	btn := "[z] [x]"
+	dtPut(g, x1-len(btn)-1, 0, x1, btn, title)
+	v.hit(layout.Rect{X: x1 - len(btn) - 1, Y: 0, W: 3, H: 1}, func() { v.zoom = !v.zoom })
+	v.hit(layout.Rect{X: x1 - 4, Y: 0, W: 3, H: 1}, func() { c.devtoolsClose() })
+	x1t := x1 - len(btn) - 2
+	x := dtPut(g, x0, 0, x1t, mark+v.focusText()+" ", title)
 	state := "● rec"
 	if v.paused {
 		state = "❚❚ paused"
@@ -341,10 +303,13 @@ func (c *Client) dtDraw(v *dtView, g *layout.Grid, x0, x1 int) {
 		state = "○ off"
 	}
 	right := state + " " + orStr(v.world, "(no world)") + " "
+	if t := c.terminalName(); t != "" && w >= 70 {
+		right = "term " + t + "  " + right
+	}
 	if v.zoom {
 		right = "zoomed  " + right
 	}
-	dtPut(g, max(x1-cellWidth(right), x+1), 0, x1, right, title)
+	dtPut(g, max(x1t-cellWidth(right), x+1), 0, x1t, right, title)
 
 	// row 1: the tabs
 	bar := layout.Attr{FG: dtDim, BG: dtBar}
@@ -362,7 +327,9 @@ func (c *Client) dtDraw(v *dtView, g *layout.Grid, x0, x1 int) {
 				a = layout.Attr{FG: dtFg, BG: dtBar, Bold: true, Underline: true}
 			}
 		}
-		x = dtPut(g, x, 1, x1, " "+t+" ", a)
+		nx := dtPut(g, x, 1, x1, " "+t+" ", a)
+		v.hit(layout.Rect{X: x, Y: 1, W: nx - x, H: 1}, func() { v.panel, v.filterEdit = i, false })
+		x = nx
 	}
 
 	// row 2: the panel's toolbar
@@ -376,9 +343,13 @@ func (c *Client) dtDraw(v *dtView, g *layout.Grid, x0, x1 int) {
 			if l == v.lang {
 				a = layout.Attr{FG: dtBg, BG: dtIn, Bold: true}
 			}
-			x = dtPut(g, x, 2, x1, " "+strings.ToUpper(l)+" ", a) + 1
+			nx := dtPut(g, x, 2, x1, " "+strings.ToUpper(l)+" ", a)
+			v.hit(layout.Rect{X: x, Y: 2, W: nx - x, H: 1}, func() { v.lang = l })
+			x = nx + 1
 		}
-		x = dtPut(g, x+1, 2, x1, "World "+orStr(v.world, "(none)"), tool)
+		wx := x + 1
+		x = dtPut(g, wx, 2, x1, "World "+orStr(v.world, "(none)"), tool)
+		v.hit(layout.Rect{X: wx, Y: 2, W: x - wx, H: 1}, func() { c.dtNextWorld(v) })
 		if v.filter[v.panel] != "" {
 			dtPut(g, x+2, 2, x1, "Filter "+v.filter[v.panel], tool)
 		}
@@ -391,9 +362,22 @@ func (c *Client) dtDraw(v *dtView, g *layout.Grid, x0, x1 int) {
 		dtPut(g, x0+1, 2, x1, "Coming in a later phase", tool)
 	}
 
+	// the filter being typed (Network, Events)
+	if v.filterEdit && focused {
+		dtFill(g, x0, x1, 2, tool)
+		x := dtPut(g, x0+1, 2, x1, "Filter: ", layout.Attr{FG: dtFocusC, BG: dtBg, Bold: true})
+		cx := v.ed.draw(g, x, 2, x1, layout.Attr{FG: dtFg, BG: dtBg})
+		v.cursor = [2]int{cx, 2}
+	}
+
 	// content
 	rows := c.dtRows(v, w-2)
 	area := h - 4
+	inputRow := -1
+	if v.panel == dtConsole {
+		area--
+		inputRow = h - 2
+	}
 	n := len(rows)
 	p := v.panel
 	if v.follow[p] {
@@ -421,7 +405,17 @@ func (c *Client) dtDraw(v *dtView, g *layout.Grid, x0, x1 int) {
 		if k == v.sel[p] && focused && p <= dtEvents {
 			a.BG = dtSel
 			dtFill(g, x0, x1, y, layout.Attr{FG: dtFg, BG: dtSel})
+			if p != dtConsole && !v.filterEdit {
+				v.cursor = [2]int{x0, y} // the cursor sits on the selected row
+			}
 		}
+		row := k
+		v.hit(layout.Rect{X: x0, Y: y, W: x1 - x0, H: 1}, func() {
+			if v.sel[p] == row && rows[row].path != "" {
+				v.open[rows[row].path] = !v.open[rows[row].path] // a second click opens or closes
+			}
+			v.sel[p], v.follow[p] = row, false
+		})
 		x := x0 + 1 + 2*r.depth
 		if r.path != "" {
 			m := "▸ "
@@ -439,6 +433,18 @@ func (c *Client) dtDraw(v *dtView, g *layout.Grid, x0, x1 int) {
 		dtPut(g, x1-cellWidth(pos), 2, x1, pos, tool)
 	}
 
+	// the console's own input line, with its cursor while the panel has the focus
+	if inputRow > 0 {
+		pa := layout.Attr{FG: dtDim, BG: dtBg}
+		if focused {
+			pa = layout.Attr{FG: dtFocusC, BG: dtBg, Bold: true}
+		}
+		dtFill(g, x0, x1, inputRow, layout.Attr{FG: dtFg, BG: dtBg})
+		x := dtPut(g, x0, inputRow, x1, v.lang+"@"+orStr(v.world, "-")+"> ", pa)
+		cx := v.ed.draw(g, x, inputRow, x1, layout.Attr{FG: dtFg, BG: dtBg})
+		v.cursor = [2]int{cx, inputRow}
+	}
+
 	// last row: the keys
 	keys := layout.Attr{FG: dtDim, BG: dtBar}
 	dtFill(g, x0, x1, h-1, keys)
@@ -448,16 +454,30 @@ func (c *Client) dtDraw(v *dtView, g *layout.Grid, x0, x1 int) {
 		case !focused:
 			hint = "^O focus here · ^X 0 close · /help devtools"
 		case v.panel == dtConsole:
-			hint = "Enter run · :lua :js :tf :world name · ↑↓ → ← rows · Tab panel · Esc world"
+			hint = "Esc Esc world · ^X m menu · ^X -/+ size · Enter run · :lua :js :tf · /cmd is TF"
 		case v.panel == dtNet:
-			hint = "type+Enter filter · Space pause · c clear · x export · ↑↓ → · Tab · Esc"
+			hint = "Esc Esc world · ^X m menu · ^X -/+ size · / filter · Space pause · c clear · x export"
 		case v.panel == dtEvents:
-			hint = "type+Enter filter · Space pause · c clear · ↑↓ → · Tab · Esc"
+			hint = "Esc Esc world · ^X m menu · ^X -/+ size · / filter · Space pause · c clear"
 		default:
-			hint = "Tab next panel · ^X z zoom · Esc world"
+			hint = "Esc Esc world · ^X m menu · ^X -/+ size · Tab next panel"
 		}
 	}
 	dtPut(g, x0+1, h-1, x1, hint, keys)
+	if v.menu != nil && focused {
+		v.menu.draw(g, x0, x1)
+		for i, it := range v.menu.items { // each item clickable (drawn from row 2, see draw)
+			if it.label == "" || 2+i >= g.H-1 {
+				continue
+			}
+			v.hit(layout.Rect{X: x0 + 1, Y: 2 + i, W: x1 - x0 - 2, H: 1}, func() {
+				v.menu = nil
+				if it.run != nil {
+					it.run()
+				}
+			})
+		}
+	}
 }
 
 func cellWidth(s string) int {
@@ -724,122 +744,6 @@ func (v *dtView) eventRows() []dtRow {
 	return rows
 }
 
-// devtoolsKey handles one key while the DevTools panel has focus. It reports whether the key was
-// taken; keys it leaves go to TF (its bindings, ^O and ^X among them) and the input line.
-func (c *Client) devtoolsKey(raw string) bool {
-	v := c.dtv
-	if v == nil || !c.dtFocus || c.in.PendingKeys() != "" {
-		return false // a key sequence TF is collecting (^X ...) stays TF's
-	}
-	name, ok := cmcpui.KeyName(raw)
-	if !ok {
-		return false
-	}
-	v.note = ""
-	p := v.panel
-	empty := c.in.Input().Text() == ""
-	rows := c.dtRows(v, c.dtRowWidth(v))
-	move := func(d int) {
-		v.follow[p] = false
-		v.sel[p] = max(min(v.sel[p]+d, len(rows)-1), 0)
-		if v.sel[p] == len(rows)-1 {
-			v.follow[p] = true
-		}
-	}
-	page := max(c.ui.OutRows()-4, 1)
-	switch name {
-	case "esc":
-		c.panelFocus("world")
-		return true
-	case "tab":
-		v.panel = (v.panel + 1) % dtPanels
-	case "shift_tab":
-		v.panel = (v.panel + dtPanels - 1) % dtPanels
-	case "up":
-		move(-1)
-	case "down":
-		move(1)
-	case "pgup":
-		move(-page)
-	case "pgdn":
-		move(page)
-	case "home", "end":
-		if !empty {
-			return false
-		}
-		if name == "home" {
-			move(-len(rows))
-		} else {
-			move(len(rows))
-		}
-	case "right", "left":
-		if !empty {
-			return false
-		}
-		if sel := v.sel[p]; sel < len(rows) && rows[sel].path != "" {
-			v.open[rows[sel].path] = name == "right"
-			v.follow[p] = false
-		}
-	case "enter":
-		text := c.in.Input().Text()
-		if text == "" {
-			if sel := v.sel[p]; sel < len(rows) && rows[sel].path != "" {
-				v.open[rows[sel].path] = !v.open[rows[sel].path]
-				v.follow[p] = false
-			}
-			break
-		}
-		c.in.Input().Set("", 0)
-		v.follow[p] = true
-		if p == dtConsole {
-			if !c.dtConsoleCommand(v, text) {
-				c.devtoolsEval(v.lang, v.world, text, nil)
-			}
-		} else {
-			v.filter[p] = strings.TrimSpace(text)
-		}
-	default:
-		// single keys, in the panels that take no typed lines, while the input line is empty
-		if !empty || p == dtConsole {
-			return false
-		}
-		switch name {
-		case " ":
-			v.paused = !v.paused
-			if !v.paused {
-				for _, m := range v.held {
-					v.apply(m)
-				}
-				v.held = nil
-			}
-		case "c":
-			switch p {
-			case dtNet:
-				c.dt.Clear("net")
-			case dtEvents:
-				c.dt.Clear("events")
-			}
-		case "x":
-			if p == dtNet {
-				path, err := c.devtoolsExport("", v.world)
-				if err != nil {
-					v.note = "export: " + err.Error()
-				} else {
-					v.note = "saved " + path
-				}
-			}
-		case "w":
-			c.dtNextWorld(v)
-		case "/":
-			v.note = "type the filter, then Enter (Enter on an empty line opens a row)"
-		default:
-			return false
-		}
-	}
-	c.afterTask()
-	return true
-}
-
 // dtConsoleCommand runs a Console line that starts with ':' (:lua, :js, :tf, :world name,
 // :clear); it reports whether the line was one.
 func (c *Client) dtConsoleCommand(v *dtView, text string) bool {
@@ -871,12 +775,7 @@ func (c *Client) dtConsoleCommand(v *dtView, text string) bool {
 	return true
 }
 
-func (c *Client) dtRowWidth(v *dtView) int {
-	if pw := c.dtPanelWidth(v, c.ui.W); pw > 0 {
-		return pw - 2
-	}
-	return c.ui.W - 2
-}
+func (c *Client) dtRowWidth(v *dtView) int { return c.dtPanelRect().W - 2 }
 
 func (c *Client) dtNextWorld(v *dtView) {
 	var names []string
@@ -910,43 +809,13 @@ func dedupe(s []string) []string {
 	return out
 }
 
-// devtoolsInput takes typed input while the DevTools panel has focus: its keys, and the input
-// line, whose Enter is DevTools' (a Console line is evaluated, elsewhere it is the filter), so
-// nothing typed there reaches the game. Other keys (^O, ^X ..., editing) go to TF as usual.
-func (c *Client) devtoolsInput(s string) bool {
-	if c.dtv == nil || !c.dtFocus {
-		return false
-	}
-	if c.devtoolsKey(s) {
-		return true
-	}
-	for len(s) > 0 && c.dtv != nil && c.dtFocus {
-		i := strings.IndexAny(s, "\r\n")
-		if i < 0 {
-			c.in.KeyPressed(s)
-			s = ""
-			break
-		}
-		if i > 0 {
-			c.in.KeyPressed(s[:i])
-		}
-		c.devtoolsKey(s[i : i+1])
-		s = s[i+1:]
-	}
-	if s != "" {
-		c.onKeys(s) // the focus moved part way: the rest is the world's
-	}
-	return true
-}
-
 // devtoolsClick focuses what was clicked: the panel, or the world beside it.
 func (c *Client) devtoolsClick(x, y int) {
 	v := c.dtv
 	if v == nil || y >= c.ui.OutRows() {
 		return
 	}
-	pw := c.dtPanelWidth(v, c.ui.W)
-	if pw == 0 || x >= c.ui.W-pw-1 {
+	if r := c.dtPanelRect(); x >= r.X && x < r.X+r.W && y >= r.Y && y < r.Y+r.H {
 		c.panelFocus("devtools")
 	} else {
 		c.panelFocus("world")
@@ -971,4 +840,48 @@ func wrapWords(s string, width int) []string {
 		line += w
 	}
 	return append(out, line)
+}
+
+// hit registers a clickable region of the panel (panel coordinates) for this frame.
+func (v *dtView) hit(r layout.Rect, fn func()) { v.hits = append(v.hits, hitRegion{r: r, click: fn}) }
+
+// safeGlyph keeps the panel's own chrome to characters every terminal draws one cell wide:
+// symbols that terminals may draw as emoji or as wide East Asian characters are swapped for
+// plain ones (a cell drawn wider than counted pushes the rest of the row onto the next one).
+func safeGlyph(r rune) rune {
+	switch r {
+	case '▶':
+		return '>'
+	case '●':
+		return '*'
+	case '○':
+		return 'o'
+	case '❚':
+		return '|'
+	case '▸':
+		return '+'
+	case '▾':
+		return '-'
+	case '✖':
+		return 'x'
+	case '▲':
+		return '!'
+	case 'ℹ':
+		return 'i'
+	case '…':
+		return '~'
+	case '·':
+		return '|'
+	case '←':
+		return '<'
+	case '→':
+		return '>'
+	case '↑':
+		return '^'
+	case '↓':
+		return 'v'
+	case '›':
+		return '>'
+	}
+	return r
 }

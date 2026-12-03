@@ -23,11 +23,9 @@ const (
 
 // emojiState is the client's emoji input state (Client.emo).
 type emojiState struct {
-	undo      *emoticonUndo // the last emoticon conversion, for Backspace
-	picker    *emojiPicker  // the ^X e picker, while open (emojipick.go)
-	recent    []string      // emoji picked this session, newest first
-	sug       *emojiSuggest // the shortcode list above the input line, while shown (emojisuggest.go)
-	dismissed int           // the word whose list Escape closed (its ':' offset)
+	undo   *emoticonUndo // the last emoticon conversion, for Backspace
+	picker *emojiPicker  // the ^X e picker, while open (emojipick.go)
+	recent []string      // emoji picked this session, newest first
 }
 
 // emoticonUndo restores the typed text when Backspace follows a conversion at once.
@@ -200,18 +198,11 @@ func (c *Client) emoticonKeys(s string) bool {
 }
 
 // emoticonTyped runs after a key reached TinyFugue: a space or tab just typed after a lone
-// emoticon converts it, and so does the closing colon of a complete :shortcode: (shortcodeTyped) (emojitype=on, a UTF-8 world, never at the start of the line or in a
+// emoticon converts it (emojitype=on, a UTF-8 world, never at the start of the line or in a
 // /command line).
 func (c *Client) emoticonTyped(s string) {
-	// a keystroke or two read at once; a paste (longer) is never converted
-	if len(s) == 0 || len(s) > 4 {
-		return
-	}
-	if s[len(s)-1] == ':' {
-		c.shortcodeTyped()
-		return
-	}
-	if s[len(s)-1] != ' ' && s[len(s)-1] != '\t' {
+	// a keystroke or two read at once ends in the blank; a paste (longer) is never converted
+	if len(s) == 0 || len(s) > 4 || (s[len(s)-1] != ' ' && s[len(s)-1] != '\t') {
 		return
 	}
 	ib := c.in.Input()
@@ -233,30 +224,5 @@ func (c *Client) emoticonTyped(s string) {
 	nc := start + len(e) + 1
 	ib.Set(nt, nc)
 	c.emo.undo = &emoticonUndo{after: nt, afterCur: nc, before: text, beforeCur: cur}
-	c.scheduleRender()
-}
-
-// shortcodeTyped converts a complete :name: when its closing colon was just typed (emojitype=on,
-// a UTF-8 world, a word of its own, not at the start of the line or in a /command); Backspace at
-// once undoes it.
-func (c *Client) shortcodeTyped() {
-	if !c.emojitypeOn() {
-		return
-	}
-	ib := c.in.Input()
-	text, cur := ib.Text(), ib.Cursor()
-	start, e, ok := emoji.ShortcodeAt(text, cur, "/")
-	if !ok {
-		return
-	}
-	if ok, _ := c.emojiWorld(); !ok {
-		return
-	}
-	nt := text[:start] + e + text[cur:]
-	nc := start + len(e)
-	ib.Set(nt, nc)
-	c.emo.undo = &emoticonUndo{after: nt, afterCur: nc, before: text, beforeCur: cur}
-	c.rememberEmoji(e)
-	c.suggestClose(true)
 	c.scheduleRender()
 }

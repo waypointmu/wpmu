@@ -122,8 +122,8 @@ func (t *TTY) Suspend() {
 
 // Mouse reporting: button events and the wheel with SGR (1006) coordinates.
 const (
-	mouseOn  = "\x1b[?1000h\x1b[?1006h"
-	mouseOff = "\x1b[?1006l\x1b[?1000l"
+	mouseOn  = "\x1b[?1000h\x1b[?1002h\x1b[?1006h"
+	mouseOff = "\x1b[?1006l\x1b[?1002l\x1b[?1000l"
 )
 
 // SetMouse turns mouse reporting on or off (a CMCP screen is up). It is always switched off again on

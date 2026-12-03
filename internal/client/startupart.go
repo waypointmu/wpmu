@@ -83,24 +83,121 @@ func abs(v int) int {
 	return v
 }
 
-// the name beside the mark: [text, rgb, ansi16, bold]
+// the name beside the mark: [text, rgb, ansi16, bold]; spaced out at the larger sizes
 var artName = []struct {
-	text string
-	rgb  [3]uint8
-	a16  uint8
-	bold bool
+	text, compact string
+	rgb           [3]uint8
+	a16           uint8
+	bold          bool
 }{
-	{"W A Y P O I N T", [3]uint8{234, 242, 255}, 15, true},
-	{"M U   C L I E N T", [3]uint8{159, 179, 204}, 7, false},
+	{"W A Y P O I N T", "WAYPOINT", [3]uint8{234, 242, 255}, 15, true},
+	{"M U   C L I E N T", "MU CLIENT", [3]uint8{159, 179, 204}, 7, false},
 }
 
-// startupArtLines draws the art for a terminal of the given colour depth (display.Depth*), UTF-8
-// support and width, centred; nil when even the ASCII form does not fit.
+// scalePx shrinks the pixel grid to num/den of its size (nearest pixel).
+func scalePx(px []string, num, den int) []string {
+	if num == den {
+		return px
+	}
+	w := 0
+	for _, r := range px {
+		w = max(w, len(r))
+	}
+	nw, nh := max(w*num/den, 1), max(len(px)*num/den, 1)
+	out := make([]string, nh)
+	for y := range nh {
+		row := px[min(y*den/num, len(px)-1)]
+		b := make([]byte, nw)
+		for x := range nw {
+			sx := min(x*den/num, w-1)
+			b[x] = '.'
+			if sx < len(row) {
+				b[x] = row[sx]
+			}
+		}
+		out[y] = string(b)
+	}
+	return out
+}
+
+// startupArtLines draws the Relay Beacon and the wordmark for a terminal of the given colour
+// depth (display.Depth*), UTF-8 support and width, centred, at the largest size that fits: the
+// full mark, then smaller marks (3/4, 1/2, 1/3), the name compacted when the spaced form does not
+// fit beside the mark, the wordmark alone, and "WaypointMU" on one line. The wordmark is never cut
+// or wrapped; nil only when not even "WaypointMU" fits.
 func startupArtLines(depth int, utf8 bool, width int) [][]layout.Cell {
 	pal, px := parseStartupArt()
-	if len(px) == 0 {
-		return nil
+	color := depth > display.DepthMono && utf8
+	nameW := func(compact bool) int {
+		w := 0
+		for _, n := range artName {
+			if compact {
+				w = max(w, len(n.compact))
+			} else {
+				w = max(w, len(n.text))
+			}
+		}
+		return w
 	}
+	if len(px) > 0 {
+		artW := 0
+		for _, r := range px {
+			artW = max(artW, len(r))
+		}
+		for _, sc := range [][2]int{{1, 1}, {3, 4}, {1, 2}, {1, 3}} {
+			w := max(artW*sc[0]/sc[1], 1)
+			for _, compact := range []bool{false, true} {
+				if w+3+nameW(compact) <= width {
+					return drawArt(pal, scalePx(px, sc[0], sc[1]), compact, color, depth, width)
+				}
+			}
+		}
+	}
+	// the wordmark alone
+	for _, compact := range []bool{false, true} {
+		if nameW(compact) <= width {
+			var out [][]layout.Cell
+			for _, n := range artName {
+				out = append(out, centre(nameCells(n.text, n.compact, compact, n.rgb, n.a16, n.bold, color, depth), width))
+			}
+			return append(out, nil)
+		}
+	}
+	for _, t := range []string{"WaypointMU", "WMU"} {
+		if len(t) <= width {
+			n := artName[0]
+			return [][]layout.Cell{centre(nameCells(t, t, false, n.rgb, n.a16, true, color, depth), width), nil}
+		}
+	}
+	return nil
+}
+
+func nameCells(text, compactText string, compact bool, rgb [3]uint8, a16 uint8, bold, color bool, depth int) []layout.Cell {
+	if compact {
+		text = compactText
+	}
+	a := layout.Attr{Bold: bold}
+	if color {
+		a.FG = artColor(rgb, a16, depth)
+	}
+	var out []layout.Cell
+	for _, r := range text {
+		out = append(out, layout.Cell{R: r, A: a})
+	}
+	return out
+}
+
+func centre(line []layout.Cell, width int) []layout.Cell {
+	pad := max((width-len(line))/2, 0)
+	out := make([]layout.Cell, 0, pad+len(line))
+	for range pad {
+		out = append(out, layout.Cell{R: ' '})
+	}
+	return append(out, line...)
+}
+
+// drawArt draws a pixel grid beside the wordmark, centred in width.
+func drawArt(pal map[byte]artInk, px []string, compact, color bool, depth, width int) [][]layout.Cell {
 	artW := 0
 	for _, r := range px {
 		artW = max(artW, len(r))
@@ -108,14 +205,14 @@ func startupArtLines(depth int, utf8 bool, width int) [][]layout.Cell {
 	const gap = 3
 	nameW := 0
 	for _, n := range artName {
-		nameW = max(nameW, len(n.text))
+		t := n.text
+		if compact {
+			t = n.compact
+		}
+		nameW = max(nameW, len(t))
 	}
 	total := artW + gap + nameW
-	if width < total {
-		return nil
-	}
-	color := depth > display.DepthMono && utf8
-	pad := (width - total) / 2
+	pad := max((width-total)/2, 0)
 	rows := (len(px) + 1) / 2
 	at := func(r, i int) byte {
 		if r < len(px) && i < len(px[r]) {
@@ -159,19 +256,17 @@ func startupArtLines(depth int, utf8 bool, width int) [][]layout.Cell {
 			}
 			line = append(line, c)
 		}
-		// the name, on the rows level with the core
-		if k := y - rows/2 + 1; k >= 0 && k < len(artName) {
+		// the name, on the rows level with the core (both lines even when the mark is short)
+		k := y - rows/2 + 1
+		if rows < 2*len(artName) {
+			k = y
+		}
+		if k >= 0 && k < len(artName) {
 			for range gap {
 				line = append(line, layout.Cell{R: ' '})
 			}
 			n := artName[k]
-			a := layout.Attr{Bold: n.bold}
-			if color {
-				a.FG = artColor(n.rgb, n.a16, depth)
-			}
-			for _, r := range n.text {
-				line = append(line, layout.Cell{R: r, A: a})
-			}
+			line = append(line, nameCells(n.text, n.compact, compact, n.rgb, n.a16, n.bold, color, depth)...)
 		}
 		// no trailing blanks
 		for len(line) > 0 && line[len(line)-1].R == ' ' && line[len(line)-1].A == (layout.Attr{}) {
@@ -192,12 +287,10 @@ func (c *Client) startupArt(at int) {
 		return
 	}
 	c.termCheck()
-	lines := startupArtLines(c.term.caps.Depth, c.term.caps.UTF8, c.ui.W)
-	for i, l := range lines {
-		// InsertDivider puts a line before the last n logical lines: here, before the banner
-		c.base.InsertDivider(c.base.SB.Logical()-(at+i), l)
-	}
-	if len(lines) > 0 {
-		c.scheduleRender()
-	}
+	// a live block: drawn again for the output's width whenever it changes (a panel opening beside
+	// it, a resize), so the mark always fits and the wordmark is never cut
+	depth, utf := c.term.caps.Depth, c.term.caps.UTF8
+	c.base.InsertLive(c.base.SB.Logical()-at, []layout.Cell{{R: 'W'}, {R: 'a'}, {R: 'y'}, {R: 'p'}, {R: 'o'}, {R: 'i'}, {R: 'n'}, {R: 't'}, {R: 'M'}, {R: 'U'}},
+		func(width int) [][]layout.Cell { return startupArtLines(depth, utf, width) })
+	c.scheduleRender()
 }

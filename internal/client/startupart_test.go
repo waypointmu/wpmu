@@ -70,13 +70,39 @@ func TestStartupArtPlainAndNarrow(t *testing.T) {
 			}
 		}
 	}
-	if l := startupArtLines(display.Depth24, true, 40); l != nil {
-		t.Fatalf("a 40-column terminal got the art (%d lines)", len(l))
+	if l := startupArtLines(display.Depth24, true, 5); l != nil && len(l[0]) > 5 {
+		t.Fatalf("a 5-column line of %d cells", len(l[0]))
 	}
 	// at most 60 columns, centred
 	for _, l := range startupArtLines(display.Depth24, true, 60) {
 		if len(l) > 60 {
 			t.Fatalf("line of %d cells", len(l))
+		}
+	}
+}
+
+// The mark is the application's trademark: at every width it fits, and the wordmark is whole.
+func TestStartupArtFitsEveryWidth(t *testing.T) {
+	for _, depth := range []int{display.Depth24, display.Depth256, display.Depth16, display.DepthMono} {
+		for _, w := range []int{10, 20, 30, 40, 52, 60, 80, 120, 200} {
+			lines := startupArtLines(depth, true, w)
+			if len(lines) == 0 {
+				t.Fatalf("depth %d width %d: nothing drawn", depth, w)
+			}
+			for _, l := range lines {
+				if len(l) > w {
+					t.Fatalf("depth %d width %d: a line of %d cells:\n%s", depth, w, len(l), artText(lines))
+				}
+			}
+			txt := artText(lines)
+			whole := (strings.Contains(txt, "W A Y P O I N T") && strings.Contains(txt, "M U   C L I E N T")) ||
+				(strings.Contains(txt, "WAYPOINT") && strings.Contains(txt, "MU CLIENT")) || strings.Contains(txt, "WaypointMU")
+			if !whole {
+				t.Fatalf("depth %d width %d: the wordmark is not whole:\n%s", depth, w, txt)
+			}
+			if w >= 40 && depth > display.DepthMono && !strings.ContainsAny(txt, "▀▄█") {
+				t.Fatalf("depth %d width %d: no mark:\n%s", depth, w, txt)
+			}
 		}
 	}
 }

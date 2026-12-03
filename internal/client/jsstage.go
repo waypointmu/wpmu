@@ -87,21 +87,22 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 	bus := &hostBus{subs: map[string]map[int]func(args ...any){}, hook: c.jsBusRaised}
 	st.stores = js.NewStores(c.jsStorageDir())
 	rs, err := js.New(js.Options{
-		Focus:    c.winnavAPI, // wpmu.ui.focus
-		Storage:  st.stores.Open,
-		Events:   bus,
-		Loop:     c.run.loop,
-		Src:      srcEngine,
-		Front:    tf.FrontTUI, // wpmu.front
-		Limits:   func(world string) core.ScriptLimits { return c.WorldScriptLimits(world) },
-		Cache:    js.NewCache(filepath.Join(wpmuHome(c.cfg.HomeDir), "cache", "js"), nil),
-		Triggers: c.scripts().reg,
-		GMCP:     c.gm,
-		CMCP:     c.cmcpHub(),
-		UI:       st.trees,
-		Perm:     st.pm,
-		Session:  func(world string) string { return world },
-		Display:  c.scriptDisplay,
+		Focus:     c.winnavAPI, // wpmu.ui.focus
+		Clipboard: func(_, text string) error { return c.clipFromScript(text) },
+		Storage:   st.stores.Open,
+		Events:    bus,
+		Loop:      c.run.loop,
+		Src:       srcEngine,
+		Front:     tf.FrontTUI, // wpmu.front
+		Limits:    func(world string) core.ScriptLimits { return c.WorldScriptLimits(world) },
+		Cache:     js.NewCache(filepath.Join(wpmuHome(c.cfg.HomeDir), "cache", "js"), nil),
+		Triggers:  c.scripts().reg,
+		GMCP:      c.gm,
+		CMCP:      c.cmcpHub(),
+		UI:        st.trees,
+		Perm:      st.pm,
+		Session:   func(world string) string { return world },
+		Display:   c.scriptDisplay,
 		Fetch: func(p perm.Principal) *fetch.Client {
 			// http:// only with %cmcp_dev_loopback_http (game content is the CMCP core's, cmcp.go)
 			http := onVar(c.in.Var("cmcp_dev_loopback_http"))

@@ -30,6 +30,15 @@ type UI struct {
 	// (the engine's InputBuffer) plugs it in here.
 	Ed     Editor
 	Hidden bool // do not echo typed text (password mode)
+	// InputAway marks that a panel has the focus (DevTools' console has its own input line): the
+	// world's input line is drawn dim and the cursor goes to Cursor instead.
+	InputAway bool
+	Cursor    [2]int // x, y of the cursor while InputAway
+	// Sel is wpmu's own text selection (selection.go in the client): drawn reversed.
+	Sel Selection
+
+	last     *grid // the screen as last composed (for the selection's text)
+	rowOwner []int // per screen row of the output: its scrollback logical line, -1 when none
 	// HiLink is the MXP/Pueblo link selected with the link key (drawn reversed), 0 = none.
 	HiLink uint32
 	Prompt string // text shown before the input
@@ -329,6 +338,12 @@ func (u *UI) compose() (*grid, int, int) {
 	}
 	s := u.Scr
 	s.rewrap(main.W, u.Wrap)
+	if len(u.rowOwner) != u.H {
+		u.rowOwner = make([]int, u.H)
+	}
+	for i := range u.rowOwner {
+		u.rowOwner[i] = -1
+	}
 	// output window: bottom-aligned physical lines [vis-n, vis)
 	n := max(min(s.vis-u.hideAll, main.H), 0)
 	for i := range n {
@@ -337,6 +352,9 @@ func (u *UI) compose() (*grid, int, int) {
 			line = highlightLink(line, u.HiLink)
 		}
 		g.putLine(main.X, main.Y+main.H-n+i, main.W, line)
+		if y := main.Y + main.H - n + i; y >= 0 && y < len(u.rowOwner) {
+			u.rowOwner[y] = s.SB.Owner(s.vis - n + i)
+		}
 	}
 	if sf := u.surface(); sf != nil && len(sf.Over) == sf.Grid.W*sf.Grid.H {
 		for y := 0; y < sf.Grid.H; y++ {
@@ -373,10 +391,21 @@ func (u *UI) compose() (*grid, int, int) {
 		cy = 0
 	}
 	for i, r := range rows {
+		if u.InputAway {
+			r = append([]layout.Cell(nil), r...)
+			for j := range r {
+				r[j].A.Dim = true
+			}
+		}
 		g.putLine(0, top+i, u.W, r)
 	}
-	if ox, oy, ok := u.paintOverlay(g, top, cx); ok && u.Visual {
+	if ox, oy, ok := u.paintOverlay(g); ok && u.Visual {
 		return g, ox, oy
+	}
+	u.last = g
+	u.Sel.paint(g)
+	if u.InputAway && u.Visual {
+		return g, u.Cursor[0], u.Cursor[1]
 	}
 	return g, cx, top + cy
 }

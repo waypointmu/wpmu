@@ -193,6 +193,21 @@ func Wrap(s []layout.Cell, width int, cfg WrapConfig) [][]layout.Cell {
 type Line struct {
 	Cells []layout.Cell
 	Local bool // text the client itself produced (messages, errors, /recall output), not a line from the game
+	// Live, when set, draws the line's physical lines for the current width instead of wrapping
+	// Cells (a block that must always fit, such as the startup mark); Cells is its plain text.
+	Live func(width int) [][]layout.Cell
+}
+
+// physOf is a logical line's physical lines at width.
+func physOf(l Line, width int, cfg WrapConfig) [][]layout.Cell {
+	if l.Live != nil {
+		out := l.Live(width)
+		if len(out) == 0 {
+			return [][]layout.Cell{nil}
+		}
+		return out
+	}
+	return Wrap(l.Cells, width, cfg)
 }
 
 // Scrollback holds logical lines and their wrapped physical form at the
@@ -224,6 +239,14 @@ func (s *Scrollback) Logical() int { return len(s.lines) }
 
 // Cells returns logical line i (0 <= i < Logical()).
 func (s *Scrollback) Cells(i int) []layout.Cell { return s.lines[i].Cells }
+
+// Owner is the logical line a physical line belongs to (counted from the first line kept).
+func (s *Scrollback) Owner(i int) int {
+	if i < 0 || i >= len(s.owner) {
+		return -1
+	}
+	return s.owner[i] + s.drop
+}
 
 // Phys returns physical line i.
 func (s *Scrollback) Phys(i int) []layout.Cell { return s.phys[i] }
@@ -289,7 +312,7 @@ func (s *Scrollback) Rewrap(width int, cfg WrapConfig) (remap func(old int) int)
 		if s.Keep != nil && !s.Keep(l.Cells) {
 			continue
 		}
-		for _, p := range Wrap(l.Cells, width, cfg) {
+		for _, p := range physOf(l, width, cfg) {
 			s.phys = append(s.phys, p)
 			s.owner = append(s.owner, i)
 		}
@@ -333,6 +356,17 @@ func (s *Scrollback) InsertAt(idx int, cells []layout.Cell) (at, k int) {
 	s.dirty = true
 	s.Rewrap(s.width, s.cfg)
 	return at, len(s.phys) - before
+}
+
+// InsertLiveAt is InsertAt for a live block (Line.Live).
+func (s *Scrollback) InsertLiveAt(idx int, cells []layout.Cell, live func(width int) [][]layout.Cell) (at, k int) {
+	at, k = s.InsertAt(idx, cells)
+	idx = min(max(idx, 0), len(s.lines)-1)
+	s.lines[idx].Live = live
+	before := len(s.phys)
+	s.dirty = true
+	s.Rewrap(s.width, s.cfg)
+	return at, k + len(s.phys) - before
 }
 
 // Relayout rebuilds the physical lines at the current width (after Keep changed).

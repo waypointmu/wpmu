@@ -89,7 +89,8 @@ func (c *Client) luaRuntime(world string) *lua.Runtime {
 	_, existed := ls.worlds.Lookup(world)
 	rt := ls.worlds.Get(world)
 	if !existed {
-		rt.SetFocus(c.winnavAPI) // wpmu.ui.focus
+		rt.SetFocus(c.winnavAPI)           // wpmu.ui.focus
+		rt.SetClipboard(c.scriptClipboard) // wpmu.clipboard.set
 	}
 	if !existed && world != "" {
 		c.luaSetupMode(world, rt)

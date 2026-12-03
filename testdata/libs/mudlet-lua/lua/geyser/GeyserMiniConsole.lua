@@ -11,8 +11,8 @@ Geyser.MiniConsole = Geyser.Window:new({
   wrapAt = 300, })
 
 --- Override reposition to reset autowrap
-function Geyser.MiniConsole:reposition(skipChildren)
-  self.parent.reposition(self, skipChildren)
+function Geyser.MiniConsole:reposition()
+  self.parent.reposition(self)
   if self.autoWrap then
     self:resetAutoWrap()
   end
@@ -57,20 +57,13 @@ function Geyser.MiniConsole:setBufferSize (linesLimit, sizeOfBatchDeletion)
 end
 
 --- Sets the new font to use - use a monospaced font, non-monospaced fonts aren't supported by Mudlet
--- and won't give the best results. Returns true if the font changed, nil+error if not.
+-- and won't give the best results.
 -- @param font Font family name to use (see https://doc.qt.io/qt-5/qfont.html#setFamily for details)
 function Geyser.MiniConsole:setFont (font)
-  -- only remember a family the miniconsole really took: setFont() refuses one
-  -- that is not installed, which Qt would otherwise silently substitute
-  local ok, err = setFont(self.name, font)
-  if not ok then
-    return nil, err
+  if font then
+    self.font = font
   end
-  self.font = font
-  if self.autoWrap then
-    self:resetAutoWrap()
-  end
-  return true
+  setFont(self.name, font)
 end
 
 --- Returns the font family in use by this miniconsole.
@@ -80,20 +73,14 @@ function Geyser.MiniConsole:getFont()
 end
 
 --- Sets the point at which text is wrapped in this miniconsole unless autoWrap is on
--- @param wrapAt The number of characters to start wrapping. Must be 1 or more.
--- @return true, or nil and an error message if the wrap was not applied.
+-- @param wrapAt The number of characters to start wrapping.
 function Geyser.MiniConsole:setWrap (wrapAt)
   if self.autoWrap then return nil, "autoWrap is enabled in this MiniConsole and that overrides manual wrapping" end
 
-  -- only record the new wrap once Mudlet has accepted it, or a refused width
-  -- would be re-sent (and refused again) by every later call
-  local newWrap = wrapAt or self.wrapAt
-  local ok, err = setWindowWrap(self.name, newWrap)
-  if not ok then
-    return nil, err
+  if wrapAt then
+    self.wrapAt = wrapAt
   end
-  self.wrapAt = newWrap
-  return true
+  setWindowWrap(self.name, self.wrapAt)
 end
 
 function Geyser.MiniConsole:resetFormat()
@@ -115,12 +102,8 @@ function Geyser.MiniConsole:setTextFormat(r1, g1, b1, r2, g2, b2, bold, underlin
   setTextFormat(self.name, r1, g1, b1, r2, g2, b2, bold, underline, italics)
 end
 
---- Returns the width and height of a character in this miniconsole's font, in pixels.
--- @param averageWidth Optional. True to have the width be the one the miniconsole
--- draws each column in, the font's average character width in whole pixels, rather
--- than the width of a "W". Only the former fits its columns on a proportional font.
-function Geyser.MiniConsole:calcFontSize(averageWidth)
-  return calcFontSize(self.name, averageWidth == true)
+function Geyser.MiniConsole:calcFontSize()
+  return calcFontSize(self.name)
 end
 
 --- Enables the scroll bar for this window
@@ -373,6 +356,24 @@ function Geyser.MiniConsole:hinsertLink(...)
   hinsertLink(self.name, ...)
 end
 
+--- inserts color name formatted clickable text into the miniconsole at the end of the current line.
+-- see: https://wiki.mudlet.org/w/Manual:UI_Functions#cechoLink
+function Geyser.MiniConsole:cechoLink(...)
+  cechoLink(self.name, ...)
+end
+
+--- inserts decimal color formatted clickable text into the miniconsole at the end of the current line.
+-- see: https://wiki.mudlet.org/w/Manual:UI_Functions#dechoLink
+function Geyser.MiniConsole:dechoLink(...)
+  dechoLink(self.name, ...)
+end
+
+--- inserts hexadecimal color formatted clickable text into the miniconsole at the end of the current line.
+-- see: https://wiki.mudlet.org/w/Manual:UI_Functions#hechoLink
+function Geyser.MiniConsole:hechoLink(...)
+  hechoLink(self.name, ...)
+end
+
 --- inserts color name formatted clickable text with right-click menu into the miniconsole at the end of the current line.
 -- see: https://wiki.mudlet.org/w/Manual:UI_Functions#cechoPopup
 function Geyser.MiniConsole:cechoPopup(...)
@@ -442,15 +443,13 @@ function Geyser.MiniConsole:resetAutoWrap()
     return nil, "Autowrap is not enabled for " .. self.name
   end
 
-  local fontWidth, fontHeight = calcFontSize(self.name, true)
+  local fontWidth, fontHeight = calcFontSize(self.name)
   local consoleWidth = self.get_width()
 
   if self.scrollBar then
     consoleWidth = consoleWidth - 15
   end
-  -- a console narrower than one character (or one the scroll bar leaves no
-  -- room in) works out as zero columns, which is not a width to wrap at
-  local charactersWidth = math.max(1, math.floor(consoleWidth / fontWidth))
+  local charactersWidth = math.floor(consoleWidth / fontWidth)
 
   self.wrapAt = charactersWidth
   setWindowWrap(self.name, self.wrapAt)
@@ -606,12 +605,6 @@ function Geyser.MiniConsole:new (cons, container)
   -- Initiate and set gauge specific things
   cons = cons or {}
   cons.type = cons.type or "miniConsole"
-  -- Geyser.UserWindow's class is made from this while the Lua library loads, before GUIUtils.lua is in
-  local taken = mudlet.nameTakenByOtherKind and mudlet.nameTakenByOtherKind(cons.name, "miniconsole", cons.windowname or (container or Geyser).windowname)
-  if taken then
-    printError(string.format("Geyser.MiniConsole '%s' was not created: %s", cons.name, taken), false, false)
-    return nil, taken
-  end
 
   -- Call parent's constructor
   local me = self.parent:new(cons, container)
@@ -623,12 +616,10 @@ function Geyser.MiniConsole:new (cons, container)
   -- Now create the MiniConsole using primitives
   if not string.find(me.name, ".+Class$") then
     me.windowname = me.windowname or me.container.windowname or "main"
-    local ok, err = createMiniConsole(me.windowname,me.name, me:pixel_geometry())
-    if not mudlet.elementCreated(me.windowname, me.name, ok, err, "miniconsole") then
-      printError(string.format("Geyser.MiniConsole '%s' was not created: %s", me.name, err or "unknown error"), false, false)
-    end
+    createMiniConsole(me.windowname,me.name, me:get_x(), me:get_y(),
+    me:get_width(), me:get_height())
 
--- Geyser.Container:new() settles the hidden constraint before there is a widget to hide, so the hide is made good here
+-- This only has an effect if add2 is being used as for the standard add method me.hidden and me.auto_hidden is always false at creation/initialisation
     if me.hidden or me.auto_hidden then
       hideWindow(me.name)
     end
@@ -693,5 +684,6 @@ end
 function Geyser.MiniConsole:new2 (cons, container)
   cons = cons or {}
   cons.useAdd2 = true
-  return self:new(cons, container)
+  local me = self:new(cons, container)
+  return me
 end
