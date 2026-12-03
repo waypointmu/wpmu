@@ -53,6 +53,8 @@ cp -R testdata/libs/tf-lib "$stage/$d/lib/wpmu/tf"
 cp -R gtflib/wpmu "$stage/$d/lib/wpmu/wpmu"
 cp -R gtflib/wpmu "$stage/$d/lib/wpmu/gtf"
 cp testdata/libs/tf-lib/TF-NOTICE.md "$stage/$d/lib/wpmu/TF-NOTICE.md"
+# The built-in JS extensions (wpmu-ui, cmcp-0.2): pinned copies of waypointmu-libs (script-libs.sum).
+for x in wpmu-ui cmcp-0.2; do cp -R "testdata/libs/$x" "$stage/$d/lib/wpmu/$x"; done
 : > "$stage/$d/lib/wpmu/tf/local.tf"  # the site file stdlib.tf loads; install.sh keeps an existing one
 chmod -R u+w "$stage/$d/lib/wpmu"
 mkdir -p "$stage/$d/lib/wpmu/docs"

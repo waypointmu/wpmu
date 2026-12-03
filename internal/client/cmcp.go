@@ -79,6 +79,14 @@ func (c *Client) cmcpOption(s *Session, on bool) {
 	if !c.cmcpEnabled() {
 		return
 	}
+	if c.cmcpClient(s.World.Name) == "js" { // the cmcp-0.2 extension (decisions R4, C19; jsstage.go)
+		if on {
+			c.jsCmcpStart(s)
+		} else {
+			c.jsCmcpStop(s.World.Name, "gmcp off")
+		}
+		return
+	}
 	if s.cm == nil {
 		s.cm = session.NewClient(c.cmcpConfig(s))
 		c.cmcpHoldCachedDefs(s)

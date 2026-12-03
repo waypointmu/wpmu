@@ -42,6 +42,7 @@ A game may announce a theme of its own as a pack; wpmu fetches it under the same
 | `cmcp_pack_consent` | always | `always`, `ask` or `never`: see [[CMCP layout packs]] |
 | `cmcp_origins` | unset | extra places packs may be fetched from (`https://host[:port]`, space separated); the game's own host is always allowed |
 | `cmcp_key_focus`, `cmcp_key_log`, `cmcp_key_hide`, `cmcp_key_close`, `cmcp_key_narrow`, `cmcp_key_widen` | Tab, F3, F4, F6, Alt-, and Alt-. | the keys — [[CMCP keys and commands]] |
+| `cmcp_client` | native | which CMCP client runs: `native` (built into wpmu) or `js` (the cmcp-0.2 extension, drawn by the same screen code as other extensions; `/worldset` can choose it per world). With `js`, the extension is given the game's data packages (the GMCP packages its definition declares) automatically for that world while CMCP is on, and loses them when CMCP goes off or the connection ends |
 | `cmcp_debug` | unset | any text: show protocol diagnostics as `% cmcp:` lines |
 | `cmcp_era`, `cmcp_sounds_dir` | tng, unset | stored but unused: wpmu plays no sound |
 

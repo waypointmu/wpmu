@@ -1,6 +1,6 @@
 ---
 title: What wpmu adds to scripting
-topics: gtf-functions, gmcp-functions, scripting-additions, wpmu-functions
+topics: gtf-functions, gmcp-functions, scripting-additions, wpmu-functions, /js, /loadjs, javascript
 section: Scripting
 order: 20
 ---
@@ -17,9 +17,18 @@ wpmu runs Lua 5.1 next to TF, one Lua state per world. TF always runs first: a g
 | `/lua <code>` | run Lua in the current world's state |
 | `/loadlua <file>` | load a script into the current world (a relative name is looked up in `~/.wpmu/lua`) |
 | `/lua_reload` | restart the current world's Lua state and load its scripts again |
-| `/scripts [on\|off] [-w world]` | the kill switch: `off` stops every Lua state (or one world's) at once; TF macros are untouched |
+| `/scripts [on\|off] [-w world]` | the kill switch: `off` stops every Lua and JavaScript state (or one world's) at once; TF macros are untouched |
 
-Lua calls are limited by the script limits below (`script_deadline` and the rest); a runaway handler is stopped and reported, and TF keeps running. The Mudlet compatibility layer is not in wpmu yet.
+## JavaScript
+
+wpmu also runs JavaScript (QuickJS), one set of scripts per world, started the first time a world needs it. JavaScript triggers run after Lua's on the same line and see it as Lua left it (a Lua rewrite, a gag); JavaScript aliases run after Lua's at the send boundary. Scripts use the same `wpmu.*` API as the built-in extensions: `wpmu.triggers.add({pattern, fn})`, `wpmu.line.text()`, `wpmu.send(text)`, and `wpmu.tf.eval(line)` to run a line of gtf (only your own scripts may).
+
+| command | does |
+|---|---|
+| `/js <code>` | run JavaScript in the current world |
+| `/loadjs <file>` | load a script into the current world (a relative name is looked up in `~/.wpmu/js`) |
+
+Lua and JavaScript calls are limited by the script limits below (`script_deadline` and the rest); a runaway handler is stopped and reported, and TF keeps running. The Mudlet compatibility layer is not in wpmu yet.
 
 ## Data the game sends (GMCP, MSDP, MSSP)
 

@@ -87,7 +87,7 @@ func (f *screenFixture) hit(cid string) {
 func TestCmcpHitShowsInConsoleAndRoom(t *testing.T) {
 	clock := &testClock{t: fixedNow}
 	nowFn = clock.Now
-	defer func() { nowFn = func() time.Time { return fixedNow } }()
+	t.Cleanup(func() { nowFn = func() time.Time { return fixedNow } }) // after the fixture's client is closed
 	// a console: some cell of the picture outside the text pane differs while the shake lasts
 	f := newScreenFixtureSetup(t, 120, 40, t.TempDir(), nil, "/set cmcp_layout=stacked")
 	f.console("std.damage", "operations", nil)

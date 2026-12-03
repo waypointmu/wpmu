@@ -279,7 +279,7 @@ func TestCmcpPackDefaultAlways(t *testing.T) {
 func TestCmcpNoticeLine(t *testing.T) {
 	clock := &testClock{t: fixedNow}
 	nowFn = clock.Now
-	defer func() { nowFn = func() time.Time { return fixedNow } }()
+	t.Cleanup(func() { nowFn = func() time.Time { return fixedNow } }) // after the fixture's client is closed
 	for _, th := range []string{"tng", "romulan", "ferengi"} {
 		clock.Set(fixedNow)
 		f := newScreenFixture(t, 120, 40)

@@ -1,0 +1,562 @@
+{
+ "format": 1,
+ "id": "fspace-concourse",
+ "version": "1.0.0",
+ "title": "Frontier Space: the Spacedock concourse (CMCP 2 world place)",
+ "description": "The concourse: a bare main screen (title, one line, four buttons, the text pane), a compact variant the server can switch to with Cobra.Layout, and a guide pane of plain text (welcome, test, getting aboard, getting around, the clients, feedback) for a dock, panel or float. Core widgets only; needs CMCP 2.",
+ "needs": {
+  "proto": 2
+ },
+ "tokens": {
+  "color.bg": "#02030a",
+  "color.panel": "#14101e",
+  "color.text": "#ffe3c2",
+  "color.dim": "#9a8fb8",
+  "color.accent": "#ff9900",
+  "color.accent2": "#99ccff",
+  "color.ok": "#66dd88",
+  "color.warn": "#ffcc66",
+  "color.alert": "#ff3b30",
+  "font.body": "Antonio",
+  "font.title": "Antonio",
+  "radius": 22,
+  "stroke": 2
+ },
+ "screens": {
+  "concourse": {
+   "title": "Spacedock Concourse",
+   "suggest_theme": "tng",
+   "root": {
+    "widget": "label",
+    "props": {
+     "text": ""
+    },
+    "layout": {
+     "dir": "col",
+     "gap": 6
+    },
+    "children": [
+     {
+      "widget": "label",
+      "props": {
+       "text": "",
+       "style": "title"
+      },
+      "bind": {
+       "text": "$ctx.data.title"
+      },
+      "layout": {
+       "size": 30,
+       "cell": {
+        "size": 2
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": ""
+      },
+      "bind": {
+       "text": "$ctx.data.blurb"
+      },
+      "layout": {
+       "size": 40,
+       "cell": {
+        "size": 2
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": ""
+      },
+      "layout": {
+       "dir": "row",
+       "gap": 6,
+       "size": 40,
+       "cell": {
+        "size": 3
+       }
+      },
+      "children": [
+       {
+        "widget": "button",
+        "props": {
+         "text": "MAP",
+         "tone": "accent",
+         "key": "m"
+        },
+        "on": {
+         "click": {
+          "cmd": "world.map"
+         }
+        }
+       },
+       {
+        "widget": "button",
+        "props": {
+         "text": "GUIDE",
+         "tone": "accent",
+         "key": "g"
+        },
+        "on": {
+         "click": {
+          "cmd": "world.guide"
+         }
+        }
+       },
+       {
+        "widget": "button",
+        "props": {
+         "text": "HOME",
+         "tone": "warn",
+         "key": "h"
+        },
+        "on": {
+         "click": {
+          "cmd": "world.home"
+         }
+        }
+       },
+       {
+        "widget": "button",
+        "props": {
+         "text": "ABOUT",
+         "tone": "accent",
+         "key": "a"
+        },
+        "on": {
+         "click": {
+          "cmd": "world.about"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "widget": "textport",
+      "id": "text",
+      "layout": {
+       "size": 150
+      }
+     }
+    ]
+   }
+  },
+  "concourse-compact": {
+   "title": "Spacedock Concourse (compact)",
+   "suggest_theme": "tng",
+   "root": {
+    "widget": "label",
+    "props": {
+     "text": ""
+    },
+    "layout": {
+     "dir": "col",
+     "gap": 6
+    },
+    "children": [
+     {
+      "widget": "label",
+      "props": {
+       "text": "",
+       "style": "title"
+      },
+      "bind": {
+       "text": "$ctx.data.title"
+      },
+      "layout": {
+       "size": 30,
+       "cell": {
+        "size": 2
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": ""
+      },
+      "layout": {
+       "dir": "row",
+       "gap": 6,
+       "size": 40,
+       "cell": {
+        "size": 3
+       }
+      },
+      "children": [
+       {
+        "widget": "button",
+        "props": {
+         "text": "HOME",
+         "tone": "warn",
+         "key": "h"
+        },
+        "on": {
+         "click": {
+          "cmd": "world.home"
+         }
+        }
+       },
+       {
+        "widget": "button",
+        "props": {
+         "text": "ABOUT",
+         "tone": "accent",
+         "key": "a"
+        },
+        "on": {
+         "click": {
+          "cmd": "world.about"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "widget": "textport",
+      "id": "text",
+      "layout": {
+       "size": 150
+      }
+     }
+    ]
+   }
+  },
+  "briefing": {
+   "title": "Dock status",
+   "suggest_theme": "tng",
+   "root": {
+    "widget": "label",
+    "props": {
+     "text": ""
+    },
+    "layout": {
+     "dir": "col",
+     "gap": 2
+    },
+    "children": [
+     {
+      "widget": "label",
+      "props": {
+       "text": "TEST",
+       "style": "section"
+      },
+      "layout": {
+       "size": 24,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "Board a ship, man a console"
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "(man helm, man tac, man ops)."
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "Try alert yellow and alert red."
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "Beam to a planet: beam list."
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "Resize, reconnect, restart the"
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "client: tell us what breaks."
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": ""
+      },
+      "layout": {
+       "size": 8,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "GETTING AROUND",
+       "style": "section"
+      },
+      "layout": {
+       "size": 24,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "map            deck plan"
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "map sector     the sector"
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "where          what is near you"
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "lift           decks d1 to d4"
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "option         rich/classic text"
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": ""
+      },
+      "layout": {
+       "size": 8,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "THE CLIENTS",
+       "style": "section"
+      },
+      "layout": {
+       "size": 24,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "SquatClient (desktop):"
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "https://github.com/itsnotyoutoday/squatclient/releases"
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "gtf (terminal, TinyFugue-like):"
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "https://github.com/itsnotyoutoday/gtf/releases"
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": ""
+      },
+      "layout": {
+       "size": 8,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "FEEDBACK",
+       "style": "section"
+      },
+      "layout": {
+       "size": 24,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "Tell us what you find:"
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "https://github.com/itsnotyoutoday/squatclient/issues"
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": "https://github.com/itsnotyoutoday/gtf/issues"
+      },
+      "layout": {
+       "size": 20,
+       "cell": {
+        "size": 1
+       }
+      }
+     },
+     {
+      "widget": "label",
+      "props": {
+       "text": ""
+      },
+      "layout": {
+       "size": 8,
+       "cell": {
+        "size": 1
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

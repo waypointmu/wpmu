@@ -31,6 +31,9 @@ func (c *Client) onKeys(s string) {
 	if c.wheelHold {
 		c.wheelHold = false // typing returns to the live bottom, as it does today
 	}
+	if c.jsKeys(s) {
+		return
+	}
 	if c.cmcpKeys(s) {
 		return
 	}

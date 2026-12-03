@@ -28,6 +28,7 @@ type World = gtfparser.WorldInfo
 // Session is one world connection with its own screen.
 type Session struct {
 	c           *Client
+	cmcpJS      bool // CMCP runs through the cmcp-0.2 extension (cmcp_client=js; jsstage.go)
 	World       World
 	conn        *gnet.Conn
 	scr         *ui.Screen
@@ -338,6 +339,9 @@ func (s *Session) sendProto(proto, name string, value any) error {
 	if !s.conn.HasProto(proto) {
 		return errors.New(proto + ": protocol not available")
 	}
+	if proto == "gmcp" {
+		recordOut(s.World.Name, name, value)
+	}
 	return s.write(func(c *gnet.Conn) error { return c.SendProto(proto, name, value) })
 }
 
@@ -356,6 +360,7 @@ func (c *Client) onNet(s *Session, ev gnet.Event) {
 	switch e := ev.(type) {
 	case gnet.Text:
 		s.lastRecv = c.cfg.Now()
+		record(s.World.Name, "in", "text", "", string(e.Data))
 		s.feed(string(e.Data))
 	case gnet.Prompt:
 		s.promptEnd()
@@ -385,6 +390,7 @@ func (c *Client) onNet(s *Session, ev gnet.Event) {
 		c.zombie(s)
 		c.fireWorld(s, gtfparser.HookEvent{Name: "DISCONNECT", Args: []string{s.World.Name}, World: s.World.Name})
 		c.luaEvent(s.World.Name, "disconnect", map[string]any{"world": s.World.Name})
+		c.jsCmcpStop(s.World.Name, "disconnected")
 	}
 }
 

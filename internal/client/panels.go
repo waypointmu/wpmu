@@ -176,6 +176,7 @@ func (c *Client) onMessage(s *Session, m gnet.Message) {
 	case "mxp":
 		c.mxpOption(s, m.Name)
 	case "gmcp":
+		record(s.World.Name, "in", "gmcp", m.Name, m.Raw)
 		c.gmcpFeed(s, m.Name, m.Raw)
 		c.cmcpReceive(s, m)
 		s.store.SetGMCP(m.Name, m.Value, m.Raw)

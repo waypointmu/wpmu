@@ -549,6 +549,12 @@ func (c *Client) cmcpSyncSurface() {
 func (c *Client) cmcpSyncSurfaceInner() {
 	c.ui.Surf = nil
 	s := c.fg
+	if s != nil && s.cmcpJS {
+		if c.cmcpScreensOn() && c.ui.Visual {
+			c.jsSyncSurface(s) // the window manager, drawn with front/tui (jsstage.go)
+		}
+		return
+	}
 	if s == nil || s.cm == nil || !c.cmcpScreensOn() || !c.ui.Visual {
 		return
 	}

@@ -195,3 +195,19 @@ telnet handler (`cmcpOption`/`cmcpReceive`/`cmcpPump` are the three seams).
 spec's example data as goldens in `testdata/golden`, keyboard operation, read-only, tiny terminal), `cmcppacks_test.go` (consent,
 inline delivery, cache, refusal, hostile packs). `go test ./internal/client -run Cmcp -args -update` rewrites the goldens.
 To look at a screen: run with `WPMU_DUMP_DIR=dir` and render with `go run ./cmd/vtdump -w 120 -h 40 -png out.png dir/damage.bytes`.
+
+## Two clients: native and js
+
+`/set cmcp_client=js` (or `/worldset cmcp_client js`) runs the cmcp-0.2 JavaScript extension from waypointmu-libs instead of
+wpmu's built-in Go client. Its windows are drawn by waypointmu's front/tui head into the same screen area; wpmu's text view is
+the window manager's console and stays wpmu's own. While CMCP is on, the extension holds automatic per-world grants for
+`gmcp:Cobra`, `gmcp:Sound`, `gmcp:supports`, `net:<the game's host>` and every data package its game's definition declares;
+they are recorded as automatic and revoked when CMCP goes off or the connection ends.
+
+`internal/client/cmcp_parity_test.go` replays a real session (testdata/cmcp/session-ops-native.ndjson, recorded from the
+reference Evennia game with `$WPMU_GMCP_RECORD`) through both clients. The goldens `testdata/cmcp/parity-*.txt` show what each
+drew at 160x48 and what each sent. Known differences: the native client draws the console look (frame, station bar, contacts,
+power) while the extension draws plain wpmu-ui windows with some widget kinds (`cmcp.log`, `cmcp.table`) not yet rendered by
+front/tui; the native client announces `Cobra 2` in Core.Supports.Set, the extension with Core.Supports.Add; their Cobra.Hello
+bodies differ (client name, max, render/packs capabilities); the replay does not press an extension widget, so the js run sends
+no Cobra.Cmd.

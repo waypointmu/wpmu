@@ -46,7 +46,7 @@ func (c *Client) gmcpConnect(world string) { c.gm.Drop(world) }
 // before), so Core.Supports.Set carries "Cobra 2" exactly when it used to.
 func (c *Client) gmcpOption(s *Session, on bool) {
 	if on {
-		if s.conn != nil && s.conn.Env().Snapshot().Extra["cmcp"] == "1" {
+		if s.conn != nil && s.conn.Env().Snapshot().Extra["cmcp"] == "1" && c.cmcpClient(s.World.Name) != "js" { // the extension declares its own gate
 			_ = c.gm.AddSupportsAs(s.World.Name, "cmcp", gmcp.CobraGate)
 		}
 		_ = c.gm.Enable(s.World.Name)
@@ -61,7 +61,7 @@ func (c *Client) gmcpResume(s *Session) {
 	if s.conn == nil || !s.conn.Enabled(telnet.OptGMCP, telnet.Them) {
 		return
 	}
-	if c.cmcpEnabled() {
+	if c.cmcpEnabled() && c.cmcpClient(s.World.Name) != "js" {
 		_ = c.gm.AddSupportsAs(s.World.Name, "cmcp", gmcp.CobraGate)
 	}
 	c.gm.Resume(s.World.Name)

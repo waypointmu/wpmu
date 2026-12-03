@@ -26,9 +26,27 @@ import (
 // nothing and TF behaves byte for byte as gtf did.
 type luaStage struct {
 	worlds *lua.Worlds
+}
+
+// scriptState is what Lua and JS share: the engine's trigger dispatch (one registry, the fixed
+// order TF, Lua, JS of decision C14) and the /scripts kill switch.
+type scriptState struct {
 	reg    *trigger.Registry
 	allOff bool            // /scripts off
 	off    map[string]bool // /scripts off -w <world>
+}
+
+// scripts returns the shared state, creating it on first use.
+func (c *Client) scripts() *scriptState {
+	if c.sc == nil {
+		c.sc = &scriptState{off: map[string]bool{}, reg: trigger.New(trigger.Options{Timers: c.run.loop})}
+	}
+	return c.sc
+}
+
+// scriptsDisabled reports whether /scripts off covers world.
+func (c *Client) scriptsDisabled(world string) bool {
+	return c.sc != nil && (c.sc.allOff || c.sc.off[world])
 }
 
 // luaDir is where /loadlua resolves relative script names: ~/.wpmu/lua.
@@ -39,13 +57,12 @@ func (c *Client) lua() *luaStage {
 	if c.ls != nil {
 		return c.ls
 	}
-	ls := &luaStage{off: map[string]bool{}}
+	ls := &luaStage{}
 	ls.worlds = lua.NewWorlds(func(world string) lua.Host { return &luaHost{c: c} }, lua.Options{
 		Script:   c.ScriptLimits(),
 		Watchdog: c.run.loop.Watchdog(),
 	})
-	ls.reg = trigger.New(trigger.Options{Timers: c.run.loop})
-	_ = ls.reg.RegisterMatcher(lua.Matcher{Worlds: ls.worlds})
+	_ = c.scripts().reg.RegisterMatcher(lua.Matcher{Worlds: ls.worlds})
 	c.ls = ls
 	return ls
 }
@@ -54,7 +71,7 @@ func (c *Client) lua() *luaStage {
 // off for it.
 func (c *Client) luaRuntime(world string) *lua.Runtime {
 	ls := c.lua()
-	if ls.disabled(world) {
+	if c.scriptsDisabled(world) {
 		return nil
 	}
 	ls.worlds.SetLimits(c.ScriptLimits())
@@ -64,35 +81,37 @@ func (c *Client) luaRuntime(world string) *lua.Runtime {
 	return ls.worlds.Get(world)
 }
 
-func (ls *luaStage) disabled(world string) bool { return ls.allOff || ls.off[world] }
-
 // luaActive reports whether world has a running Lua state, without creating one.
 func (c *Client) luaActive(world string) bool {
-	if c.ls == nil || c.ls.disabled(world) {
+	if c.ls == nil || c.scriptsDisabled(world) {
 		return false
 	}
 	_, ok := c.ls.worlds.Lookup(world)
 	return ok
 }
 
-// luaLine runs a game line through the stages after TF (Lua today; JS later). tfGag says TF gagged
-// it. It returns Lua's verdict: gag, and the replacement text when a Lua rule changed it.
+// scriptsActive reports whether world has a Lua state or a JS runtime, so a line or a send has to
+// go through the dispatch after TF.
+func (c *Client) scriptsActive(world string) bool { return c.luaActive(world) || c.jsActive(world) }
+
+// luaLine runs a game line through the stages after TF: Lua, then JS (decision C14). tfGag says TF
+// gagged it. It returns their verdict: gag, and the replacement text when a rule changed it.
 func (c *Client) luaLine(world, text string, tfGag bool) (gag bool, replaced string, changed bool) {
-	if !c.luaActive(world) {
+	if !c.scriptsActive(world) {
 		return false, "", false
 	}
 	cur := &luaCursor{text: text, gag: tfGag}
-	c.ls.reg.DispatchLine(&trigger.Context{Session: world, World: world, Cursor: cur})
+	c.sc.reg.DispatchLine(&trigger.Context{Session: world, World: world, Cursor: cur})
 	return cur.gag && !tfGag, cur.text, cur.text != text
 }
 
-// atSend is the send boundary (decision C14): what TF sends to a world goes through the Lua aliases
-// first. It returns the text to send and false when an alias consumed the line.
+// atSend is the send boundary (decision C14): what TF sends to a world goes through the Lua aliases,
+// then the JS ones. It returns the text to send and false when an alias consumed the line.
 func (c *Client) atSend(world, text string) (string, bool) {
-	if !c.luaActive(world) {
+	if !c.scriptsActive(world) {
 		return text, true
 	}
-	return c.ls.reg.AtSend(world, world, text)
+	return c.sc.reg.AtSend(world, world, text)
 }
 
 // luaEvent delivers an event (connect, disconnect, gmcp) to world's Lua handlers, if it has Lua.
@@ -189,7 +208,7 @@ func (c *Client) cmdLuaReload(_ *gtfparser.Interp, _ string) gtfparser.Value {
 }
 
 // /scripts [on|off] [-w world]: the kill switch (docs/design/06-preferences-security.md). Off stops
-// every Lua state (or one world's) at once; TF macros the player wrote are not touched. It stays
+// every Lua state and JS runtime (or one world's) at once; TF macros the player wrote are not touched. It stays
 // off until /scripts on.
 func (c *Client) cmdScripts(_ *gtfparser.Interp, args string) gtfparser.Value {
 	f := strings.Fields(args)
@@ -208,16 +227,16 @@ func (c *Client) cmdScripts(_ *gtfparser.Interp, args string) gtfparser.Value {
 			return gtfparser.Int(0)
 		}
 	}
-	ls := c.lua()
+	sc := c.scripts()
 	switch verb {
 	case "":
 		state := "on"
-		if ls.allOff {
+		if sc.allOff {
 			state = "off"
 		}
 		c.echoLine("% Scripts are " + state + ".")
 		var offs []string
-		for w, o := range ls.off {
+		for w, o := range sc.off {
 			if o {
 				offs = append(offs, w)
 			}
@@ -228,21 +247,27 @@ func (c *Client) cmdScripts(_ *gtfparser.Interp, args string) gtfparser.Value {
 		}
 	case "off":
 		if world == "" {
-			ls.allOff = true
-			ls.worlds.CloseAll()
-			c.echoLine("% Scripts off: every Lua state stopped.")
+			sc.allOff = true
+			if c.ls != nil {
+				c.ls.worlds.CloseAll()
+			}
+			c.jsCloseAll()
+			c.echoLine("% Scripts off: every Lua state and JS runtime stopped.")
 		} else {
-			ls.off[world] = true
-			ls.worlds.Close(world)
+			sc.off[world] = true
+			if c.ls != nil {
+				c.ls.worlds.Close(world)
+			}
+			c.jsClose(world)
 			c.echoLine("% Scripts off for " + world + ".")
 		}
 	case "on":
 		if world == "" {
-			ls.allOff = false
-			clear(ls.off)
+			sc.allOff = false
+			clear(sc.off)
 			c.echoLine("% Scripts on.")
 		} else {
-			delete(ls.off, world)
+			delete(sc.off, world)
 			c.echoLine("% Scripts on for " + world + ".")
 		}
 	default:

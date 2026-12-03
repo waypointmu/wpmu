@@ -36,6 +36,9 @@ func (c *Client) cmdCmcp(in *gtfparser.Interp, args string) gtfparser.Value {
 			s.cm.Disable(c.cfg.Now())
 			c.cmcpPump(s)
 		}
+		if sub == "off" && s != nil && s.cmcpJS {
+			c.jsCmcpStop(s.World.Name, "cmcp off")
+		}
 	default:
 		if !c.cmcpSubcommand(in, s, sub, rest) {
 			in.Host.Echo("% /cmcp: unknown subcommand " + sub)

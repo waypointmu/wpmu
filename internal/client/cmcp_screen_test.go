@@ -803,7 +803,7 @@ func TestCmcpRedAlertRecolours(t *testing.T) {
 func TestCmcpLogToggleAnimates(t *testing.T) {
 	clock := &testClock{t: fixedNow}
 	nowFn = clock.Now
-	defer func() { nowFn = func() time.Time { return fixedNow } }()
+	t.Cleanup(func() { nowFn = func() time.Time { return fixedNow } }) // after the fixture's client is closed
 	f := newScreenFixtureSetup(t, 120, 40, t.TempDir(), nil, "/set cmcp_layout=stacked")
 	f.console("std.damage", "operations", nil)
 	r0, _, h := f.pane()
@@ -1021,7 +1021,7 @@ func TestCmcpEmpireSkinsDiffer(t *testing.T) {
 func TestCmcpAlertPulsePhases(t *testing.T) {
 	clock := &testClock{t: fixedNow}
 	nowFn = clock.Now
-	defer func() { nowFn = func() time.Time { return fixedNow } }()
+	t.Cleanup(func() { nowFn = func() time.Time { return fixedNow } }) // after the fixture's client is closed
 	// the total brightness of the red-ish cells of the top band
 	sample := func(f *screenFixture) (c layout.Color) {
 		var sum int
@@ -1121,7 +1121,7 @@ func TestCmcpAlertAmbientUnderRecolourOff(t *testing.T) {
 func TestCmcpHitShake(t *testing.T) {
 	clock := &testClock{t: fixedNow}
 	nowFn = clock.Now
-	defer func() { nowFn = func() time.Time { return fixedNow } }()
+	t.Cleanup(func() { nowFn = func() time.Time { return fixedNow } }) // after the fixture's client is closed
 	f := newScreenFixtureSetup(t, 120, 40, t.TempDir(), nil, "/set cmcp_layout=stacked")
 	f.console("std.damage", "operations", nil)
 	grab := func() (cells []layout.Cell, text layout.Rect, W int) {

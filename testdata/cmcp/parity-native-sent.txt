@@ -1,0 +1,6 @@
+Core.Hello {"client":"wpmu","version":"0.0.3-beta2"}
+Core.Supports.Set ["Char 1","Room 1","Comm 1","Core 1","Group 1","Client.Media 1","Cobra 2"]
+Cobra.Hello {"proto":2,"client":{"name":"wpmu","version":"0.0.3-beta2","kind":"tty"},"max":65536,"render":{"kind":"cell","fps":4,"surfaces":["screen","panel"]},"themes":["p...
+Cobra.Defs.Get {"id":"fspace","version":"2.0.0","sha256":"3b67f461f4acd95976b1b109ce2371de48e03482c3e51249414357cca9eb7135"}
+Cobra.Defs.Have {"id":"fspace","version":"2.0.0","sha256":"3b67f461f4acd95976b1b109ce2371de48e03482c3e51249414357cca9eb7135"}
+Cobra.Cmd {"id":1,"cmd":"dmg.assign","args":{"system":"Port_Nacelle","team":3},"epoch":1}

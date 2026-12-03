@@ -109,6 +109,8 @@ type Client struct {
 	term          termState         // terminal detection and the local head's display record (termdetect.go)
 	gm            *gmcp.State       // the engine's GMCP layer (gmcplayer.go)
 	ls            *luaStage         // Lua and the trigger dispatch after TF (luastage.go); nil until first used
+	sc            *scriptState      // the trigger dispatch and /scripts switch Lua and JS share (luastage.go); nil until first used
+	js            *jsStage          // JS (lang/js), the window manager and the cmcp-0.2 path (jsstage.go); nil until first used
 	ws            worldsetState     // per-world settings, /worldset (worldset.go)
 	cmcpWanted    atomic.Bool       // %cmcp as of the last connect (read by the dialer goroutine)
 	mxpOff        atomic.Bool       // mxp=off as of the last connect (read by the dialer goroutine)
