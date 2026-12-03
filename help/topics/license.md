@@ -10,16 +10,11 @@ order: 20
 
 wpmu's own code is Copyright (C) 2026 Rick Bird, and is free software: you may use, study, change and share it under the terms of the **GNU General Public License, version 3 or (at your option) any later version**. The full text is the file `LICENSE` that comes with wpmu. It comes with no warranty, to the extent the law allows.
 
-## TinyFugue
+## The tf-lib library
 
-[TinyFugue](https://tf.tcp.com/~hawkeye/tf/) was written by Ken Keys, with contributors, and is released under the GNU General Public License, version 2 or later. wpmu is not TinyFugue, is not made by its authors and is not supported by them. It is inspired by TinyFugue and aims to stay compatible with it: that is where its scripting language, commands, macros, library and many of its key bindings come from, and TinyFugue's authors deserve the credit for the language that so many players and game builders still use.
+wpmu is TinyFugue-compatible: it runs TinyFugue's scripting language, and it is not TinyFugue. The **tf-lib** library, which wpmu downloads separately (or a release archive bundles next to the program), is TinyFugue's own standard library (`stdlib.tf` and the other `.tf` files), unmodified; wpmu loads it at startup. It is not part of the wpmu program and keeps TinyFugue's own copyright and licence notice (the GNU General Public License, version 2 or later): `/help copyright` prints that notice after wpmu's. See [[Copyright and licence]] and [[Libraries]].
 
-Two things wpmu uses are TinyFugue's own work, unmodified, and are not part of the wpmu program: they come in the **tf-lib** library, which wpmu downloads separately (or a release archive bundles next to the program):
-
-* the **standard library** (`stdlib.tf` and the other `.tf` files), which wpmu loads at startup;
-* the **manual** (`tf-help`), which `/help` consults after wpmu's own topics, and always says so when it shows text from it.
-
-They keep TinyFugue's own copyright and license notice (the GNU General Public License, version 2 or later, the same family of license as wpmu): `/help copyright` shows it, after wpmu's. The library's `TF-NOTICE.md` records the same.
+This help is wpmu's own: it does not use TinyFugue's manual.
 
 ## Other people's work in wpmu
 
@@ -30,4 +25,4 @@ They keep TinyFugue's own copyright and license notice (the GNU General Public L
 
 If you believe something here is credited wrongly or not at all, please say so: [[Reporting a problem]].
 
-See also: [[wpmu and TinyFugue]].
+See also: [[TinyFugue compatibility]].

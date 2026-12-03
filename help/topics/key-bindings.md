@@ -1,7 +1,7 @@
 ---
 title: Key bindings
-topics: gtf-keys, key-bindings, keybindings-gtf, wpmu-keys
-section: Using wpmu
+topics: keys, gtf-keys, key-bindings, keybindings-gtf, wpmu-keys
+section: Using the client
 order: 90
 ---
 # Key bindings
@@ -55,9 +55,9 @@ A number typed with Esc and a digit (Esc 5) repeats the next command that many t
 /dokey recallb                run a built-in key action by name
 ```
 
-`^X` means Ctrl-X and `^[` is the Escape key. `/dokey` has a list of built-in actions (`/help tf /dokey`), and `/help tf /bind` describes the notation, including `\27` and `\033` for arbitrary characters. A binding's command is a macro body, so it may do anything a macro can. Put the bindings you want in your startup file — [[Configuration and startup files]].
+`^X` means Ctrl-X and `^[` is the Escape key. [[/dokey]] lists the built-in actions, and [[/bind and /unbind]] describes the notation, including `\27` and `\033` for arbitrary characters. A binding's command is a macro body, so it may do anything a macro can. Put the bindings you want in your startup file — [[Configuration and startup files]].
 
-If a key does nothing or types odd characters, your terminal probably sends a sequence wpmu does not know. Bind that sequence to the action you want, or see `/help tf kbbind`.
+If a key does nothing or types odd characters, your terminal probably sends a sequence wpmu does not know. Bind that sequence to the action you want; [[Key bindings in scripts]] explains the library's default bindings.
 
 ## Keys that belong to other features
 

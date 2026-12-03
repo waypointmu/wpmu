@@ -1,10 +1,10 @@
 ---
-title: Packages, Mudlet's repository and extensions
-topics: packages, /package, /mudletrepo, /extensions, mudlet packages, mudlet_push, mudlet_max_windows, mudlet_max_nodes, mudlet_ui_rate
-section: Scripting
+title: Packages in wpmu
+topics: wpmu-packages, mudlet_push, mudlet_max_windows, mudlet_max_nodes, mudlet_ui_rate
+section: Using the client
 order: 25
 ---
-# Packages, Mudlet's repository and extensions
+# Packages in wpmu
 
 wpmu installs packages per world: Mudlet's (`.mpackage`, `.zip`, `.xml`) and WaypointMU's own signed `.wpk` world packages. The WaypointMU Client uses the same commands and the same files, so a package installed in one is installed in the other.
 

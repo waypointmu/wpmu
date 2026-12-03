@@ -1,7 +1,7 @@
 ---
 title: Windows and the status line
 topics: gtf-windows, gtf-status, panels-screen, wpmu-windows, wpmu-status
-section: Using wpmu
+section: Using the client
 order: 50
 ---
 # Windows and the status line
@@ -22,7 +22,7 @@ The screen has three parts, from top to bottom, plus optional panels around them
 
 ## The output window
 
-Each world has its own output window and keeps its own text, so switching worlds switches what you see — [[Several connections]]. Long lines are wrapped for you. Wrapping is controlled by the variables `wrap` (on by default), `wrapsize`, `wrapspace` and `wrappunct`; `/set wrap=off` stops it. wpmu follows Unicode line-breaking rules, so wide and combining characters wrap correctly.
+Each world has its own output window and keeps its own text, so switching worlds switches what you see — [[Worlds]]. Long lines are wrapped for you. Wrapping is controlled by the variables `wrap` (on by default), `wrapsize`, `wrapspace` and `wrappunct`; `/set wrap=off` stops it. wpmu follows Unicode line-breaking rules, so wide and combining characters wrap correctly.
 
 Scrolling back is Page Up and Page Down. With `/more on` the window pauses at the end of each screenful and the status line shows `More` with the number of lines waiting; Tab shows the next page. `/more off` turns the pager off again, and `/help tf /more` has the rest.
 
@@ -34,17 +34,17 @@ Below the status line. It is `isize` lines tall (three by default) and holds the
 
 ## The status line
 
-The status line is one row, normally with the world name, the pager state (`More`), activity in other worlds, the clock and a few more fields. A dead socket shows as `!name`, and an alert from a background world appears in it for a few seconds — [[Several connections]]. Its contents are a list of fields you can change:
+The status line is one row, normally with the world name, the pager state (`More`), activity in other worlds, the clock and a few more fields. A dead socket shows as `!name`, and an alert from a background world appears in it for a few seconds — [[Worlds]]. Its contents are a list of fields you can change:
 
 ```
 /status_add -A@world hp:4     add a field showing the variable hp
 /status_edit name ...         change one
 /status_rm hp                 remove one
-/status_clear                 remove all
+/status_clear -r0             remove all the fields of row 0
 /status_defaults              put the standard ones back
 ```
 
-`status_height` sets how many rows it uses. `/help tf status` and `/help tf /status_add` describe the field syntax.
+`status_height` sets how many rows it uses. [[The status line]] and [[/status_add and the status commands]] describe the field syntax.
 
 ## Panels
 

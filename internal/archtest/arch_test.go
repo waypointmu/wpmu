@@ -107,6 +107,8 @@ func TestImportDirections(t *testing.T) {
 				if !r.engine {
 					t.Errorf("%s imports the engine (%s); only internal/client may", p, path)
 				}
+			case path == core+"/help" || strings.HasPrefix(path, core+"/help/"):
+				// the help topics: a module of their own (waypointmu ADR-0003), not the engine; anything may read them
 			case path == core || strings.HasPrefix(path, core+"/"):
 				if !r.core {
 					t.Errorf("%s imports the waypointmu module (%s); only internal/client, internal/squatter and internal/layout may", p, path)

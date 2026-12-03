@@ -8,7 +8,7 @@ order: 10
 
 A **panel** is a box that wpmu draws beside or above the normal output window: a sidebar with health bars, a bar of room information along the top, a list of who is online. A **layout** is a named set of panels. With no panel defined, the screen is the ordinary three-part screen — [[Windows and the status line]].
 
-Panels show data from the game (GMCP and MSDP, see [[What wpmu adds to scripting]]) or from your own variables, and they redraw when the data changes.
+Panels show data from the game (GMCP and MSDP, see [[Functions]]) or from your own variables, and they redraw when the data changes.
 
 ## Try one
 

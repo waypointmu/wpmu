@@ -1,7 +1,7 @@
 ---
 title: Updating wpmu
 topics: update, updating, upgrade, /update, wpmu-update
-section: Using wpmu
+section: Using the client
 order: 70
 ---
 # Updating wpmu

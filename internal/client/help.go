@@ -5,183 +5,178 @@ package client
 
 import (
 	"bufio"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
-	gtfhelp "github.com/itsnotyoutoday/wpmu/help"
+	wpmuhelp "github.com/itsnotyoutoday/wpmu/help"
 )
 
-// helpData holds what /help reads: gtf's own topics (Markdown files under help/topics, embedded in the binary) and the bundled TinyFugue manual
-// (tf-help, an unmodified copy in makehelp format: "&topic" header lines, a body, repeat; the tf-lib library from waypointmu-libs, see its TF-NOTICE.md). gtf's topics win; a topic only
-// the TinyFugue manual has is shown with a line saying where it comes from.
+// helpData holds what /help reads: WaypointMU's shared help topics merged with wpmu's own (package help). TinyFugue's manual is not
+// consulted; the only text /help still takes from the tf-lib library is TinyFugue's original copyright notice, shown by /help copyright
+// after wpmu's own, because that library is TinyFugue's.
 type helpData struct {
 	loaded bool
-	path   string // the TinyFugue manual
-	topics map[string][]string
-	order  []string
-	own    *gtfhelp.Index
-}
-
-// parseHelpFile reads a makehelp-format file; ok is false when it cannot be opened.
-func parseHelpFile(path string) (topics map[string][]string, order []string, ok bool) {
-	topics = map[string][]string{}
-	f, err := os.Open(path)
-	if err != nil {
-		return topics, nil, false
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 1<<16), 1<<20)
-	var heads []string
-	var body []string
-	flush := func() {
-		for _, n := range heads {
-			topics[n] = body
-			order = append(order, n)
-		}
-		heads, body = nil, nil
-	}
-	inBody := false
-	for sc.Scan() {
-		l := sc.Text()
-		if strings.HasPrefix(l, "&") {
-			if inBody {
-				flush()
-				inBody = false
-			}
-			heads = append(heads, strings.ToLower(strings.TrimSpace(l[1:])))
-			continue
-		}
-		inBody = true
-		body = append(body, l)
-	}
-	flush()
-	return topics, order, true
+	ix     *wpmuhelp.Index
+	err    error
 }
 
 func (c *Client) loadHelp() *helpData {
 	h := c.help
-	if h.loaded {
-		return h
+	if !h.loaded {
+		h.loaded = true
+		h.ix, h.err = wpmuhelp.Default()
 	}
-	h.loaded = true
-	h.path = c.in.Var("TFHELP")
-	if h.path == "" {
-		h.path = filepath.Join(c.libDir, "tf-help")
-	}
-	h.topics, h.order, _ = parseHelpFile(h.path)
-	h.own, _ = gtfhelp.Default()
 	return h
 }
 
-// helpLookup finds a topic in one help file, trying the forms "/name", "name()" and "name" without a leading slash.
-func helpLookup(topics map[string][]string, topic string) ([]string, bool) {
-	if b, ok := topics[topic]; ok {
-		return b, true
-	}
-	for _, alt := range []string{"/" + topic, topic + "()", strings.TrimPrefix(topic, "/")} {
-		if b, ok := topics[alt]; ok {
-			return b, true
-		}
-	}
-	return nil, false
-}
-
-// tfHelpNote says where a topic that only the TinyFugue manual has comes from.
-const tfHelpNote = "% (from the bundled TinyFugue manual, not wpmu's own help; wpmu is compatible with TinyFugue but is a separate program, so details can differ: /help tinyfugue)"
-
-// helpWidth is the width gtf's own topics are wrapped to: the window, but never wider than 78 so the text stays readable.
+// helpWidth is the width topics are wrapped to: the window, but never wider than 78 so the text stays readable.
 func (c *Client) helpWidth() int {
-	w := min(c.ui.W-1, 78)
-	return w
+	return min(c.ui.W-1, 78)
 }
 
-// helpTopicsList is the generated "/help topics": every gtf topic by section, with the name to type.
-func (c *Client) helpTopicsList(ix *gtfhelp.Index) []string {
-	out := []string{"Topics written for wpmu  (/help <name>)", ""}
+// helpTopicsList is "/help topics": every topic by section, with the name to type.
+func helpTopicsList(ix *wpmuhelp.Index) []string {
+	out := []string{"Help topics  (/help <name>)"}
 	cur := ""
 	for _, t := range ix.Topics {
 		if t.NoHelp {
 			continue
 		}
 		if t.Section != cur {
-			if cur != "" {
-				out = append(out, "")
-			}
+			out = append(out, "")
 			cur = t.Section
 			out = append(out, "  "+cur)
 		}
-		out = append(out, "    "+t.CanonicalName()+strings.Repeat(" ", max(1, 26-len(t.CanonicalName())))+t.Title)
+		n := ix.HelpName(t)
+		if strings.EqualFold(n, t.Title) {
+			out = append(out, "    "+t.Title)
+			continue
+		}
+		out = append(out, "    "+n+strings.Repeat(" ", max(1, 24-len(n)))+t.Title)
 	}
-	out = append(out, "", "  The commands and the scripting language: /help <command>, from the bundled TinyFugue manual (/help tf <topic> looks only there).")
+	out = append(out, "", "  A name that is not a topic is searched for in every topic: /help <words>.")
 	return out
 }
 
-// showHelp implements /help: gtf's own topics first, then the TinyFugue manual. "/help tf <topic>" looks only in the manual.
+// helpSearchLimit is the most matches "/help <words>" lists.
+const helpSearchLimit = 20
+
+// showHelp implements /help: no argument shows the welcome page, "topics" (or "index") lists every topic, a topic name shows that topic,
+// "copyright" adds the copyright notices, and anything else is searched for in all the topics.
 func (c *Client) showHelp(topic string) {
 	h := c.loadHelp()
-	topic = strings.ToLower(strings.TrimSpace(topic))
-	if len(h.topics) == 0 && h.own == nil {
-		c.echoLine("% Help file " + h.path + " not found.")
+	if h.ix == nil {
+		c.echoLine(fmt.Sprintf("%% The help topics did not load: %v", h.err))
 		return
 	}
-	if topic == "" {
-		topic = "intro"
+	ix := h.ix
+	topic = strings.TrimSpace(topic)
+	key := strings.ToLower(topic)
+	switch key {
+	case "":
+		key = "intro"
+	case "topics", "index", "contents":
+		for _, l := range helpTopicsList(ix) {
+			c.echoLine(l)
+		}
+		return
+	case "copyright", "copying", "warranty":
+		c.showCopyright()
+		return
 	}
-	tfOnly := false
-	if rest, ok := strings.CutPrefix(topic, "tf "); ok && strings.TrimSpace(rest) != "" {
-		topic, tfOnly = strings.TrimSpace(rest), true
-	}
-	if !tfOnly && h.own != nil && (topic == "topics" || topic == "index") {
-		for _, l := range c.helpTopicsList(h.own) {
+	if t, ok := ix.Lookup(key); ok && !t.NoHelp {
+		for _, l := range ix.RenderText(t, c.helpWidth()) {
 			c.echoLine(l)
 		}
 		return
 	}
-	if !tfOnly && h.own != nil {
-		if t, ok := h.own.Lookup(topic); ok && !t.NoHelp {
-			for _, l := range h.own.RenderText(t, c.helpWidth()) {
-				c.echoLine(l)
-			}
-			return
+	hits := ix.Search(key)
+	var near []string
+	for _, n := range ix.Names() {
+		if strings.HasPrefix(strings.TrimPrefix(n, "/"), strings.TrimPrefix(key, "/")) {
+			near = append(near, n)
 		}
 	}
-	body, ok := helpLookup(h.topics, topic)
-	if !ok {
-		var near []string
-		seen := map[string]bool{}
-		consider := func(n string) {
-			if (strings.HasPrefix(n, topic) || strings.HasPrefix(n, "/"+topic)) && !seen[n] {
-				seen[n] = true
-				near = append(near, n)
-			}
-		}
-		if !tfOnly && h.own != nil {
-			for _, n := range h.own.Names() {
-				consider(n)
-			}
-		}
-		for _, n := range h.order {
-			consider(n)
-		}
-		sort.Strings(near)
-		if len(near) > 0 {
-			c.echoLine("% Topics matching \"" + topic + "\": " + strings.Join(near, " "))
-		} else {
-			c.echoLine("% Help on subject " + topic + " not found.")
-		}
+	if len(hits) == 0 && len(near) == 0 {
+		c.echoLine("% Help on subject " + topic + " not found. /help topics lists every topic.")
 		return
 	}
-	if topic == "copyright" {
-		for _, l := range ownNotice {
+	if len(near) > 0 && len(near) <= 30 {
+		sort.Strings(near)
+		c.echoLine("% Topics named \"" + topic + "...\": " + strings.Join(near, " "))
+	}
+	if len(hits) > 0 {
+		c.echoLine(fmt.Sprintf("%% Topics that mention \"%s\" (%d):", topic, len(hits)))
+		for i, hit := range hits {
+			if i == helpSearchLimit {
+				c.echoLine(fmt.Sprintf("%%   ... and %d more; add a word to narrow the search.", len(hits)-i))
+				break
+			}
+			n := ix.HelpName(hit.Topic)
+			c.echoLine("%   " + n + strings.Repeat(" ", max(1, 24-len(n))) + hit.Topic.Title)
+		}
+	}
+}
+
+// showCopyright is /help copyright: wpmu's own notice, then TinyFugue's original copyright notice for the tf-lib library (TinyFugue's own
+// standard library, downloaded separately), read from that library, then the help topic about licences.
+func (c *Client) showCopyright() {
+	for _, l := range ownNotice {
+		c.echoLine(l)
+	}
+	if body, ok := c.tfLibNotice(); ok {
+		for _, l := range body {
 			c.echoLine(l)
 		}
 	} else {
-		c.echoLine(tfHelpNote)
+		c.echoLine("(The tf-lib library is not installed here, so its notice cannot be shown; it is in the library's COPYING and TF-NOTICE files.)")
 	}
-	for _, l := range body {
-		c.echoLine(l)
+	c.echoLine("")
+	c.echoLine("More: /help licence and /help libraries.")
+}
+
+// tfLibNotice reads TinyFugue's copyright notice from the tf-lib library: the "copyright" entry of the library's manual file (makehelp
+// format: "&name" header lines, then the body). Nothing else of that file is used.
+func (c *Client) tfLibNotice() ([]string, bool) {
+	path := c.in.Var("TFHELP")
+	if path == "" && c.libDir != "" {
+		path = filepath.Join(c.libDir, "tf-help")
 	}
+	if path == "" {
+		return nil, false
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, false
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 1<<16), 1<<20)
+	var body []string
+	inHeads, want, found := false, false, false
+	for sc.Scan() {
+		l := sc.Text()
+		if strings.HasPrefix(l, "&") {
+			if found && !inHeads {
+				break // the next entry
+			}
+			if !inHeads {
+				want = false
+			}
+			inHeads = true
+			if strings.EqualFold(strings.TrimSpace(l[1:]), "copyright") {
+				want = true
+			}
+			continue
+		}
+		inHeads = false
+		if want {
+			found = true
+			body = append(body, l)
+		}
+	}
+	return body, found && len(body) > 0
 }

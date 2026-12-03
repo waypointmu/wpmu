@@ -34,7 +34,7 @@ wpmu can also stop the output at the end of a screenful so you do not miss anyth
 
 ## Several worlds
 
-Every connection has its own output window. Esc `{` and Esc `}` (or Esc Left and Esc Right) switch to the previous and next world; `/fg name` brings one to the front by name, and `/listsockets` lists them. The status line shows the name of the world in front. More in [[Several connections]].
+Every connection has its own output window. Esc `{` and Esc `}` (or Esc Left and Esc Right) switch to the previous and next world; `/fg name` brings one to the front by name, and `/listsockets` lists them. The status line shows the name of the world in front. More in [[Worlds]] and [[/fg and /bg]].
 
 ## Leaving
 
@@ -42,4 +42,4 @@ Every connection has its own output window. Esc `{` and Esc `}` (or Esc Left and
 
 ## Getting help
 
-`/help` shows the overview, `/help topics` lists what wpmu documents, and F1 is `/help` too. For a command that is part of the TinyFugue language, `/help <command>` shows the bundled TinyFugue manual page.
+`/help` shows the welcome page, `/help topics` lists every topic, and F1 is `/help` too. `/help <command>` shows a command's page (`/help def`, `/help recall`), and a word that is not a topic name is searched for in all the topics. See [[Using the help]].

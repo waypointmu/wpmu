@@ -1,7 +1,7 @@
 ---
 title: Logging
 topics: gtf-logging, logging, wpmu-logging
-section: Using wpmu
+section: Using the client
 order: 40
 ---
 # Logging
@@ -19,7 +19,7 @@ order: 40
 
 A relative file name is relative to the folder wpmu was started in (`/pwd` shows it, `/lcd` changes it). Logging starts from the moment you give the command; it does not write out what was already on screen (use `/recall` for that, see [[History and recall]]).
 
-Lines in the log file carry a time stamp. Its format is the variable `log_time_format`, and `wraplog` decides whether long lines are wrapped in the file the way they are on screen. Set them with `/set`; the details are in `/help tf /log`.
+Lines in the log file carry a time stamp. Its format is the variable `log_time_format`, and `wraplog` decides whether long lines are wrapped in the file the way they are on screen. Set them with `/set`; the details are in [[/log]].
 
 A log holds whatever the game printed, including anything you would rather not share, so look through a log before you pass it on.
 

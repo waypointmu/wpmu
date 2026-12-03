@@ -1,7 +1,7 @@
 ---
 title: Configuration and startup files
-topics: gtf-config, gtf-configuration, rc-files, tfrc-gtf, wpmu-config, wpmu-configuration
-section: Using wpmu
+topics: gtf-config, gtf-configuration, tfrc-gtf, wpmu-config, wpmu-configuration
+section: Using the client
 order: 80
 ---
 # Configuration and startup files
@@ -18,7 +18,7 @@ A setting is a variable. `/set name=value` changes it at once (no spaces around 
 /set wrap=off                 do not wrap long lines
 ```
 
-Variables are not saved by themselves. To keep a setting, put its `/set` line in your startup file. `/save file` writes your macros to a file, and `/saveworld` writes your worlds — [[Worlds and world files]].
+Variables are not saved by themselves. To keep a setting, put its `/set` line in your startup file. `/save file` writes your macros to a file, and `/saveworld` writes your worlds — [[Worlds]].
 
 ## Your startup files
 
@@ -64,4 +64,4 @@ Things wpmu writes itself live in its data folder, `~/.wpmu` (on Windows `%APPDA
 
 So a `/set` in `~/.tfrc` can be overridden by a `-c` option, and everything is in place before the connection is made.
 
-See also: [[Command line and environment]], [[wpmu variables]], [[Scripting in wpmu]].
+See also: [[Command line and environment]], [[wpmu variables]], [[The scripting language]].

@@ -27,13 +27,13 @@ Nothing is connected yet. wpmu does not connect to anything until you ask it to.
 /quit                 leave wpmu
 ```
 
-The next topics explain [[Connecting to a world]] and [[Getting around]].
+The next topics explain [[Connecting to a game]] and [[Getting around]].
 
 ## What happens at startup
 
 1. wpmu loads its library: TinyFugue's standard library files, which define many of the commands you will use, and then wpmu's own additions.
 2. Unless you gave `-f`, it reads your personal startup files: TinyFugue's, the first of `~/.tfrc`, `~/tfrc`, `./.tfrc` or `./tfrc` that exists, then `~/.wpmurc`, which the WaypointMU Client reads too (created the first time as a commented starter). This is where your own settings and macros belong. See [[Configuration and startup files]].
-3. It loads your world list (`worlds.tf` in `~/.wpmu`, shared with the WaypointMU Client; a `~/tiny.world` from before is used while there is no `worlds.tf`), so your saved worlds are there ([[Worlds and world files]]).
+3. It loads your world list (`worlds.tf` in `~/.wpmu`, shared with the WaypointMU Client; a `~/tiny.world` from before is used while there is no `worlds.tf`), so your saved worlds are there ([[Worlds]]).
 4. It runs any commands given with `-c`.
 5. If you named a world (or a host and port) on the command line, and did not give `-n`, it connects.
 
@@ -45,6 +45,10 @@ wpmu -n                        start without connecting
 
 The full list of options is in [[Command line and environment]].
 
+## The libraries
+
+The first time you start wpmu on a machine without its script libraries (tf-lib and the others), it lists them with their version, size, licence and source and asks before downloading them into `~/.wpmu/libs`. Answer yes and they are fetched and checked; answer no and wpmu starts with limited TinyFugue compatibility until you run `wpmu --fetch-libs`. `wpmu --libs` shows where each library is found. A release archive or a package may already include them. See [[Libraries]].
+
 ## Where to read more
 
-`/help` works inside wpmu. wpmu's own topics come first; if the name you ask for is not one of them, wpmu looks in the TinyFugue manual that ships with it and says so. `/help tf <topic>` looks only in that manual. These pages are the same documentation as the wpmu wiki.
+`/help` works inside wpmu: `/help` alone shows the welcome page, `/help topics` lists every topic, and `/help <name>` shows one (a name that is not a topic is searched for). These pages are the same documentation as the wpmu wiki and the WaypointMU Client's help window.

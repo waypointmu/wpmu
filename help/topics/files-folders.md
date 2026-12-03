@@ -14,7 +14,7 @@ Where wpmu reads and writes things. `~` is your home folder. On Windows the data
 |---|---|
 | `~/.tfrc` | TinyFugue's startup file; also looked for as `~/tfrc`, `./.tfrc` and `./tfrc`, in that order, and the first one found is loaded — [[Configuration and startup files]] |
 | `~/.wpmurc` | the startup file wpmu and the WaypointMU Client share, loaded after `~/.tfrc`; created the first time as a commented starter |
-| `~/.wpmu/worlds.tf` | the world list, shared with the WaypointMU Client: written by `/saveworld`, loaded at start; its name comes from the macro `WORLDFILE` (a `~/tiny.world` from before stays in use while there is no `worlds.tf`) — [[Worlds and world files]] |
+| `~/.wpmu/worlds.tf` | the world list, shared with the WaypointMU Client: written by `/saveworld`, loaded at start; its name comes from the macro `WORLDFILE` (a `~/tiny.world` from before stays in use while there is no `worlds.tf`) — [[Worlds]] |
 | any `.tf` file | your scripts, run with `/load` |
 | any `.layout` file | layouts; searched in the current folder, `~/.wpmu/layouts` and wpmu's own — [[Panels and layouts]] |
 | log files | wherever you point `/log` — [[Logging]] |

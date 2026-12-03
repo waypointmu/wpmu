@@ -40,7 +40,7 @@ internal/squatter/   squatter daemon + tf bridge built into wpmu (SquatClient pa
                      github.com/itsnotyoutoday/waypointmu/swp/...; imports nothing from wpmu; only
                      internal/client imports it (docs/SQUATTER.md)
 internal/layout/     panel/layout system: templates, bindings, widgets, layout engine -> cell grids
-help/                wpmu's own documentation: one Markdown file per topic (topics/), the plain-text renderer behind /help and the wiki generator; see help/README.md
+help/                wpmu's own help topics (topics/), merged with WaypointMU's shared help (the github.com/itsnotyoutoday/waypointmu/help module: the topics, renderer, search and wiki writer); see help/README.md
 gtflib/              wpmu-only scripts (wpmu-lib) loaded on top of the TinyFugue library; plain files, not compiled in (gtflib/wpmu/layout.tf, gtflib/wpmu/layouts/*.layout)
 testdata/libs/       the pinned copy of the signed tf-lib release, for tests, the compatibility gate and release archives
 docs/                this file, PROTOCOLS.md, LAYOUTS.md, COMMAND-STATUS.md

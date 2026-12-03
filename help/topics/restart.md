@@ -1,7 +1,7 @@
 ---
 title: Restarting without dropping connections
 topics: gtf-restart, restart, /restart, wpmu-restart
-section: Using wpmu
+section: Using the client
 order: 60
 ---
 # Restarting without dropping connections
@@ -45,4 +45,4 @@ The hand-over is a file named `~/.wpmu/restart-<pid>.state` that only you can re
 
 `/restart` works where wpmu can run a program in place (Linux, macOS and other Unix systems). It is not available on Windows, which cannot hand open connections and the console to a new program: there `/restart` (and `/update -r`) says that it is not supported and changes nothing. Quit and start wpmu again instead; the game sees a disconnect.
 
-See also: [[Updating wpmu]], [[Several connections]].
+See also: [[Updating wpmu]], [[Worlds]].
