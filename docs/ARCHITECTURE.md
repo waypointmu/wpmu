@@ -1,6 +1,6 @@
 # WaypointMU (wpmu) architecture
 
-WaypointMU (binary `wpmu`) is a terminal MU* client that is compatible with TinyFugue (tf, by Ken Keys); it is its own program, not TinyFugue. It is
+WaypointMU (binary `wpmu`) is a terminal MU* client that is compatible with TinyFugue (tf); it is its own program, not TinyFugue. It is
 **only the client**: the TinyFugue-compatible scripting language and its state live in the shared
 engine module [`github.com/itsnotyoutoday/gtfparser`](https://github.com/itsnotyoutoday/gtfparser),
 which this repository consumes as an ordinary pinned dependency (the same

@@ -59,8 +59,8 @@ wpmu must behave like gtf at commit `dc4b40a`, the client as it was when the Way
 Copyright (C) 2026 Rick Bird. WaypointMU is free software, licensed
 GPL-3.0-or-later; see `LICENSE`.
 
-- [TinyFugue](https://tf.tcp.com/~hawkeye/tf/), copyright Ken Keys and contributors (GPL-2.0-or-later), is the
-  program wpmu is compatible with; wpmu is not affiliated with its authors. TinyFugue's standard library and manual
+- TinyFugue (GPL-2.0-or-later) is the
+  program wpmu is compatible with; wpmu is not affiliated with it. TinyFugue's standard library and manual
   are not compiled into wpmu: they are the `tf-lib` library (unmodified, from
   [waypointmu-libs](https://github.com/itsnotyoutoday/waypointmu-libs), see its `TF-NOTICE.md`), installed next to the
   binary by the release archive or downloaded with `wpmu --fetch-libs`, and keep their own copyright notices. `/help copyright` shows wpmu's notice first, then TinyFugue's.

@@ -459,7 +459,23 @@ func (c *Client) restore(r *Restoration) error {
 
 // limitKeep returns the /limit filter of a world's screen, as newSession sets it.
 func (c *Client) limitKeep(world string) func([]layout.Cell) bool {
-	return func(cells []layout.Cell) bool { return !c.in.LimitedFor(world, ui.StripCells(cells), "") }
+	return func(cells []layout.Cell) bool {
+		return !c.in.LimitedFor(world, ui.StripCells(cells), limitAttrs(cells))
+	}
+}
+
+// limitAttrs is what "/limit -a" looks at: tf keeps a line that has any
+// display attribute, of the whole line or of some of its characters (tf's
+// "interesting" test in output.c). A line with a styled cell is reported as
+// "h", which the core's limit filter counts as an attribute; a plain line has
+// none.
+func limitAttrs(cells []layout.Cell) string {
+	for _, c := range cells {
+		if c.A != (layout.Attr{}) {
+			return "h"
+		}
+	}
+	return ""
 }
 
 func (c *Client) restoreSession(r *Restoration, rec sessionRec, wasFg bool) error {

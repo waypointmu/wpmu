@@ -94,8 +94,7 @@ func (c *Client) newSession(w World, o gtfparser.ConnectOptions, scr *ui.Screen)
 	s.scr.More = c.in.TermSettings().More
 	s.scr.OnPause = func() { c.in.FireHook("MORE", "") }
 	s.scr.Tap = func(cells []layout.Cell) { c.squatTap(s, cells) }
-	name := w.Name
-	s.scr.SB.Keep = func(cells []layout.Cell) bool { return !c.in.LimitedFor(name, ui.StripCells(cells), "") }
+	s.scr.SB.Keep = c.limitKeep(w.Name)
 	return s
 }
 
@@ -458,7 +457,7 @@ func (s *Session) feed(txt string) {
 	}
 	if s.pend != "" {
 		c := s.c
-		s.pendTimer = time.AfterFunc(250*time.Millisecond, func() {
+		s.pendTimer = time.AfterFunc(c.in.PromptWait(), func() { // %prompt_wait
 			c.Post(func(*gtfparser.Interp) {
 				if s.pend != "" {
 					s.promptEnd()

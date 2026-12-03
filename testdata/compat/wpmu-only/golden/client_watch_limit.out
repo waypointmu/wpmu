@@ -1,0 +1,23 @@
+line: Welcome to the fake game.
+line: spam line
+line: spam line
+line: spam line
+line: spam line
+line: red line
+line: Bob says a
+line: Bob says b
+line: Bob says c
+line: Bob says d
+-- history
+[spam line]
+[spam line]
+[spam line]
+[red line]
+[Bob says a]
+[Bob says b]
+[Bob says c]
+-- watchname gag
+[% 796: (gag) '{Bob}*' ]
+-- limit -a
+limit -a returned 1
+limit nomatch returned 0

@@ -297,7 +297,13 @@ func (c *Client) processLine(s *Session, line string) {
 	}
 	var res *gtfparser.LineResult
 	c.inLine = true
-	c.withWorld(s, func() { res = c.in.ProcessText(gtfparser.LineInput{Text: plain, World: s.World.Name}) })
+	c.withWorld(s, func() {
+		res = c.in.ProcessText(gtfparser.LineInput{Text: plain, World: s.World.Name})
+		// tf gags a line its watchdog or watchname catches, after the triggers ran
+		if !res.Gag && c.in.CheckWatch(s.World.Name, res.Line.Text) {
+			res.Gag = true
+		}
+	})
 	c.inLine = false
 	if res.Bell {
 		c.bell()

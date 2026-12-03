@@ -1,8 +1,6 @@
 package client
 
 import (
-	"reflect"
-	"sort"
 	"strings"
 	"testing"
 
@@ -67,19 +65,11 @@ func TestHelpShowsOurTopicsAndSearches(t *testing.T) {
 	}
 }
 
-// commandNames reads the interpreter's command table: every command a line starting with / can run, builtins and the ones wpmu and the
+// commandNames is the interpreter's command table: every command a line starting with / can run, builtins and the ones wpmu and the
 // engine registered.
 func commandNames(t *testing.T, in *gtfparser.Interp) []string {
 	t.Helper()
-	v := reflect.ValueOf(in).Elem().FieldByName("cmds")
-	if !v.IsValid() || v.Kind() != reflect.Map {
-		t.Fatal("cannot read the interpreter's command table (gtfparser.Interp.cmds); update commandNames")
-	}
-	var out []string
-	for _, k := range v.MapKeys() {
-		out = append(out, k.String())
-	}
-	sort.Strings(out)
+	out := in.CommandNames()
 	if len(out) < 150 {
 		t.Fatalf("only %d commands", len(out))
 	}
