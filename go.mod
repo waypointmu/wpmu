@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/itsnotyoutoday/cmcp/sdks/go v0.0.3
 	github.com/itsnotyoutoday/gtfparser v0.0.17
-	github.com/itsnotyoutoday/waypointmu v0.0.56
+	github.com/itsnotyoutoday/waypointmu v0.0.57
 	github.com/itsnotyoutoday/waypointmu/help v0.0.18
 	golang.org/x/image v0.48.0
 	golang.org/x/sys v0.50.0
@@ -22,6 +22,7 @@ require (
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/yuin/gopher-lua v1.1.2 // indirect
 	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
 	modernc.org/libc v1.80.1 // indirect
 	modernc.org/libquickjs v0.14.0 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
