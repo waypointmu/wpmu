@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Rick Bird
+
+package client
+
+// mudletmode.go: Mudlet compatibility for a world's Lua (waypointmu lang/lua/mudlet, rulings R5 and
+// R6). It is off by default: `/worldset <world> lua_mode=mudlet` turns it on for one world, and
+// that world's Lua state then runs Mudlet's own Lua library (the mudlet-lua library, loaded from
+// disk) on waypointmu's wrappers: /lua and /loadlua scripts see cecho, tempTrigger, gmcp and the
+// rest. Other worlds, TF and native Lua are unchanged.
+//
+// mudlet-lua is found, in order: /set mudlet_lua_dir, $WPMU_MUDLET_LUA, $WPMU_SCRIPTLIBS/mudlet-lua,
+// the installed library directory's mudlet-lua, <exe>/../share/waypointmu/libs/mudlet-lua, then a
+// copy fetched under ~/.wpmu/libs. When none is there, Mudlet mode stays off for the world with a
+// notice and its Lua runs as native wpmu Lua. The world's Mudlet files (getMudletHomeDir, io,
+// table.save) live in ~/.wpmu/mudlet/<world>.
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/itsnotyoutoday/waypointmu/lang/lua"
+	"github.com/itsnotyoutoday/waypointmu/lang/lua/mudlet"
+	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/itsnotyoutoday/waypointmu/vfs"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/ui"
+)
+
+const mudletLuaID = "mudlet-lua"
+
+// luaMode is a world's lua_mode setting ("native" when unset).
+func (c *Client) luaMode(world string) string {
+	if v, ok := c.ws.book.Setting(world, "lua_mode"); ok && strings.TrimSpace(v) != "" {
+		return strings.ToLower(strings.TrimSpace(v))
+	}
+	return "native"
+}
+
+// mudletLuaDir finds the mudlet-lua library (see the file comment for the order).
+func (c *Client) mudletLuaDir() (string, bool) {
+	var dirs []string
+	if d := c.in.Var("mudlet_lua_dir"); d != "" {
+		dirs = append(dirs, d)
+	}
+	if d := os.Getenv("WPMU_MUDLET_LUA"); d != "" {
+		dirs = append(dirs, d)
+	}
+	if d := os.Getenv("WPMU_SCRIPTLIBS"); d != "" {
+		dirs = append(dirs, filepath.Join(d, mudletLuaID))
+	}
+	if d, _, ok := installedLib(c.cfg.HomeDir); ok {
+		dirs = append(dirs, filepath.Join(d, mudletLuaID))
+	}
+	if exe := exePath(); exe != "" {
+		if real, err := filepath.EvalSymlinks(exe); err == nil {
+			exe = real
+		}
+		dirs = append(dirs, filepath.Join(filepath.Dir(exe), "..", "share", "waypointmu", "libs", mudletLuaID))
+	}
+	for _, d := range dirs {
+		if mudlet.CheckDir(d) == nil {
+			return d, true
+		}
+	}
+	if f, ok := newLibs(c.cfg.HomeDir).Find(pkg.Need{ID: mudletLuaID, Range: "*"}); ok && mudlet.CheckDir(f.Dir) == nil {
+		return f.Dir, true
+	}
+	return "", false
+}
+
+// mudletHome is the folder behind a world's /profile.
+func (c *Client) mudletHome(world string) string {
+	safe := strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-', r == '_', r == '.':
+			return r
+		case r >= 'A' && r <= 'Z':
+			return r + ('a' - 'A')
+		}
+		return '_'
+	}, world)
+	if safe == "" || strings.Trim(safe, ".") == "" {
+		safe = "_"
+	}
+	return filepath.Join(wpmuHome(c.cfg.HomeDir), "mudlet", safe)
+}
+
+// luaSetupMode applies a world's lua_mode to its new Lua state.
+func (c *Client) luaSetupMode(world string, rt *lua.Runtime) {
+	switch mode := c.luaMode(world); mode {
+	case "native":
+		return
+	case "mudlet":
+	default:
+		c.echoLine("% lua_mode for " + world + " is \"" + mode + "\": it must be native or mudlet, so " + world + " runs native Lua.")
+		return
+	}
+	dir, ok := c.mudletLuaDir()
+	if !ok {
+		c.echoLine("% Mudlet's Lua library (mudlet-lua) is not installed, so Mudlet mode is off for " + world +
+			" (lua_mode=mudlet) and its Lua runs as native wpmu Lua. Point /set mudlet_lua_dir at a copy, or install mudlet-lua.")
+		return
+	}
+	home, err := vfs.NewDir(c.mudletHome(world), vfs.Options{Create: true})
+	if err != nil {
+		c.echoLine("% Mudlet mode for " + world + ": " + err.Error())
+		return
+	}
+	if old := c.ls.homes[world]; old != nil {
+		_ = old.Close()
+	}
+	c.ls.homes[world] = home
+	layer := mudlet.New(mudlet.Options{World: world, Dir: dir, Home: home, WindowSize: func() (int, int) {
+		return c.ui.W * 8, c.ui.OutRows() * 16
+	}})
+	if err := rt.Use(layer); err != nil {
+		c.echoLine("% Mudlet mode for " + world + " did not start (" + err.Error() + "); its Lua runs as native wpmu Lua.")
+	}
+}
+
+// luaModeChanged restarts a world's Lua state when its lua_mode changes, so the new mode applies.
+func (c *Client) luaModeChanged(world string) {
+	if c.ls == nil {
+		return
+	}
+	if _, ok := c.ls.worlds.Lookup(world); !ok {
+		return
+	}
+	c.ls.worlds.Close(world)
+	c.echoLine("% lua_mode for " + world + " is now " + c.luaMode(world) + ": its Lua state was stopped; /lua or /loadlua starts it again in that mode.")
+}
+
+// spansToCells converts wire spans to display cells (cellsToSpans' inverse): palette 0-15 are ANSI
+// colours, 16-255 indexed, truecolor RGB.
+func spansToCells(spans []proto.Span) []layout.Cell {
+	var out []layout.Cell
+	for _, sp := range spans {
+		a := layout.Attr{FG: cellColor(sp.Fg), BG: cellColor(sp.Bg), Bold: sp.B, Dim: sp.Dim, Italic: sp.I,
+			Underline: sp.U, Reverse: sp.Rev}
+		for _, r := range sp.S {
+			out = append(out, layout.Cell{R: r, A: a})
+		}
+	}
+	return out
+}
+
+func cellColor(c *proto.Color) layout.Color {
+	switch {
+	case c == nil:
+		return layout.Color{}
+	case c.IsTrueColor():
+		r, g, b := c.Components()
+		return layout.Color{Kind: layout.RGB, R: r, G: g, B: b}
+	case c.Index() < 16:
+		return layout.Color{Kind: layout.ANSI, N: c.Index()}
+	}
+	return layout.Color{Kind: layout.Indexed, N: c.Index()}
+}
+
+// echoCells shows a styled local line on scr, as echoTo does for plain text.
+func (c *Client) echoCells(scr *ui.Screen, cells []layout.Cell) {
+	if !c.addLine(scr, cells) && (scr == c.base || scr == c.fgScreen()) {
+		c.in.RecordLocalLine(ui.StripCells(cells))
+	}
+	c.scheduleRender()
+}

@@ -299,10 +299,14 @@ func (c *Client) processLine(s *Session, line string) {
 	if res.Bell {
 		c.bell()
 	}
-	if lgag, text, changed := c.luaLine(s.World.Name, plain, res.Gag); lgag {
+	lr := c.luaLine(s.World.Name, plain, cells, res.Gag)
+	if len(lr.after) > 0 {
+		defer c.showAfter(s, lr.after)
+	}
+	if lr.gag {
 		return
-	} else if changed && !res.Gag {
-		c.showWorldLine(s, ui.PlainCells(text, layout.Attr{}), text, res)
+	} else if lr.changed && !res.Gag {
+		c.showWorldLine(s, lr.cells, lr.text, res)
 		return
 	}
 	if res.Gag || s.isQuiet(plain) {

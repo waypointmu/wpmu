@@ -97,8 +97,21 @@ func (c *Client) cmdWorldset(_ *gtfparser.Interp, args string) gtfparser.Value {
 			c.out("% /worldset: " + err.Error() + "; the world keeps the global limits")
 		}
 	}
+	for _, n := range append(append([]string(nil), a.Names...), pairNames(a.Pairs)...) {
+		if strings.EqualFold(n, "lua_mode") && !c.ws.loading {
+			c.luaModeChanged(a.World)
+		}
+	}
 	c.saveWorldsets()
 	return gtfparser.Int(1)
+}
+
+func pairNames(p [][2]string) []string {
+	out := make([]string, 0, len(p))
+	for _, kv := range p {
+		out = append(out, kv[0])
+	}
+	return out
 }
 
 // WorldScriptLimits returns the script limits for one world: the /set limits with that world's

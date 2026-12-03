@@ -51,6 +51,7 @@ What wpmu itself provides, with a pointer to the topic that explains it. Everyth
 |---|---|
 | `squatter`, `squatter_*` | [[Squatter settings]] |
 | `cmcp`, `cmcp_*` | [[CMCP settings]] |
+| `mudlet_lua_dir`, `/worldset` `lua_mode` | [[What wpmu adds to scripting]] |
 | `version`, `TFVERSION`, `TFLIBDIR`, `GTFLIBDIR`, `TFHELP`, `HOME`, `TERM` | [[wpmu variables]] |
 | `more`, `isize`, `wrap`, `wrapsize`, `visual`, `alert_attr`, `alert_time`, `textdiv`, `textdiv_str` | [[wpmu variables]] |
 

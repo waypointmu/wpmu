@@ -19,6 +19,17 @@ wpmu runs Lua 5.1 next to TF, one Lua state per world. TF always runs first: a g
 | `/lua_reload` | restart the current world's Lua state and load its scripts again |
 | `/scripts [on\|off] [-w world]` | the kill switch: `off` stops every Lua and JavaScript state (or one world's) at once; TF macros are untouched |
 
+### Mudlet scripts in one world
+
+`/worldset <world> lua_mode=mudlet` makes that world's Lua run Mudlet's own Lua library, so `/lua` and `/loadlua` scripts written for Mudlet work there: `cecho`, `decho`, `hecho`, `echo`, `send`, `sendAll`, `expandAlias`, `tempTrigger`, `tempRegexTrigger`, `tempAlias`, `tempTimer`, `killTrigger`, `enableTrigger`, `selectString`, `replace`, `setFgColor`, `deleteLine`, `matches`, `line`, `raiseEvent`, `registerAnonymousEventHandler`, the `gmcp` table, `sendGMCP`, `getMudletHomeDir` and the rest of phase 1. Mudlet triggers see each game line after TF's, can recolour or replace it, and what they `cecho` appears after it. `lua_mode=native` (the default) is wpmu's own Lua; other worlds and TF are unaffected. Changing the setting stops the world's Lua state; the next `/lua` starts it in the new mode.
+
+| setting | does |
+|---|---|
+| `/worldset <world> lua_mode=mudlet` | Mudlet compatibility for that world (`native` turns it off) |
+| `/set mudlet_lua_dir=<dir>` | where Mudlet's Lua library (`mudlet-lua`) is, when it is not installed next to wpmu |
+
+Mudlet's library is not part of the program: it is the `mudlet-lua` library, Mudlet's files unmodified. Without it wpmu says so once and the world's Lua stays native. A Mudlet script's files (`getMudletHomeDir()` is `/profile`) are kept in `~/.wpmu/mudlet/<world>`; it cannot reach other files. Functions Mudlet draws windows with (miniconsoles, labels, Geyser), the mapper, sounds and HTTP are not supported yet: calling one raises an error naming it, which `pcall` can catch.
+
 ## JavaScript
 
 wpmu also runs JavaScript (QuickJS), one set of scripts per world, started the first time a world needs it. JavaScript triggers run after Lua's on the same line and see it as Lua left it (a Lua rewrite, a gag); JavaScript aliases run after Lua's at the send boundary. Scripts use the same `wpmu.*` API as the built-in extensions: `wpmu.triggers.add({pattern, fn})`, `wpmu.line.text()`, `wpmu.send(text)`, and `wpmu.tf.eval(line)` to run a line of gtf (only your own scripts may).
@@ -28,7 +39,7 @@ wpmu also runs JavaScript (QuickJS), one set of scripts per world, started the f
 | `/js <code>` | run JavaScript in the current world |
 | `/loadjs <file>` | load a script into the current world (a relative name is looked up in `~/.wpmu/js`) |
 
-Lua and JavaScript calls are limited by the script limits below (`script_deadline` and the rest); a runaway handler is stopped and reported, and TF keeps running. The Mudlet compatibility layer is not in wpmu yet.
+Lua and JavaScript calls are limited by the script limits below (`script_deadline` and the rest); a runaway handler is stopped and reported, and TF keeps running.
 
 ## Data the game sends (GMCP, MSDP, MSSP)
 

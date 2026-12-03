@@ -17,6 +17,9 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/trigger"
+	"github.com/itsnotyoutoday/waypointmu/vfs"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/ui"
 )
 
 // luaStage is Lua in wpmu: one gopher-lua state per world (waypointmu lang/lua Worlds) and the
@@ -26,6 +29,7 @@ import (
 // nothing and TF behaves byte for byte as gtf did.
 type luaStage struct {
 	worlds *lua.Worlds
+	homes  map[string]*vfs.Dir // Mudlet mode: each world's /profile folder (mudletmode.go)
 }
 
 // scriptState is what Lua and JS share: the engine's trigger dispatch (one registry, the fixed
@@ -57,7 +61,7 @@ func (c *Client) lua() *luaStage {
 	if c.ls != nil {
 		return c.ls
 	}
-	ls := &luaStage{}
+	ls := &luaStage{homes: map[string]*vfs.Dir{}}
 	ls.worlds = lua.NewWorlds(func(world string) lua.Host { return &luaHost{c: c} }, lua.Options{
 		Script:   c.ScriptLimits(),
 		Watchdog: c.run.loop.Watchdog(),
@@ -78,7 +82,12 @@ func (c *Client) luaRuntime(world string) *lua.Runtime {
 	if world != "" {
 		ls.worlds.SetWorldLimits(world, c.WorldScriptLimits(world))
 	}
-	return ls.worlds.Get(world)
+	_, existed := ls.worlds.Lookup(world)
+	rt := ls.worlds.Get(world)
+	if !existed && world != "" {
+		c.luaSetupMode(world, rt)
+	}
+	return rt
 }
 
 // luaActive reports whether world has a running Lua state, without creating one.
@@ -94,15 +103,37 @@ func (c *Client) luaActive(world string) bool {
 // go through the dispatch after TF.
 func (c *Client) scriptsActive(world string) bool { return c.luaActive(world) || c.jsActive(world) }
 
+// luaResult is the verdict of the stages after TF on one game line.
+type luaResult struct {
+	gag     bool           // a script gagged it (TF's own gag not counted)
+	changed bool           // a script changed its text or style
+	text    string         // the new text
+	cells   []layout.Cell  // the new line, styled (Mudlet's setFgColor, replace...)
+	after   [][]proto.Span // lines a script wrote while handling it, shown after it
+}
+
 // luaLine runs a game line through the stages after TF: Lua, then JS (decision C14). tfGag says TF
-// gagged it. It returns their verdict: gag, and the replacement text when a rule changed it.
-func (c *Client) luaLine(world, text string, tfGag bool) (gag bool, replaced string, changed bool) {
+// gagged it; cells are the line as the game styled it.
+func (c *Client) luaLine(world, text string, cells []layout.Cell, tfGag bool) luaResult {
 	if !c.scriptsActive(world) {
-		return false, "", false
+		return luaResult{}
 	}
-	cur := &luaCursor{text: text, gag: tfGag}
+	cur := &luaCursor{text: text, gag: tfGag, cells: cells}
 	c.sc.reg.DispatchLine(&trigger.Context{Session: world, World: world, Cursor: cur})
-	return cur.gag && !tfGag, cur.text, cur.text != text
+	r := luaResult{gag: cur.gag && !tfGag, text: cur.text, changed: cur.text != text || cur.styled, after: cur.after}
+	if cur.styled {
+		r.cells = spansToCells(cur.spans)
+	} else {
+		r.cells = ui.PlainCells(cur.text, layout.Attr{})
+	}
+	return r
+}
+
+// showAfter shows the lines a script wrote while a game line was handled, after it.
+func (c *Client) showAfter(s *Session, after [][]proto.Span) {
+	for _, a := range after {
+		c.echoCells(s.scr, spansToCells(a))
+	}
 }
 
 // atSend is the send boundary (decision C14): what TF sends to a world goes through the Lua aliases,
@@ -277,16 +308,57 @@ func (c *Client) cmdScripts(_ *gtfparser.Interp, args string) gtfparser.Value {
 	return gtfparser.Int(1)
 }
 
-// luaCursor is the line the stages after TF act on.
+// luaCursor is the line the stages after TF act on. It carries the line's styled spans
+// (lua.SpanCursor) and takes lines to show after it (lua.LineAppender), for the Mudlet layer.
 type luaCursor struct {
-	text string
-	gag  bool
+	text   string
+	gag    bool
+	cells  []layout.Cell
+	spans  []proto.Span
+	styled bool // a stage set new spans
+	after  [][]proto.Span
 }
 
-func (l *luaCursor) Text() string        { return l.text }
-func (l *luaCursor) Gag()                { l.gag = true }
-func (l *luaCursor) Gagged() bool        { return l.gag }
-func (l *luaCursor) Replace(text string) { l.text = text }
+func (l *luaCursor) Text() string { return l.text }
+func (l *luaCursor) Gag()         { l.gag = true }
+func (l *luaCursor) Gagged() bool { return l.gag }
+func (l *luaCursor) Replace(text string) {
+	l.text = text
+	if l.styled {
+		l.spans = []proto.Span{{S: text}}
+	}
+}
+
+// Spans implements lua.SpanCursor.
+func (l *luaCursor) Spans() []proto.Span {
+	if l.spans == nil {
+		if l.cells != nil && ui.StripCells(l.cells) == l.text {
+			l.spans = cellsToSpans(l.cells)
+		}
+		if l.spans == nil {
+			l.spans = []proto.Span{{S: l.text}}
+		}
+	}
+	return l.spans
+}
+
+// SetSpans implements lua.SpanCursor.
+func (l *luaCursor) SetSpans(sp []proto.Span) {
+	l.spans, l.styled = sp, true
+	var b strings.Builder
+	for _, s := range sp {
+		b.WriteString(s.S)
+	}
+	l.text = b.String()
+}
+
+// AppendLine implements lua.LineAppender.
+func (l *luaCursor) AppendLine(sp []proto.Span) { l.after = append(l.after, sp) }
+
+var (
+	_ lua.SpanCursor   = (*luaCursor)(nil)
+	_ lua.LineAppender = (*luaCursor)(nil)
+)
 
 // luaHost adapts the client to lang/lua's Host. Every method runs on the engine loop.
 type luaHost struct{ c *Client }
@@ -295,14 +367,36 @@ func (h *luaHost) screenOf(world string) *Session { return h.c.sessions[world] }
 
 func (h *luaHost) Echo(world string, spans []proto.Span) {
 	var b strings.Builder
+	styled := false
 	for _, s := range spans {
 		b.WriteString(s.S)
+		if !s.SameStyle(proto.Span{}) {
+			styled = true
+		}
 	}
+	scr := h.c.screenFor()
 	if s := h.screenOf(world); s != nil {
-		h.c.echoTo(s.scr, "", b.String())
+		scr = s.scr
+	}
+	if styled && !strings.Contains(b.String(), "\n") {
+		h.c.echoCells(scr, spansToCells(spans))
 		return
 	}
-	h.c.echoLine(b.String())
+	h.c.echoTo(scr, "", b.String())
+}
+
+// SendGMCP implements mudlet.GMCPSender: a Mudlet script's sendGMCP goes out on the world's
+// connection as the client's own GMCP does.
+func (h *luaHost) SendGMCP(world, pkg, data string) error {
+	s := h.c.sessions[world]
+	if s == nil || !s.open() {
+		return errors.New("not connected")
+	}
+	var v any
+	if data != "" {
+		v = data
+	}
+	return s.sendProto("gmcp", pkg, v)
 }
 
 func (h *luaHost) Notify(title, body string) {
