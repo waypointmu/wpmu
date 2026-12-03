@@ -84,6 +84,9 @@ func (c *Client) onKeys(s string) {
 	if c.emojiTab(s) { // Tab after :sm completes an emoji shortcode (emoji.go)
 		return
 	}
+	if c.scriptTab(s) { // Tab completes a word scripts suggested (scriptinput.go)
+		return
+	}
 	for len(s) > 0 {
 		// split after each Enter so we can see the line that was submitted
 		n := len(s)

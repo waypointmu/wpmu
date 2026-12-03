@@ -127,17 +127,18 @@ type Client struct {
 	ui          *ui.UI
 	base        *ui.Screen
 
-	sessions   map[string]*Session
-	speechM    *speech.Manager       // speech.go
-	emo        emojiState            // emoji.go
-	wscreens   map[string]*ui.Screen // each world's screen outlives its socket (tf: world->screen)
-	alert      *alertState
-	alertSeq   uint64
-	alertUntil time.Time
-	order      []*Session // creation order
-	fg         *Session
-	mui        mudletUI // the foreground world's Mudlet windows as last drawn (mudletui.go)
-	xworld     string   // world whose text/event is being processed
+	sessions    map[string]*Session
+	speechM     *speech.Manager       // speech.go
+	emo         emojiState            // emoji.go
+	wscreens    map[string]*ui.Screen // each world's screen outlives its socket (tf: world->screen)
+	alert       *alertState
+	alertSeq    uint64
+	alertUntil  time.Time
+	order       []*Session // creation order
+	fg          *Session
+	completions map[string]*head.Completions // per world: words scripts suggest or block for Tab (scriptinput.go)
+	mui         mudletUI                     // the foreground world's Mudlet windows as last drawn (mudletui.go)
+	xworld      string                       // world whose text/event is being processed
 
 	panels          *panelState
 	help            *helpData
