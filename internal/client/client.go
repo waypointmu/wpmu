@@ -151,6 +151,7 @@ type Client struct {
 	ls              *luaStage          // Lua and the trigger dispatch after TF (luastage.go); nil until first used
 	sc              *scriptState       // the trigger dispatch and /scripts switch Lua and JS share (luastage.go); nil until first used
 	pkgs            *mpkg.Manager      // packages (packages.go); nil until first used
+	http            *httpState         // scripts' web requests (http.go); nil until first used
 	cmdAsks         map[string]*cmdAsk // packages waiting for an answer to add addon commands (addoncmds.go)
 	cmdAnswered     map[string]bool    // world + owner -> the player's answer this session
 	clip            *osClipboard       // the system clipboard for Mudlet scripts (clipboard.go)
