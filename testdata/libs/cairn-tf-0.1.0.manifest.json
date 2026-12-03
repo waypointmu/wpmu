@@ -1,0 +1,33 @@
+{
+  "id": "cairn-tf",
+  "version": "0.1.0",
+  "kind": "library",
+  "lang": "tf",
+  "licence": "GPL-3.0-or-later",
+  "source": {
+    "repo": "https://github.com/itsnotyoutoday/waypointmu-libs",
+    "commit": "6986110f75c42d8c2fb0f0ae457e945e1371613f"
+  },
+  "files": [
+    {
+      "path": "cairn-kbbind.tf",
+      "size": 2589,
+      "sha256": "5146282f3a77467e56eede715b9a9fa5b6c6c79e6e7974433c3620f037dbdd22"
+    },
+    {
+      "path": "stdlib.wpmu-gui.tf",
+      "size": 753,
+      "sha256": "5ada33cf4d7a39e16c50e82fd39403ff4a9eb024cfb6df040f22f14c9673f107"
+    },
+    {
+      "path": "stdlib.wpmu-tui.tf",
+      "size": 693,
+      "sha256": "bdbdaf010371cf06da676befaa0797c2189153d981a3cf9f6e68caa0fff16436"
+    },
+    {
+      "path": "stdlib.wpmu.tf",
+      "size": 3450,
+      "sha256": "0008f0d131ff03b0c5f012ae71db395e188fea53c697682d2dfbbb9603005975"
+    }
+  ]
+}
