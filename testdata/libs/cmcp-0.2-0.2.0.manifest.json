@@ -1,0 +1,18 @@
+{
+  "id": "cmcp-0.2",
+  "version": "0.2.0",
+  "kind": "library",
+  "lang": "js",
+  "licence": "GPL-3.0-or-later",
+  "source": {
+    "repo": "https://github.com/itsnotyoutoday/waypointmu-libs",
+    "commit": "f38999e1b9346f172d209d7623523063475bea0a"
+  },
+  "files": [
+    {
+      "path": "cmcp-0.2.js",
+      "size": 52343,
+      "sha256": "1efc24df2d8c3619a45e0eea860a2620bdbf52a2cd4890f8e4b23f4fdb78fe5f"
+    }
+  ]
+}

@@ -198,8 +198,25 @@ To look at a screen: run with `WPMU_DUMP_DIR=dir` and render with `go run ./cmd/
 
 ## Two clients: native and js
 
-`/set cmcp_client=js` (or `/worldset cmcp_client js`) runs the cmcp-0.2 JavaScript extension from waypointmu-libs instead of
-wpmu's built-in Go client. Its windows are drawn by waypointmu's front/tui head into the same screen area; wpmu's text view is
+CMCP 0.2 runs through the cmcp-0.2 JavaScript extension from waypointmu-libs by default. wpmu's built-in Go client is
+still there: `/set enable_builtin_cmcp2=true` switches every world to it, and `/worldset <world> enable_builtin_cmcp2=true`
+(or `=false`) chooses for one world, over the global setting. The setting is read when a connection's GMCP comes on.
+
+The extension is a library, not part of the program: the first run offers to download it (with tf-lib, wpmu-ui and
+mudlet-lua) and `wpmu --fetch-libs` installs it under `~/.wpmu/libs`; the release archive and the packages carry a copy, and
+`make run` uses the repository's pinned copy (`WPMU_SCRIPTLIBS=testdata/libs`). When it is not installed, a connection that
+would use it uses the built-in client instead and says so in one line (`% cmcp-0.2 is not installed, so <world> uses wpmu's
+built-in CMCP client ...`); CMCP is not switched off. With `/scripts off` for the world the extension does not run and CMCP
+stays off there. A game answers the gate at once, usually before the extension has loaded: GMCP that arrives while it loads is
+held back from the GMCP layer and fed, in order, once it has. As with the built-in client, the extension may download from the
+world's host and from the address the connection reached (a world opened as `localhost` announces `http://127.0.0.1:...`),
+and over plain http when the game runs on this machine.
+
+The old setting `cmcp_client=native|js` is accepted once: a saved `/worldset <world> cmcp_client=...` line is mapped to
+`enable_builtin_cmcp2` (native is true, js is false) with a one-line notice and `~/.wpmu/worldsets.tf` is written back in
+the new form; an old `/set cmcp_client=native` in an rc file is read the same way, with a notice once per run.
+
+The extension's windows are drawn by waypointmu's front/tui head into the same screen area; wpmu's text view is
 the window manager's console and stays wpmu's own. While CMCP is on, the extension holds automatic per-world grants for
 `gmcp:Cobra`, `gmcp:Sound`, `gmcp:supports`, `net:<the game's host>` and every data package its game's definition declares;
 they are recorded as automatic and revoked when CMCP goes off or the connection ends.

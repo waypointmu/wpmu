@@ -48,13 +48,14 @@ CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" GOARM="$arm" go build -trimpath \
 
 # Libraries are never compiled into the binary (waypointmu ruling R6); the archive bundles them so an
 # offline install works: tf-lib is the pinned copy of the signed tf-lib release (testdata/libs, checked
-# by TestPinnedTFLibMatchesRelease), wpmu-lib is wpmu's own scripts.
+# by TestPinnedLibsMatchReleases), wpmu-lib is wpmu's own scripts.
 cp -R testdata/libs/tf-lib "$stage/$d/lib/wpmu/tf"
 cp -R gtflib/wpmu "$stage/$d/lib/wpmu/wpmu"
 cp -R gtflib/wpmu "$stage/$d/lib/wpmu/gtf"
 cp testdata/libs/tf-lib/TF-NOTICE.md "$stage/$d/lib/wpmu/TF-NOTICE.md"
-# The built-in JS extensions (wpmu-ui, cmcp-0.2): pinned copies of waypointmu-libs (script-libs.sum).
-for x in wpmu-ui cmcp-0.2; do cp -R "testdata/libs/$x" "$stage/$d/lib/wpmu/$x"; done
+# The other libraries (cmcp-0.2, wpmu-ui, mudlet-lua): pinned copies of their signed waypointmu-libs
+# releases (testdata/libs/<id>-<version>.manifest.json, checked by TestPinnedLibsMatchReleases).
+for x in wpmu-ui cmcp-0.2 mudlet-lua; do cp -R "testdata/libs/$x" "$stage/$d/lib/wpmu/$x"; done
 : > "$stage/$d/lib/wpmu/tf/local.tf"  # the site file stdlib.tf loads; install.sh keeps an existing one
 chmod -R u+w "$stage/$d/lib/wpmu"
 mkdir -p "$stage/$d/lib/wpmu/docs"

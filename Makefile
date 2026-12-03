@@ -2,6 +2,8 @@
 # the version is the VERSION file, embedded at compile time
 VERSION ?= $(shell cat VERSION)
 LDFLAGS := -s -w
+# dependencies come from tagged releases (go.mod); a go.work in a parent folder is ignored unless GOWORK is set
+export GOWORK ?= off
 
 .PHONY: all build run test vet fmt wiki helpcheck compat dist dist-all packages clean
 
@@ -11,8 +13,8 @@ build:
 	go build -trimpath -ldflags "$(LDFLAGS)" -o wpmu ./cmd/wpmu
 
 # go run, as a development build
-run:  # with the repository's library copies (libraries are not in the binary)
-	TFLIBDIR=$(CURDIR)/testdata/libs/tf-lib WPMU_LIBDIR=$(CURDIR)/gtflib go run ./cmd/wpmu
+run:  # with the repository's library copies (libraries are not in the binary); make run ARGS="localhost 4101"
+	TFLIBDIR=$(CURDIR)/testdata/libs/tf-lib WPMU_LIBDIR=$(CURDIR)/gtflib WPMU_SCRIPTLIBS=$(CURDIR)/testdata/libs go run ./cmd/wpmu $(ARGS)
 
 test:
 	go test ./...

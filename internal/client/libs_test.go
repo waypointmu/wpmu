@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,21 +16,39 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/pkg"
 )
 
-// The pinned tf-lib copy in testdata (used by the tests, the compatibility gate and release
-// archives) must be exactly the signed tf-lib 5.0.8 release: every file in its manifest, same bytes.
-func TestPinnedTFLibMatchesRelease(t *testing.T) {
+// The pinned library copies in testdata (used by the tests, the compatibility gate, `make run` and
+// release archives) must be exactly the signed releases: every file in the release's manifest, same
+// bytes, and nothing else. Each release the copy matches is one libNeeds accepts.
+func TestPinnedLibsMatchReleases(t *testing.T) {
+	pinned := map[string]string{"tf-lib": "5.0.8", cmcpExtID: "0.2.0", "wpmu-ui": "0.1.0", mudletLuaID: "4.22.0"}
+	for _, n := range libNeeds {
+		ver, ok := pinned[n.ID]
+		if !ok {
+			t.Errorf("%s has no pinned copy", n.ID)
+			continue
+		}
+		r, _ := pkg.ParseRange(n.Range)
+		if v, _ := pkg.ParseVersion(ver); !r.Allows(v) {
+			t.Errorf("%s %s is outside libNeeds' %s", n.ID, ver, n.Range)
+		}
+		t.Run(n.ID, func(t *testing.T) { checkPinned(t, n.ID, ver) })
+	}
+}
+
+func checkPinned(t *testing.T, id, ver string) {
 	var m pkg.WPKManifest
-	b, err := os.ReadFile("../../testdata/libs/tf-lib-5.0.8.manifest.json")
+	b, err := os.ReadFile("../../testdata/libs/" + id + "-" + ver + ".manifest.json")
 	if err != nil || json.Unmarshal(b, &m) != nil {
 		t.Fatal("manifest", err)
 	}
-	if m.ID != "tf-lib" || m.Version != "5.0.8" {
-		t.Fatalf("manifest is %s %s", m.ID, m.Version)
+	if m.ID != id || m.Version != ver || m.Kind != "library" {
+		t.Fatalf("manifest is %s %s %s", m.ID, m.Version, m.Kind)
 	}
+	dir := filepath.Join("../../testdata/libs", id)
 	listed := map[string]bool{}
 	for _, f := range m.Files {
 		listed[f.Path] = true
-		data, err := os.ReadFile(filepath.Join("../../testdata/libs/tf-lib", filepath.FromSlash(f.Path)))
+		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(f.Path)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -38,13 +57,17 @@ func TestPinnedTFLibMatchesRelease(t *testing.T) {
 			t.Errorf("%s differs from the release", f.Path)
 		}
 	}
-	entries, _ := os.ReadDir("../../testdata/libs/tf-lib")
-	for _, e := range entries {
-		// local.tf is the site's own file, which TinyFugue's installer creates empty; it is not part of the release
-		if !listed[e.Name()] && e.Name() != "local.tf" {
-			t.Errorf("%s is not in the release", e.Name())
+	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
 		}
-	}
+		rel, _ := filepath.Rel(dir, p)
+		// local.tf is the site's own file, which TinyFugue's installer creates empty; it is not part of the release
+		if rel = filepath.ToSlash(rel); !listed[rel] && !(id == "tf-lib" && rel == "local.tf") {
+			t.Errorf("%s is not in the release", rel)
+		}
+		return nil
+	})
 }
 
 func TestFindTFLibOrder(t *testing.T) {

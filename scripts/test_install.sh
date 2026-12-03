@@ -49,7 +49,7 @@ P="$T/prefix"
 
 # 1. install the older release into a user prefix
 sh install.sh --yes --prefix "$P" --version 0.0.2-alpha1 --no-update-check >"$T/out1" 2>&1 || { cat "$T/out1"; fail "install"; }
-[ -x "$P/bin/wpmu" ] && [ -f "$P/lib/wpmu/tf/stdlib.tf" ] && [ -f "$P/lib/wpmu/wpmu/examples/lcars.tf" ] && [ -f "$P/lib/wpmu/cmcp-0.2/cmcp-0.2.js" ] && [ -f "$P/lib/wpmu/wpmu-ui/wpmu-ui.js" ] || fail "files missing after install"
+[ -x "$P/bin/wpmu" ] && [ -f "$P/lib/wpmu/tf/stdlib.tf" ] && [ -f "$P/lib/wpmu/wpmu/examples/lcars.tf" ] && [ -f "$P/lib/wpmu/cmcp-0.2/cmcp-0.2.js" ] && [ -f "$P/lib/wpmu/wpmu-ui/wpmu-ui.js" ] && [ -f "$P/lib/wpmu/mudlet-lua/lua/LuaGlobal.lua" ] || fail "files missing after install"
 grep -q '"version": "0.0.2-alpha1"' "$P/lib/wpmu/install.json" || fail "install.json version"
 "$P/bin/wpmu" --version | grep -q "0.0.2-alpha1" || fail "installed binary version"
 grep -q '"update_check": false' "$HOME/.wpmu/config.json" || fail "update_check setting not written"

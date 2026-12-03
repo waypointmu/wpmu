@@ -101,25 +101,26 @@ type Client struct {
 	fg         *Session
 	xworld     string // world whose text/event is being processed
 
-	panels        *panelState
-	help          *helpData
-	sq            *squatState       // the squatter daemon (squatter.go); inert unless squatter=on
-	sl            scriptLimitsState // script limits from /set (scriptlimits.go)
-	mx            mxpState          // MXP/Pueblo links and settings (mxp.go)
-	term          termState         // terminal detection and the local head's display record (termdetect.go)
-	gm            *gmcp.State       // the engine's GMCP layer (gmcplayer.go)
-	ls            *luaStage         // Lua and the trigger dispatch after TF (luastage.go); nil until first used
-	sc            *scriptState      // the trigger dispatch and /scripts switch Lua and JS share (luastage.go); nil until first used
-	js            *jsStage          // JS (lang/js), the window manager and the cmcp-0.2 path (jsstage.go); nil until first used
-	ws            worldsetState     // per-world settings, /worldset (worldset.go)
-	cmcpWanted    atomic.Bool       // %cmcp as of the last connect (read by the dialer goroutine)
-	mxpOff        atomic.Bool       // mxp=off as of the last connect (read by the dialer goroutine)
-	cmWidthPref   int               // the remembered text width (prefs.json)
-	cmWidthLoaded bool
-	wheelHold     bool       // the player scrolled back with the wheel or PgUp: keep it there even with `more` off
-	nawsWrap      int        // the wrap column the games were last told (NAWS); a /set wrapsize that changes it re-sends NAWS
-	mouseOn       bool       // terminal mouse reporting is on (a CMCP screen is up)
-	cmPacks       *cmcpPacks // CMCP layout packs: cache, consent (cmcppacks.go)
+	panels          *panelState
+	help            *helpData
+	sq              *squatState       // the squatter daemon (squatter.go); inert unless squatter=on
+	sl              scriptLimitsState // script limits from /set (scriptlimits.go)
+	mx              mxpState          // MXP/Pueblo links and settings (mxp.go)
+	term            termState         // terminal detection and the local head's display record (termdetect.go)
+	gm              *gmcp.State       // the engine's GMCP layer (gmcplayer.go)
+	ls              *luaStage         // Lua and the trigger dispatch after TF (luastage.go); nil until first used
+	sc              *scriptState      // the trigger dispatch and /scripts switch Lua and JS share (luastage.go); nil until first used
+	js              *jsStage          // JS (lang/js), the window manager and the cmcp-0.2 path (jsstage.go); nil until first used
+	ws              worldsetState     // per-world settings, /worldset (worldset.go)
+	cmcpWanted      atomic.Bool       // %cmcp as of the last connect (read by the dialer goroutine)
+	cmcpLegacyNoted bool              // the notice about an old /set cmcp_client was shown (builtinCmcp)
+	mxpOff          atomic.Bool       // mxp=off as of the last connect (read by the dialer goroutine)
+	cmWidthPref     int               // the remembered text width (prefs.json)
+	cmWidthLoaded   bool
+	wheelHold       bool       // the player scrolled back with the wheel or PgUp: keep it there even with `more` off
+	nawsWrap        int        // the wrap column the games were last told (NAWS); a /set wrapsize that changes it re-sends NAWS
+	mouseOn         bool       // terminal mouse reporting is on (a CMCP screen is up)
+	cmPacks         *cmcpPacks // CMCP layout packs: cache, consent (cmcppacks.go)
 	// squatter plumbing (squatter.go): command output capture for tf.exec, what kind of line is
 	// being added to a world screen, and remote sends in progress
 	capture                              *[]string

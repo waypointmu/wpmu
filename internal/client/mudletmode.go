@@ -41,9 +41,15 @@ func (c *Client) luaMode(world string) string {
 
 // mudletLuaDir finds the mudlet-lua library (see the file comment for the order).
 func (c *Client) mudletLuaDir() (string, bool) {
+	return findMudletLua(c.cfg.HomeDir, c.in.Var("mudlet_lua_dir"))
+}
+
+// findMudletLua is mudletLuaDir before a Client exists (the first-run library check); set is
+// /set mudlet_lua_dir ("" when there is none).
+func findMudletLua(home, set string) (string, bool) {
 	var dirs []string
-	if d := c.in.Var("mudlet_lua_dir"); d != "" {
-		dirs = append(dirs, d)
+	if set != "" {
+		dirs = append(dirs, set)
 	}
 	if d := os.Getenv("WPMU_MUDLET_LUA"); d != "" {
 		dirs = append(dirs, d)
@@ -51,7 +57,7 @@ func (c *Client) mudletLuaDir() (string, bool) {
 	if d := os.Getenv("WPMU_SCRIPTLIBS"); d != "" {
 		dirs = append(dirs, filepath.Join(d, mudletLuaID))
 	}
-	if d, _, ok := installedLib(c.cfg.HomeDir); ok {
+	if d, _, ok := installedLib(home); ok {
 		dirs = append(dirs, filepath.Join(d, mudletLuaID))
 	}
 	if exe := exePath(); exe != "" {
@@ -65,7 +71,7 @@ func (c *Client) mudletLuaDir() (string, bool) {
 			return d, true
 		}
 	}
-	if f, ok := newLibs(c.cfg.HomeDir).Find(pkg.Need{ID: mudletLuaID, Range: "*"}); ok && mudlet.CheckDir(f.Dir) == nil {
+	if f, ok := newLibs(home).Find(pkg.Need{ID: mudletLuaID, Range: "*"}); ok && mudlet.CheckDir(f.Dir) == nil {
 		return f.Dir, true
 	}
 	return "", false

@@ -32,8 +32,42 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/pkg"
 )
 
-// libNeeds are the libraries this wpmu works with.
-var libNeeds = []pkg.Need{{ID: "tf-lib", Range: "^5.0.8"}}
+// libNeeds are the libraries this wpmu works with (tf-lib first: findTFLib reads libNeeds[0]):
+// the TinyFugue library, the CMCP 0.2 client extension (the default CMCP client), the UI API it
+// and other JavaScript draw with, and Mudlet's Lua library for lua_mode=mudlet. Each is a signed
+// release of waypointmu-libs listed in the registry.
+var libNeeds = []pkg.Need{
+	{ID: "tf-lib", Range: "^5.0.8"},
+	{ID: cmcpExtID, Range: "^0.2.0"},
+	{ID: "wpmu-ui", Range: "^0.1.0"},
+	{ID: mudletLuaID, Range: "^4.22.0"},
+}
+
+// libPresent reports whether a needed library is already reachable by the lookup wpmu uses for it
+// (an -L or environment override, the installer's library folder, a bundled copy or ~/.wpmu/libs).
+func libPresent(cfg Config, id string) bool {
+	switch id {
+	case "tf-lib":
+		return findTFLib(cfg) != ""
+	case mudletLuaID:
+		_, ok := findMudletLua(cfg.HomeDir, "")
+		return ok
+	default:
+		_, ok := findScriptLib(cfg.HomeDir, id)
+		return ok
+	}
+}
+
+// missingNeeds are the libNeeds not found anywhere wpmu looks.
+func missingNeeds(cfg Config) []pkg.Need {
+	var out []pkg.Need
+	for _, n := range libNeeds {
+		if !libPresent(cfg, n.ID) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
 
 func wpmuHome(home string) string {
 	if home == "" {
@@ -156,10 +190,12 @@ func FetchLibsMain(args []string, in io.Reader, out io.Writer) int {
 // declinedFile records that the user said no at the first-run prompt, so it is not asked on every start.
 func declinedFile(home string) string { return filepath.Join(wpmuHome(home), "libs.declined") }
 
-// firstRunLibs runs before the terminal UI starts: when tf-lib is missing it lists what would be
-// downloaded and asks. Network errors leave wpmu running with limited TF compatibility.
+// firstRunLibs runs before the terminal UI starts: when a needed library is missing everywhere
+// wpmu looks, it lists what would be downloaded and asks. Network errors leave wpmu running
+// (limited TF compatibility without tf-lib; the built-in CMCP client without cmcp-0.2).
 func firstRunLibs(cfg Config, in io.Reader, out io.Writer) {
-	if findTFLib(cfg) != "" {
+	needs := missingNeeds(cfg)
+	if len(needs) == 0 {
 		return
 	}
 	if _, err := os.Stat(declinedFile(cfg.HomeDir)); err == nil {
@@ -168,7 +204,7 @@ func firstRunLibs(cfg Config, in io.Reader, out io.Writer) {
 	l := newLibs(cfg.HomeDir)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	miss, err := l.Resolve(ctx, libNeeds)
+	miss, err := l.Resolve(ctx, needs)
 	if err != nil {
 		fmt.Fprintln(out, "wpmu: cannot reach the library registry:", err)
 		return

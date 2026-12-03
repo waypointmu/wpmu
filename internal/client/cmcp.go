@@ -79,7 +79,7 @@ func (c *Client) cmcpOption(s *Session, on bool) {
 	if !c.cmcpEnabled() {
 		return
 	}
-	if c.cmcpClient(s.World.Name) == "js" { // the cmcp-0.2 extension (decisions R4, C19; jsstage.go)
+	if c.cmcpUses(s) == "js" { // the cmcp-0.2 extension (decisions R4, C19; jsstage.go)
 		if on {
 			c.jsCmcpStart(s)
 		} else {
@@ -280,6 +280,14 @@ func (c *Client) cmcpDirty(s *Session) {
 func (c *Client) cmcpStatus(s *Session) []string {
 	if !c.cmcpEnabled() {
 		return []string{"% CMCP is off (%cmcp=off)."}
+	}
+	if s != nil && s.cm == nil && c.cmcpClient(s.World.Name) == "js" && !s.cmcpNative {
+		switch {
+		case s.cmcpJS && c.js != nil && c.js.cmcp[s.World.Name] != nil:
+			return []string{"% CMCP: runs through the cmcp-0.2 extension (enable_builtin_cmcp2 is off)."}
+		case s.cmcpJS:
+			return []string{"% CMCP: the cmcp-0.2 extension is loading."}
+		}
 	}
 	if s == nil || s.cm == nil {
 		return []string{"% CMCP: no GMCP connection in the foreground."}

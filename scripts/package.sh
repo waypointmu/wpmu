@@ -33,11 +33,13 @@ CGO_ENABLED=0 GOOS=linux GOARCH="$goarch" GOARM="$arm" go build -trimpath -tags 
   -o "$stage/bin/wpmu" ./cmd/wpmu
 chmod 755 "$stage/bin/wpmu"
 
-tflib="$(go list -m -f '{{.Dir}}' github.com/itsnotyoutoday/waypointmu)/lang/tf/tflib"
-cp -R "$tflib/tf" "$stage/lib/wpmu/tf"
+# the libraries, as in the release archive (scripts/dist.sh): pinned copies of the signed releases
+cp -R testdata/libs/tf-lib "$stage/lib/wpmu/tf"
+: > "$stage/lib/wpmu/tf/local.tf"
 cp -R gtflib/wpmu "$stage/lib/wpmu/wpmu"
-cp "$tflib/TF-NOTICE.md" "$stage/lib/wpmu/TF-NOTICE.md"
-chmod -R u+w "$stage/lib/wpmu"  # the module cache is read-only
+cp testdata/libs/tf-lib/TF-NOTICE.md "$stage/lib/wpmu/TF-NOTICE.md"
+for x in wpmu-ui cmcp-0.2 mudlet-lua; do cp -R "testdata/libs/$x" "$stage/lib/wpmu/$x"; done
+chmod -R u+w "$stage/lib/wpmu"
 mkdir -p "$stage/lib/wpmu/docs"
 cp docs/*.md "$stage/lib/wpmu/docs/"
 cp README.md LICENSE "$stage/doc/"

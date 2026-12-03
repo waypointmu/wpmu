@@ -27,10 +27,13 @@ install is left alone. `--uninstall` removes the program and library (never `~/.
 A release tarball unpacks to `wpmu-VERSION-os-arch/` with `bin/wpmu`, `lib/wpmu/`, `install.sh`, `README.md`, `LICENSE`.
 The demos (`/layoutdemo`, `/lcars`) are part of the library and load themselves when you type their names.
 Libraries are never compiled into the binary (waypointmu ruling R6). The release archive bundles them in `lib/wpmu/`
-(`tf/` is the TinyFugue library, `wpmu/` wpmu's own scripts), so an offline install works. Running the bare binary
-with no library installed, wpmu offers on first start to download `tf-lib` (it lists the version, size, licence and
-source and asks first); `wpmu --fetch-libs [--yes]` does the same from the command line, and `wpmu --headless` refuses
-to start without it rather than ask. Without `tf-lib`, wpmu runs with limited TF compatibility and says so.
+(`tf/` is the TinyFugue library, `wpmu/` wpmu's own scripts, `cmcp-0.2/` the CMCP 0.2 client extension, `wpmu-ui/` the UI
+API, `mudlet-lua/` Mudlet's Lua library), so an offline install works. Running the bare binary without them, wpmu offers on
+first start to download the ones it cannot find (`tf-lib`, `cmcp-0.2`, `wpmu-ui`, `mudlet-lua`: signed releases of
+waypointmu-libs listed in the WaypointMU registry; it lists each version, size, licence and source and asks first);
+`wpmu --fetch-libs [--yes]` does the same from the command line, and `wpmu --headless` refuses to start without `tf-lib`
+rather than ask. Without `tf-lib`, wpmu runs with limited TF compatibility and says so; without `cmcp-0.2`, CMCP uses the
+built-in client and says so; without `mudlet-lua`, `lua_mode=mudlet` stays off and says so.
 
 ### Where wpmu finds its library
 

@@ -1,0 +1,18 @@
+{
+  "id": "wpmu-ui",
+  "version": "0.1.0",
+  "kind": "library",
+  "lang": "js",
+  "licence": "GPL-3.0-or-later",
+  "source": {
+    "repo": "https://github.com/itsnotyoutoday/waypointmu-libs",
+    "commit": "f38999e1b9346f172d209d7623523063475bea0a"
+  },
+  "files": [
+    {
+      "path": "wpmu-ui.js",
+      "size": 27358,
+      "sha256": "debbd619f705f1a0da1d9ab1047f52ebcfe40f522eeb04d595defc6e90075a04"
+    }
+  ]
+}

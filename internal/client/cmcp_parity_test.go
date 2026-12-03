@@ -6,7 +6,8 @@ package client
 // The CMCP parity check (waypointmu decisions R4, C19): a real CMCP 0.2 session recorded against the
 // reference game (testdata/cmcp/session-ops-native.ndjson: board the Resolute, man ops, live data, a
 // dmg.assign verb and its reply, unman; recorded with $WPMU_GMCP_RECORD) is replayed through both
-// CMCP clients, cmcp_client=native (wpmu's Go client) and cmcp_client=js (the cmcp-0.2 extension).
+// CMCP clients: native (wpmu's built-in Go client, enable_builtin_cmcp2=true) and js (the cmcp-0.2
+// extension, the default).
 //
 // What is compared (docs/CMCP.md, "Two clients: native and js"):
 //   - the bytes sent: every GMCP message both clients send, in order, must be identical, the
@@ -32,6 +33,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -303,7 +305,7 @@ func replayParity(t *testing.T, mode string, rec []RecordEntry) parityResult {
 			in.Exec("/set script_load_deadline=20000")
 		}
 		in.Exec("/set cmcp_dev_loopback_http=on")
-		in.Exec("/set cmcp_client=" + mode)
+		in.Exec("/set enable_builtin_cmcp2=" + strconv.FormatBool(mode == "native"))
 		in.Exec("/addworld -Ttiny alice alice ember-tide-91 127.0.0.1 4101")
 		in.Exec("/connect alice")
 	})
