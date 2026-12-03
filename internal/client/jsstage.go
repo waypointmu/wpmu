@@ -91,6 +91,7 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 		Focus:     c.winnavAPI,   // wpmu.ui.focus
 		Hints:     c.hintsAPI,    // wpmu.hints (hintbar.go)
 		Sessions:  jsSessions{c}, // wpmu.session
+		Items:     c.itemTree,    // wpmu.items (scriptdata.go)
 		Clipboard: func(_, text string) error { return c.clipFromScript(text) },
 		Input:     termInput{c},      // wpmu.input (scriptinput.go)
 		Settings:  scriptSettings{c}, // wpmu.settings

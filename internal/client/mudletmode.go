@@ -125,7 +125,8 @@ func (c *Client) luaSetupMode(world string, rt *lua.Runtime) {
 	c.ls.homes[world] = home
 	opts := mudlet.Options{World: world, Dir: dir, Home: home, WindowSize: func() (int, int) {
 		return c.ui.W * 8, c.ui.OutRows() * 16
-	}, UI: func() *wm.WM { return c.mudletWM(world) }}
+	}, UI: func() *wm.WM { return c.mudletWM(world) },
+		Items: c.itemTree(world)} // shared with wpmu.items in Lua and JS (scriptdata.go)
 	c.mudletLayerOptions(world, &opts)
 	layer := mudlet.New(opts)
 	c.ls.mudlet[world] = layer // before Use: the packages it loads look for it
