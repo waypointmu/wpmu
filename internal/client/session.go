@@ -39,9 +39,11 @@ type Session struct {
 	ansi        ui.AnsiParser
 	store       *data.Store
 	state       gtfparser.SockState
-	pend        string        // partial line (no newline yet)
-	prompt      string        // current prompt text (plain)
-	promptCells []layout.Cell // the same with its colours (the server's prompt is ANSI); nil when a script set it
+	pend        string         // partial line (no newline yet)
+	charset     string         // the charset a script chose (wpmu.session, setServerEncoding): kept for the next connection
+	loop        *gnet.Loopback // what scripts feed while the world is not connected (sessionhost.go)
+	prompt      string         // current prompt text (plain)
+	promptCells []layout.Cell  // the same with its colours (the server's prompt is ANSI); nil when a script set it
 	opts        gtfparser.ConnectOptions
 	addr        string // "ip port" being tried / connected to
 	// numquiet is tf's "quiet login": how many of the server's first lines are
@@ -133,6 +135,9 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 		scr = ws
 	}
 	s := c.newSession(w, o, scr)
+	if old != nil {
+		s.charset = old.charset
+	}
 	if o.Quiet && !o.NoLogin && !c.cfg.NoLogin && w.Character != "" {
 		s.numquiet = maxQuiet
 	}
@@ -218,6 +223,9 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 				return
 			}
 			s.conn = conn
+			if s.charset != "" {
+				_ = conn.SetCharset(s.charset)
+			}
 			c.devtoolsConnected(s)
 			if tlsCk != nil && tlsCk.Mode == certpin.ModeInsecure {
 				c.tlsInsecureNote(s)
