@@ -26,6 +26,8 @@ const usage = `usage: wpmu [--headless] [-L<dir>] [-f[file]] [-c<cmd>] [-nlq] [-
        wpmu --update [-y] [-channel=stable|prerelease]   check for (or with -y install) a newer wpmu
        wpmu --fetch-libs [--yes]   download the script libraries wpmu needs (tf-lib) into the data folder
        wpmu --libs                 list the libraries wpmu needs and where each is found, or why not
+       wpmu --pair [role]          a one-time pairing code for the squatter of the wpmu running here
+                                   (wpmu --headless has no screen for /pair; see wpmu --pair --help)
 The data folder is ~/.wpmu (Windows: %APPDATA%\WaypointMU); $WPMU_HOME overrides it.`
 
 // Main is the program entry point (cmd/gtf is only a call to it). It returns
@@ -47,6 +49,8 @@ func Main(args []string) int {
 			return FetchLibsMain(args[i+1:], os.Stdin, os.Stdout)
 		case a == "--libs":
 			return LibsMain(cfg, os.Stdout)
+		case a == "--pair":
+			return PairMain(args[i+1:], os.Stdout, os.Stderr)
 		case a == "--update":
 			return RunUpdateCLI(args[i+1:])
 		case a == "-h" || a == "--help" || a == "-?":

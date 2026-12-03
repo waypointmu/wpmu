@@ -76,6 +76,7 @@ func runHeadless(cfg Config, restoration *Restoration) int {
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(sig)
 	c.Start()
+	go c.logSquatter(log, 30*time.Second) // where to attach, and how to pair (wpmu --pair)
 	select {
 	case <-c.Done():
 		log.Info("stopped", "why", "quit")

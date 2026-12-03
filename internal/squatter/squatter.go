@@ -251,6 +251,7 @@ func (s *Squatter) Apply(cfg Config, seed func()) {
 	s.mu.Unlock()
 	if r != nil {
 		s.closeRunning(r)
+		removeEndpoint(old.Dir)
 	}
 	if !cfg.Enabled {
 		s.active.Store(false)
@@ -286,6 +287,7 @@ func (s *Squatter) Apply(cfg Config, seed func()) {
 	s.run, s.state, s.stateErr = nr, StateListening, ""
 	s.mu.Unlock()
 	s.publish(nr)
+	writeEndpoint(cfg, nr) // for `wpmu --pair` (endpoint.go)
 	_, port, _ := net.SplitHostPort(nr.addr)
 	if w := cfg.ListeningNotice(port); w != "" {
 		s.host.Notice("% " + w)
@@ -673,27 +675,7 @@ func (s *Squatter) Pair(role string) (PairInfo, error) {
 	if err != nil {
 		return PairInfo{}, err
 	}
-	host, _ := os.Hostname()
-	if host == "" {
-		host = "<this-host>"
-	}
-	if IsLoopback(cfg.Bind) {
-		host = "localhost"
-	} else if !anyBind(cfg.Bind) {
-		host = cfg.Bind
-	} else if a := bestAddr(); a != "" {
-		host = a // listening on every interface: the address a remote client should use
-	}
-	scheme := "wss"
-	if !cfg.TLS {
-		scheme = "ws"
-	}
-	_, port, _ := net.SplitHostPort(r.addr)
-	if strings.Contains(host, ":") {
-		host = "[" + host + "]" // an IPv6 literal
-	}
-	return PairInfo{Code: code, Role: role, Expires: exp, Fingerprint: r.fp,
-		URL: fmt.Sprintf("%s://%s:%s%s", scheme, host, port, cfg.Path())}, nil
+	return PairInfo{Code: code, Role: role, Expires: exp, Fingerprint: r.fp, URL: pairURL(cfg, r.addr)}, nil
 }
 
 // Lines formats the pairing information exactly like `squatterd pair` / `tf-squatterd pair`.
@@ -704,6 +686,9 @@ func (p PairInfo) Lines() []string {
 	}
 	if p.Fingerprint != "" {
 		l = append(l, "TLS fingerprint: "+p.Fingerprint)
+	}
+	if p.URL == "" {
+		return l
 	}
 	return append(l, "Connect to:      "+p.URL)
 }

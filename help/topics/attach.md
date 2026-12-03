@@ -17,7 +17,24 @@ Run the engine with the squatter on, in its startup file:
     /set squatter=on
 
 and make a pairing code for each device with `/pair operator` (a viewer can watch but not type; an
-admin may also run `/commands`). See [[Pairing devices]]. A head that speaks SWP's `ext.head`
+admin may also run `/commands`). See [[Pairing devices]].
+
+A headless engine has no screen to show `/pair`'s code on, so make it from another shell on the
+same machine:
+
+    wpmu --pair [viewer | operator | admin] [--dir <squatter_dir>]
+
+It prints the one-time code, the TLS fingerprint and the address to pair with, and exits; the
+running engine accepts the code at once (codes live in the squatter folder, `~/.wpmu/squatter`
+unless `squatter_dir` says otherwise). The role defaults to `%squatter_pair_role`. The headless
+log (`~/.wpmu/logs/headless.log`) says where the squatter listens, with its fingerprint, once it
+starts. The code is a secret: it is shown only on the terminal that ran `wpmu --pair`.
+
+In the WaypointMU Client, pair from the Squatters dialog (the cloud button, or Session >
+Squatters...): type `wpmu`, the host, port 10328 and the code, then compare the fingerprint it shows
+with the one `wpmu --pair` printed before trusting it.
+
+A head that speaks SWP's `ext.head`
 extension gets everything a window in the same process would: the session text from the engine's
 scrollback (with what it missed replayed when it comes back), the CMCP screens and other widget
 trees, each world's window layout, and its keys, clicks and window size go back to the engine.
