@@ -4,8 +4,12 @@
 package client
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua/mudlet"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 )
@@ -29,6 +33,104 @@ func TestMudletKeyOf(t *testing.T) {
 		if _, _, ok := mudletKeyOf(in); ok {
 			t.Errorf("%q should stay TinyFugue's", in)
 		}
+	}
+	// the keys offered only when TinyFugue has no use for them
+	for in, want := range map[string][2]int{
+		"\x14":      {'T', mudlet.ModControl},
+		"\x1b[A":    {qtUp, 0},
+		"\x1bOD":    {qtLeft, 0},
+		"\x1b[1;5C": {qtRight, mudlet.ModControl},
+		"\x1b[3~":   {qtDelete, 0},
+		"\x1b[6;2~": {qtPageDown, mudlet.ModShift},
+		"\x1b[Z":    {qtBacktab, mudlet.ModShift},
+		"\x1b.":     {'.', mudlet.ModAlt},
+	} {
+		code, mods, ok := mudletKeyMore(in)
+		if !ok || code != want[0] || mods != want[1] {
+			t.Errorf("more %q: %x %x %v, want %x %x", in, code, mods, ok, want[0], want[1])
+		}
+	}
+	for _, in := range []string{"a", "A", "\r", "\n", "\t", "\b", "\x7f", "\x1b", "\x1b[99~", "\x1bk"} {
+		if _, _, ok := mudletKeyMore(in); ok {
+			t.Errorf("more %q should stay TinyFugue's", in)
+		}
+	}
+}
+
+// A Mudlet binding on a key TinyFugue does not use (Ctrl+O, Ctrl+Shift+Up) takes it; a key TF
+// binds (Ctrl+T in kbbind.tf, or Ctrl+O once /bind names it) stays TF's.
+func TestMudletKeyBeyondFKeys(t *testing.T) {
+	c, _, scr := luaClient(t, `/set mudlet_lua_dir=`+pinnedMudletLua(t))
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec(`/worldset w lua_mode=mudlet`)
+		in.Exec(`/lua tempKey(mudlet.keymodifier.Control, mudlet.key.O, function() echo("MUDLET CTRL O\n") end)`)
+		in.Exec(`/lua tempKey(mudlet.keymodifier.Control, mudlet.key.T, function() echo("MUDLET CTRL T\n") end)`)
+		in.Exec(`/lua tempKey(mudlet.keymodifier.Control + mudlet.keymodifier.Shift, mudlet.key.Up, function() echo("MUDLET UP\n") end)`)
+	})
+	c.Do(func(in *gtfparser.Interp) {
+		if _, ok := in.FindKey("\x14"); !ok {
+			t.Error("kbbind.tf should bind ^T")
+		}
+	})
+	c.Do(func(*gtfparser.Interp) { c.onKeys("\x0f") })
+	waitScreen(t, c, scr, "MUDLET CTRL O")
+	c.Do(func(*gtfparser.Interp) { c.onKeys("\x1b[1;6A") })
+	waitScreen(t, c, scr, "MUDLET UP")
+	c.Do(func(in *gtfparser.Interp) {
+		c.onKeys("\x14")
+		in.Exec(`/bind ^O=/echo TF CTRL O`)
+		c.onKeys("\x0f")
+	})
+	waitScreen(t, c, scr, "TF CTRL O")
+	if strings.Count(scr.Text(), "MUDLET CTRL O") != 1 || strings.Contains(scr.Text(), "MUDLET CTRL T") {
+		t.Errorf("a key TF binds went to Mudlet:\n%s", scr.Dump())
+	}
+}
+
+// A package linked into a Mudlet-mode world whose Lua has not started yet: its scripts' output
+// (an echoLink among it) shows at the first /package link, not only after a reload.
+func TestMudletPackageLinkEchoes(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		started    bool // the world's Lua is running before the link
+		endNewline bool
+	}{{"cold", false, true}, {"cold-open-line", false, false}, {"started", true, true}, {"started-open-line", true, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "linkpkg")
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			end := ""
+			if tc.endNewline {
+				end = `echo("\n")`
+			}
+			xml := `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE MudletPackage>
+<MudletPackage version="1.001"><ScriptPackage><Script isActive="yes" isFolder="no"><name>hello</name><script>
+cecho("\n&lt;green&gt;PLAIN HELLO\n")
+echoLink("CLICK HERE", [[send("clicked")]], "a hint")
+` + end + `
+</script><eventHandlerList/></Script></ScriptPackage></MudletPackage>`
+			if err := os.WriteFile(filepath.Join(dir, "linkpkg.xml"), []byte(xml), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			c, _, scr := luaClient(t, `/set mudlet_lua_dir=`+pinnedMudletLua(t))
+			c.Do(func(in *gtfparser.Interp) {
+				in.Exec(`/worldset w lua_mode=mudlet`)
+				if tc.started {
+					in.Exec(`/lua echo("STARTED\n")`)
+				}
+				in.Exec(`/package link ` + dir)
+			})
+			waitScreen(t, c, scr, "Link the Mudlet package")
+			c.Do(func(in *gtfparser.Interp) { in.Exec(`/package yes`) })
+			waitScreen(t, c, scr, "Linked linkpkg")
+			waitScreen(t, c, scr, "PLAIN HELLO")
+			waitScreen(t, c, scr, "CLICK HERE")
+			if n := strings.Count(scr.Text(), "CLICK HERE"); n != 1 {
+				t.Errorf("the script's output shows %d times:\n%s", n, scr.Dump())
+			}
+		})
 	}
 }
 

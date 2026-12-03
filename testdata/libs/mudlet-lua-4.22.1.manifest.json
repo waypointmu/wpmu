@@ -1,12 +1,12 @@
 {
   "id": "mudlet-lua",
-  "version": "4.22.0",
+  "version": "4.22.1",
   "kind": "library",
   "lang": "lua",
   "licence": "GPL-2.0-or-later (Mudlet), MIT third-party files",
   "source": {
     "repo": "https://github.com/itsnotyoutoday/waypointmu-libs",
-    "commit": "f38999e1b9346f172d209d7623523063475bea0a"
+    "commit": "0733f4b2035283290e3be4f19a1d48ce01d51086"
   },
   "files": [
     {
@@ -21,8 +21,8 @@
     },
     {
       "path": "NOTICE.md",
-      "size": 1444,
-      "sha256": "c74d8c49c0653f3187cb52c44ada9c97cc516896df6d38c8d861a2dc649020ca"
+      "size": 1605,
+      "sha256": "cc1c0c36178a8af70ff55a33c15f07b9094eee91e1adc0a8afb27235b695eff4"
     },
     {
       "path": "README.md",
@@ -278,6 +278,11 @@
       "path": "lua/utf8_filenames.lua",
       "size": 120620,
       "sha256": "2b24faa540cab1ad7eb0c2b846adb6e20b18b3b1e799d80d3d1d17f8d2b03cb6"
+    },
+    {
+      "path": "translations/lua/mudlet-lua.json",
+      "size": 4199,
+      "sha256": "2aaa3721278d53d4b9873172e1ef257dc2b1a68a4830f8c5bbe36843ed210e06"
     }
   ]
 }

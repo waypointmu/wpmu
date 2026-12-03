@@ -20,7 +20,7 @@ import (
 // release archives) must be exactly the signed releases: every file in the release's manifest, same
 // bytes, and nothing else. Each release the copy matches is one libNeeds accepts.
 func TestPinnedLibsMatchReleases(t *testing.T) {
-	pinned := map[string]string{"tf-lib": "5.0.8", cmcpExtID: "0.4.0", "wpmu-ui": "0.1.0", mudletLuaID: "4.22.0"}
+	pinned := map[string]string{"tf-lib": "5.0.8", cmcpExtID: "0.4.0", "wpmu-ui": "0.1.0", mudletLuaID: "4.22.1"}
 	for _, n := range libNeeds {
 		ver, ok := pinned[n.ID]
 		if !ok {

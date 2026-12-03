@@ -7,7 +7,7 @@ WaypointMU clients (waypointmu ruling R5).
 |---|---|
 | Upstream | Mudlet, https://github.com/Mudlet/Mudlet |
 | Release tag | `Mudlet-4.22.0` (commit `eff918604d141a75d19a3977d746195d70347dd3`) |
-| Copied from | `src/mudlet-lua/lua/` (as `lua/`), `src/mudlet-lua/CONTRIBS`, `src/mudlet-lua/README.md`, `COPYING` |
+| Copied from | `src/mudlet-lua/lua/` (as `lua/`), `src/mudlet-lua/CONTRIBS`, `src/mudlet-lua/README.md`, `COPYING`, `translations/lua/mudlet-lua.json` (as `translations/lua/mudlet-lua.json`: the English texts `loadTranslations` reads, Adjustable.Container's menus among them) |
 | Licence | GNU General Public License, version 2 or (at your option) any later version; see `COPYING` |
 
 Copyright: the Mudlet developers and contributors (see `CONTRIBS` and the Mudlet repository
