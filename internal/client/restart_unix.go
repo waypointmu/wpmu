@@ -159,12 +159,19 @@ func spawnProbe(req ProbeRequest) (err error) {
 			return errors.New(strings.TrimPrefix(l, "error: "))
 		}
 	case err := <-done:
-		select { // it may have reported just before exiting
+		// It may have reported just before exiting, and Wait can return before the reader has passed
+		// the line on: wait for the reader. The child is gone, so its end of the pipe is closed and
+		// the read ends at once with the report or at EOF. (A non-blocking look here missed a report
+		// on a loaded machine, and /restart was abandoned with a ready new binary.)
+		select {
 		case l := <-line:
 			if l == "ok" {
 				return nil
 			}
-		default:
+			if l != "" {
+				return errors.New(strings.TrimPrefix(l, "error: "))
+			}
+		case <-time.After(2 * time.Second): // a grandchild holding the pipe open: do not hang /restart on it
 		}
 		return fmt.Errorf("it exited (%v) before reporting ready%s", err, tail())
 	case <-timer.C:

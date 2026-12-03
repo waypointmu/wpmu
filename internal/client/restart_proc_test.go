@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 )
 
@@ -98,6 +99,15 @@ func helperClient() int {
 	}
 	signal.Ignore(syscall.SIGPIPE)
 	c.Start()
+	if spec != nil {
+		// A restored generation is up once what Start queued has run (the carried connections
+		// resumed, the squatter listening again): say so, for tests that must not act earlier.
+		c.Do(func(*gtfparser.Interp) {})
+		if f, err := os.OpenFile(filepath.Join(base.HomeDir, "generations"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+			f.WriteString("up\n")
+			f.Close()
+		}
+	}
 	<-c.Done()
 	c.Close()
 	return 0
@@ -151,6 +161,32 @@ func startProc(t *testing.T, env ...string) *proc {
 }
 
 func (p *proc) text() string { p.mu.Lock(); defer p.mu.Unlock(); return p.scr.Dump() }
+
+// waitGeneration waits until n restored generations have come up (helperClient writes one line in
+// the home folder's "generations" each). A line from the game is no proof of a restart: the old
+// process may still be the one forwarding it.
+func (p *proc) waitGeneration(n int) {
+	p.t.Helper()
+	var home string
+	for _, e := range p.cmd.Env {
+		if v, ok := strings.CutPrefix(e, "GTF_TEST_HOME="); ok {
+			home = v
+		}
+	}
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		b, _ := os.ReadFile(filepath.Join(home, "generations"))
+		if strings.Count(string(b), "\n") >= n {
+			return
+		}
+		select {
+		case err := <-p.done:
+			p.t.Fatalf("the process ended: %v\n%s", err, p.text())
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+	p.t.Fatalf("restart %d never came up:\n%s", n, p.text())
+}
 
 func (p *proc) waitFor(want string) {
 	p.t.Helper()

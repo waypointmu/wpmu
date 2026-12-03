@@ -82,6 +82,8 @@ func TestRestartRealExecKeepsSquatterClientConnected(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	// the line may have come through the old process before it stopped: wait for the new one
+	p.waitGeneration(1)
 	select {
 	case err := <-p.done:
 		t.Fatalf("the process ended: %v\n%s", err, p.text())
@@ -114,6 +116,9 @@ func TestRestartRealExecKeepsSquatterClientConnected(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	// and dial only once the third generation is up: a handshake that lands while the old process is
+	// handing its clients over is refused (busy, connect again)
+	p.waitGeneration(2)
 	select {
 	case <-pc.Done():
 		t.Fatal("the client was disconnected by the second restart")
