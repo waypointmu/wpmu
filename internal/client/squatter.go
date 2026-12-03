@@ -65,7 +65,8 @@ type squatState struct {
 
 func newSquatState(c *Client) *squatState {
 	st := &squatState{c: c, warned: map[string]bool{}}
-	st.sq = squatter.New(&squatHost{c: c}, squatter.Options{Version: strings.TrimPrefix(Version, "v"), Home: c.cfg.HomeDir, TLS: squatTLS{}})
+	st.sq = squatter.New(&squatHost{c: c}, squatter.Options{Version: strings.TrimPrefix(Version, "v"), Home: c.cfg.HomeDir, TLS: squatTLS{},
+		Heads: c.remoteHeadServer()})
 	return st
 }
 

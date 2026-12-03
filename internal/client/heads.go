@@ -12,10 +12,10 @@ import (
 // The client's displays are heads in a waypointmu head.Hub (docs/design/05-forwarding.md): the
 // terminal is the local head (none when headless) and every squatter peer is a remote head.
 //
-// In this step the hub is the registry: it knows which displays are attached, their roles and
-// what they look at, and the hook points exist. What each head is sent still flows the way it did:
-// the terminal draws from the client's screens, and squatter peers are fed by internal/squatter
-// over SWP. Forwarding moves into the hub with the SWP ext.head extension.
+// The terminal still draws from the client's screens, and plain squatter peers are fed by
+// internal/squatter over SWP. A peer that offers ext.head is a remote head (remoteheads.go): the
+// hub forwards it the widget trees, the window-manager layouts and its input comes back through
+// the hub; its output lines stay SWP entries from the squatter's ring.
 
 // localHeadID is the terminal's head.
 const localHeadID head.ID = "local"
@@ -36,7 +36,11 @@ type ID = head.ID
 
 // newHeads makes the hub; the terminal is attached as the local head unless headless.
 func (c *Client) newHeads() {
-	c.heads = head.NewHub(c.run.loop, nextSource(), head.Options{})
+	c.heads = head.NewHub(c.run.loop, nextSource(), head.Options{
+		Snapshot: c.headSnapshot,
+		OnInput:  c.headInput,
+		OnDetach: c.headDetached,
+	})
 	if c.cfg.Headless {
 		return
 	}

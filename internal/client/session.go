@@ -76,6 +76,7 @@ type Session struct {
 	cs                 *cmcpScr        // the screen state of cm (cmcpscreen.go)
 	cm                 *session.Client // the CMCP session of this connection (cmcp.go); nil until GMCP is on
 	squatID            string          // this connection's id in the squatter ("" when it is off)
+	remote             *attachRemote   // a session held by the engine this wpmu is attached to (attach.go); no conn
 	endReason          string          // why the connection ended (a squatter end reason), for the squatter
 	endDetail          string
 }
@@ -420,6 +421,10 @@ func (s *Session) resize(w, h int) {
 }
 
 func (s *Session) sendLine(text string) error {
+	if s.remote != nil && s.open() {
+		s.lastSend = s.c.cfg.Now()
+		return s.c.attachSend(s, text)
+	}
 	if s.conn == nil || !s.open() {
 		return fmt.Errorf("not connected")
 	}

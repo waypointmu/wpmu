@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/itsnotyoutoday/waypointmu/front/remote"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/swp/wire"
 )
@@ -200,6 +201,20 @@ func parseAnnouncement(ex wire.Extender) (v, minV int, feats []string, offered m
 // WelcomeExt implements wire.ExtWelcomer: it negotiates the extension for p and returns the
 // welcome's "ext" member (nil = nothing to say, the plain welcome) and "negotiated" list.
 func (b *backend) WelcomeExt(p wire.Peer) (map[string]any, []string) {
+	ext, neg := b.welcomeGTF(p)
+	if hs := b.s.heads; hs != nil {
+		if w, ok := hs.Welcome(p); ok {
+			if ext == nil {
+				ext = map[string]any{}
+			}
+			ext[remote.Name] = w
+		}
+	}
+	return ext, neg
+}
+
+// welcomeGTF negotiates the gtf extension.
+func (b *backend) welcomeGTF(p wire.Peer) (map[string]any, []string) {
 	s := b.s
 	cfg := s.Config()
 	ex, ok := p.(wire.Extender)

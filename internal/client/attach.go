@@ -1,0 +1,403 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Rick Bird
+
+package client
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/display"
+	"github.com/itsnotyoutoday/waypointmu/front/remote"
+	"github.com/itsnotyoutoday/waypointmu/head"
+	"github.com/itsnotyoutoday/waypointmu/line"
+	"github.com/itsnotyoutoday/waypointmu/swp/auth"
+	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/itsnotyoutoday/wpmu/internal/ui"
+)
+
+// /attach: this wpmu as a head of another engine (`wpmu --headless`, or any wpmu with the
+// squatter on), over SWP with ext.head (waypointmu front/remote). Every session the engine holds
+// shows here as a world named <world>@<host>: its text arrives from the engine's ring (with what
+// was missed replayed on attach and resume), and what is typed in it goes to the engine, which
+// sends it to the game. The engine keeps the sessions: /attach detach (or /detach) and quitting
+// leave them running there.
+//
+// Security is the squatter's: TLS with the engine's certificate pinned (the fingerprint is kept
+// in ~/.wpmu/attach/known_engines after the first connect, which shows it), an ed25519 device key
+// (~/.wpmu/attach/device.key, 0600), and a one-time pairing code made with /pair on the engine.
+
+type attachState struct {
+	link   *remote.Link
+	target string // host[:port] as given
+	host   string // the suffix of the local world names
+	byID   map[string]*Session
+	state  string
+}
+
+// attachRemote is a local world shown for a session held by the engine.
+type attachRemote struct {
+	id string // the engine's session id
+}
+
+func (c *Client) attachDir() string { return filepath.Join(wpmuHome(c.cfg.HomeDir), "attach") }
+
+// cmdAttach is /attach [-l] host[:port] [pairing code], /attach suspend|resume|detach|status.
+func (c *Client) cmdAttach(_ *gtfparser.Interp, args string) gtfparser.Value {
+	f := strings.Fields(args)
+	if len(f) == 0 || f[0] == "status" {
+		c.attachStatus()
+		return gtfparser.Int(1)
+	}
+	switch f[0] {
+	case "suspend":
+		return c.attachSuspend()
+	case "resume":
+		return c.attachResume()
+	case "detach":
+		return c.cmdDetach(nil, "")
+	}
+	insecure := false
+	if f[0] == "-l" {
+		insecure = true
+		f = f[1:]
+	}
+	if len(f) == 0 || len(f) > 2 {
+		c.out("% usage: /attach [-l] host[:port] [pairing code]  (or /attach suspend|resume|detach|status)")
+		return gtfparser.Int(0)
+	}
+	if c.att != nil {
+		c.out("% /attach: already attached to " + c.att.target + " (/detach first)")
+		return gtfparser.Int(0)
+	}
+	target := f[0]
+	code := ""
+	if len(f) == 2 {
+		code = strings.ToUpper(f[1])
+	}
+	url, err := remote.URLFor(target, insecure)
+	if err != nil {
+		c.out("% /attach: " + err.Error())
+		return gtfparser.Int(0)
+	}
+	host := target
+	if h, _, err := net.SplitHostPort(target); err == nil {
+		host = h
+	}
+	if insecure && !isLoopbackName(host) {
+		c.out("% /attach: -l (no TLS) is only allowed to this machine")
+		return gtfparser.Int(0)
+	}
+	key, err := auth.LoadOrCreateKey(filepath.Join(c.attachDir(), "device.key"))
+	if err != nil {
+		c.out("% /attach: device key: " + err.Error())
+		return gtfparser.Int(0)
+	}
+	known := c.knownEngines()
+	pin := known[strings.ToLower(target)]
+	if pin == "" && !insecure {
+		c.out("% /attach: first connection to " + target + ": its certificate fingerprint will be shown and kept")
+	}
+	caps := c.jsCaps()
+	caps.Frontend = display.TUI
+	st := &attachState{target: target, host: host, byID: map[string]*Session{}}
+	name, _ := os.Hostname()
+	st.link = remote.NewLink(remote.LinkConfig{
+		URL: url, InsecureLoopback: insecure, Key: key, PairCode: code, DeviceName: "wpmu on " + name, ClientName: "wpmu",
+		Fingerprint: pin, Display: &caps, Sink: attachSink{c: c, st: st}, AutoReconnect: true,
+	})
+	c.att = st
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		_ = st.link.Connect(ctx) // the outcome arrives as a link state
+	}()
+	return gtfparser.Int(1)
+}
+
+// cmdDetach is /detach: the link closes, the engine keeps every session running.
+func (c *Client) cmdDetach(_ *gtfparser.Interp, _ string) gtfparser.Value {
+	st := c.att
+	if st == nil {
+		c.out("% /detach: not attached")
+		return gtfparser.Int(0)
+	}
+	c.att = nil
+	go st.link.Close()
+	for _, s := range st.byID {
+		s.endReason = "detached"
+		c.zombie(s)
+	}
+	c.out("% detached from " + st.target + ": its sessions keep running there (/attach " + st.target + " to come back)")
+	return gtfparser.Int(1)
+}
+
+func (c *Client) attachSuspend() gtfparser.Value {
+	st := c.att
+	if st == nil {
+		c.out("% /attach suspend: not attached")
+		return gtfparser.Int(0)
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		n := st.link.Suspend(ctx)
+		c.Post(func(*gtfparser.Interp) {
+			c.out(fmt.Sprintf("%% suspended: %d session(s) detached; they keep running on %s (/attach resume)", n, st.target))
+		})
+	}()
+	return gtfparser.Int(1)
+}
+
+func (c *Client) attachResume() gtfparser.Value {
+	st := c.att
+	if st == nil {
+		c.out("% /attach resume: not attached")
+		return gtfparser.Int(0)
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		_ = st.link.Resume(ctx)
+	}()
+	return gtfparser.Int(1)
+}
+
+func (c *Client) attachStatus() {
+	st := c.att
+	if st == nil {
+		c.out("% not attached to an engine (/attach host[:port] [code])")
+		return
+	}
+	in := st.link.Info()
+	l := fmt.Sprintf("%% attached to %s: %s", st.target, in.State)
+	if in.Message != "" {
+		l += " (" + in.Message + ")"
+	}
+	c.out(l, fmt.Sprintf("%%   %d session(s), role %s, fingerprint %s", len(in.Sessions), orStr(in.Role, "?"), orStr(in.Fingerprint, "none")))
+}
+
+// attachSink receives the link's messages on its goroutine and hands them to the loop.
+type attachSink struct {
+	c  *Client
+	st *attachState
+}
+
+func (attachSink) ID() head.ID     { return "attach" }
+func (attachSink) Kind() head.Kind { return head.TUI }
+func (attachSink) Close(string)    {}
+func (k attachSink) Deliver(b []head.Message) error {
+	k.c.Post(func(*gtfparser.Interp) {
+		k.c.attachDeliver(k.st, b)
+		k.c.afterTask()
+	})
+	return nil
+}
+
+// attachDeliver shows what the engine sent. On the loop.
+func (c *Client) attachDeliver(st *attachState, batch []head.Message) {
+	if c.att != st {
+		return // detached meanwhile
+	}
+	for _, m := range batch {
+		switch p := m.Payload.(type) {
+		case remote.Info:
+			c.attachLinkState(st, p)
+		case proto.SessionInfo:
+			c.attachSession(st, p)
+		case remote.Removed:
+			if s := st.byID[p.Session]; s != nil {
+				s.endReason = "dismissed"
+				c.zombie(s)
+				delete(st.byID, p.Session)
+			}
+		case remote.Gap:
+			if s := st.byID[p.Session]; s != nil {
+				c.ui.AddLine(s.scr, ui.PlainCells(fmt.Sprintf("%% %d line(s) were lost while away (the engine's scrollback moved on)", p.Missed), attrDim()))
+			}
+		case line.Line:
+			if m.Class != head.Entry {
+				c.out(lineText(p)) // a note from the link itself
+				continue
+			}
+			s := st.byID[m.Session]
+			if s == nil {
+				continue
+			}
+			c.ui.AddLine(s.scr, spansToCells(protoSpans(p.Spans)))
+			s.lastRecv = c.cfg.Now()
+		}
+	}
+	c.scheduleRender()
+}
+
+func (c *Client) attachLinkState(st *attachState, in remote.Info) {
+	if in.State == st.state {
+		return
+	}
+	st.state = in.State
+	switch in.State {
+	case remote.StateAttached:
+		if in.Fingerprint != "" {
+			c.rememberEngine(st.target, in.Fingerprint)
+		}
+		c.out(fmt.Sprintf("%% attached to %s: %d session(s) (fingerprint %s)", st.target, len(in.Sessions), in.Fingerprint))
+		for _, s := range st.byID {
+			if s.state == gtfparser.SockZombie {
+				s.state = gtfparser.SockConnected
+			}
+		}
+	case remote.StateDetached:
+		c.out("% detached from " + st.target + " (suspended): its sessions keep running there; /attach resume")
+	case remote.StateUnreachable:
+		c.out("% " + st.target + " is unreachable: " + in.Message)
+	}
+}
+
+// attachSession creates or updates the local world for one of the engine's sessions.
+func (c *Client) attachSession(st *attachState, info proto.SessionInfo) {
+	s := st.byID[info.ID]
+	if s == nil {
+		name := attachWorldName(info.Name, st.host)
+		if old := c.sessions[name]; old != nil && old.remote == nil {
+			name = attachWorldName(info.Name+"-"+info.ID, st.host)
+		}
+		w := World{Name: name, Host: info.Host, Port: strconv.Itoa(info.Port), SSL: info.TLS}
+		s = c.newSession(w, gtfparser.ConnectOptions{NoLogin: true}, c.wscreens[name])
+		s.remote = &attachRemote{id: info.ID}
+		s.restartEnd = "held by " + st.target + " (/attach): attach again after the restart"
+		s.state = gtfparser.SockConnected
+		s.connectedAt = c.cfg.Now()
+		c.sessions[name] = s
+		c.order = append(c.order, s)
+		st.byID[info.ID] = s
+		if c.fg == nil {
+			c.foreground(s, true)
+		}
+	}
+	if info.State == proto.StateEnded && !s.dead() {
+		s.endReason = info.EndReason
+		c.ui.AddLine(s.scr, ui.PlainCells("% the game connection ended on "+st.target+": "+orStr(info.EndDetail, info.EndReason), attrDim()))
+		c.zombie(s)
+	}
+}
+
+// attachSend is a line typed in an attached world: it goes to the engine.
+func (c *Client) attachSend(s *Session, text string) error {
+	if c.att == nil {
+		return fmt.Errorf("not attached")
+	}
+	c.att.link.SendLine(s.remote.id, text)
+	return nil
+}
+
+// attachClose is /dc in an attached world: the engine ends the game connection.
+func (c *Client) attachClose(s *Session) {
+	if st := c.att; st != nil {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			_ = st.link.CloseWorld(ctx, s.remote.id)
+		}()
+	}
+}
+
+// attachWorldName is <world>@<host> with what TF cannot quote replaced.
+func attachWorldName(world, host string) string {
+	return strings.Map(func(r rune) rune {
+		switch r {
+		case ' ', '\t', '%', '$', '\\', ';', '"', '\'', '`':
+			return '_'
+		}
+		return r
+	}, world+"@"+host)
+}
+
+func isLoopbackName(h string) bool {
+	if h == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(strings.Trim(h, "[]"))
+	return ip != nil && ip.IsLoopback()
+}
+
+// knownEngines are the pinned fingerprints, one "host[:port] fingerprint" per line.
+func (c *Client) knownEngines() map[string]string {
+	out := map[string]string{}
+	f, err := os.Open(filepath.Join(c.attachDir(), "known_engines"))
+	if err != nil {
+		return out
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		if p := strings.Fields(sc.Text()); len(p) == 2 && !strings.HasPrefix(p[0], "#") {
+			out[strings.ToLower(p[0])] = p[1]
+		}
+	}
+	return out
+}
+
+func (c *Client) rememberEngine(target, fp string) {
+	k := c.knownEngines()
+	if k[strings.ToLower(target)] == fp {
+		return
+	}
+	k[strings.ToLower(target)] = fp
+	keys := make([]string, 0, len(k))
+	for t := range k {
+		keys = append(keys, t)
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	b.WriteString("# engines /attach trusts: host[:port] and the SHA-256 fingerprint of its certificate\n")
+	for _, t := range keys {
+		b.WriteString(t + " " + k[t] + "\n")
+	}
+	_ = os.MkdirAll(c.attachDir(), 0o700)
+	_ = os.WriteFile(filepath.Join(c.attachDir(), "known_engines"), []byte(b.String()), 0o600)
+}
+
+// protoSpans is the reverse of front/remote's SpansOf, for wpmu's cell conversion.
+func protoSpans(in []line.Span) []proto.Span {
+	out := make([]proto.Span, 0, len(in))
+	for _, s := range in {
+		p := proto.Span{S: s.Text, B: s.Attr&line.Bold != 0, Dim: s.Attr&line.Dim != 0, I: s.Attr&line.Italic != 0,
+			U: s.Attr&line.Underline != 0, St: s.Attr&line.Strike != 0, Blink: s.Attr&line.Blink != 0, Rev: s.Attr&line.Reverse != 0}
+		p.Fg, p.Bg = protoColor(s.Fg), protoColor(s.Bg)
+		out = append(out, p)
+	}
+	return out
+}
+
+func protoColor(c line.Color) *proto.Color {
+	switch c.Kind {
+	case line.Indexed:
+		x := proto.Palette(c.Index)
+		return &x
+	case line.RGB:
+		x := proto.RGB(uint8(c.RGB>>16), uint8(c.RGB>>8), uint8(c.RGB))
+		return &x
+	}
+	return nil
+}
+
+func lineText(l line.Line) string {
+	var b strings.Builder
+	for _, s := range l.Spans {
+		b.WriteString(s.Text)
+	}
+	return b.String()
+}
+
+func attrDim() layout.Attr { return layout.Attr{Dim: true} }

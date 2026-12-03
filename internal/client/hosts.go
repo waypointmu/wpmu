@@ -136,6 +136,9 @@ func (c *Client) FlushPartial(world string) {
 // Zombie implements tf.Sessions.
 func (c *Client) Zombie(world, reason string) {
 	if s := c.sessions[world]; s != nil {
+		if s.remote != nil && !s.dead() {
+			c.attachClose(s) // /dc in an attached world ends the game connection in the engine
+		}
 		s.endReason = reason
 		c.zombie(s)
 	}

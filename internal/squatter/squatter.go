@@ -34,6 +34,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/itsnotyoutoday/waypointmu/front/remote"
 	"github.com/itsnotyoutoday/waypointmu/swp/auth"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/swp/tlsutil"
@@ -94,6 +95,10 @@ type Options struct {
 	// TLS, if set, makes the clients' TLS connections exportable so that /restart can carry them (handoff_conns.go).
 	// Without it the standard library's TLS is used and a connected client is dropped by a restart (it reconnects).
 	TLS TLSMigrator
+	// Heads serves SWP's ext.head (waypointmu front/remote): a peer that offers it becomes a remote
+	// head on the engine's hub instead of a registry-only one (Host.HeadJoined is not called for it).
+	// Its DetachAll is set by New.
+	Heads *remote.Server
 }
 
 // TLSMigrator is TLS whose live connections can be handed to another process. The squatter imports no gtf
@@ -142,6 +147,8 @@ type Squatter struct {
 	ntimers map[string]*time.Timer
 	nsent   map[string]int // the width last handed to the game, per session
 
+	heads *remote.Server // ext.head (nil: not served)
+
 	wmu     sync.Mutex // world edit bookkeeping (naws.go / worlds_x.go)
 	wlimits map[string]bool
 }
@@ -181,9 +188,34 @@ func New(h Host, o Options) *Squatter {
 	if v == "" {
 		v = "dev"
 	}
-	return &Squatter{host: h, log: l, version: v, tlsm: o.TLS, state: StateOff, cfg: DefaultConfig(o.Home),
+	s := &Squatter{host: h, log: l, version: v, tlsm: o.TLS, state: StateOff, cfg: DefaultConfig(o.Home),
 		sessions: map[string]*session{}, peers: map[uint64]*peerInfo{}, announce: map[string]bool{},
-		ntimers: map[string]*time.Timer{}, nsent: map[string]int{}, local: localState{cols: 80, rows: 24}}
+		ntimers: map[string]*time.Timer{}, nsent: map[string]int{}, local: localState{cols: 80, rows: 24}, heads: o.Heads}
+	if s.heads != nil {
+		s.heads.DetachAll = s.DetachPeer
+	}
+	return s
+}
+
+// DetachPeer detaches p from every session (an ext.head peer that answered head.resync: it
+// re-attaches each from the last seq it holds).
+func (s *Squatter) DetachPeer(p wire.Peer) {
+	for _, ss := range s.sessionList() {
+		ss.detach(p)
+	}
+}
+
+// offersHead reports whether p offered ext.head and will be a remote head.
+func (s *Squatter) offersHead(p wire.Peer) bool {
+	if s.heads == nil {
+		return false
+	}
+	ex, ok := p.(wire.Extender)
+	if !ok {
+		return false
+	}
+	_, ok = remote.Negotiate(ex.Ext(remote.Name), remote.AllFeatures)
+	return ok
 }
 
 // Active reports whether the squatter is running (cheap; the taps check it first).

@@ -109,6 +109,7 @@ type Client struct {
 	panels          *panelState
 	help            *helpData
 	sq              *squatState       // the squatter daemon (squatter.go); inert unless squatter=on
+	att             *attachState      // /attach: this wpmu as a head of another engine (attach.go); nil when not attached
 	sl              scriptLimitsState // script limits from /set (scriptlimits.go)
 	mx              mxpState          // MXP/Pueblo links and settings (mxp.go)
 	term            termState         // terminal detection and the local head's display record (termdetect.go)

@@ -73,8 +73,11 @@ func (b *backend) PeerJoined(p wire.Peer) []proto.SessionInfo {
 	fresh := s.noteJoin(p)
 	name, dev := p.DeviceName(), p.DeviceID()
 	hid := "swp:" + cidOf(p)
+	asHead := s.offersHead(p) // its head is attached by ext.head (WelcomeExt)
 	s.host.Post(func() {
-		s.host.HeadJoined(hid, dev, name, role)
+		if !asHead {
+			s.host.HeadJoined(hid, dev, name, role)
+		}
 		if fresh {
 			s.host.Hook("SQUAT_PAIR", name, role)
 		}
@@ -101,6 +104,9 @@ func (b *backend) PeerLeft(p wire.Peer) {
 		ss.detach(p)
 	}
 	s.peerGone(g, was)
+	if s.heads != nil {
+		s.heads.Left(p, "disconnected")
+	}
 	name, role := p.DeviceName(), roleName(p)
 	hid := "swp:" + cidOf(p)
 	s.host.Post(func() {

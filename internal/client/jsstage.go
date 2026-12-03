@@ -80,7 +80,7 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 			c.jsRunCommand(session, command)
 		}),
 	})
-	st.trees.Subscribe(func(wui.Update) { c.scheduleRender() })
+	st.trees.Subscribe(func(u wui.Update) { c.scheduleRender(); c.postTreeUpdate(u) })
 	st.pm = perm.NewManager(perm.Options{Asker: jsAsker{c}})
 	bus := &hostBus{subs: map[string]map[int]func(args ...any){}, hook: c.jsCmcpEvent}
 	rs, err := js.New(js.Options{
@@ -95,7 +95,7 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 		UI:       st.trees,
 		Perm:     st.pm,
 		Session:  func(world string) string { return world },
-		Display:  func(string) display.Caps { return c.jsCaps() },
+		Display:  c.scriptDisplay,
 		Fetch: func(p perm.Principal) *fetch.Client {
 			// http:// as the built-in client allows it (fetchPolicy): with %cmcp_dev_loopback_http, or for
 			// cmcp-0.2 when the game runs on this machine (its net: grants are then loopback hosts only)
@@ -197,6 +197,7 @@ func (c *Client) jsWM(st *jsStage, world string) *wm.WM {
 	if !c.cfg.Headless {
 		m.AttachHead(c.jsHeadInfo())
 	}
+	c.attachRemotesTo(m)
 	st.wms[world] = m
 	return m
 }
@@ -525,8 +526,12 @@ func (c *Client) jsCmcpStart(s *Session) {
 		st.cmcp[world] = r
 		c.jsApplyTheme(st, world)
 		// wpmu draws the CMCP screen with its own screen code: the extension reports what it
-		// interprets and mounts the screens wpmu asks for (cmcpjs.go)
-		st.rs.Raise(world, "cmcp.host", map[string]any{"level_cap": float64(c.cmcpLevelCap())})
+		// interprets and mounts the screens wpmu asks for (cmcpjs.go). Headless wpmu draws nothing:
+		// the extension keeps its own view, whose widget trees and window-manager windows go to
+		// the attached heads (remoteheads.go), as in the WaypointMU Client
+		if !c.cfg.Headless {
+			st.rs.Raise(world, "cmcp.host", map[string]any{"level_cap": float64(c.cmcpLevelCap())})
+		}
 		c.scheduleRender()
 	})
 }

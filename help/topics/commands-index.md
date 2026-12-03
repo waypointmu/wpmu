@@ -23,6 +23,7 @@ What wpmu itself provides, with a pointer to the topic that explains it. Everyth
 | `/version` | wpmu's version and copyright | [[Versions and update checks]] |
 | `/squatter` | the remote-access server | [[Squatter]] |
 | `/pair` | pair a device with the squatter | [[Pairing devices]] |
+| `/attach`, `/detach` | be a display of a headless wpmu | [[Attaching to a headless wpmu]] |
 
 ## Macros that come with wpmu
 
@@ -50,6 +51,7 @@ What wpmu itself provides, with a pointer to the topic that explains it. Everyth
 | variables | topic |
 |---|---|
 | `squatter`, `squatter_*` | [[Squatter settings]] |
+| `headless_display` | [[Attaching to a headless wpmu]] |
 | `cmcp`, `cmcp_*` | [[CMCP settings]] |
 | `mudlet_lua_dir`, `/worldset` `lua_mode` | [[What wpmu adds to scripting]] |
 | `version`, `TFVERSION`, `TFLIBDIR`, `GTFLIBDIR`, `TFHELP`, `HOME`, `TERM` | [[wpmu variables]] |

@@ -8,6 +8,10 @@ the TinyFugue authors. It is built on the shared scripting engine
 - A screen laid out like TinyFugue's (output window, status line, input window), the same default key bindings
   (TinyFugue's own `kbbind.tf` runs unmodified), and TinyFugue's commands (the gtfparser engine implements them).
 - Telnet with GMCP, MSDP, MSSP, MCCP2, NAWS, TTYPE/MTTS, CHARSET, EOR/GA, TLS.
+- Sessions that outlive the screen: `wpmu --headless` (with `/set squatter=on`) holds the game connections and
+  serves displays over SWP's `ext.head`: the WaypointMU Client's window, or another wpmu with
+  `/attach host[:port] [code]`, `/attach suspend`, `/attach resume`, `/detach`. Displays come and go; the
+  connections stay. TLS with a pinned certificate, device keys and one-time pairing codes (`/help attach`).
 - Panels and layouts (HP bars, sidebars) driven by GMCP/MSDP/TF variables: `docs/LAYOUTS.md`. Try the demos right away (they ship with wpmu and load themselves): `/layoutdemo` for a guided tour of panels and canvases, `/lcars` for a TNG-style bridge console.
 
 ```
@@ -22,7 +26,8 @@ Docs: `docs/ARCHITECTURE.md` (layout, import rules, merge checklist), `docs/PROT
 Tests: `GOWORK=off go test ./...`. Against real tf: `python3 scripts/compare_tf.py`
 (needs `TF_REF`/`TF_LIB`, see `scripts/env.sh`; `conn-*` scenarios drive both clients against local TCP
 servers the harness starts; `TF_CACHE=dir` reuses real-tf screens between runs). Against the local Evennia test game:
-`python3 scripts/e2e_evennia.py` (skipped when it is not running).
+`python3 scripts/e2e_evennia.py` (skipped when it is not running); remote attach end to end (a headless engine,
+two GUI heads, CMCP screen, suspend and resume): `GTF_LIVE=127.0.0.1:4101 GOWORK=off go test ./internal/client -run TestHeadlessAttachLive`.
 
 ## Install
 
