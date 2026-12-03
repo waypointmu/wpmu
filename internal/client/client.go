@@ -571,6 +571,7 @@ func (c *Client) readKeys() {
 func (c *Client) onResize() {
 	oldW := c.ui.W
 	c.ui.Resize()
+	c.pickerRefresh() // the emoji picker stays centred (emojipick.go)
 	// tf (tty.c): wrapsize follows the width
 	ws := atoi(c.in.Var("wrapsize"), oldW-1)
 	nw := c.ui.W - (oldW - ws)

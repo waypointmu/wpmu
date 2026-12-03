@@ -1,0 +1,20 @@
+
+
+
+                ╭─ Emoji ── emojitype: off · /set emojitype=on ╮
+                │ Search                                       │
+                │  Recent   Auto   Smileys   People   Nature › │
+                │                                              │
+                ├──────────────────────────────────────────────┤
+                │ 😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰    │
+                │ 😍 🤩 😘 😗 😚 😙 🥲 😋 😛 😜 🤪 😝 🤑 🤗    │
+                │ 🤭 🤫 🤔 🤐 🤨 😐 😑 😶 😏 😒 🙄 😬 🤥 😌    │
+                │ 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵    │
+                │ 🤯 🤠 🥳 🥸 😎 🤓 🧐 😕 😟 🙁 😮 😯 😲 😳    │
+                │ 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩    │
+                ├─────────────────────────────────────── 1/2 ──┤
+% Loading comman│ 😀  :grinning:  grinning face                │tdata/libs/tf-
+    lib/stdlib.t╰─ Tab category · Enter insert · Esc close ────╯
+% Loading commands from /Users/rock/mush/squat/wt-emoji/wpmu/testdata/libs/tf-
+    lib/local.tf.
+% Redefined macro WORLDFILE

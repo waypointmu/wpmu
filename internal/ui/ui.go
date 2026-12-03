@@ -375,7 +375,7 @@ func (u *UI) compose() (*grid, int, int) {
 	for i, r := range rows {
 		g.putLine(0, top+i, u.W, r)
 	}
-	if ox, oy, ok := u.paintOverlay(g); ok && u.Visual {
+	if ox, oy, ok := u.paintOverlay(g, top, cx); ok && u.Visual {
 		return g, ox, oy
 	}
 	return g, cx, top + cy
