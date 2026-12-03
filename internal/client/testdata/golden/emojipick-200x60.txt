@@ -1,56 +1,29 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                                                  ╭─ Emoji ────────────────────────────────────────────────────── emojitype: off · /set emojitype=on ╮
-                                                  │ Search                                                                                           │
-                                                  │  Recent   Auto   Smileys   People   Nature   Food   Travel   Activity   Objects   Symbols      › │
-                                                  │                                                                                                  │
-                                                  ├──────────────────────────────────────────────────────────────────────────────────────────────────┤
-                                                  │ 😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😗 😚 😙 🥲 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔 🤐  │
-                                                  │ 🤨 😐 😑 😶 😏 😒 🙄 😬 🤥 😌 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 🤯 🤠 🥳 🥸 😎 🤓 🧐 😕  │
-                                                  │ 😟 🙁 😮 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 💩 🤡 👹  │
-                                                  │ 👺 👻 👽 👾 🤖 😺 😸 😹 😻 😼 😽 🙀 😿 😾 🙈 🙉 🙊 💌 💘 💝 💖 💗 💓 💞 💕 💟 💔 🧡 💛 💚 💙 💜  │
-                                                  │ 🤎 🖤 🤍 💋 💯 💢 💥 💫 💦 💨 💬 💭 💤                                                           │
-                                                  │                                                                                                  │
-                                                  │                                                                                                  │
-                                                  │                                                                                                  │
-                                                  │                                                                                                  │
-                                                  │                                                                                                  │
-                                                  │                                                                                                  │
-                                                  │                                                                                                  │
-                                                  │                                                                                                  │
-                                                  │                                                                                                  │
-                                                  │                                                                                                  │
-                                                  │                                                                                                  │
-                                                  │                                                                                                  │
-                                                  │                                                                                                  │
-                                                  │                                                                                                  │
-                                                  │                                                                                                  │
-                                                  ├──────────────────────────────────────────────────────────────────────────────────────────────────┤
-                                                  │ 😀  :grinning:  grinning face                                                                    │
-                                                  ╰─ ←↑↓→ move · PgUp/PgDn page · Tab category · Enter insert · Esc close ───────────────────────────╯
-
-
-
-
-
-
-
-
-
-
-
-% Loading commands from /Users/rock/mush/squat/wt-emoji/wpmu/testdata/libs/tf-lib/stdlib.tf.
-% Loading commands from /Users/rock/mush/squat/wt-emoji/wpmu/testdata/libs/tf-lib/local.tf.
-% Redefined macro WORLDFILE
+screen 200x60, output 56 rows; box 100x28 at 50,14
+╭─ Emoji ────────────────────────────────────────────────────── emojitype: off · /set emojitype=on ╮
+│ Search                                                                                           │
+│  Recent   Auto   Smileys   People   Nature   Food   Travel   Activity   Objects   Symbols      › │
+│                                                                                                  │
+├──────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ 😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😗 😚 😙 🥲 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔 🤐  │
+│ 🤨 😐 😑 😶 😏 😒 🙄 😬 🤥 😌 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 🤯 🤠 🥳 🥸 😎 🤓 🧐 😕  │
+│ 😟 🙁 😮 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 💩 🤡 👹  │
+│ 👺 👻 👽 👾 🤖 😺 😸 😹 😻 😼 😽 🙀 😿 😾 🙈 🙉 🙊 💌 💘 💝 💖 💗 💓 💞 💕 💟 💔 🧡 💛 💚 💙 💜  │
+│ 🤎 🖤 🤍 💋 💯 💢 💥 💫 💦 💨 💬 💭 💤                                                           │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+├──────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ 😀  :grinning:  grinning face                                                                    │
+╰─ ←↑↓→ move · PgUp/PgDn page · Tab category · Enter insert · Esc close ───────────────────────────╯

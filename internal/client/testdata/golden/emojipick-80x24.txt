@@ -1,20 +1,15 @@
-
-
-
-                ╭─ Emoji ── emojitype: off · /set emojitype=on ╮
-                │ Search                                       │
-                │  Recent   Auto   Smileys   People   Nature › │
-                │                                              │
-                ├──────────────────────────────────────────────┤
-                │ 😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰    │
-                │ 😍 🤩 😘 😗 😚 😙 🥲 😋 😛 😜 🤪 😝 🤑 🤗    │
-                │ 🤭 🤫 🤔 🤐 🤨 😐 😑 😶 😏 😒 🙄 😬 🤥 😌    │
-                │ 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵    │
-                │ 🤯 🤠 🥳 🥸 😎 🤓 🧐 😕 😟 🙁 😮 😯 😲 😳    │
-                │ 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩    │
-                ├─────────────────────────────────────── 1/2 ──┤
-% Loading comman│ 😀  :grinning:  grinning face                │tdata/libs/tf-
-    lib/stdlib.t╰─ Tab category · Enter insert · Esc close ────╯
-% Loading commands from /Users/rock/mush/squat/wt-emoji/wpmu/testdata/libs/tf-
-    lib/local.tf.
-% Redefined macro WORLDFILE
+screen 80x24, output 20 rows; box 48x14 at 16,3
+╭─ Emoji ── emojitype: off · /set emojitype=on ╮
+│ Search                                       │
+│  Recent   Auto   Smileys   People   Nature › │
+│                                              │
+├──────────────────────────────────────────────┤
+│ 😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰    │
+│ 😍 🤩 😘 😗 😚 😙 🥲 😋 😛 😜 🤪 😝 🤑 🤗    │
+│ 🤭 🤫 🤔 🤐 🤨 😐 😑 😶 😏 😒 🙄 😬 🤥 😌    │
+│ 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵    │
+│ 🤯 🤠 🥳 🥸 😎 🤓 🧐 😕 😟 🙁 😮 😯 😲 😳    │
+│ 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩    │
+├─────────────────────────────────────── 1/2 ──┤
+│ 😀  :grinning:  grinning face                │
+╰─ Tab category · Enter insert · Esc close ────╯

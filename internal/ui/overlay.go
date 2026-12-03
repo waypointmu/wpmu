@@ -64,3 +64,19 @@ func (u *UI) ScreenText() string {
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
+
+// GridText is a layout grid as text, one line per row, a wide character written once.
+func GridText(g *layout.Grid) string {
+	var b strings.Builder
+	for y := 0; y < g.H; y++ {
+		var row strings.Builder
+		for x := 0; x < g.W; x++ {
+			if r := g.At(x, y).R; r != 0 {
+				row.WriteRune(r)
+			}
+		}
+		b.WriteString(strings.TrimRight(row.String(), " "))
+		b.WriteByte('\n')
+	}
+	return strings.TrimRight(b.String(), "\n")
+}

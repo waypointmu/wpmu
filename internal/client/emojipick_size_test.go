@@ -7,6 +7,7 @@ import (
 
 	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/emoji"
+	"github.com/itsnotyoutoday/wpmu/internal/ui"
 	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 )
 
@@ -22,8 +23,9 @@ func sizedClient(t *testing.T, w, h int) *Client {
 }
 
 // The picker is a centred modal box: about 60% x 50% of the screen, 48 x 14 to 100 x 30, the full
-// width under 50 columns. The goldens are the composed screen at 80 x 24 and 200 x 60
-// (testdata/golden/emojipick-*.txt; go test -run EmojiPickerSize -update rewrites them).
+// width under 50 columns. The goldens are the box at 80 x 24 and 200 x 60
+// (testdata/golden/emojipick-*.txt: the box and its place; go test -run EmojiPickerSize -update
+// rewrites them).
 func TestEmojiPickerSize(t *testing.T) {
 	for _, tc := range []struct{ w, h, pw, ph int }{
 		{80, 24, 48, 14},
@@ -72,7 +74,11 @@ func TestEmojiPickerSize(t *testing.T) {
 				if p.sel != 0 {
 					t.Errorf("PgUp: selection %d", p.sel)
 				}
-				golden(t, fmt.Sprintf("emojipick-%dx%d", tc.w, tc.h), c.ui.ScreenText())
+				// the golden is the box and where it sits, not the screen around it (which shows
+				// this checkout's paths)
+				dump := fmt.Sprintf("screen %dx%d, output %d rows; box %dx%d at %d,%d\n%s", tc.w, tc.h, c.ui.OutRows(),
+					o.Grid.W, o.Grid.H, o.X, o.Y, ui.GridText(o.Grid))
+				golden(t, fmt.Sprintf("emojipick-%dx%d", tc.w, tc.h), dump)
 			})
 		})
 	}
