@@ -1094,16 +1094,15 @@ func (c *Client) winnavBound() bool {
 
 // cairnAfterRestore loads cairn-tf's key bindings after a /restart from a binary that never ran the
 // boot layer (gtf): the restored state has no /winnav keys. Installed: cairn-kbbind.tf is loaded
-// quietly. Not installed: one line says how to get it.
+// quietly, so the restored screen is unchanged. Not installed: nothing now; cairnNote says
+// how to get it when a panel is first used.
 func (c *Client) cairnAfterRestore() {
 	if c.winnavBound() {
 		return
 	}
 	dir, ok := findCairn(c.cfg.HomeDir)
 	if !ok {
-		c.cairnNoted = true
-		c.echoLine("% The panel keys come with the cairn-tf library, which is not installed: `/lib install cairn-tf`, then `/restart`.")
-		return
+		return // cairnNote says how to get it when a panel is first used
 	}
 	kb := filepath.Join(dir, "cairn-kbbind.tf")
 	if !fileExists(kb) {
@@ -1111,9 +1110,7 @@ func (c *Client) cairnAfterRestore() {
 	}
 	if err := c.in.LoadFile(kb); err != nil {
 		c.echoLine("% Could not load " + kb + ": " + err.Error())
-		return
 	}
-	c.echoLine("% Loaded the panel keys from " + kb + " (this session started from an older build's state).")
 }
 
 // cairnNote says once, when a panel first opens, that its keys need cairn-tf.
