@@ -412,6 +412,7 @@ func (c *Client) restore(r *Restoration) error {
 		return fmt.Errorf("the interpreter state: %w", err)
 	}
 	clear(es.State)
+	_ = c.in.EnableHookEvents(optionalHookEvents...) // a gtf state knows fewer optional events
 	c.setLibVars()
 	// screens
 	if st := us.Base; true {

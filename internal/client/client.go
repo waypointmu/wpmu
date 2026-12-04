@@ -222,6 +222,13 @@ type Client struct {
 
 // New builds a client. The interpreter is configured and its library loaded
 // (stdlib.tf and the personal config) before New returns.
+//
+// optionalHookEvents are the TF hook events wpmu fires beyond TinyFugue's own: the protocols' and
+// the window system's (focus.go). They are enabled again after /restart loads an interpreter state,
+// since a state from an older binary (gtf) carries its own, shorter list.
+var optionalHookEvents = []string{"GMCP", "GMCP_LOGIN", "MSDP", "SQUAT_CONNECT", "SQUAT_DISCONNECT", "SQUAT_PAIR",
+	"PANEL_FOCUS", "PANEL_OPEN", "PANEL_CLOSE", "PANEL_ATTENTION"}
+
 func New(cfg Config) (*Client, error) {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
@@ -276,8 +283,7 @@ func New(cfg Config) (*Client, error) {
 	c.termInit()
 	in.Input().OnChange = c.scheduleRender
 	c.ui.Ed = in.Input()
-	in.EnableHookEvents("GMCP", "GMCP_LOGIN", "MSDP", "SQUAT_CONNECT", "SQUAT_DISCONNECT", "SQUAT_PAIR",
-		"PANEL_FOCUS", "PANEL_OPEN", "PANEL_CLOSE", "PANEL_ATTENTION") // the window system's (focus.go)
+	in.EnableHookEvents(optionalHookEvents...)
 	c.install()
 	c.diagInstall() // the diagnostics log follows %diaglog and keeps the Console's script errors
 	c.cmcpKeyDefs(in)
@@ -528,6 +534,7 @@ func (c *Client) Start() {
 			c.scriptLimitsCheck()
 			c.termCheck()
 			c.cmcpAfterRestore()
+			c.cairnAfterRestore()
 			c.afterTask()
 		}) // the restored variables say whether to listen
 	} else {
