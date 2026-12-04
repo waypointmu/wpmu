@@ -32,7 +32,41 @@ func TestMigrateDataDir(t *testing.T) {
 	}
 	_ = os.MkdirAll(filepath.Join(home, ".gtf"), 0o755)
 	if m := migrateDataDir(home); m != "" {
-		t.Fatalf("~/.wpmu exists, nothing should move: %q", m)
+		t.Fatalf("~/.wpmu exists and ~/.gtf is empty, nothing should move: %q", m)
+	}
+}
+
+// A ~/.wpmu created before the move (a first run that made ~/.wpmu/diagnostics early, or a second
+// instance beside a running gtf) gets gtf's missing entries copied in; ~/.gtf stays.
+func TestMigrateDataDirMerge(t *testing.T) {
+	home := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(home, ".gtf", "squatter", "tls"), 0o700)
+	_ = os.WriteFile(filepath.Join(home, ".gtf", "squatter", "devices.json"), []byte(`{"d":1}`), 0o600)
+	_ = os.WriteFile(filepath.Join(home, ".gtf", "squatter", "tls", "cert.pem"), []byte("c"), 0o600)
+	_ = os.WriteFile(filepath.Join(home, ".gtf", "update-state.json"), []byte("{}"), 0o600)
+	_ = os.MkdirAll(filepath.Join(home, ".wpmu", "diagnostics"), 0o700)
+	_ = os.WriteFile(filepath.Join(home, ".wpmu", "update-state.json"), []byte("new"), 0o600)
+	m := migrateDataDir(home)
+	if !strings.Contains(m, "Copied squatter") {
+		t.Fatalf("got %q", m)
+	}
+	if b, err := os.ReadFile(filepath.Join(home, ".wpmu", "squatter", "devices.json")); err != nil || string(b) != `{"d":1}` {
+		t.Fatalf("devices.json: %q %v", b, err)
+	}
+	if st, err := os.Stat(filepath.Join(home, ".wpmu", "squatter", "devices.json")); err != nil || st.Mode().Perm() != 0o600 {
+		t.Fatalf("mode: %v %v", st, err)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".wpmu", "squatter", "tls", "cert.pem")); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(home, ".wpmu", "update-state.json")); string(b) != "new" {
+		t.Fatalf("an existing entry was overwritten: %q", b)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".gtf", "squatter", "devices.json")); err != nil {
+		t.Fatal("~/.gtf must be kept")
+	}
+	if m := migrateDataDir(home); m != "" {
+		t.Fatalf("second run copies nothing: %q", m)
 	}
 }
 

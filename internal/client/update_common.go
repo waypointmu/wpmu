@@ -5,6 +5,7 @@ package client
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,16 +33,79 @@ func migrateDataDir(home string) string {
 	if cur != filepath.Join(home, ".wpmu") {
 		return "" // $WPMU_HOME, or Windows: gtf never kept its data there
 	}
-	if _, err := os.Stat(cur); err == nil {
-		return ""
-	}
 	if st, err := os.Stat(old); err != nil || !st.IsDir() {
 		return ""
+	}
+	if _, err := os.Stat(cur); err == nil {
+		return mergeDataDir(old, cur)
 	}
 	if err := os.Rename(old, cur); err != nil {
 		return "% Could not move " + old + " to " + cur + ": " + err.Error()
 	}
 	return "% Moved your settings from " + old + " to " + cur + " (wpmu is now wpmu)."
+}
+
+// mergeDataDir copies the entries of ~/.gtf that ~/.wpmu lacks (paired devices and TLS identity in
+// squatter/, layouts, cmcp, ...) when both exist: a wpmu started once before the move (or a run that
+// created ~/.wpmu early) must not lose gtf's data. It copies rather than moves, because a gtf may
+// still be running from ~/.gtf; ~/.gtf is left in place for the user to remove.
+func mergeDataDir(old, cur string) string {
+	ents, err := os.ReadDir(old)
+	if err != nil {
+		return ""
+	}
+	var copied []string
+	for _, e := range ents {
+		dst := filepath.Join(cur, e.Name())
+		if _, err := os.Lstat(dst); err == nil {
+			continue
+		}
+		if err := copyTree(filepath.Join(old, e.Name()), dst); err != nil {
+			_ = os.RemoveAll(dst)
+			return "% Could not copy " + filepath.Join(old, e.Name()) + " to " + dst + ": " + err.Error()
+		}
+		copied = append(copied, e.Name())
+	}
+	if len(copied) == 0 {
+		return ""
+	}
+	return "% Copied " + strings.Join(copied, ", ") + " from " + old + " to " + cur + "; " + old + " is kept (remove it once gtf is gone)."
+}
+
+// copyTree copies a file or a folder tree, keeping permission bits (squatter/tls holds a private key).
+// Symbolic links and other special files are skipped.
+func copyTree(src, dst string) error {
+	return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, p)
+		to := filepath.Join(dst, rel)
+		switch {
+		case d.IsDir():
+			st, err := d.Info()
+			if err != nil {
+				return err
+			}
+			return os.MkdirAll(to, st.Mode().Perm())
+		case d.Type().IsRegular():
+			return copyFile(p, to)
+		}
+		return nil
+	})
+}
+
+// copyFile copies one regular file with its permission bits.
+func copyFile(src, dst string) error {
+	st, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	b, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(dst, b, st.Mode().Perm())
 }
 
 // getenv reads the WPMU_ variable name, falling back to the GTF_ name used before the rename.

@@ -120,6 +120,12 @@ func Main(args []string) int {
 	if spec != nil && spec.Probe {
 		return ProbeMain(spec, cfg) // a rehearsal child of /restart: no terminal
 	}
+	// ~/.gtf -> ~/.wpmu before anything (the diagnostics log first of all) creates ~/.wpmu
+	home := cfg.HomeDir
+	if home == "" {
+		home, _ = os.UserHomeDir()
+	}
+	cfg.MigrateNote = migrateDataDir(home)
 	// the diagnostics log (diaglog.go): an earlier crash goes in, this run's is caught
 	cfg.DiagLog = OpenDiagLog(cfg.HomeDir)
 	defer func() {

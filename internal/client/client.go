@@ -94,6 +94,8 @@ type Config struct {
 	// exec (tests).
 	RestartProbe func(ProbeRequest) error
 	RestartExec  func(exe string, argv, env []string) error
+	// MigrateNote is Main's line about moving ~/.gtf to ~/.wpmu ("" = nothing moved, or not run).
+	MigrateNote string
 	// DiagLog is the diagnostics log (diaglog.go; Main opens it with OpenDiagLog). nil: none.
 	DiagLog *diaglog.Log
 }
@@ -227,7 +229,10 @@ func New(cfg Config) (*Client, error) {
 	if cfg.HomeDir == "" {
 		cfg.HomeDir, _ = os.UserHomeDir()
 	}
-	migrated := migrateDataDir(cfg.HomeDir) // ~/.gtf -> ~/.wpmu, before anything reads the data directory
+	migrated := cfg.MigrateNote // Main moves ~/.gtf before it opens the diagnostics log
+	if migrated == "" {
+		migrated = migrateDataDir(cfg.HomeDir) // ~/.gtf -> ~/.wpmu, before anything reads the data directory
+	}
 	c := &Client{cfg: cfg, sessions: map[string]*Session{}, wscreens: map[string]*ui.Screen{}, done: make(chan struct{}), started: cfg.Now(), migrateNote: migrated}
 	c.gm = c.newGMCP()
 	c.ws.book = world.NewBook(world.Options{})
