@@ -5,8 +5,8 @@ go 1.27
 require (
 	github.com/itsnotyoutoday/cmcp/sdks/go v0.0.3
 	github.com/itsnotyoutoday/gtfparser v0.0.17
-	github.com/itsnotyoutoday/waypointmu v0.0.64
-	github.com/itsnotyoutoday/waypointmu/help v0.0.18
+	github.com/itsnotyoutoday/waypointmu v0.0.65
+	github.com/itsnotyoutoday/waypointmu/help v0.0.19
 	golang.org/x/image v0.48.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.48.0
@@ -16,7 +16,7 @@ require (
 	github.com/coder/websocket v1.8.15 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/itsnotyoutoday/gopher-lua v1.1.3-0.20261204004454-fc8353567248 // indirect
+	github.com/itsnotyoutoday/gopher-lua v1.1.3-0.20261204035512-5cbebf3dbdb0 // indirect
 	github.com/klauspost/compress v1.20.5 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
