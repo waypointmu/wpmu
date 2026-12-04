@@ -1,0 +1,263 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package client
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/itsnotyoutoday/gtfparser"
+)
+
+func dlgClient(t *testing.T) (*Client, func(keys ...string), func() string) {
+	t.Helper()
+	c, scr, _ := newTestClient(t)
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/visual on") })
+	keys := func(ks ...string) {
+		for _, k := range ks {
+			c.Do(func(*gtfparser.Interp) { c.onKeys(k) })
+		}
+	}
+	screen := func() string {
+		c.Flush()
+		return scr.Text()
+	}
+	return c, keys, screen
+}
+
+func worldFile(t *testing.T, c *Client) string {
+	var p string
+	c.Do(func(*gtfparser.Interp) { p = worldFilePath(c) })
+	if !strings.HasPrefix(p, c.cfg.HomeDir) {
+		t.Fatalf("the world file %s is outside the test's home %s", p, c.cfg.HomeDir)
+	}
+	os.MkdirAll(filepath.Dir(p), 0o700)
+	return p
+}
+
+func dlgOpen(c *Client) (title string) {
+	c.Do(func(*gtfparser.Interp) {
+		if c.dlg != nil {
+			title = c.dlg.title
+		}
+	})
+	return
+}
+
+// /addworld with no arguments opens the form; Tab moves through it, the password is masked, Enter
+// defines the world and the Save box writes its line to the world file (other lines kept).
+func TestAddworldForm(t *testing.T) {
+	c, keys, screen := dlgClient(t)
+	wf := worldFile(t, c)
+	os.WriteFile(wf, []byte("; my worlds\n/test addworld(\"Old\", \"tiny\", \"old.example\", \"23\")\n"), 0o600)
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld") })
+	if got := dlgOpen(c); got != "Add world" {
+		t.Fatalf("/addworld with no arguments opened %q", got)
+	}
+	if s := screen(); !strings.Contains(s, "Add world") || !strings.Contains(s, "Save to ") {
+		t.Fatalf("form not drawn:\n%s", s)
+	}
+	keys("Cave", "\t", "cave.example.org", "\t", "4201", "\t", "bob", "\t", "sw0rd fish", "\t", "tiny")
+	if s := screen(); strings.Contains(s, "sw0rd") || !strings.Contains(s, "••••") {
+		t.Fatalf("password not masked:\n%s", s)
+	}
+	keys("\t", "\x1b[C") // game type: the next choice after auto
+	keys("\t", " ")      // TLS on
+	keys("\r")
+	if got := dlgOpen(c); got != "" {
+		t.Fatalf("form still open (%q):\n%s", got, screen())
+	}
+	var w gtfparser.WorldInfo
+	var ok bool
+	c.Do(func(in *gtfparser.Interp) { w, ok = in.World("Cave") })
+	if !ok || w.Host != "cave.example.org" || w.Port != "4201" || w.Character != "bob" || w.Password != "sw0rd fish" ||
+		w.Type != "tiny" || !w.SSL {
+		t.Fatalf("world defined as %+v (%v)", w, ok)
+	}
+	b, _ := os.ReadFile(wf)
+	want := `/test addworld("Cave", "tiny", "cave.example.org", "4201", "bob", "sw0rd fish", "", "x")`
+	if !strings.Contains(string(b), "; my worlds\n") || !strings.Contains(string(b), "addworld(\"Old\"") || !strings.Contains(string(b), want) {
+		t.Fatalf("world file:\n%s", b)
+	}
+	var line string
+	c.Do(func(in *gtfparser.Interp) {
+		ww, _ := in.World("Cave")
+		line = worldLine(ww)
+	})
+	if line != want {
+		t.Fatalf("worldLine %q", line)
+	}
+	if !strings.Contains(screen(), "Added world Cave") {
+		t.Fatal("no confirmation in the output")
+	}
+}
+
+// The world file line is exactly what /saveworld writes (TinyFugue's format), and lineWorld reads
+// the name back from both forms.
+func TestWorldLineMatchesSaveworld(t *testing.T) {
+	c, _, _ := dlgClient(t)
+	dir := t.TempDir()
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec(`/test addworld("A\"b", "lp", "h", "1", "c d", "p\\q", "", "xe")`)
+		in.Exec(`/test addworld("Plain", "")`)
+		in.Exec("/saveworld " + dir + "/w.tf")
+	})
+	b, err := os.ReadFile(dir + "/w.tf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mine []string
+	c.Do(func(in *gtfparser.Interp) {
+		for _, w := range in.Worlds() {
+			mine = append(mine, worldLine(w))
+		}
+	})
+	for _, l := range mine {
+		if !strings.Contains(string(b), l+"\n") {
+			t.Errorf("worldLine %q not in /saveworld's output:\n%s", l, b)
+		}
+	}
+	for l, want := range map[string]string{
+		`/test addworld("A\"b", "lp")`: `A"b`, `/addworld -Ttiny -x Hub h 1`: "Hub", `/echo hi`: "",
+		`/test addworld("Cave", "tiny", "x", "1")`: "Cave",
+	} {
+		if got := lineWorld(l); got != want {
+			t.Errorf("lineWorld(%q) = %q, want %q", l, got, want)
+		}
+	}
+}
+
+// The form refuses a host without a port and says why, keeping the dialog open; Esc cancels.
+func TestAddworldFormChecks(t *testing.T) {
+	c, keys, screen := dlgClient(t)
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld") })
+	keys("X", "\t", "host.example", "\r")
+	if dlgOpen(c) == "" || !strings.Contains(screen(), "both a host and a port") {
+		t.Fatalf("no error for a host without a port:\n%s", screen())
+	}
+	keys("\x1b")
+	if dlgOpen(c) != "" {
+		t.Fatal("Esc did not close the form")
+	}
+	var ok bool
+	c.Do(func(in *gtfparser.Interp) { _, ok = in.World("X") })
+	if ok {
+		t.Fatal("a refused world was defined")
+	}
+}
+
+// With arguments /addworld is TinyFugue's: no dialog. Without visual mode it stays TinyFugue's too.
+func TestAddworldWithArgsNoDialog(t *testing.T) {
+	c, _, _ := dlgClient(t)
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld Cave cave.example.org 4201") })
+	if dlgOpen(c) != "" {
+		t.Fatal("dialog opened for /addworld with arguments")
+	}
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/visual off") })
+	c.Flush()
+	c.Flush()
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld") })
+	if dlgOpen(c) != "" {
+		t.Fatal("dialog opened without visual mode")
+	}
+}
+
+// /listworlds -g lists the worlds; e edits the selected one, d deletes it after a confirmation, s
+// saves every world as /saveworld does. Plain /listworlds is unchanged.
+func TestWorldManager(t *testing.T) {
+	c, keys, screen := dlgClient(t)
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/addworld -Ttiny Alpha alpha.example 1000")
+		in.Exec("/addworld Beta beta.example 2000")
+		in.Exec("/listworlds -g")
+	})
+	if dlgOpen(c) != worldManagerTitle {
+		t.Fatal("/listworlds -g did not open the manager")
+	}
+	s := screen()
+	if !strings.Contains(s, "Alpha") || !strings.Contains(s, "beta.example 2000") {
+		t.Fatalf("manager list:\n%s", s)
+	}
+	// edit Beta: the port
+	keys("\x1b[B", "e")
+	if got := dlgOpen(c); got != "Edit world Beta" {
+		t.Fatalf("e opened %q", got)
+	}
+	keys("\t", "\t", "\x15", "2001", "\r")
+	if got := dlgOpen(c); got != worldManagerTitle {
+		t.Fatalf("after the edit: %q", got)
+	}
+	var w gtfparser.WorldInfo
+	c.Do(func(in *gtfparser.Interp) { w, _ = in.World("Beta") })
+	if w.Port != "2001" {
+		t.Fatalf("Beta's port %q", w.Port)
+	}
+	if !strings.Contains(screen(), "beta.example 2001") {
+		t.Fatalf("list not refreshed:\n%s", screen())
+	}
+	// delete Alpha: d asks, Cancel is the default, Delete deletes
+	keys("\x1b[A", "d")
+	if got := dlgOpen(c); got != "Delete world" {
+		t.Fatalf("d opened %q", got)
+	}
+	keys("\r") // Cancel
+	var ok bool
+	c.Do(func(in *gtfparser.Interp) { _, ok = in.World("Alpha") })
+	if !ok || dlgOpen(c) != worldManagerTitle {
+		t.Fatal("Cancel deleted the world or left the manager")
+	}
+	keys("d", "\x1b[D", "\r")
+	c.Do(func(in *gtfparser.Interp) { _, ok = in.World("Alpha") })
+	if ok {
+		t.Fatal("Delete did not delete Alpha")
+	}
+	// save
+	keys("s")
+	b, err := os.ReadFile(worldFile(t, c))
+	if err != nil || !strings.Contains(string(b), `"Beta"`) || strings.Contains(string(b), `"Alpha"`) {
+		t.Fatalf("saved world file (%v):\n%s", err, b)
+	}
+	keys("\x1b")
+	if dlgOpen(c) != "" {
+		t.Fatal("Esc did not close the manager")
+	}
+	var n int64
+	c.Do(func(in *gtfparser.Interp) { n = in.Exec("/listworlds -s").Int() })
+	if n != 1 || dlgOpen(c) != "" {
+		t.Fatalf("plain /listworlds -s: %d, dialog %q", n, dlgOpen(c))
+	}
+}
+
+// The mouse: a click on a field focuses it, a click on a button presses it, and clicks outside the
+// dialog do nothing (it is modal).
+func TestDialogMouse(t *testing.T) {
+	c, keys, screen := dlgClient(t)
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld") })
+	screen()
+	var host, cancel, box [2]int
+	c.Do(func(*gtfparser.Interp) {
+		d := c.dlg
+		h := d.field("Host").at
+		cn := d.field("Cancel").at
+		host = [2]int{d.box.X + h.X, d.box.Y + h.Y}
+		cancel = [2]int{d.box.X + cn.X + 1, d.box.Y + cn.Y}
+		box = [2]int{d.box.X, d.box.Y}
+	})
+	keys(sgr(0, 0, 0, "M"), sgr(0, 0, 0, "m")) // outside (the corner of the screen)
+	if dlgOpen(c) == "" {
+		t.Fatal("a click outside closed the dialog")
+	}
+	_ = box
+	keys(sgr(0, host[0], host[1], "M"), sgr(0, host[0], host[1], "m"), "h")
+	var hv string
+	c.Do(func(*gtfparser.Interp) { hv = c.dlg.field("Host").value() })
+	if hv != "h" {
+		t.Fatalf("click on Host then typing: host %q", hv)
+	}
+	keys(sgr(0, cancel[0], cancel[1], "M"), sgr(0, cancel[0], cancel[1], "m"))
+	if dlgOpen(c) != "" {
+		t.Fatal("click on Cancel did not close the form")
+	}
+}

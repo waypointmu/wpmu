@@ -122,6 +122,8 @@ type Client struct {
 	dragging     bool        // the panel divider is being dragged
 	mouseNoted   bool        // the one-time note on selecting text while the mouse is on
 	mousePlain   bool        // mouse reports are on only for the wheel and selection over plain output
+	tmux         tmuxState   // what tmux said about its mouse and clipboard (tmuxclip.go)
+	dlg          *dialog     // the modal dialog on top, while one is open (dialog.go)
 	rcl          recallStore // the attributes of recent styled lines, for /recall (recallattrs.go)
 	sel          selState    // wpmu's own text selection (selection.go)
 	wmode        *windowMode // window mode, while it is on (wmode.go)

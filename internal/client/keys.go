@@ -30,6 +30,10 @@ func (c *Client) onKeys(s string) {
 			return
 		}
 	}
+	if c.dialogKeys(s) { // a dialog (/addworld, /listworlds -g) is modal: dialog.go
+		c.afterTask()
+		return
+	}
 	if c.helpPagerKey(s) { // the help pager is modal while it waits (help.go)
 		return
 	}

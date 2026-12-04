@@ -5,6 +5,7 @@ package client
 
 import (
 	"fmt"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -16,8 +17,8 @@ import (
 // table or log widget that widget. The frame, the strips, the notice row and the hint row never move.
 // A terminal that sends no mouse events changes nothing.
 //
-// With %mouse auto the reports are on over plain output too (setMouse), so the wheel scrolls the
-// history there as well. Trade-off: while mouse reporting is on the terminal's own text selection
+// With %mouse auto the reports are on over plain output too where that costs the player nothing
+// (setMouse, plainMouse), so the wheel scrolls the history there as well. Trade-off: while mouse reporting is on the terminal's own text selection
 // needs Shift (Option in iTerm, Fn in Terminal.app); a plain drag is wpmu's own selection.
 
 var sgrMouse = regexp.MustCompile(`^\x1b\[<(\d+);(\d+);(\d+)([Mm])`)
@@ -84,11 +85,11 @@ func (c *Client) mouseEvent(b, x, y int) {
 // setMouse switches terminal mouse reporting. want is what this frame asks for: a CMCP screen, a
 // panel, a popup or a Mudlet label on screen.
 //
-// %mouse: auto (the default) asks for mouse reports in a real terminal whenever wpmu draws its own
-// screen (visual mode), so the wheel scrolls wpmu's history and the panels instead of the
-// terminal's (or tmux's) own; drag selection is wpmu's (selection.go). on keeps them on always;
-// off never asks, leaving the wheel and selection to the terminal. %cmcp_mouse off and a terminal
-// that cannot report the mouse (GNU screen, reader mode) keep them off too.
+// %mouse: auto (the default) asks for mouse reports while one of those is on screen, and over plain
+// output only where the terminal's own drag selection is not what the player uses anyway or wpmu's
+// copy surely reaches the player's clipboard (plainMouse). on keeps them on always; off never asks,
+// leaving the wheel and selection to the terminal. %cmcp_mouse off and a terminal that cannot report
+// the mouse (GNU screen, reader mode) keep them off too.
 func (c *Client) setMouse(want bool) {
 	on := want
 	plain := false // on only for the wheel and selection over plain output
@@ -127,10 +128,29 @@ func (c *Client) setMouse(want bool) {
 	}
 }
 
-// plainMouse says whether %mouse auto asks for mouse reports with nothing but output on screen: in a
-// terminal wpmu detected (not headless, tests or embedding) while it draws its own screen.
+// plainMouse says whether %mouse auto asks for mouse reports with nothing but output on screen, so
+// the wheel scrolls wpmu's history (wpmu redraws its screen: the terminal's own scrollback does not
+// hold the game's output) at the cost of the terminal's plain-drag selection. Only in a terminal wpmu
+// detected (not headless, tests or embedding) while it draws its own screen, and then:
+//
+//   - inside tmux: only with tmux's `mouse` on. With it off the player selects with the terminal in
+//     every tmux window (Cmd+C on a Mac), and wpmu must not take that away; with it on a plain drag
+//     is tmux's anyway, and wpmu's copy goes through tmux (tmuxclip.go).
+//   - over SSH (no tmux): never. The clipboard that matters is on the player's machine, reachable
+//     only by OSC 52, which many terminals refuse (Terminal.app, iTerm2 by default).
+//   - GNU screen: never (mouseAllowed).
+//   - locally: when a clipboard tool is there, as wpmu's copy then lands on the clipboard.
 func (c *Client) plainMouse() bool {
-	return c.term.on && c.ui != nil && c.ui.Visual
+	if !c.term.on || c.ui == nil || !c.ui.Visual {
+		return false
+	}
+	switch {
+	case inTmux():
+		return c.tmuxMouseOn()
+	case os.Getenv("STY") != "", overSSH():
+		return false
+	}
+	return localClipboard()
 }
 
 // mouseNote is said once, at the first mouse report wpmu takes in a terminal: what the mouse does

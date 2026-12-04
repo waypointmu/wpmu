@@ -532,6 +532,9 @@ func (c *Client) drawDragFeedback(g *layout.Grid, over []bool) {
 
 // addPopupHits makes the emoji picker's tabs and grid, and the shortcode list's rows, clickable.
 func (c *Client) addPopupHits() {
+	if d := c.dlg; d != nil && (d.sizeW != c.ui.W || d.sizeH != c.ui.OutRows()) {
+		c.dlgRefresh() // the screen was resized: lay the dialog out again
+	}
 	if p := c.emo.picker; p != nil {
 		g, ok := c.pickerGeom()
 		if !ok {

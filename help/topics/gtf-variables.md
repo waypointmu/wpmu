@@ -48,7 +48,7 @@ wpmu finds out what your terminal can do: first from the environment (`TERM`, `C
 | variable | values | meaning |
 |---|---|---|
 | `color_depth` | auto, mono, 16, 256, 24 | colours wpmu draws with. 24 is true colour; 256 and 16 pick the nearest colour by eye (OKLab). mono draws attributes only. auto detects it; `NO_COLOR` means mono |
-| `mouse` | auto, on, off | wpmu takes the mouse: the wheel scrolls the history (and a panel under the pointer), a drag selects and copies, clicks work in panels and CMCP screens. auto is on in a terminal while wpmu draws its own screen (not with `/visual off`, under GNU screen or in reader mode). off leaves the wheel and selection to the terminal. While it is on, Shift-drag (Option-drag in iTerm, Fn-drag in Terminal.app) still uses the terminal's own selection |
+| `mouse` | auto, on, off | wpmu takes the mouse: the wheel scrolls the history (and a panel under the pointer), a drag selects and copies, clicks work in panels and CMCP screens. auto takes it while panels, popups or console screens are up, and over plain output only on your own computer or inside tmux with tmux's `mouse` on, so the terminal's own selection keeps working elsewhere (see [[Mouse, copying and tmux]]). on takes it always; off never. While wpmu has it, Shift-drag (Option-drag in iTerm, Fn-drag in Terminal.app) still uses the terminal's own selection |
 | `images` | auto, kitty, sixel, halfblock, off | how pictures are drawn (for later use: wpmu draws none yet) |
 | `links` | auto, on, off | clickable links (OSC 8) where the terminal supports them (for later use) |
 | `term_probe` | on, off | ask the terminal what it supports. off uses the environment only |
@@ -56,7 +56,7 @@ wpmu finds out what your terminal can do: first from the environment (`TERM`, `C
 
 The depth decides what the game is told too: the terminal type wpmu sends reports true colour when the depth is 24.
 
-Inside tmux, true colour needs `set -as terminal-features ',*:RGB'` in `~/.tmux.conf`. The mouse reaches wpmu only with `set -g mouse on`: then the wheel scrolls wpmu's history and clicks and drags reach its panels and selection (tmux passes them on because wpmu asks for mouse reports). With tmux's mouse off, tmux never sees the wheel and the outer terminal handles it: most send Up and Down for it on tmux's screen, which wpmu reads as keys (your input history), so use Page Up and Page Down there.
+Inside tmux, true colour needs `set -as terminal-features ',*:RGB'` in `~/.tmux.conf`. The mouse reaches wpmu only with `set -g mouse on`, and copies reach your computer's clipboard through tmux with `set-clipboard` external (the default) or on; see [[Mouse, copying and tmux]].
 
 At startup on a terminal wpmu prints the WaypointMU beacon above its banner, in the colours the terminal has (plain ASCII without colour or UTF-8; nothing on a terminal narrower than 50 columns); it scrolls away like any other output. `/set startup_art=off` in your rc file turns it off; it is never shown with `-n` or `-q`, headless, or when the output is not a terminal.
 
