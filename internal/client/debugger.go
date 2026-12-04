@@ -13,9 +13,9 @@ import (
 	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/debug"
 	"github.com/itsnotyoutoday/waypointmu/devtools"
-	"github.com/itsnotyoutoday/waypointmu/lang/debugsync"
 	"github.com/itsnotyoutoday/waypointmu/lang/js"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
+	"github.com/itsnotyoutoday/waypointmu/lang/tf"
 )
 
 // The debugger (waypointmu docs/design/24-execution-contexts.md, phase P1): the debug protocol's
@@ -27,7 +27,11 @@ import (
 
 type debugger struct {
 	srv    *debug.Server
-	agents debugsync.Agents
+	// the agents, one set per language (each binding keeps its own: bindings never import
+	// each other)
+	tfAgents  tf.DebugAgents
+	luaAgents lua.DebugAgents
+	jsAgents  js.DebugAgents
 	local  *debug.Session
 	policy atomic.Value // string: %devtools_remote, readable off the loop
 	echo   atomic.Bool  // trace events are printed (/devtools trace on)
@@ -81,7 +85,14 @@ func (c *Client) syncDebug() {
 	if c.js != nil {
 		rs = c.js.rs
 	}
-	c.dbgr.agents.Sync(c.dbgr.srv, c.in, lw, rs)
+	c.dbgr.sync(c.in, lw, rs)
+}
+
+// sync brings every language's agents in step with the runtimes (any may be nil). On the loop.
+func (d *debugger) sync(in *gtfparser.Interp, lw *lua.Worlds, rs *js.Runtimes) {
+	d.tfAgents.Sync(d.srv, in)
+	d.luaAgents.Sync(d.srv, lw)
+	d.jsAgents.Sync(d.srv, rs)
 }
 
 // jsRuntimeDbg is st.rs.World(w), with the debugger's agent made before a package loads into it.
@@ -92,7 +103,7 @@ func (c *Client) jsRuntimeDbg(st *jsStage, w string) *js.Runtime {
 		if c.ls != nil {
 			lw = c.ls.worlds
 		}
-		c.dbgr.agents.Sync(c.dbgr.srv, c.in, lw, st.rs)
+		c.dbgr.sync(c.in, lw, st.rs)
 	}
 	return rt
 }
