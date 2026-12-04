@@ -37,11 +37,14 @@ import (
 // libNeeds are the libraries this wpmu works with (tf-lib first: findTFLib reads libNeeds[0]):
 // the TinyFugue library, the CMCP 0.2 client extension (the default CMCP client), the UI API
 // JavaScript draws with, and Mudlet's Lua library for lua_mode=mudlet. Each is a signed release
-// of waypointmu-libs listed in the registry. Only tf-lib and cairn-tf are needed to start; the
-// others are on demand (onDemandLibs).
+// of waypointmu-libs listed in the registry. tf-lib, cairn-tf and the help are offered at start;
+// the others are on demand (onDemandLibs).
 var libNeeds = []pkg.Need{
 	{ID: "tf-lib", Range: "^5.0.8"},
 	{ID: boot.LibID, Range: "^0.1.2"}, // cairn-tf: WaypointMU's TF library, the boot layer (boot.go); 0.1.1: ^X t, ^X T, ^X a; 0.1.2: /lconnect, /rconnect
+	// help: the help topics (help.go). A floor, never a ceiling: the first help that documents every wpmu command; any newer is
+	// accepted. Raise it when a command is added (testdata/libs/help is that version: TestEveryCommandHasAHelpPage).
+	{ID: helpLibID, Range: ">=" + helpMinVersion},
 	{ID: cmcpExtID, Range: "^0.4.0", OnDemand: true},
 	{ID: "wpmu-ui", Range: "^0.1.0", OnDemand: true},
 	{ID: mudletLuaID, Range: "^5.1.2", OnDemand: true}, // 5.1.2: Mudlet 5.1.2 with its translations
@@ -75,6 +78,9 @@ func libPresent(cfg Config, id string) bool {
 		return ok
 	case boot.LibID:
 		_, ok := findCairn(cfg.HomeDir)
+		return ok
+	case helpLibID:
+		_, ok := findHelp(cfg.HomeDir)
 		return ok
 	default:
 		_, ok := findScriptLib(cfg.HomeDir, id)
@@ -327,6 +333,8 @@ func LibsMain(cfg Config, out io.Writer) int {
 			dir, ok = findMudletLua(cfg.HomeDir, "")
 		case boot.LibID:
 			dir, ok = findCairn(cfg.HomeDir)
+		case helpLibID:
+			dir, ok = findHelp(cfg.HomeDir)
 		default:
 			dir, ok = findScriptLib(cfg.HomeDir, n.ID)
 		}

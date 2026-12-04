@@ -21,7 +21,7 @@ Nothing is connected yet. wpmu does not connect to anything until you ask it to.
 ## First things to try
 
 ```
-/help topics          what wpmu's own documentation covers
+/help newbie          the first steps, and how the help works
 /addworld mymud mud.example.com 4000
 /connect mymud
 /quit                 leave wpmu
@@ -47,8 +47,8 @@ The full list of options is in [[Command line and environment]].
 
 ## The libraries
 
-The first time you start wpmu on a machine without its script libraries (tf-lib and the others), it lists them with their version, size, licence and source and asks before downloading them into `~/.wpmu/libs`. Answer yes and they are fetched and checked; answer no and wpmu starts with limited TinyFugue compatibility until you run `wpmu --fetch-libs`. `wpmu --libs` shows where each library is found. A release archive or a package may already include them. See [[Libraries]].
+The first time you start wpmu on a machine without its script libraries (tf-lib, the help and the others), it lists them with their version, size, licence and source and asks before downloading them into `~/.wpmu/libs`. Answer yes and they are fetched and checked; answer no and wpmu starts with limited TinyFugue compatibility until you run `wpmu --fetch-libs`. `wpmu --libs` shows where each library is found. A release archive or a package may already include them. See [[Libraries]].
 
 ## Where to read more
 
-`/help` works inside wpmu: `/help` alone shows the welcome page, `/help topics` lists every topic, and `/help <name>` shows one (a name that is not a topic is searched for). These pages are the same documentation as the wpmu wiki and the WaypointMU Client's help window.
+`/help` works inside wpmu: `/help` alone shows a short contents page, `/help newbie` the first steps, `/help topics` the topics by section, and `/help <name>` shows one (a name that is not a topic is searched for). Each page fits one screen; a longer topic goes on in `/help <name>2`. The pages come from the help library, which is installed with the others (the installers include it); without it `/help` tells you to run `/lib install help`. They are the same documentation as the wpmu wiki and the WaypointMU Client's help window.

@@ -1,11 +1,16 @@
 # wpmu documentation: help topics and the wiki
 
-wpmu's help is WaypointMU's shared help, the Go module `github.com/itsnotyoutoday/waypointmu/help` (the same topics the WaypointMU Client
-shows: the commands, the scripting language, functions, the library, Lua and JavaScript, CMCP, reference), plus the few topics only wpmu
-has, one file per topic in `topics/` here (installing, the screen and keys, `/restart`, `/attach`, the squatter, panels and canvases).
-`/help` shows the merged set (embedded in the binary), and `go run ./cmd/helpwiki` turns it into the GitHub wiki. Do not edit the wiki by
-hand. Shared pages are edited in waypointmu's `help/` (see its README for the rules, which apply here too) and reach wpmu by bumping the
-`help/vX.Y.Z` requirement in `go.mod`.
+wpmu's help is WaypointMU's help package (the `help` library of waypointmu-libs: the same topics the WaypointMU Client shows: the
+commands, the scripting language, functions, the library, Lua and JavaScript, CMCP, reference), plus the few topics only wpmu has, one file
+per topic in `topics/` here (installing, the screen and keys, `/restart`, `/attach`, the squatter, panels and canvases). The package is
+installed like tf-lib (beside the program by the installers, else at first start into `~/.wpmu/libs`; `$WPMU_HELP` names another folder);
+it is not compiled in. `/help` shows the merged set as terminal pages of at most 20 lines (`/help def`, `/help def2`...; the paging rules
+are in the waypointmu help module's README), and `go run ./cmd/helpwiki` turns it into the GitHub wiki. Do not edit the wiki by hand.
+Package pages are edited in waypointmu-libs' `help/` (its README has the rules, which apply here too) and reach wpmu with a help release.
+
+wpmu requires a minimum help version (`helpMinVersion`, a floor in its library needs): the first that has a page for every wpmu command.
+`testdata/libs/help` is that release (`make help-fixture WPK=...`), and the tests read it, so wpmu cannot pass them with help older than
+its commands. Raise both when a command is added.
 
 ## A topic file
 

@@ -86,6 +86,8 @@ func (h bootHost) Locate(id string) (string, string, bool) {
 		dir, ok = findCairn(c.cfg.HomeDir)
 	case mudletLuaID:
 		dir, ok = c.mudletLuaDir() // /set mudlet_lua_dir counts
+	case helpLibID:
+		dir, ok = findHelp(c.cfg.HomeDir)
 	default:
 		dir, ok = findScriptLib(c.cfg.HomeDir, id)
 	}
@@ -116,6 +118,8 @@ func (h bootHost) Installed(f pkg.Found, during bool) {
 		if !during {
 			c.echoLine("% cairn-tf is installed; it runs from the next start.")
 		}
+	case helpLibID:
+		c.help = &helpData{} // /help reads the new one
 	}
 }
 

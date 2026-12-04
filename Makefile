@@ -5,7 +5,7 @@ LDFLAGS := -s -w
 # dependencies come from tagged releases (go.mod); a go.work in a parent folder is ignored unless GOWORK is set
 export GOWORK ?= off
 
-.PHONY: all build run test vet vet-windows fmt wiki helpcheck compat dist dist-all dist-windows packages clean
+.PHONY: all build run test vet vet-windows fmt wiki helpcheck help-fixture compat dist dist-all dist-windows packages clean
 
 all: build
 
@@ -37,9 +37,19 @@ compat: build
 fmt:
 	gofmt -w cmd internal gtflib help
 
-# validate the help topics and their links
+# validate the help topics and their links (the help package: WPMU_HELP, else ../waypointmu-libs/help/files)
 helpcheck:
 	go run ./cmd/helpwiki -check
+
+# testdata/libs/help is the help package at the minimum version wpmu requires (helpMinVersion), its manifest beside it; the tests
+# read it. make help-fixture WPK=../waypointmu-libs/dist/help-0.1.0.wpk (and set helpMinVersion to that version)
+help-fixture:
+	@test -n "$(WPK)" || { echo "WPK is required"; exit 2; }
+	rm -fr testdata/libs/help
+	rm -f testdata/libs/help-*.manifest.json
+	mkdir -p testdata/libs/help && cd testdata/libs/help && tar -xf $(abspath $(WPK))
+	v=$$(python3 -c 'import json;print(json.load(open("testdata/libs/help/manifest.json"))["version"])') && \
+	  mv testdata/libs/help/manifest.json testdata/libs/help-$$v.manifest.json
 
 # build the GitHub wiki pages from the help topics into build/wiki (publishing is a separate step: help/README.md)
 wiki:
