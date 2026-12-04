@@ -100,13 +100,13 @@ func needIDs(ns []pkg.Need) string {
 	return strings.Join(ids, " ")
 }
 
-// Only tf-lib and cairn-tf are needed to start; cmcp-0.2, wpmu-ui and mudlet-lua are on demand.
-func TestStartNeedsAreTFLibAndCairn(t *testing.T) {
-	if got := needIDs(startNeeds()); got != "tf-lib cairn-tf" {
+// tf-lib, cairn-tf and the help are offered at start; cmcp-0.2, wpmu-ui and mudlet-lua are on demand.
+func TestStartNeedsAreTFLibCairnAndHelp(t *testing.T) {
+	if got := needIDs(startNeeds()); got != "tf-lib cairn-tf help" {
 		t.Fatalf("start needs %q", got)
 	}
 	for _, n := range libNeeds {
-		if !onDemandLibs[n.ID] && n.ID != "tf-lib" && n.ID != boot.LibID {
+		if !onDemandLibs[n.ID] && n.ID != "tf-lib" && n.ID != boot.LibID && n.ID != helpLibID {
 			t.Fatalf("%s is neither a start need nor on demand", n.ID)
 		}
 	}
@@ -159,7 +159,7 @@ func TestStartAsksNothingForOnDemandLibraries(t *testing.T) {
 	if asks != 0 || missing != "" {
 		t.Fatalf("asked at start: %d questions, lib_missing() %q", asks, missing)
 	}
-	if needs != "tf-lib cairn-tf cmcp-0.2 wpmu-ui mudlet-lua" {
+	if needs != "tf-lib cairn-tf help cmcp-0.2 wpmu-ui mudlet-lua" {
 		t.Fatalf("lib_needs() %q", needs) // every library is the boot's; only the start needs are offered at start
 	}
 }
@@ -170,10 +170,10 @@ func TestFetchLibsStartNeedsByDefault(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"--yes"}, "cairn-tf tf-lib"},
+		{[]string{"--yes"}, "cairn-tf help tf-lib"},
 		{[]string{"--yes", mudletLuaID}, "mudlet-lua"},
 		{[]string{"-y", cmcpExtID, "wpmu-ui"}, "cmcp-0.2 wpmu-ui"},
-		{[]string{"--yes", "--all"}, "cairn-tf cmcp-0.2 mudlet-lua tf-lib wpmu-ui"},
+		{[]string{"--yes", "--all"}, "cairn-tf cmcp-0.2 help mudlet-lua tf-lib wpmu-ui"},
 	} {
 		_, src := firstRunHome(t)
 		var out bytes.Buffer

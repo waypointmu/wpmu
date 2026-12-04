@@ -152,6 +152,7 @@ type Client struct {
 
 	panels          *panelState
 	help            *helpData
+	helpRest        []string                  // help lines the help pager holds (help.go); nil when it is not waiting
 	sq              *squatState               // the squatter daemon (squatter.go); inert unless squatter=on
 	bf              bufState                  // the persistent scrollback (buffer.go)
 	att             *attachState              // /attach: this wpmu as a head of another engine (attach.go); nil when not attached

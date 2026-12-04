@@ -42,4 +42,4 @@ Every connection has its own output window. Esc `{` and Esc `}` (or Esc Left and
 
 ## Getting help
 
-`/help` shows the welcome page, `/help topics` lists every topic, and F1 is `/help` too. `/help <command>` shows a command's page (`/help def`, `/help recall`), and a word that is not a topic name is searched for in all the topics. See [[Using the help]].
+`/help` shows a short contents page, `/help topics` lists the topics, `/help commands` the commands, and F1 is `/help` too. `/help <command>` shows a command's page (`/help def`, `/help recall`; a long page goes on in `/help def2`), and a word that is not a topic name is searched for in all the topics. See [[Using the help]].

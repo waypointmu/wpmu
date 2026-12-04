@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Command helpwiki builds GitHub wiki pages from wpmu's help: WaypointMU's shared topics (the waypointmu/help module) and wpmu's own
-// (help/topics). It only writes files into -out; publishing the wiki (committing and pushing the wpmu.wiki repository) is a separate,
+// Command helpwiki builds GitHub wiki pages from wpmu's help: the help package (waypointmu-libs' help/files, or -help) and wpmu's own
+// topics (help/topics). It only writes files into -out; publishing the wiki (committing and pushing the wpmu.wiki repository) is a separate,
 // deliberate step.
 //
-//	go run ./cmd/helpwiki -out build/wiki
+//	go run ./cmd/helpwiki -help ../waypointmu-libs/help/files -out build/wiki
 //	go run ./cmd/helpwiki -check        validate the topics, their links and the names /help must answer; write nothing
 package main
 
@@ -13,6 +13,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 
 	shared "github.com/itsnotyoutoday/waypointmu/help"
@@ -22,8 +23,15 @@ import (
 func main() {
 	out := flag.String("out", "build/wiki", "directory to write the wiki pages into")
 	check := flag.Bool("check", false, "only validate the topics and their links")
+	dir := flag.String("help", "", "the help package's files folder (default $WPMU_HELP, else ../waypointmu-libs/help/files)")
 	flag.Parse()
-	ix, err := help.Default()
+	if *dir == "" {
+		*dir = os.Getenv("WPMU_HELP")
+	}
+	if *dir == "" {
+		*dir = filepath.Join("..", "waypointmu-libs", "help", "files")
+	}
+	ix, err := help.Load(*dir, "")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "helpwiki:", err)
 		os.Exit(1)
@@ -34,8 +42,13 @@ func main() {
 		}
 		os.Exit(1)
 	}
+	tfNames, err := shared.TFManualNames(os.DirFS(*dir))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "helpwiki:", err)
+		os.Exit(1)
+	}
 	var missing []string
-	for _, n := range shared.TFManualNames() {
+	for _, n := range tfNames {
 		if _, ok := ix.Lookup(n); !ok {
 			missing = append(missing, n)
 		}

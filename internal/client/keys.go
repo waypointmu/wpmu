@@ -30,6 +30,9 @@ func (c *Client) onKeys(s string) {
 			return
 		}
 	}
+	if c.helpPagerKey(s) { // the help pager is modal while it waits (help.go)
+		return
+	}
 	if c.emojiPickerKeys(s) { // the emoji picker is modal: every key is its own while it is open (emojipick.go)
 		c.afterTask()
 		return

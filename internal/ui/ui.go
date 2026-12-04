@@ -58,6 +58,9 @@ type UI struct {
 	// that replaces the docked panels: its grid is painted first and the scrollback is drawn on
 	// top inside Surf.Text, so the text pane is never covered.
 	Surf *Surface
+	// PagerPrompt, when set, is a pager's question ("(press space to continue or esc to cancel)"): it takes the output window's last
+	// row, under the text, and the cursor waits at its end instead of in the input window.
+	PagerPrompt string
 	// Overlay is drawn over everything (overlay.go); nil when none is open.
 	Overlay *Overlay
 	// OverlayAt is where the overlay was last drawn (for the mouse).
@@ -352,15 +355,20 @@ func (u *UI) compose() (*grid, int, int) {
 	for i := range u.rowOwner {
 		u.rowOwner[i] = -1
 	}
-	// output window: bottom-aligned physical lines [vis-n, vis)
-	n := max(min(s.vis-u.hideAll, main.H), 0)
+	// output window: bottom-aligned physical lines [vis-n, vis), above the pager's prompt when one is up
+	textH := main.H
+	if u.PagerPrompt != "" && main.H > 1 {
+		textH--
+		g.putLine(main.X, main.Y+textH, main.W, PlainCells(u.PagerPrompt, layout.Attr{Bold: true}))
+	}
+	n := max(min(s.vis-u.hideAll, textH), 0)
 	for i := range n {
 		line := s.SB.Phys(s.vis - n + i)
 		if u.HiLink != 0 {
 			line = highlightLink(line, u.HiLink)
 		}
-		g.putLine(main.X, main.Y+main.H-n+i, main.W, line)
-		if y := main.Y + main.H - n + i; y >= 0 && y < len(u.rowOwner) {
+		g.putLine(main.X, main.Y+textH-n+i, main.W, line)
+		if y := main.Y + textH - n + i; y >= 0 && y < len(u.rowOwner) {
 			u.rowOwner[y] = s.SB.Owner(s.vis - n + i)
 		}
 	}
@@ -414,6 +422,9 @@ func (u *UI) compose() (*grid, int, int) {
 	u.Sel.paint(g)
 	if u.InputAway && u.Visual {
 		return g, u.Cursor[0], u.Cursor[1]
+	}
+	if u.PagerPrompt != "" && main.H > 1 {
+		return g, min(main.X+utf8.RuneCountInString(u.PagerPrompt), main.X+main.W-1), main.Y + textH
 	}
 	return g, cx, top + cy
 }
@@ -524,7 +535,10 @@ func (u *UI) renderNonVisual() {
 	}
 	flushQ(s.vis)
 	rows, cx, _ := u.inputRows()
-	if len(rows) > 0 {
+	if u.PagerPrompt != "" {
+		b.WriteString(u.PagerPrompt)
+		cx = utf8.RuneCountInString(u.PagerPrompt)
+	} else if len(rows) > 0 {
 		for _, c := range rows[len(rows)-1] {
 			if c.R != 0 {
 				b.WriteRune(c.R)
