@@ -134,8 +134,15 @@ scenarios of `scripts/compare_tf.py`.
   `CONNECT`, `DISCONNECT`); the client only fires the events with tf's arguments
   (`Dialer.Dial` reports the lookup, each address tried and each failure through `DialTrace`).
   A lookup failure uses tf's own wording (`Unable to connect to W: host port: Unknown host`).
-  Like the reference tf (built without IPv6) the IPv4 addresses of a name are tried in turn;
-  IPv6 only when there is no IPv4 address.
+  Every address of a name is tried, IPv6 and IPv4, raced as RFC 8305 says (the engine's
+  dialer, waypointmu `net/dialer.go`): the resolver's order with the families interleaved, the
+  next address 250 ms after the last or as soon as it fails, the first to connect wins, one
+  15 s timeout for all of them. Each attempt is tf's "Trying to connect", each failure but the
+  last an `ICONFAIL` (as tf built with IPv6 does), the last one `CONFAIL`; the session's end
+  detail and the diagnostics log list every address and why. So `localhost`, which macOS
+  resolves to ::1 first, reaches a game listening only on 127.0.0.1. TLS handshakes with the
+  name (SNI, verification, pins), never the address. DevTools and the diagnostics log name
+  the address that connected.
 * A socket whose connection ends (failure, `/dc`, the server closing) becomes a *zombie*: it
   keeps its place in `/listsockets` (`!`), the status line shows `!name`, and its screen stays.
   It is forgotten (`reap`) after it has been in the foreground and the foreground changed.

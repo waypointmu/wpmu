@@ -69,8 +69,8 @@ func (c *Client) devtoolsConnected(s *Session) {
 	if s.conn != nil {
 		t.SetStates(s.conn.OptionStates)
 	}
-	t.Note("connected to " + s.World.Host + " " + s.World.Port)
-	c.devtoolsEvent(s.World.Name, "session.connected", "engine", s.World.Name)
+	t.Note("connected to " + s.World.Host + " " + s.World.Port + viaAddr(s.World.Host, s.addr))
+	c.devtoolsEvent(s.World.Name, "session.connected", "engine", s.World.Name, s.addr)
 }
 
 // devtoolsEval evaluates code in lang for world as the user and records the result; done (may be

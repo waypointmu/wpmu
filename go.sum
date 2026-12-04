@@ -16,6 +16,8 @@ github.com/itsnotyoutoday/gtfparser v0.0.17 h1:bCG4A6R2oyHPhCMJNDdNM6CDReqUV/gVf
 github.com/itsnotyoutoday/gtfparser v0.0.17/go.mod h1:hEgn5xkOFqtna4Vf2A/HS1XvcSUep/dFddjUH2slacM=
 github.com/itsnotyoutoday/waypointmu v0.0.65 h1:vMe5oIOqQbwppKvDFCuiM6OxmZPzOveXQiDNJomWMh4=
 github.com/itsnotyoutoday/waypointmu v0.0.65/go.mod h1:XrKnPbYTLGsns9Of3+OgP6PGL897/g7lYrYJySMTkKI=
+github.com/itsnotyoutoday/waypointmu v0.0.66 h1:T4/QfWyiUDOs7Yp02by/VBShdLpDGo91b2eePauf7dI=
+github.com/itsnotyoutoday/waypointmu v0.0.66/go.mod h1:XrKnPbYTLGsns9Of3+OgP6PGL897/g7lYrYJySMTkKI=
 github.com/itsnotyoutoday/waypointmu/help v0.0.19 h1:IvOdY6l/RFqs6D+2BXZR2NQ4AvIdyBZC1BNgv0ODb0Y=
 github.com/itsnotyoutoday/waypointmu/help v0.0.19/go.mod h1:MOLUsLiCzqfO4qU816/wq8548u9muqtOnCIEZGGtm1g=
 github.com/klauspost/compress v1.20.5 h1:rJj5VjH4xQxbnLphg6eqUcDxRFCw1jpMdDY9qXlrwSs=

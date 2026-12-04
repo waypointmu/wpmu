@@ -199,6 +199,13 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 				}
 			})
 		},
+		Connected: func(addr string) { // the address that won the race (posted before the connection)
+			c.Post(func(*gtfparser.Interp) {
+				if !s.dead() {
+					s.addr = addr
+				}
+			})
+		},
 	}
 	go func() {
 		defer cancel()

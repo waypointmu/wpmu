@@ -31,9 +31,10 @@ type Dialer interface {
 
 // DialTrace receives the connection's progress; every field is optional.
 type DialTrace struct {
-	Lookup func()                 // the name lookup is taking a while
-	Try    func(addr string)      // about to connect to "ip port"
-	Failed func(addr, why string) // connecting to that address failed, another will be tried
+	Lookup    func()                 // the name lookup is taking a while
+	Try       func(addr string)      // about to connect to "ip port"
+	Failed    func(addr, why string) // connecting to that address failed, another will be tried
+	Connected func(addr string)      // the connection was made to "ip port"
 	// TLS is the certificate policy of a TLS world (tlscheck.go); nil verifies.
 	TLS *certpin.Check
 }
@@ -56,18 +57,39 @@ func (t *DialTrace) failed(a, why string) {
 	}
 }
 
+func (t *DialTrace) connected(a string) {
+	if t != nil && t.Connected != nil {
+		t.Connected(a)
+	}
+}
+
 // DialError says why a connection could not be made.
 type DialError struct {
 	Lookup bool   // the host name could not be resolved
 	Addr   string // "ip port" of the last address tried (not for lookup errors)
 	Why    string // strerror-style text, e.g. "Connection refused"
+	// Host ("host port") and Tried are set when more than one address was tried:
+	// each address with why it failed ("::1 4101: Connection refused"), in order.
+	Host  string
+	Tried []string
 	// Cert is set when the server's TLS certificate was refused (verify or pin failed).
 	Cert *certpin.Error
 }
 
+// Error is "127.0.0.1 4101: Connection refused", or with several addresses tried
+// "localhost 4101: ::1 Connection refused, 127.0.0.1 Connection refused".
 func (e *DialError) Error() string {
 	if e.Lookup {
 		return e.Why
+	}
+	if len(e.Tried) > 1 {
+		parts := make([]string, len(e.Tried))
+		for i, t := range e.Tried {
+			addr, why, _ := strings.Cut(t, ": ")
+			ip, _, _ := strings.Cut(addr, " ")
+			parts[i] = ip + " " + why
+		}
+		return e.Host + ": " + strings.Join(parts, ", ")
 	}
 	return e.Addr + ": " + e.Why
 }
@@ -81,14 +103,14 @@ type NetDialer struct {
 	Tap func(world string) telnet.Tap
 }
 
-// Dial implements Dialer. Like the reference tf (built without IPv6) it tries
-// a name's IPv4 addresses one after the other; IPv6 addresses are used only
-// when the name has no IPv4 address.
+// Dial implements Dialer. Every address the world's host resolves to is tried,
+// raced as RFC 8305 says (the engine's dialer: the families interleaved, the next
+// address a quarter second after the last or as soon as it fails), so a name
+// that resolves to ::1 and 127.0.0.1 reaches a game listening on either. Each
+// attempt is "Trying to connect" as in tf, each one that fails before the last
+// is tf's ICONFAIL, and the last failure is the error. A TLS world handshakes
+// with its host name (SNI, verification, pins), never the address.
 func (d NetDialer) Dial(ctx context.Context, w World, tr *DialTrace) (*gnet.Conn, error) {
-	addrs, err := resolve(ctx, w.Host, tr)
-	if err != nil {
-		return nil, &DialError{Lookup: true, Why: lookupWhy(err)}
-	}
 	var tp gnet.Transport = gnet.TCP{Timeout: 15 * time.Second}
 	if w.SSL {
 		ck := &certpin.Check{Mode: certpin.ModeVerify, Host: w.Host}
@@ -110,71 +132,93 @@ func (d NetDialer) Dial(ctx context.Context, w World, tr *DialTrace) (*gnet.Conn
 	if d.Tap != nil {
 		tap = d.Tap(w.Name)
 	}
-	var last *DialError
-	for i, ip := range addrs {
-		addr := ip + " " + w.Port
-		tr.try(addr)
-		conn, err := gnet.Dial(ctx, tp, ip, w.Port, gnet.Options{Env: env, Without: without, Tap: tap})
-		if err == nil {
-			return conn, nil
-		}
-		if ce, ok := certpin.AsError(err); ok { // another address would not change the verdict
-			return nil, &DialError{Addr: addr, Why: capitalize(ce.Error()), Cert: ce}
-		}
-		last = &DialError{Addr: addr, Why: strerror(err)}
-		if i+1 < len(addrs) {
-			tr.failed(addr, last.Why)
-		}
+	a := &attempts{tr: tr}
+	dctx := gnet.WithDialTrace(ctx, a.trace())
+	conn, err := gnet.Dial(dctx, tp, w.Host, w.Port, gnet.Options{Env: env, Without: without, Tap: tap})
+	if err == nil {
+		a.flush()
+		tr.connected(a.won)
+		return conn, nil
 	}
-	return nil, last
+	return nil, a.dialError(w, err)
 }
 
-// resolve returns the addresses of host (a literal address resolves to itself).
-func resolve(ctx context.Context, host string, tr *DialTrace) ([]string, error) {
-	if ip := net.ParseIP(host); ip != nil {
-		return []string{ip.String()}, nil
+// attempts turns the engine's dial trace into tf's messages. A failure is held
+// until the next event shows it was not the last (then it is ICONFAIL): the
+// last one is the connection's CONFAIL.
+type attempts struct {
+	tr      *DialTrace
+	held    string // "ip port" of the failure not yet reported
+	heldWhy string
+	last    string // "ip port" of the last attempt started
+	won     string // "ip port" that connected
+	tried   []string
+}
+
+func (a *attempts) trace() *gnet.DialTrace {
+	return &gnet.DialTrace{
+		LookupSlow: a.tr.lookup,
+		LookupWait: lookupWait,
+		Try: func(addr string) {
+			a.flush()
+			a.last = addr
+			a.tr.try(addr)
+		},
+		Failed: func(addr string, err error) {
+			a.flush()
+			a.held, a.heldWhy = addr, strerror(err)
+			a.tried = append(a.tried, addr+": "+a.heldWhy)
+		},
+		Connected: func(addr string) {
+			a.flush()
+			a.won = addr
+		},
 	}
-	type result struct {
-		ips []net.IPAddr
-		err error
+}
+
+// flush reports the held failure as one that was not the last.
+func (a *attempts) flush() {
+	if a.held != "" {
+		a.tr.failed(a.held, a.heldWhy)
+		a.held = ""
 	}
-	ch := make(chan result, 1)
-	go func() {
-		ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
-		ch <- result{ips, err}
-	}()
-	var r result
-	select {
-	case r = <-ch:
-	case <-time.After(lookupWait):
-		tr.lookup()
-		r = <-ch
+}
+
+// dialError is err as tf reports it.
+func (a *attempts) dialError(w World, err error) *DialError {
+	if de, ok := errors.AsType[*net.DNSError](err); ok {
+		return &DialError{Lookup: true, Why: lookupWhy(de)}
 	}
-	if r.err != nil {
-		return nil, r.err
-	}
-	var v4, v6 []string
-	for _, a := range r.ips {
-		s := a.IP.String()
-		list := &v6
-		if a.IP.To4() != nil {
-			list = &v4
+	if a.held != "" { // no address connected: the last failure is the error
+		de := &DialError{Addr: a.held, Why: a.heldWhy}
+		if len(a.tried) > 1 {
+			de.Host, de.Tried = w.Host+" "+w.Port, a.tried
 		}
-		dup := false
-		for _, x := range *list {
-			dup = dup || x == s
-		}
-		if !dup {
-			*list = append(*list, s)
-		}
+		return de
 	}
-	if len(v4) > 0 {
-		return v4, nil
+	// an address answered and the TLS handshake failed there: another address would not
+	// change a certificate's verdict
+	addr := a.won
+	if addr == "" {
+		addr = a.last
 	}
-	if len(v6) == 0 {
-		return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
+	if addr == "" {
+		addr = w.Host + " " + w.Port
 	}
-	return v6, nil
+	if ce, ok := certpin.AsError(err); ok {
+		return &DialError{Addr: addr, Why: capitalize(ce.Error()), Cert: ce}
+	}
+	return &DialError{Addr: addr, Why: strerror(err)}
+}
+
+// viaAddr is " at 127.0.0.1 4101", the address a host name connected to ("" when
+// the host is that address, or none is known).
+func viaAddr(host, addr string) string {
+	ip, _, _ := strings.Cut(addr, " ")
+	if ip == "" || ip == strings.Trim(host, "[]") {
+		return ""
+	}
+	return " at " + addr
 }
 
 // lookupWhy is tf's wording (hstrerror) for a failed name lookup.

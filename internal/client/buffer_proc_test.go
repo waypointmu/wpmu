@@ -48,7 +48,7 @@ func sendHistory(t *testing.T, g net.Conn) {
 func historyCmds(port string) string {
 	return "/set squatter_port=0\n/set squatter_bind=127.0.0.1\n/squatter on\n" +
 		"/def -ag -t'*spam*' nospam\n/def -aBCred -t'important*' hi\n" +
-		"/addworld w localhost " + port + "\n/connect w"
+		"/addworld w 127.0.0.1 " + port + "\n/connect w"
 }
 
 func openBuffer(t *testing.T, home string) *bufstore.Store {
