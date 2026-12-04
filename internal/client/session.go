@@ -82,6 +82,7 @@ type Session struct {
 	resizeAfterRestore bool
 	dec                *line.Decoder // MXP and Pueblo decoding for this connection (mxp.go); nil until the first line
 	decSeen            int           // game lines the decoder has seen (Pueblo banner detection: the first 50)
+	decCarried         *decCarry     // markup that was on before /restart, applied when the decoder is made (mxp.go)
 	cs                 *cmcpScr      // the screen state of cm (cmcpscreen.go)
 	cm                 *cmcp.Session // the engine's CMCP core for this connection (cmcp.go); nil until GMCP is on
 	squatID            string        // this connection's id in the squatter ("" when it is off)
