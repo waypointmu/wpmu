@@ -35,15 +35,48 @@ import (
 )
 
 // libNeeds are the libraries this wpmu works with (tf-lib first: findTFLib reads libNeeds[0]):
-// the TinyFugue library, the CMCP 0.2 client extension (the default CMCP client), the UI API it
-// and other JavaScript draw with, and Mudlet's Lua library for lua_mode=mudlet. Each is a signed
-// release of waypointmu-libs listed in the registry.
+// the TinyFugue library, the CMCP 0.2 client extension (the default CMCP client), the UI API
+// JavaScript draws with, and Mudlet's Lua library for lua_mode=mudlet. Each is a signed release
+// of waypointmu-libs listed in the registry. Only tf-lib and cairn-tf are needed to start; the
+// others are on demand (onDemandLibs).
 var libNeeds = []pkg.Need{
 	{ID: "tf-lib", Range: "^5.0.8"},
 	{ID: boot.LibID, Range: "^0.1.2"}, // cairn-tf: WaypointMU's TF library, the boot layer (boot.go); 0.1.1: ^X t, ^X T, ^X a; 0.1.2: /lconnect, /rconnect
 	{ID: cmcpExtID, Range: "^0.4.0"},
 	{ID: "wpmu-ui", Range: "^0.1.0"},
 	{ID: mudletLuaID, Range: "^5.1.2"}, // 5.1.2: Mudlet 5.1.2 with its translations
+}
+
+// onDemandLibs are fetched only when a feature first needs them, never offered at start
+// (waypointmu docs/design/25 4.5): cmcp-0.2 when a game offers CMCP 0.2 (until then wpmu's
+// built-in screens draw it), wpmu-ui when JavaScript runs (cmcp-0.2 needs only wpmu.ui's
+// primitives, which are built in), mudlet-lua when a Mudlet package or lua_mode=mudlet needs it.
+// Nothing in wpmu's core needs them at every start.
+var onDemandLibs = map[string]bool{cmcpExtID: true, "wpmu-ui": true, mudletLuaID: true}
+
+// startNeeds are the libNeeds offered at start and fetched by a plain `wpmu --fetch-libs`.
+func startNeeds() []pkg.Need {
+	var out []pkg.Need
+	for _, n := range libNeeds {
+		if !onDemandLibs[n.ID] {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// bootNeeds are the needs the TF boot manages (/lib, lib_missing(), the update check): the start
+// needs and the on-demand libraries already installed. A missing on-demand library is left out,
+// so cairn-tf's start-up never offers it (waypointmu v0.0.72's boot offers every missing need it
+// is given; a later engine marks them pkg.Need.OnDemand instead).
+func bootNeeds(cfg Config) []pkg.Need {
+	var out []pkg.Need
+	for _, n := range libNeeds {
+		if !onDemandLibs[n.ID] || libPresent(cfg, n.ID) {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // libPresent reports whether a needed library is already reachable by the lookup wpmu uses for it
@@ -184,6 +217,16 @@ func askNo(in io.Reader, w io.Writer, q string) bool {
 	return a == "y" || a == "yes"
 }
 
+// needKnown reports whether id is a library wpmu uses.
+func needKnown(id string) bool {
+	for _, n := range libNeeds {
+		if n.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
 // needFor is wpmu's need for a library (libNeeds); any version for one it does not list.
 func needFor(id string) pkg.Need {
 	for _, n := range libNeeds {
@@ -224,28 +267,51 @@ func libMissingWhy(home, id string) string {
 	return id + " is not installed"
 }
 
-// FetchLibsMain is `wpmu --fetch-libs [--yes]`.
+// fetchLibsUsage is `wpmu --fetch-libs`'s usage line.
+const fetchLibsUsage = "usage: wpmu --fetch-libs [--yes] [--all | <library>...]   (no library: what wpmu needs to start, tf-lib and cairn-tf)"
+
+// FetchLibsMain is `wpmu --fetch-libs [--yes] [--all | <id>...]`: with no library named, the start
+// needs (tf-lib, cairn-tf); the on-demand ones (cmcp-0.2, wpmu-ui, mudlet-lua) by name or --all.
 func FetchLibsMain(args []string, in io.Reader, out io.Writer) int {
-	yes := false
+	yes, all := false, false
+	var ids []string
 	for _, a := range args {
-		switch strings.TrimLeft(a, "-") {
-		case "y", "yes":
+		switch {
+		case a == "-y" || a == "--yes":
 			yes = true
+		case a == "--all":
+			all = true
+		case !strings.HasPrefix(a, "-") && needKnown(a):
+			ids = append(ids, a)
 		default:
-			fmt.Fprintln(out, "usage: wpmu --fetch-libs [--yes]")
+			fmt.Fprintln(out, fetchLibsUsage)
 			return 2
+		}
+	}
+	needs := startNeeds()
+	switch {
+	case all:
+		needs = libNeeds
+	case len(ids) > 0:
+		needs = nil
+		for _, id := range ids {
+			needs = append(needs, needFor(id))
 		}
 	}
 	l := newLibSource("")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	miss, err := l.Resolve(ctx, libNeeds)
+	miss, err := l.Resolve(ctx, needs)
 	if err != nil {
 		fmt.Fprintln(out, "wpmu: cannot fetch libraries:", err)
 		return 1
 	}
 	if len(miss) == 0 {
-		fmt.Fprintln(out, "wpmu: every library is installed")
+		if all || len(ids) > 0 {
+			fmt.Fprintln(out, "wpmu: every library named is installed")
+		} else {
+			fmt.Fprintln(out, "wpmu: every library wpmu needs to start is installed (the others are offered when first needed; --all fetches them now)")
+		}
 		return 0
 	}
 	describe(out, miss)
@@ -261,7 +327,8 @@ func FetchLibsMain(args []string, in io.Reader, out io.Writer) int {
 }
 
 // LibsMain is `wpmu --libs`: each library wpmu needs, with the folder it is used from or why it
-// cannot be used (not installed, or installed in a version outside the range). 1 when one is missing.
+// cannot be used (not installed, or installed in a version outside the range). 1 when one needed
+// to start is missing; a missing on-demand library is noted, not counted.
 func LibsMain(cfg Config, out io.Writer) int {
 	status := 0
 	for _, n := range libNeeds {
@@ -280,6 +347,8 @@ func LibsMain(cfg Config, out io.Writer) int {
 		}
 		if ok {
 			fmt.Fprintf(out, "%s %s: %s\n", n.ID, n.Range, dir)
+		} else if onDemandLibs[n.ID] {
+			fmt.Fprintf(out, "%s %s: missing (%s; offered when first needed, or `wpmu --fetch-libs %s`)\n", n.ID, n.Range, libMissingWhy(cfg.HomeDir, n.ID), n.ID)
 		} else {
 			status = 1
 			fmt.Fprintf(out, "%s %s: missing (%s)\n", n.ID, n.Range, libMissingWhy(cfg.HomeDir, n.ID))
@@ -358,7 +427,7 @@ func firstRunLibs(cfg Config, in io.Reader, out io.Writer) {
 	fmt.Fprintln(out, "wpmu starts from its TF library, cairn-tf, which is not part of the program:")
 	describeOne(out, miss[0])
 	fmt.Fprintln(out, "It is checked against the WaypointMU registry signature and its sha256 before it is installed under "+filepath.Join(wpmuHome(""), "libs")+".")
-	fmt.Fprintln(out, "It then offers the other libraries wpmu uses (tf-lib and the rest) from inside wpmu.")
+	fmt.Fprintln(out, "It then offers tf-lib from inside wpmu; the other libraries are offered only when something first needs them.")
 	if !askYes(in, out, "Download now? [Y/n] ") {
 		_ = led.SetLib(boot.LibID, func(x *ledger.Lib) { x.Decision = ledger.Declined; x.LastOffered = time.Now().Unix() })
 		fmt.Fprintln(out, "Not downloaded; wpmu starts without it. `/lib install cairn-tf` fetches it later.")
@@ -379,7 +448,7 @@ func checkLibs(home string) []string {
 	}
 	var out []string
 	for _, p := range probs {
-		out = append(out, fmt.Sprintf("%% Library %s: %s is %s; run `wpmu --fetch-libs` after removing ~/.wpmu/libs/%s to reinstall it.", p.ID, p.Path, p.Why, p.ID))
+		out = append(out, fmt.Sprintf("%% Library %s: %s is %s; run `wpmu --fetch-libs %s` after removing ~/.wpmu/libs/%s to reinstall it.", p.ID, p.Path, p.Why, p.ID, p.ID))
 	}
 	return out
 }

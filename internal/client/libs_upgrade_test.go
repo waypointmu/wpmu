@@ -129,7 +129,7 @@ func TestFirstRunOffersOnlyCairn(t *testing.T) {
 	if strings.Join(src.installed, ",") != "cairn-tf 0.4.0" {
 		t.Fatalf("installed %v\n%s", src.installed, out.String())
 	}
-	if !strings.Contains(out.String(), "cairn-tf 0.4.0") || strings.Contains(out.String(), "tf-lib") && !strings.Contains(out.String(), "(tf-lib and the rest)") {
+	if !strings.Contains(out.String(), "cairn-tf 0.4.0") || strings.Contains(out.String(), "tf-lib") && !strings.Contains(out.String(), "It then offers tf-lib") {
 		t.Fatalf("output:\n%s", out.String())
 	}
 	if ledger.Open(wpmuHome(cfg.HomeDir)).Lib(boot.LibID).Decision != ledger.Installed {

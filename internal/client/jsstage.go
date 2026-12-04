@@ -518,7 +518,7 @@ func (c *Client) cmcpUses(s *Session) string {
 		return "js"
 	}
 	s.cmcpNative = true
-	c.echoLine("% " + libMissingWhy(c.cfg.HomeDir, cmcpExtID) + ", so " + world + " uses wpmu's built-in CMCP screens; run `wpmu --fetch-libs` to install it.")
+	c.echoLine("% " + libMissingWhy(c.cfg.HomeDir, cmcpExtID) + ", so " + world + " uses wpmu's built-in CMCP screens; run `wpmu --fetch-libs " + cmcpExtID + "` to install it.")
 	return "native"
 }
 

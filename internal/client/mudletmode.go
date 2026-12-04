@@ -134,7 +134,7 @@ func (c *Client) luaSetupMode(world string, rt *lua.Runtime) {
 	dir, ok := c.mudletLuaDir()
 	if !ok {
 		c.echoLine("% Mudlet's Lua library (mudlet-lua) is not installed, so Mudlet mode is off for " + world +
-			" (lua_mode=mudlet) and its Lua runs as native wpmu Lua. Point /set mudlet_lua_dir at a copy, or install mudlet-lua.")
+			" (lua_mode=mudlet) and its Lua runs as native wpmu Lua. Point /set mudlet_lua_dir at a copy, or install it: `wpmu --fetch-libs " + mudletLuaID + "`.")
 		return
 	}
 	home, err := vfs.NewDir(c.mudletHome(world), vfs.Options{Create: true})

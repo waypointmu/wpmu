@@ -126,7 +126,7 @@ func (c *Client) newBoot() {
 	home := c.cfg.HomeDir
 	c.boot = boot.New(c.in, boot.Config{
 		Front:       "tui",
-		Needs:       libNeeds,
+		Needs:       bootNeeds(c.cfg),
 		Source:      newLibs(home),
 		Ledger:      ledger.Open(wpmuHome(home)),
 		Interactive: c.cfg.Interactive && !c.cfg.Headless,

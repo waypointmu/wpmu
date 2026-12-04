@@ -27,7 +27,7 @@ const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--s
   -q        quiet login
   -v        show the version
        wpmu --update [-y] [-channel=stable|prerelease]   check for (or with -y install) a newer wpmu
-       wpmu --fetch-libs [--yes]   download the script libraries wpmu needs (tf-lib) into the data folder
+       wpmu --fetch-libs [--yes] [--all|<library>...]   download the script libraries wpmu needs to start (tf-lib, cairn-tf) into the data folder; others by name or --all
        wpmu --libs                 list the libraries wpmu needs and where each is found, or why not
        wpmu --pair [role]          a one-time pairing code for the squatter of the wpmu running here
                                    (wpmu --headless has no screen for /pair; see wpmu --pair --help)

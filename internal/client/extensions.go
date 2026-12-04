@@ -53,7 +53,7 @@ func (h extHost) Extensions(world string) []mpkg.ExtInfo {
 				e.Version, e.Signed, e.Signer, e.Source = le.Version, true, "WaypointMU registry", "~/.wpmu/libs"
 			}
 		} else {
-			e.Source = "not installed (wpmu --fetch-libs)"
+			e.Source = "not installed (wpmu --fetch-libs " + id + ")"
 		}
 		if id == cmcpExtID && world != "" {
 			if s := c.sessions[world]; s != nil && s.cmcpJS && c.js != nil && c.js.cmcp[world] != nil {
