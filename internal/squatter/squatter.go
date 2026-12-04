@@ -197,6 +197,7 @@ func New(h Host, o Options) *Squatter {
 		ntimers: map[string]*time.Timer{}, nsent: map[string]int{}, local: localState{cols: 80, rows: 24}, heads: o.Heads}
 	if s.heads != nil {
 		s.heads.DetachAll = s.DetachPeer
+		s.heads.Reconnect = (&backend{s: s}).reconnect
 	}
 	return s
 }

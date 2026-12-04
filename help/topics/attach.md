@@ -88,6 +88,23 @@ the engine to close that game connection.
 
 A link that is lost becomes unreachable and is retried by itself; `/attach resume` retries at once.
 
+## Opening worlds on the relay
+
+The engine you attached to is your **relay**, named by the host you gave `/attach` (`127.0.0.1`
+above). `/connect -r` opens a world there instead of here; it keeps running there when this wpmu
+quits:
+
+    /connect -r 127.0.0.1 mud.example.org 4000
+    /connect -r mud.example.org 4000     (no relay named: the one you are attached to)
+    /connect -r Cave                     (a world defined here, or the relay's own)
+
+`/set connect_via=` and the relay's name makes a plain `/connect` open new worlds there (empty, the
+default, keeps them here); `/connect -L` always opens here. `/rconnect` and `/lconnect` are short for
+`/connect -r` and `/connect -L`. See [[/connect]], "Relays".
+
+Commands you type in an attached world run here in wpmu, as in any world: `/connect`, `/def` and the
+rest act on this wpmu. Only game text goes to the relay.
+
 ## Security
 
 The connection is TLS with the engine's certificate pinned: the first `/attach` to an address shows

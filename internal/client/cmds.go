@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/lang/tf"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
@@ -30,6 +31,7 @@ func (c *Client) install() {
 	}
 	in.RegisterCommand("bugreport", c.cmdBugreport) // bugreport.go
 	in.RegisterCommand("diaglog", c.cmdDiaglog)     // diaglog.go
+	tf.WrapConnect(in, wpmuRelays{c})               // /connect -r and -L (relays.go)
 	funcs := map[string]fnf{
 		// gmcp()/msdp() keep real tf's meaning (send); the readers are new names.
 		"gmcp": c.fnGmcpSend, "msdp": c.fnMsdpSend,
