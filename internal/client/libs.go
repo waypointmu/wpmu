@@ -48,9 +48,10 @@ var libNeeds = []pkg.Need{
 }
 
 // onDemandLibs are fetched only when a feature first needs them, never offered at start
-// (waypointmu docs/design/25 4.5): cmcp-0.2 when a game offers CMCP 0.2 (until then wpmu's
-// built-in screens draw it), wpmu-ui when JavaScript runs (cmcp-0.2 needs only wpmu.ui's
-// primitives, which are built in), mudlet-lua when a Mudlet package or lua_mode=mudlet needs it.
+// (waypointmu docs/design/25 4.5): cmcp-0.2 is a package the user installs (/package install
+// cmcp-0.2; cmcppkg.go), never offered by a game; wpmu-ui comes only as a dependency of a package
+// that declares it, never on a bare /js (cmcp-0.2 needs only wpmu.ui's primitives, which are
+// built in); mudlet-lua when a Mudlet package or lua_mode=mudlet needs it.
 // Nothing in wpmu's core needs them at every start.
 var onDemandLibs = func() map[string]bool {
 	m := map[string]bool{}

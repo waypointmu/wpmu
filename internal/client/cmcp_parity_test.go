@@ -376,6 +376,8 @@ func replayParity(t *testing.T, mode string, rec []RecordEntry) parityResult {
 	if mode == "js" {
 		libs, _ := filepath.Abs(filepath.Join("..", "..", "testdata", "libs"))
 		t.Setenv("WPMU_SCRIPTLIBS", libs)
+	} else {
+		cmcpTestPackage(t) // CMCP runs only with cmcp-0.2 installed and active (25 4.5); the built-in screens draw
 	}
 	clock := &parityClock{}
 	clock.ns.Store(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC).UnixNano())

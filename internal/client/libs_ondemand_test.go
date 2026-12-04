@@ -71,9 +71,9 @@ func answerAsk(t *testing.T, c *Client, yes bool) boot.Question {
 	return q
 }
 
-// The first JavaScript offers wpmu-ui; the code runs once it is answered, with wpmu.ui when the
-// answer was yes. Later JavaScript asks nothing.
-func TestFirstJavaScriptOffersWpmuUI(t *testing.T) {
+// JavaScript is never offered wpmu-ui (waypointmu docs/design/25 4.5: it comes as a dependency of
+// a package that declares it): /js runs at once, nothing is asked or downloaded.
+func TestJavaScriptDoesNotOfferWpmuUI(t *testing.T) {
 	noBundledLibs(t)
 	home := t.TempDir()
 	src := fakeBootRegistry(t, home)
@@ -84,39 +84,11 @@ func TestFirstJavaScriptOffersWpmuUI(t *testing.T) {
 	}
 	t.Cleanup(c.Close)
 	exec(c, "/js wpmu.tf.eval('/echo ran ' + 'one')")
-	q := answerAsk(t, c, true)
-	if !strings.Contains(q.Text, "wpmu.ui") || !strings.Contains(q.Text, "Download wpmu-ui now?") {
-		t.Fatalf("question %+v", q)
-	}
 	waitScreen(t, c, scr, "ran one")
-	if strings.Join(src.installed, ",") != "wpmu-ui 0.4.0" {
-		t.Fatalf("installed %v", src.installed)
-	}
-	exec(c, "/js wpmu.tf.eval('/echo ran ' + 'two')")
-	waitScreen(t, c, scr, "ran two")
 	var asks int
 	c.Do(func(*gtfparser.Interp) { asks = len(c.asks) })
-	if asks != 0 {
-		t.Fatal("asked again")
-	}
-}
-
-// Headless: nothing is asked or downloaded; the code runs and the library is named once.
-func TestHeadlessJavaScriptDefersWpmuUI(t *testing.T) {
-	noBundledLibs(t)
-	home := t.TempDir()
-	src := fakeBootRegistry(t, home)
-	scr := vt.New(100, 30)
-	c, err := New(Config{Term: scr, HomeDir: home, NoRC: true, Quiet: true, Interactive: false, NoUpdateCheck: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(c.Close)
-	exec(c, "/js wpmu.tf.eval('/echo ran ' + 'headless')")
-	waitScreen(t, c, scr, "ran headless")
-	waitScreen(t, c, scr, "nothing can be asked here")
-	if len(src.installed) != 0 {
-		t.Fatalf("installed %v", src.installed)
+	if asks != 0 || len(src.installed) != 0 {
+		t.Fatalf("asked %d, installed %v", asks, src.installed)
 	}
 }
 
@@ -248,39 +220,6 @@ func TestLibsStatusIgnoresOnDemand(t *testing.T) {
 	out.Reset()
 	if code := LibsMain(cfg, &out); code != 1 {
 		t.Fatalf("tf-lib missing should fail: exit %d\n%s", code, out.String())
-	}
-}
-
-// A game that first offers CMCP 0.2 with cmcp-0.2 missing: the built-in screens draw it now and
-// the library is offered; a yes installs it for the world's next connection.
-func TestCmcpGameOffersCmcpLibrary(t *testing.T) {
-	noBundledLibs(t)
-	home := t.TempDir()
-	src := fakeBootRegistry(t, home)
-	scr := vt.New(100, 32)
-	d := &cmcpDialer{t: t, cfg: testServerConfig()}
-	var c *Client
-	d.c = &c
-	var err error
-	c, err = New(Config{Term: scr, HomeDir: home, NoRC: true, Quiet: true, Dialer: d, Interactive: true, NoUpdateCheck: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(c.Close)
-	exec(c, "/connect localhost 4101")
-	waitScreen(t, c, scr, "uses wpmu's built-in CMCP screens")
-	q := answerAsk(t, c, true)
-	if !strings.Contains(q.Text, "offers CMCP 0.2 screens") || !strings.Contains(q.Text, "Download cmcp-0.2 now?") {
-		t.Fatalf("question %+v", q)
-	}
-	waitScreen(t, c, scr, "from its next connection")
-	if strings.Join(src.installed, ",") != "cmcp-0.2 0.4.0" {
-		t.Fatalf("installed %v", src.installed)
-	}
-	var native bool
-	c.Do(func(*gtfparser.Interp) { native = c.fg != nil && c.fg.cmcpNative })
-	if !native {
-		t.Fatal("this connection should keep the built-in screens")
 	}
 }
 

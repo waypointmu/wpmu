@@ -53,6 +53,7 @@ func (c *Client) pkgManager() *mpkg.Manager {
 		Output:     c.pkgOutput,
 		PushPolicy: c.mudletPush,
 		MudletMode: c.packageMudletMode,
+		Extensions: extHost{c}, // /package install|-e|-d cmcp-0.2 (waypointmu docs/design/25 4.5)
 	})
 	if c.boot != nil {
 		c.pkgs.SetLibraries(c.boot) // which Lua library a Mudlet package runs on; mudlet-lua on demand

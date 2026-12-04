@@ -8,6 +8,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -168,12 +170,39 @@ func newCmcpTest(t *testing.T, cfg session.ServerConfig) (*Client, *vt.Screen, *
 	var c *Client
 	d.c = &c
 	var err error
+	builtin := cmcpTestPackage(t)
 	c, err = New(Config{Term: scr, HomeDir: t.TempDir(), NoRC: true, Quiet: true, Dialer: d, Interactive: true, NoUpdateCheck: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(c.Close)
+	if builtin {
+		c.Do(func(in *gtfparser.Interp) { in.Exec("/set enable_builtin_cmcp2=on") })
+	}
 	return c, scr, d
+}
+
+// cmcpTestPackage makes cmcp-0.2 installed for a CMCP test (CMCP runs only where the package is
+// installed and active, waypointmu docs/design/25 4.5; a fresh home with it installed gets the
+// "all worlds" activation of the migration). A test that set $WPMU_SCRIPTLIBS to a folder holding
+// it keeps it; otherwise a stub copy is put in place and true is returned: the test draws with
+// wpmu's built-in screens (enable_builtin_cmcp2), as tests without the library always did.
+func cmcpTestPackage(t *testing.T) (builtin bool) {
+	t.Helper()
+	if d := os.Getenv("WPMU_SCRIPTLIBS"); d != "" {
+		if _, err := os.Stat(filepath.Join(d, cmcpExtID, cmcpExtID+".js")); err == nil {
+			return false
+		}
+	}
+	d := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(d, cmcpExtID), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(d, cmcpExtID, cmcpExtID+".js"), []byte("// stub: the built-in screens draw\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WPMU_SCRIPTLIBS", d)
+	return true
 }
 
 func cmEventually(t *testing.T, what string, f func() bool) {

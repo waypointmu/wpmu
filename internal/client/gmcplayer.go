@@ -43,12 +43,13 @@ func (c *Client) gmcpConnect(world string) { c.gm.Drop(world) }
 
 // gmcpOption follows telnet option 201 on a world's connection. The CMCP gate is held for the
 // engine's CMCP core when the connection was opened with CMCP wanted (its environment says so, as
-// the telnet layer read it before), so Core.Supports.Set carries "Cobra 2" exactly when it used to,
-// whichever presentation draws the screens; not when the cmcp-0.2 presentation was chosen and
-// scripts are off for the world (the kill switch keeps CMCP off there).
+// the telnet layer read it before) and the cmcp-0.2 package is installed and active for the world
+// (waypointmu docs/design/25 4.5: until then the game sees a plain client), whichever presentation
+// draws the screens; not when the cmcp-0.2 presentation was chosen and scripts are off for the
+// world (the kill switch keeps CMCP off there).
 func (c *Client) gmcpOption(s *Session, on bool) {
 	if on {
-		if s.conn != nil && s.conn.Env().Snapshot().Extra["cmcp"] == "1" && (c.cmcpUses(s) != "js" || !c.scriptsDisabled(s.World.Name)) {
+		if s.conn != nil && s.conn.Env().Snapshot().Extra["cmcp"] == "1" && c.cmcpActive(s.World.Name) && (c.cmcpUses(s) != "js" || !c.scriptsDisabled(s.World.Name)) {
 			_ = c.gm.AddSupportsAs(s.World.Name, "cmcp", gmcp.CobraGate)
 		}
 		_ = c.gm.Enable(s.World.Name)
@@ -63,7 +64,7 @@ func (c *Client) gmcpResume(s *Session) {
 	if s.conn == nil || !s.conn.Enabled(telnet.OptGMCP, telnet.Them) {
 		return
 	}
-	if c.cmcpEnabled() {
+	if c.cmcpEnabled() && c.cmcpActive(s.World.Name) {
 		_ = c.gm.AddSupportsAs(s.World.Name, "cmcp", gmcp.CobraGate)
 	}
 	c.gm.Resume(s.World.Name)

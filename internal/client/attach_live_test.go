@@ -175,7 +175,7 @@ func TestHeadlessAttachLive(t *testing.T) {
 			}
 			info = append(info, "cmcp_client="+in.Var("cmcp_client"), "headless="+boolStr(eng.cfg.Headless))
 			if s := eng.sessions["live"]; s != nil {
-				info = append(info, "cmcpJS="+boolStr(s.cmcpJS), "native="+boolStr(s.cmcpNative))
+				info = append(info, "cmcpJS="+boolStr(s.cmcpJS), "active="+boolStr(eng.cmcpActive("live")))
 			}
 			if eng.js != nil {
 				for w := range eng.js.cmcp {

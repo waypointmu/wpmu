@@ -172,9 +172,9 @@ type Client struct {
 	js              *jsStage                  // JS (lang/js), the window manager and the cmcp-0.2 path (jsstage.go); nil until first used
 	ws              worldsetState             // per-world settings, /worldset (worldset.go)
 	tls             tlsState                  // TLS certificate pins (tlscheck.go)
+	cmcpMigrated    bool                      // cmcp-0.2's migration to a package ran (cmcppkg.go)
 	cmcpWanted      atomic.Bool               // %cmcp as of the last connect (read by the dialer goroutine)
 	cmcpLegacyNoted bool                      // the notice about an old /set cmcp_client was shown (builtinCmcp)
-	uiOffered       bool                      // wpmu-ui was offered to the first JavaScript this session (jsWithUI)
 	mudletOffered   map[string]bool           // worlds offered mudlet-lua this session (offerMudletLua)
 	mxpOff          atomic.Bool               // mxp=off as of the last connect (read by the dialer goroutine)
 	cmWidthPref     int                       // the remembered text width (prefs.json)

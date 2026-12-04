@@ -153,6 +153,13 @@ func (c *Client) cmcpOption(s *Session, on bool) {
 	if !c.cmcpEnabled() {
 		return
 	}
+	if !c.cmcpActive(s.World.Name) {
+		// not installed or not active here: no CMCP, the game's text only (and a hint, once)
+		if on {
+			c.cmcpHint(s)
+		}
+		return
+	}
 	js := c.cmcpUses(s) == "js"
 	if js && c.scriptsDisabled(s.World.Name) {
 		if on {
@@ -284,7 +291,7 @@ func (c *Client) cmcpAfterRestore() {
 		return
 	}
 	for _, s := range c.order {
-		if s.conn == nil || !s.open() || !s.conn.Enabled(telnet.OptGMCP, telnet.Them) {
+		if s.conn == nil || !s.open() || !s.conn.Enabled(telnet.OptGMCP, telnet.Them) || !c.cmcpActive(s.World.Name) {
 			continue
 		}
 		c.cmcpWanted.Store(true)
@@ -302,6 +309,12 @@ func (c *Client) cmcpAfterRestore() {
 func (c *Client) cmcpStatus(s *Session) []string {
 	if !c.cmcpEnabled() {
 		return []string{"% CMCP is off (%cmcp=off)."}
+	}
+	if s != nil && !c.cmcpActive(s.World.Name) {
+		if !c.cmcpInstalled() {
+			return []string{"% CMCP is off: " + libMissingWhy(c.cfg.HomeDir, cmcpExtID) + " (/package install cmcp-0.2 installs it and turns it on here)."}
+		}
+		return []string{"% CMCP is off in " + s.World.Name + ": cmcp-0.2 is not active here (/package -e cmcp-0.2)."}
 	}
 	if s == nil || s.cm == nil {
 		return []string{"% CMCP: no GMCP connection in the foreground."}
