@@ -42,9 +42,9 @@ import (
 var libNeeds = []pkg.Need{
 	{ID: "tf-lib", Range: "^5.0.8"},
 	{ID: boot.LibID, Range: "^0.1.2"}, // cairn-tf: WaypointMU's TF library, the boot layer (boot.go); 0.1.1: ^X t, ^X T, ^X a; 0.1.2: /lconnect, /rconnect
-	{ID: cmcpExtID, Range: "^0.4.0"},
-	{ID: "wpmu-ui", Range: "^0.1.0"},
-	{ID: mudletLuaID, Range: "^5.1.2"}, // 5.1.2: Mudlet 5.1.2 with its translations
+	{ID: cmcpExtID, Range: "^0.4.0", OnDemand: true},
+	{ID: "wpmu-ui", Range: "^0.1.0", OnDemand: true},
+	{ID: mudletLuaID, Range: "^5.1.2", OnDemand: true}, // 5.1.2: Mudlet 5.1.2 with its translations
 }
 
 // onDemandLibs are fetched only when a feature first needs them, never offered at start
@@ -52,32 +52,16 @@ var libNeeds = []pkg.Need{
 // built-in screens draw it), wpmu-ui when JavaScript runs (cmcp-0.2 needs only wpmu.ui's
 // primitives, which are built in), mudlet-lua when a Mudlet package or lua_mode=mudlet needs it.
 // Nothing in wpmu's core needs them at every start.
-var onDemandLibs = map[string]bool{cmcpExtID: true, "wpmu-ui": true, mudletLuaID: true}
+var onDemandLibs = func() map[string]bool {
+	m := map[string]bool{}
+	for _, n := range libNeeds {
+		m[n.ID] = n.OnDemand
+	}
+	return m
+}()
 
 // startNeeds are the libNeeds offered at start and fetched by a plain `wpmu --fetch-libs`.
-func startNeeds() []pkg.Need {
-	var out []pkg.Need
-	for _, n := range libNeeds {
-		if !onDemandLibs[n.ID] {
-			out = append(out, n)
-		}
-	}
-	return out
-}
-
-// bootNeeds are the needs the TF boot manages (/lib, lib_missing(), the update check): the start
-// needs and the on-demand libraries already installed. A missing on-demand library is left out,
-// so cairn-tf's start-up never offers it (waypointmu v0.0.72's boot offers every missing need it
-// is given; a later engine marks them pkg.Need.OnDemand instead).
-func bootNeeds(cfg Config) []pkg.Need {
-	var out []pkg.Need
-	for _, n := range libNeeds {
-		if !onDemandLibs[n.ID] || libPresent(cfg, n.ID) {
-			out = append(out, n)
-		}
-	}
-	return out
-}
+func startNeeds() []pkg.Need { return pkg.StartNeeds(libNeeds) }
 
 // libPresent reports whether a needed library is already reachable by the lookup wpmu uses for it
 // (an -L or environment override, the installer's library folder, a bundled copy or ~/.wpmu/libs).

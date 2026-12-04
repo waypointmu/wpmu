@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
 	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 )
 
@@ -39,6 +40,8 @@ func TestMain(m *testing.M) {
 			os.Setenv("WPMU_LIBDIR", d)
 		}
 	}
+	// no test reaches the library registry: an on-demand offer (boot.Offer) finds it offline
+	newBootSource = func(home string) boot.Source { return offlineLibs{newLibs(home)} }
 	if os.Getenv("GTF_TEST_HELPER") == "client" {
 		os.Exit(helperClient())
 	}

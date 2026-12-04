@@ -16,6 +16,8 @@ package client
 // table.save) live in ~/.wpmu/mudlet/<world>.
 
 import (
+	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
+	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
 	"os"
 	"path/filepath"
 	"strings"
@@ -134,7 +136,8 @@ func (c *Client) luaSetupMode(world string, rt *lua.Runtime) {
 	dir, ok := c.mudletLuaDir()
 	if !ok {
 		c.echoLine("% Mudlet's Lua library (mudlet-lua) is not installed, so Mudlet mode is off for " + world +
-			" (lua_mode=mudlet) and its Lua runs as native wpmu Lua. Point /set mudlet_lua_dir at a copy, or install it: `wpmu --fetch-libs " + mudletLuaID + "`.")
+			" (lua_mode=mudlet) and its Lua runs as native wpmu Lua for now. Point /set mudlet_lua_dir at a copy, or install it: /lib install " + mudletLuaID + ".")
+		c.offerMudletLua(world)
 		return
 	}
 	home, err := vfs.NewDir(c.mudletHome(world), vfs.Options{Create: true})
@@ -162,6 +165,39 @@ func (c *Client) luaSetupMode(world string, rt *lua.Runtime) {
 	// Mudlet 5's stt table over the engine's recognizer (speech.go); it installs after the layer
 	_ = rt.Use(&mudlet.STT{Layer: layer, Speech: c.speechMgr,
 		Principal: func(w, owner string) perm.Principal { return (&luaHost{c: c}).SpeechPrincipal(w, owner) }})
+}
+
+// offerMudletLua offers mudlet-lua when world needs it (its Mudlet packages chose Mudlet's library;
+// waypointmu docs/design/25 4.5), once per world and session; when it is installed the world's Lua
+// state starts again in Mudlet mode, whose layer loads the world's packages.
+func (c *Client) offerMudletLua(world string) {
+	if c.mudletOffered == nil {
+		c.mudletOffered = map[string]bool{}
+	}
+	if c.mudletOffered[world] {
+		return
+	}
+	c.mudletOffered[world] = true
+	restart := func(ok bool) {
+		if !ok || c.ls == nil {
+			return
+		}
+		if _, running := c.ls.worlds.Lookup(world); running {
+			c.ls.worlds.Close(world)
+			delete(c.ls.mudlet, world)
+		}
+		c.luaRuntime(world)
+		c.pkgOutput(world, "% "+world+" runs Mudlet mode now: its Lua state was started again with Mudlet's Lua library.")
+	}
+	if c.pkgManager().LuaLibrary(world) == mpkg.LuaMudlet {
+		c.pkgManager().EnsureLua(world, restart) // its Mudlet packages chose Mudlet's library
+		return
+	}
+	if c.boot != nil { // /worldset <world> lua_mode=mudlet, with no package asking for it
+		c.boot.Offer(mudletLuaID, world+" runs Mudlet mode (lua_mode=mudlet), which needs Mudlet's own Lua library.", func(r string) {
+			restart(r == boot.OfferInstalled)
+		})
+	}
 }
 
 // luaModeChanged restarts a world's Lua state when its lua_mode changes, so the new mode applies.

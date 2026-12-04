@@ -267,6 +267,10 @@ func TestPackageMudletModeFollowsPackages(t *testing.T) {
 	c.Do(func(in *gtfparser.Interp) { in.Exec(`/package install ` + p) })
 	waitScreen(t, c, scr, "Install the Mudlet package")
 	c.Do(func(in *gtfparser.Interp) { in.Exec(`/package yes`) })
+	// which Lua library: Mudlet's, which is there (/set mudlet_lua_dir), recommended
+	waitScreen(t, c, scr, "was written for Mudlet")
+	waitScreen(t, c, scr, "(installed; recommended for Mudlet packages)")
+	c.Do(func(in *gtfparser.Interp) { in.Exec(`/package yes`) })
 	waitScreen(t, c, scr, "now runs Mudlet mode")
 	waitScreen(t, c, scr, "PACKAGE LABEL")
 	c.Do(func(*gtfparser.Interp) { mode = c.luaMode("w") })

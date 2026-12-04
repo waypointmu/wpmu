@@ -54,6 +54,9 @@ func (c *Client) pkgManager() *mpkg.Manager {
 		PushPolicy: c.mudletPush,
 		MudletMode: c.packageMudletMode,
 	})
+	if c.boot != nil {
+		c.pkgs.SetLibraries(c.boot) // which Lua library a Mudlet package runs on; mudlet-lua on demand
+	}
 	return c.pkgs
 }
 

@@ -17,6 +17,7 @@ package client
 
 import (
 	"fmt"
+	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -400,10 +401,11 @@ func (c *Client) cmdJS(_ *gtfparser.Interp, args string) gtfparser.Value {
 	if c.scriptsDisabled(w) {
 		return c.jsOffNote(w)
 	}
-	if err := c.jsConsole(w, func(r *js.Realm) { _ = r.Eval(code) }); err != nil {
-		c.echoLine("% /js: " + err.Error())
-		return gtfparser.Int(0)
-	}
+	c.jsWithUI(func() {
+		if err := c.jsConsole(w, func(r *js.Realm) { _ = r.Eval(code) }); err != nil {
+			c.echoLine("% /js: " + err.Error())
+		}
+	})
 	return gtfparser.Int(1)
 }
 
@@ -435,6 +437,11 @@ func (c *Client) cmdLoadJS(_ *gtfparser.Interp, args string) gtfparser.Value {
 	}
 	base := filepath.Base(path)
 	owner := perm.Principal{Kind: perm.User, ID: "loadjs:" + base, World: w}
+	c.jsWithUI(func() { c.loadJSRealm(st, w, owner, base, name, path, src) })
+	return gtfparser.Int(1)
+}
+
+func (c *Client) loadJSRealm(st *jsStage, w string, owner perm.Principal, base, name, path string, src []byte) {
 	c.jsRuntimeDbg(st, w).Load(owner, js.Package{Files: map[string]string{base: string(src)}, Entry: base}, func(r *js.Realm, err error) {
 		if err != nil {
 			c.echoLine("% /loadjs " + name + ": " + err.Error())
@@ -452,7 +459,6 @@ func (c *Client) cmdLoadJS(_ *gtfparser.Interp, args string) gtfparser.Value {
 		}
 		st.scripts[w][path] = r
 	})
-	return gtfparser.Int(1)
 }
 
 // ---- the CMCP switch (decisions R4, C19) ----
@@ -518,8 +524,36 @@ func (c *Client) cmcpUses(s *Session) string {
 		return "js"
 	}
 	s.cmcpNative = true
-	c.echoLine("% " + libMissingWhy(c.cfg.HomeDir, cmcpExtID) + ", so " + world + " uses wpmu's built-in CMCP screens; run `wpmu --fetch-libs " + cmcpExtID + "` to install it.")
+	c.echoLine("% " + libMissingWhy(c.cfg.HomeDir, cmcpExtID) + ", so " + world + " uses wpmu's built-in CMCP screens.")
+	c.offerCmcp(world)
 	return "native"
+}
+
+// offerCmcp offers cmcp-0.2 when a game first offers CMCP 0.2 and it is not installed (on demand,
+// waypointmu docs/design/25 4.5): the connection keeps the built-in screens; once installed,
+// the world's next connection draws with it. A no is remembered (/lib install cmcp-0.2 later);
+// headless asks nothing and names it once.
+func (c *Client) offerCmcp(world string) {
+	if c.boot == nil {
+		return
+	}
+	c.boot.Offer(cmcpExtID, world+" offers CMCP 0.2 screens, which the cmcp-0.2 library draws.", func(r string) {
+		if r == boot.OfferInstalled {
+			c.echoLine("% cmcp-0.2 is installed: " + world + " uses it from its next connection.")
+		}
+	})
+}
+
+// jsWithUI runs fn after the first JavaScript of the session has been offered wpmu-ui (the
+// wpmu.ui classes, on demand: waypointmu docs/design/25 4.5), so a realm it starts has them when
+// the person says yes. Later calls, and a session where it is installed, run fn at once.
+func (c *Client) jsWithUI(fn func()) {
+	if c.boot == nil || c.uiOffered {
+		fn()
+		return
+	}
+	c.uiOffered = true
+	c.boot.Offer("wpmu-ui", "JavaScript draws windows and widgets with wpmu.ui, from the wpmu-ui library.", func(string) { fn() })
 }
 
 // jsCmcpStart starts the cmcp-0.2 extension for s's world (GMCP came on, CMCP is on, cmcpUses is

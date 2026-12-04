@@ -85,7 +85,7 @@ func (h bootHost) Locate(id string) (string, string, bool) {
 	case boot.LibID:
 		dir, ok = findCairn(c.cfg.HomeDir)
 	case mudletLuaID:
-		dir, ok = findMudletLua(c.cfg.HomeDir, "")
+		dir, ok = c.mudletLuaDir() // /set mudlet_lua_dir counts
 	default:
 		dir, ok = findScriptLib(c.cfg.HomeDir, id)
 	}
@@ -121,13 +121,17 @@ func (h bootHost) Installed(f pkg.Found, during bool) {
 
 func (h bootHost) Step(name string) { h.c.bootStep(name) }
 
+// newBootSource is the boot's library source for a home folder: the WaypointMU registry
+// (tests replace it, so that no test reaches the network).
+var newBootSource = func(home string) boot.Source { return newLibs(home) }
+
 // newBoot makes the boot (its commands exist in every start, /restart included).
 func (c *Client) newBoot() {
 	home := c.cfg.HomeDir
 	c.boot = boot.New(c.in, boot.Config{
 		Front:       "tui",
-		Needs:       bootNeeds(c.cfg),
-		Source:      newLibs(home),
+		Needs:       libNeeds, // the boot offers only the start needs; the rest on demand (boot.Offer)
+		Source:      newBootSource(home),
 		Ledger:      ledger.Open(wpmuHome(home)),
 		Interactive: c.cfg.Interactive && !c.cfg.Headless,
 		Mode:        c.cfg.Mode,
