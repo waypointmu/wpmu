@@ -228,11 +228,13 @@ func newScreenFixtureSetup(t *testing.T, w, h int, home string, packs map[string
 	var c *Client
 	d.c = &c
 	var err error
+	cmcpTestPackage(t) // CMCP runs only with cmcp-0.2 installed and active (waypointmu docs/design/25 4.5)
 	c, err = New(Config{Term: term, HomeDir: home, NoRC: true, Quiet: true, Dialer: d, Interactive: true, NoUpdateCheck: true, Now: func() time.Time { return nowFn() }})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(c.Close)
+	exec(c, "/set enable_builtin_cmcp2=on") // these tests read the built-in screens (f.c.fg.cm)
 	f := &screenFixture{t: t, c: c, term: term, d: d, game: g, docs: g.docs, cat: cat}
 	f0 := f
 	exec(c, setup...)
