@@ -214,6 +214,7 @@ func (b *backend) Dismiss(p wire.Peer, session string) error {
 	b.s.mu.Lock()
 	b.s.removeLocked(session)
 	b.s.mu.Unlock()
+	b.s.scriptsChanged()
 	return nil
 }
 

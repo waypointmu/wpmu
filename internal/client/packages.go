@@ -76,9 +76,14 @@ func (c *Client) packageHost() *remote.PkgHost {
 			}
 			return ""
 		},
-		Hub:     func() *head.Hub { return c.heads },
-		TempDir: func() string { return filepath.Join(wpmuHome(c.cfg.HomeDir), "cache", "dropped") },
-		Notice:  func(world, text string) { c.pkgOutput(world, text) },
+		Hub: func() *head.Hub { return c.heads },
+		// displays see this engine's packages read-only: "Runs on <squatter_name>: manage it there"
+		Relay: func() string {
+			if c.sq == nil {
+				return ""
+			}
+			return c.sq.sq.Config().Name
+		},
 	}
 	return c.pkgHost
 }

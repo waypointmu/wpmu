@@ -6,7 +6,10 @@ package squatter
 import (
 	"time"
 
+	"github.com/itsnotyoutoday/waypointmu/front/remote"
+	"github.com/itsnotyoutoday/waypointmu/head"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/itsnotyoutoday/waypointmu/swp/wire"
 )
 
 // The terminal width the game is told (NAWS) when several clients are attached. Lines travel
@@ -43,17 +46,25 @@ func (s *Squatter) computeNAWS(session string) int {
 type candidate struct {
 	cols int
 	last time.Time
+	p    wire.Peer // nil: the local terminal
 }
 
 func (s *Squatter) computeLocked(policy, session string) int {
+	n, _ := s.chooseLocked(policy, session)
+	return n
+}
+
+// chooseLocked is the width the policy gives for a session and whose it is: the local terminal
+// (nil, also when nothing else counts) or a peer.
+func (s *Squatter) chooseLocked(policy, session string) (int, *candidate) {
 	local := s.local.cols
 	if local <= 0 {
 		local = 80
 	}
 	if policy == NAWSLocal {
-		return clampCols(local)
+		return clampCols(local), &candidate{cols: local}
 	}
-	cands := []candidate{{local, s.local.lastInput}}
+	cands := []candidate{{local, s.local.lastInput, nil}}
 	if s.noLocal.Load() {
 		// headless: there is no terminal; its nominal width counts only while no display does
 		// (docs/design/05-forwarding.md, "Whose size the game is told, as built")
@@ -71,10 +82,10 @@ func (s *Squatter) computeLocked(policy, session string) int {
 		if w == 0 {
 			continue
 		}
-		cands = append(cands, candidate{w, g.lastInput[session]})
+		cands = append(cands, candidate{w, g.lastInput[session], pi.p})
 	}
 	if len(cands) == 0 {
-		return clampCols(local)
+		return clampCols(local), nil // headless with no display: nobody's
 	}
 	best := cands[0]
 	for _, c := range cands[1:] {
@@ -93,7 +104,47 @@ func (s *Squatter) computeLocked(policy, session string) int {
 			}
 		}
 	}
-	return clampCols(best.cols)
+	return clampCols(best.cols), &best
+}
+
+// primaryHead is a session's primary head for the scripts focus (front/remote Server.Primary): the
+// head whose width squatter_naws chose, the local terminal's head (Options.LocalHead) when it is
+// the terminal's; "" when nobody's (the hub decides). On the engine loop.
+func (s *Squatter) primaryHead(session string) head.ID {
+	if !s.active.Load() || s.session(session) == nil {
+		return ""
+	}
+	policy := s.Config().NAWS
+	s.pmu.Lock()
+	_, c := s.chooseLocked(policy, session)
+	s.pmu.Unlock()
+	switch {
+	case c == nil:
+		return ""
+	case c.p == nil:
+		if s.noLocal.Load() {
+			return ""
+		}
+		return s.localHead
+	case s.offersHead(c.p):
+		return remote.HeadID(c.p) // a remote head on the hub (ext.head)
+	}
+	return head.ID("swp:" + cidOf(c.p)) // a registry-only head (Host.HeadJoined)
+}
+
+// sessionIDs lists the sessions (front/remote Server.Sessions).
+func (s *Squatter) sessionIDs() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.order...)
+}
+
+// scriptsChanged tells the ext.head side that a session's scripts focus may have moved (a NAWS
+// choice, a session added or removed): it recomputes and sends head.scripts where it changed.
+func (s *Squatter) scriptsChanged() {
+	if h := s.heads; h != nil && h.Post != nil {
+		h.ScriptsChanged()
+	}
 }
 
 // SessionCols is the width to tell the game for a session now, and it records that value as the
@@ -181,6 +232,7 @@ func (s *Squatter) nawsFire(id string) {
 		s.nsent[id] = n
 	}
 	s.nmu.Unlock()
+	s.scriptsChanged() // whose width it is may change without the width changing
 	if same {
 		return
 	}

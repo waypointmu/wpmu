@@ -110,6 +110,7 @@ func (s *Squatter) SessionOpened(m SessionMeta) string {
 	ss.mu.Lock()
 	ss.broadcastLocked()
 	ss.mu.Unlock()
+	s.scriptsChanged()
 	return id
 }
 

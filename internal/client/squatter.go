@@ -66,8 +66,12 @@ type squatState struct {
 
 func newSquatState(c *Client) *squatState {
 	st := &squatState{c: c, warned: map[string]bool{}}
+	local := localHeadID // the scripts focus when the terminal's width is the game's (squatter naws.go)
+	if c.cfg.Headless {
+		local = ""
+	}
 	st.sq = squatter.New(&squatHost{c: c}, squatter.Options{Version: strings.TrimPrefix(Version, "v"), Home: c.cfg.HomeDir, TLS: squatTLS{},
-		Heads: c.remoteHeadServer()})
+		Heads: c.remoteHeadServer(), LocalHead: local})
 	st.sq.SetNoLocal(c.cfg.Headless) // no terminal: its nominal width is no NAWS candidate (hostdisplays.go)
 	return st
 }

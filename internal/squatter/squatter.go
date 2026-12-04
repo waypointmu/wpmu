@@ -35,6 +35,7 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/waypointmu/front/remote"
+	"github.com/itsnotyoutoday/waypointmu/head"
 	"github.com/itsnotyoutoday/waypointmu/swp/auth"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/swp/tlsutil"
@@ -97,8 +98,11 @@ type Options struct {
 	TLS TLSMigrator
 	// Heads serves SWP's ext.head (waypointmu front/remote): a peer that offers it becomes a remote
 	// head on the engine's hub instead of a registry-only one (Host.HeadJoined is not called for it).
-	// Its DetachAll is set by New.
+	// Its DetachAll, Reconnect, Sessions and Primary are set by New.
 	Heads *remote.Server
+	// LocalHead is the hub id of the local terminal's head ("" when headless): the scripts focus
+	// when squatter_naws chose the terminal's width.
+	LocalHead head.ID
 }
 
 // TLSMigrator is TLS whose live connections can be handed to another process. The squatter imports no gtf
@@ -148,7 +152,8 @@ type Squatter struct {
 	ntimers map[string]*time.Timer
 	nsent   map[string]int // the width last handed to the game, per session
 
-	heads *remote.Server // ext.head (nil: not served)
+	heads     *remote.Server // ext.head (nil: not served)
+	localHead head.ID        // the local terminal's hub head (Options.LocalHead)
 
 	wmu     sync.Mutex // world edit bookkeeping (naws.go / worlds_x.go)
 	wlimits map[string]bool
@@ -194,10 +199,14 @@ func New(h Host, o Options) *Squatter {
 	}
 	s := &Squatter{host: h, log: l, version: v, tlsm: o.TLS, state: StateOff, cfg: DefaultConfig(o.Home),
 		sessions: map[string]*session{}, peers: map[uint64]*peerInfo{}, announce: map[string]bool{},
-		ntimers: map[string]*time.Timer{}, nsent: map[string]int{}, local: localState{cols: 80, rows: 24}, heads: o.Heads}
+		ntimers: map[string]*time.Timer{}, nsent: map[string]int{}, local: localState{cols: 80, rows: 24}, heads: o.Heads, localHead: o.LocalHead}
 	if s.heads != nil {
 		s.heads.DetachAll = s.DetachPeer
 		s.heads.Reconnect = (&backend{s: s}).reconnect
+		// feature scripts (head.scripts): the sessions, and the primary head squatter_naws chose;
+		// wpmu has no takeover locks yet, so Locked stays nil
+		s.heads.Sessions = s.sessionIDs
+		s.heads.Primary = s.primaryHead
 	}
 	return s
 }
