@@ -437,6 +437,9 @@ func (c *Client) devtoolsKey(raw string) bool {
 		return true // any other key: dropped, never typed into the world's line
 	}
 	// Network, Events and the others: single keys
+	if p == dtSources && c.dtSourcesKey(v, name) { // the debugger (debugui.go)
+		return true
+	}
 	switch name {
 	case "up":
 		move(-1)

@@ -105,6 +105,7 @@ type Client struct {
 	dt           *devtools.Hub
 	dtv          *dtView
 	dtEvaluating bool
+	dbgr         *debugger  // the debug protocol's server, agents and the local session (debugger.go)
 	dtFocus      bool       // the DevTools panel has the focus (focus.go), not the world's input
 	badges       bool       // the panel numbers are showing (^X ?)
 	pmenu        *panelMenu // the panel menu bar (^X m), when open (panelmenu.go)
@@ -126,7 +127,7 @@ type Client struct {
 	in          *gtfparser.Interp
 	host        *tf.Host // the interpreter's host (waypointmu lang/tf); this client implements tf.Client
 	run         *engine
-	heads       *head.Hub // the attached displays (heads.go)
+	heads       *head.Hub        // the attached displays (heads.go)
 	hxPrefix    map[head.ID]bool // a remote display's ^X waiting for its next key (hostdisplays.go)
 	ui          *ui.UI
 	base        *ui.Screen
@@ -263,6 +264,7 @@ func New(cfg Config) (*Client, error) {
 	// clients share can tell which one runs it
 	tf.SetFront(in, tf.FrontTUI)
 	c.run = newEngine(in) // the loop starts at the end of New; work posted before then waits
+	c.debugInit()         // before any script loads, so the debugger keeps every source (debugger.go)
 	c.newHeads()
 	c.termInit()
 	in.Input().OnChange = c.scheduleRender
@@ -576,6 +578,7 @@ func (c *Client) pollLoop() {
 				c.pollPanels()
 				c.squatCheck()
 				c.scriptLimitsCheck()
+				c.debugPoll()
 				c.termCheck()
 				c.cmcpClock()
 			})
@@ -615,6 +618,9 @@ func (c *Client) readKeys() {
 	buf := make([]byte, 4096)
 	for {
 		n, err := c.cfg.Keys.Read(buf)
+		if n > 0 && c.stopKey(buf[:n]) { // Ctrl-\ while a script holds the loop (debugger.go)
+			n = 0
+		}
 		if n > 0 {
 			b := append([]byte(nil), buf[:n]...)
 			c.Post(func(in *gtfparser.Interp) {

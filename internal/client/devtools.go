@@ -76,13 +76,21 @@ func (c *Client) devtoolsConnected(s *Session) {
 // devtoolsEval evaluates code in lang for world as the user and records the result; done (may be
 // nil) gets it. JS may answer later (the world's console realm loads on first use).
 func (c *Client) devtoolsEval(lang, world, code string, done func(devtools.Result)) {
+	c.devtoolsEvalOpt(lang, world, code, true, done)
+}
+
+// devtoolsEvalOpt is devtoolsEval; record false leaves the Console entry to the caller (a remote
+// evaluation through the hub records its own).
+func (c *Client) devtoolsEvalOpt(lang, world, code string, record bool, done func(devtools.Result)) {
 	start := time.Now()
 	finish := func(r devtools.Result) {
 		r.Lang, r.Session, r.Code = lang, world, code
 		if r.Micros == 0 {
 			r.Micros = time.Since(start).Microseconds()
 		}
-		c.devtoolsHub().Record(r)
+		if record {
+			c.devtoolsHub().Record(r)
+		}
 		if done != nil {
 			done(r)
 		}
@@ -159,6 +167,9 @@ func (c *Client) cmdDevtools(_ *gtfparser.Interp, args string) gtfparser.Value {
 	}
 	verb, rest, _ := strings.Cut(args, " ")
 	rest = strings.TrimSpace(rest)
+	if v, ok := c.cmdDevtoolsDebug(strings.ToLower(verb), rest); ok { // debugger.go
+		return v
+	}
 	switch strings.ToLower(verb) {
 	case "eval":
 		lang, code, _ := strings.Cut(rest, " ")
@@ -209,7 +220,7 @@ func (c *Client) cmdDevtools(_ *gtfparser.Interp, args string) gtfparser.Value {
 		c.devtoolsOpen(panelByName(strings.ToLower(verb)), focus)
 		return gtfparser.Int(1)
 	}
-	c.echoLine("% usage: /devtools [-f] [console|net|events|elements|sources|storage|perf|close], /devtools eval <lang> <code>, /devtools record on|off, /devtools export [file]")
+	c.echoLine("% usage: /devtools [-f] [console|net|events|elements|sources|storage|perf|close], /devtools eval <lang> <code>, /devtools record on|off, /devtools export [file]; debugging: /devtools contexts, scripts [ctx], break <script>:<line> [if <cond>], break -m <macro> | -c <command> | -f <function>, log <target> <message>, breaks, unbreak [id], cont|step|next|out [ctx], pause <ctx>, stop [ctx], trace on [kinds] | off; Ctrl-\\ stops a busy script")
 	return gtfparser.Int(0)
 }
 

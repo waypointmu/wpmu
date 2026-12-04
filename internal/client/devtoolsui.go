@@ -78,6 +78,9 @@ type dtView struct {
 	ed         dtEditor // the console's own input line, or the filter being typed
 	filterEdit bool     // Network/Events: the filter is being typed (/)
 	cursor     [2]int   // where the terminal cursor goes while the panel has focus
+
+	src    string   // Sources: the script shown ("" = the paused frame's)
+	srcRef []srcRef // Sources: what each row is, as last built
 }
 
 // dtRow is one line of a panel.
@@ -92,14 +95,7 @@ type dtRow struct {
 // devtoolsOpen shows the panel; it takes the focus only when focus is set (/devtools -f): the
 // world keeps it otherwise (^X n moves in).
 func (c *Client) devtoolsOpen(panel int, focus bool) {
-	h := c.devtoolsHub()
-	for _, l := range devtoolsLangs() {
-		h.RegisterEval(l, func(session, code string) devtools.Result {
-			// not used by wpmu's own view (it evaluates on its loop, devtoolsEval); a remote view
-			// would come through here
-			return devtools.Result{Error: &devtools.ScriptError{Message: "evaluate from the wpmu console"}}
-		})
-	}
+	h := c.devtoolsHub() // its evaluators serve remote views (debugger.go); this view evaluates on the loop
 	if c.dtv != nil {
 		c.dtv.panel = panel
 		c.dtFocus = c.dtFocus || focus
@@ -522,6 +518,8 @@ func (c *Client) dtRows(v *dtView, width int) []dtRow {
 		return v.netRows()
 	case dtEvents:
 		return v.eventRows()
+	case dtSources:
+		return c.sourcesRows(v) // the debugger (debugui.go)
 	}
 	return placeholderRows(v.panel, width)
 }

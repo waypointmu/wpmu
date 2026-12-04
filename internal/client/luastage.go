@@ -94,6 +94,9 @@ func (c *Client) luaRuntime(world string) *lua.Runtime {
 		rt.SetPanels(c.panelsAPI)          // wpmu.ui.panels
 		rt.SetClipboard(c.scriptClipboard) // wpmu.clipboard.set
 	}
+	if !existed {
+		c.syncDebug() // the debugger's agent, before the world's scripts load (debugger.go)
+	}
 	if !existed && world != "" {
 		c.luaSetupMode(world, rt)
 		c.packagesNative(world, rt)

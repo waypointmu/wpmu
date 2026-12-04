@@ -370,7 +370,7 @@ func (c *Client) jsConsole(world string, fn func(*js.Realm)) error {
 	}
 	st.pending[world] = []func(*js.Realm){fn}
 	owner := perm.Principal{Kind: perm.User, ID: "console", World: world}
-	st.rs.World(world).Load(owner, js.Package{Files: map[string]string{"console.js": "export function start() {}\n"}, Entry: "console.js"}, func(r *js.Realm, err error) {
+	c.jsRuntimeDbg(st, world).Load(owner, js.Package{Files: map[string]string{"console.js": "export function start() {}\n"}, Entry: "console.js"}, func(r *js.Realm, err error) {
 		q := st.pending[world]
 		delete(st.pending, world)
 		if err != nil {
@@ -435,7 +435,7 @@ func (c *Client) cmdLoadJS(_ *gtfparser.Interp, args string) gtfparser.Value {
 	}
 	base := filepath.Base(path)
 	owner := perm.Principal{Kind: perm.User, ID: "loadjs:" + base, World: w}
-	st.rs.World(w).Load(owner, js.Package{Files: map[string]string{base: string(src)}, Entry: base}, func(r *js.Realm, err error) {
+	c.jsRuntimeDbg(st, w).Load(owner, js.Package{Files: map[string]string{base: string(src)}, Entry: base}, func(r *js.Realm, err error) {
 		if err != nil {
 			c.echoLine("% /loadjs " + name + ": " + err.Error())
 			return
@@ -548,7 +548,7 @@ func (c *Client) jsCmcpStart(s *Session) {
 	p := perm.Principal{Kind: perm.Extension, ID: cmcpExtID, World: world}
 	c.jsAutoGrant(st, p, perm.GMCP("Cobra"))
 	st.loading[world] = true
-	st.rs.World(world).LoadExtension(cmcpExtID, func(r *js.Realm, err error) {
+	c.jsRuntimeDbg(st, world).LoadExtension(cmcpExtID, func(r *js.Realm, err error) {
 		delete(st.loading, world)
 		if err != nil {
 			c.echoLine("% cmcp-0.2: " + err.Error())

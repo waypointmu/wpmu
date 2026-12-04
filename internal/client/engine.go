@@ -21,6 +21,7 @@ type engine struct {
 	loop    *core.Loop
 	done    chan struct{}
 	started atomic.Bool
+	busy    atomic.Int32 // interpreter work running on the loop (task)
 
 	// the loop timer standing in for the interpreter's next /repeat or /quote due time
 	timer   core.TimerID
@@ -60,13 +61,22 @@ func (e *engine) start() {
 
 // Post queues fn on the loop and returns at once; after Close it drops fn.
 func (e *engine) Post(fn func(*gtfparser.Interp)) {
-	e.loop.Post(srcEngine, func() { fn(e.in); e.rearm() })
+	e.loop.Post(srcEngine, func() { e.task(fn) })
 }
 
 // Do runs fn on the loop and waits for it. Called on the loop it runs fn inline. After Close it
 // returns at once without running fn.
 func (e *engine) Do(fn func(*gtfparser.Interp)) {
-	_ = e.loop.Do(context.Background(), func() { fn(e.in); e.rearm() })
+	_ = e.loop.Do(context.Background(), func() { e.task(fn) })
+}
+
+// task runs one piece of interpreter work; busy says one is running ("Stop this script" for TF
+// interrupts the interpreter only then, debugger.go).
+func (e *engine) task(fn func(*gtfparser.Interp)) {
+	e.busy.Add(1)
+	defer e.busy.Add(-1)
+	fn(e.in)
+	e.rearm()
 }
 
 // OnLoop reports whether the caller is the loop goroutine.
