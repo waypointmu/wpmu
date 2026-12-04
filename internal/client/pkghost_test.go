@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -149,7 +150,7 @@ pkgLabel = Geyser.Label:new({name = "pkgLabel", x = 0, y = 0, width = 300, heigh
 // travels to the engine, the engine asks that window, installs the package in its own world (the
 // world turns Mudlet mode on for it), the package's Geyser label reaches the window as a widget
 // tree, and the engine's /package sees the same state. A viewer may list but not install.
-func TestAttachedDisplayInstallsPackages(t *testing.T) {
+func TestAttachedDisplaySeesRelayPackages(t *testing.T) {
 	c, scr, d := squatClient(t, `/set mudlet_lua_dir=`+pinnedMudletLua(t))
 	c.Do(func(in *gtfparser.Interp) {
 		in.Exec("/addworld w localhost 4000")
@@ -173,22 +174,39 @@ func TestAttachedDisplayInstallsPackages(t *testing.T) {
 	}
 	sid := op.link.Info().Sessions[0].ID
 
-	up, err := op.link.PackageUpload(ctx, "geyserpkg.mpackage", geyserPackage(t))
-	if err != nil {
+	// displays never change a relay's packages (doc 25 5.3): install over the link is refused for
+	// every role, and so is an upload
+	if _, err := op.link.PackageUpload(ctx, "geyserpkg.mpackage", geyserPackage(t)); err == nil {
+		t.Fatal("an operator uploaded a package to the relay")
+	}
+	if _, err := op.link.Package(ctx, remote.PkgReq{Session: sid, Op: remote.PkgInstall, Arg: "https://example.invalid/x.mpackage"}); err == nil || !strings.Contains(err.Error(), "manage it there") {
+		t.Fatalf("an operator installed on the relay: %v", err)
+	}
+	// a relay package is installed on the relay itself
+	file := filepath.Join(t.TempDir(), "geyserpkg.mpackage")
+	if err := os.WriteFile(file, geyserPackage(t), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	res, err := op.link.Package(ctx, remote.PkgReq{Session: sid, Op: remote.PkgInstall, Upload: up})
-	if err != nil || res.World != "w" || !strings.Contains(res.Msg, "Installed the Mudlet package geyserpkg") {
-		t.Fatalf("install: %+v %v", res, err)
-	}
-	if !strings.Contains(res.Msg, "now runs Mudlet mode") {
-		t.Errorf("the world should have turned Mudlet mode on: %q", res.Msg)
-	}
-	op.mu.Lock()
-	asked := len(op.asks) == 1 && op.asks[0].Name == "geyserpkg" && op.asks[0].Session == sid
-	op.mu.Unlock()
-	if !asked {
-		t.Fatalf("the question should have gone to the operator's window: %+v", op.asks)
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/package -w w install " + file) })
+	// the relay's own questions (the install consent, then which Lua library) are answered on the relay
+	answered := 0
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		c.Flush()
+		if n := strings.Count(scr.Text(), "/package yes"); n > answered {
+			answered = n
+			c.Do(func(in *gtfparser.Interp) { in.Exec("/package yes") })
+		}
+		var n int
+		c.Do(func(*gtfparser.Interp) { n = len(c.pkgManager().Owned("w", "geyserpkg")) })
+		if n > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			c.Flush()
+			t.Fatalf("the package was not installed on the relay:\n%s", scr.Dump())
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 	var mudletOn bool
 	var owned map[string]int
@@ -220,7 +238,7 @@ func TestAttachedDisplayInstallsPackages(t *testing.T) {
 	waitFor(t, "pkg.changed at the viewer", 5*time.Second, func() bool { return viewer.sawChange("w") })
 
 	// one package state: the window's list is the engine's /package list
-	res, err = viewer.link.Package(ctx, remote.PkgReq{Session: sid, Op: remote.PkgList})
+	res, err := viewer.link.Package(ctx, remote.PkgReq{Session: sid, Op: remote.PkgList})
 	if err != nil || len(res.Packages) != 1 || res.Packages[0].Name != "geyserpkg" || !res.Packages[0].Enabled {
 		t.Fatalf("viewer list: %+v %v", res, err)
 	}
@@ -243,8 +261,8 @@ func TestAttachedDisplayInstallsPackages(t *testing.T) {
 	if err != nil || len(res.Packages) != 1 || res.Packages[0].Enabled {
 		t.Fatalf("list after the engine's disable: %+v %v", res, err)
 	}
-	if _, err := op.link.Package(ctx, remote.PkgReq{Session: sid, Op: remote.PkgUninstall, Name: "geyserpkg"}); err != nil {
-		t.Fatal(err)
+	if _, err := op.link.Package(ctx, remote.PkgReq{Session: sid, Op: remote.PkgUninstall, Name: "geyserpkg"}); err == nil {
+		t.Fatal("an operator uninstalled a relay package")
 	}
 }
 
