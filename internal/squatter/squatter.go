@@ -143,7 +143,8 @@ type Squatter struct {
 	peers map[uint64]*peerInfo
 	local localState
 
-	nmu     sync.Mutex // NAWS debounce
+	noLocal atomic.Bool // headless: no terminal of its own (SetNoLocal)
+	nmu     sync.Mutex  // NAWS debounce
 	ntimers map[string]*time.Timer
 	nsent   map[string]int // the width last handed to the game, per session
 

@@ -322,6 +322,7 @@ func (c *Client) setEnv(conn *gnet.Conn) {
 		e.Color256 = strings.Contains(e.TermName, "256") || c.ui.Depth >= 256
 		e.TrueColor = c.trueColor()
 		e.ClientName, e.ClientVer = WireName, Version
+		c.hostTelnet(e) // a host advertises its displays' ceiling (squatter_caps)
 	})
 }
 

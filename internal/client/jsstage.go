@@ -202,6 +202,14 @@ func (c *Client) jsWM(st *jsStage, world string) *wm.WM {
 		if st.rs != nil {
 			st.rs.WMEvent(world, e)
 		}
+		if e.Kind == "panel" && e.ByUser && e.Head != "" && e.Head != tuiHead {
+			// a remote display's own layout: kept per display, never this terminal's hooks
+			c.saveHeadProfile(world, e.Head) // hostdisplays.go
+			return
+		}
+		if e.Kind == "panel" && c.heads != nil {
+			c.postRemoteLayouts() // attention, opened and closed panels reach the displays' lists
+		}
 		c.wmPanelHook(e) // PANEL_OPEN, PANEL_CLOSE, PANEL_ATTENTION (focus.go)
 		if e.Kind == "panel" && e.ByUser && e.Head == tuiHead {
 			c.saveWMProfile(world) // the user's layout of the world's own panels (19 section 6)
@@ -234,7 +242,7 @@ func (c *Client) jsWM(st *jsStage, world string) *wm.WM {
 		m.AttachHead(c.jsHeadInfo())
 		m.SetProfile(tuiHead, c.profileFor(world)) // shared with wpmu's own panels (wmhost.go)
 	}
-	c.attachRemotesTo(m)
+	c.attachRemotesTo(m, world)
 	st.wms[world] = m
 	return m
 }

@@ -54,6 +54,11 @@ func (s *Squatter) computeLocked(policy, session string) int {
 		return clampCols(local)
 	}
 	cands := []candidate{{local, s.local.lastInput}}
+	if s.noLocal.Load() {
+		// headless: there is no terminal; its nominal width counts only while no display does
+		// (docs/design/05-forwarding.md, "Whose size the game is told, as built")
+		cands = cands[:0]
+	}
 	for _, pi := range s.peers {
 		g := pi.gtf
 		if g == nil || !g.has(FeatNAWS) || !g.attached[session] || rank(pi.p) < rankOperator {
@@ -67,6 +72,9 @@ func (s *Squatter) computeLocked(policy, session string) int {
 			continue
 		}
 		cands = append(cands, candidate{w, g.lastInput[session]})
+	}
+	if len(cands) == 0 {
+		return clampCols(local)
 	}
 	best := cands[0]
 	for _, c := range cands[1:] {
@@ -104,6 +112,10 @@ func (s *Squatter) SessionCols(session string, localCols int) int {
 	s.nmu.Unlock()
 	return n
 }
+
+// SetNoLocal says the host has no terminal of its own (wpmu --headless): its nominal width is not
+// a candidate while any display is.
+func (s *Squatter) SetNoLocal(on bool) { s.noLocal.Store(on) }
 
 // SetLocalCols records the local terminal's width (no debounce, no sending: see LocalResized).
 func (s *Squatter) SetLocalCols(cols int) {

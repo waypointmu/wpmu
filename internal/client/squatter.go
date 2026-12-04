@@ -67,6 +67,7 @@ func newSquatState(c *Client) *squatState {
 	st := &squatState{c: c, warned: map[string]bool{}}
 	st.sq = squatter.New(&squatHost{c: c}, squatter.Options{Version: strings.TrimPrefix(Version, "v"), Home: c.cfg.HomeDir, TLS: squatTLS{},
 		Heads: c.remoteHeadServer()})
+	st.sq.SetNoLocal(c.cfg.Headless) // no terminal: its nominal width is no NAWS candidate (hostdisplays.go)
 	return st
 }
 

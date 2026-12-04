@@ -26,7 +26,8 @@ All are ordinary variables: `/set name=value`. wpmu re-reads them after every co
 | `squatter_commands` | on | off = nothing a remote sends is run as a command |
 | `squatter_restrict` | file | what code from a remote may touch: none, shell, file, world (each includes the ones before it) |
 | `squatter_gtf` | on | off = serve every client as a plain squatter |
-| `squatter_naws` | active | which terminal width the game is told: active, min, max or local |
+| `squatter_naws` | active | which terminal width the game is told: active (alias primary: whoever typed last), min (smallest), max (largest) or local (this terminal only). Headless, the engine's own nominal width counts only while no display does. The rows are this wpmu's own |
+| `squatter_caps` | ceiling | what the game is told about the terminal when it asks (TTYPE and MTTS, once, at connect): ceiling (the most any display may need: 256 colours, truecolor, UTF-8; each display then shows the colours it can), gui (the same), tui (256 colours, no truecolor), host (this terminal, as without the squatter; headless: tui). Lower it for a game that misbehaves with a rich terminal. See [[Attaching to a headless wpmu]] |
 | `squatter_local` | off | on = also forward wpmu's own text to remotes: [[What remote clients see]] |
 | `squatter_world_save` | on | off = worlds a remote edits are not written to the world file |
 

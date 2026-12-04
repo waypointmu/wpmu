@@ -40,9 +40,30 @@ scrollback (with what it missed replayed when it comes back), the CMCP screens a
 trees, each world's window layout, and its keys, clicks and window size go back to the engine.
 
 A headless engine has no screen of its own, so scripts that ask what the display can do
-(`wpmu.display()`, CMCP's client announcement) are told about the attached head. Until one has
-attached, `%headless_display` decides: `gui` (the default: CMCP games get their graphical screens,
-ready for the first window), `tui`, or `headless` (no screens).
+(`wpmu.display()`) are told about the attached head. Until one has attached, `%headless_display`
+decides: `gui` (the default: CMCP games get their graphical screens, ready for the first window),
+`tui`, or `headless` (no screens).
+
+## What the game is told
+
+The engine holds the one game connection for every display, so it describes the displays, not
+itself (any wpmu with `squatter=on` does the same, its own terminal counted as one display):
+
+- **CMCP**: the client announcement says `squatter` and lists each display; what the game may send
+  is what the richest display can show (a GUI's graphical screens, its widgets, sound). It is
+  announced again whenever a display attaches, leaves or changes. Each display draws what it can
+  and simplifies the rest. With none attached, `%headless_display` is announced.
+- **Colours and terminal type**: told once, when the game connects, as the most any display may
+  need (`%squatter_caps`, default `ceiling`: truecolor). Each display then shows the nearest colours
+  it has: a GUI the exact ones, a 256-colour terminal the nearest of its 256, a 16-colour one the
+  nearest of 16. Set `squatter_caps=tui` (or `host`) for a game that misbehaves.
+- **Window size**: `%squatter_naws` picks whose width the game is told.
+- **Window layout**: each display keeps its own: panels you move, dock, tab or hide on one display
+  stay where they were on the others, and the engine remembers each display's layout of each world
+  for the next time that device attaches. `^X` keys and `/winnav` act on the display you press them
+  on. Panels asking for attention show on every display.
+- **Sound**: game sounds go to the displays that play sound (the WaypointMU Client), never to a
+  terminal.
 
 A head that falls behind is resynced, never dropped: the engine throws away what it had queued for
 it, and the head attaches again from the last line it holds.

@@ -125,6 +125,7 @@ type Client struct {
 	host        *tf.Host // the interpreter's host (waypointmu lang/tf); this client implements tf.Client
 	run         *engine
 	heads       *head.Hub // the attached displays (heads.go)
+	hxPrefix    map[head.ID]bool // a remote display's ^X waiting for its next key (hostdisplays.go)
 	ui          *ui.UI
 	base        *ui.Screen
 

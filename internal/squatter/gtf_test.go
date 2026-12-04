@@ -389,6 +389,41 @@ func TestNAWSPolicyTable(t *testing.T) {
 			t.Errorf("%s: got %d want %d", tc.name, got, tc.want)
 		}
 	}
+	// headless: the host's nominal 80 columns count only while no display does
+	headless := []struct {
+		name, policy string
+		build        func(*Squatter)
+		want         int
+	}{
+		{"headless min, one wide GUI", NAWSMin, func(s *Squatter) { add(s, 1, "operator", 200, now, true, FeatNAWS) }, 200},
+		{"headless max, one narrow phone", NAWSMax, func(s *Squatter) { add(s, 1, "operator", 50, now, true, FeatNAWS) }, 50},
+		{"headless active, nobody typed", NAWSActive, func(s *Squatter) { add(s, 1, "operator", 130, time.Time{}, true, FeatNAWS) }, 130},
+		{"headless min of two", NAWSMin, func(s *Squatter) {
+			add(s, 1, "operator", 200, now, true, FeatNAWS)
+			add(s, 2, "operator", 100, now, true, FeatNAWS)
+		}, 100},
+		{"headless, no display", NAWSMin, func(s *Squatter) {}, 80},
+	}
+	for _, tc := range headless {
+		s := mk(tc.policy)
+		s.SetNoLocal(true)
+		tc.build(s)
+		if got := s.computeLocked(tc.policy, "s"); got != tc.want {
+			t.Errorf("%s: got %d want %d", tc.name, got, tc.want)
+		}
+	}
+	// the aliases
+	for v, want := range map[string]string{"primary": NAWSActive, "smallest": NAWSMin, "largest": NAWSMax} {
+		c, warn := ConfigFromVars(func(n string) string {
+			if n == VarNAWS {
+				return v
+			}
+			return ""
+		}, t.TempDir())
+		if c.NAWS != want || len(warn) != 0 {
+			t.Errorf("squatter_naws=%s: %s %v", v, c.NAWS, warn)
+		}
+	}
 }
 
 type fakePeer struct {

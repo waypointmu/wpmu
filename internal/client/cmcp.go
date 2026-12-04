@@ -51,9 +51,10 @@ func (c *Client) cmcpEnv() *telnet.Env {
 	return e
 }
 
-// cmcpConfig describes this client to the server (Cobra.Hello).
+// cmcpConfig describes this client to the server (Cobra.Hello); a host describes its displays
+// (hostdisplays.go).
 func (c *Client) cmcpConfig() session.Config {
-	return session.Config{
+	return c.cmcpHostConfig(session.Config{
 		Name: WireName, Version: Version, Kind: "tty",
 		Protos:         []int{2}, // CMCP 2 only (spec 20.2): never "Cobra 1"
 		CmcpWait:       c.cmcpWaitFor(),
@@ -72,7 +73,7 @@ func (c *Client) cmcpConfig() session.Config {
 				c.Post(func(*gtfparser.Interp) { c.echoLine("% cmcp: " + fmt.Sprintf(f, a...)) })
 			}
 		},
-	}
+	})
 }
 
 // cmcpStore is the client-wide content cache, signer pins and consent answers (data folder cmcp/).

@@ -74,6 +74,7 @@ func (c *Client) cmcpReply(s *Session, n session.Note) {
 // cmcpSounds: gtf plays nothing; with %cmcp_bell on it rings the terminal bell for the events
 // of spec 9.9 (and for the Cobra.Event alert types, since a client without audio is not sent Sound.*).
 func (c *Client) cmcpSounds(s *Session, reqs []session.SoundRequest) {
+	c.hostCues(s, reqs) // a host relays them to the displays that play sound (hostdisplays.go)
 	for _, r := range reqs {
 		if r.Kind == session.SoundPlay && r.Play != nil && bellEvents[r.Play.Event] {
 			c.cmcpBell()

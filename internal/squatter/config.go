@@ -199,6 +199,12 @@ func ConfigFromVars(get func(string) string, home string) (Config, []string) {
 		switch v {
 		case NAWSActive, NAWSMin, NAWSMax, NAWSLocal:
 			c.NAWS = v
+		case "primary": // aliases (05, "Whose size the game is told, as built")
+			c.NAWS = NAWSActive
+		case "smallest":
+			c.NAWS = NAWSMin
+		case "largest":
+			c.NAWS = NAWSMax
 		default:
 			warn = append(warn, fmt.Sprintf("%s: %q is not active, min, max or local; keeping %s", VarNAWS, v, c.NAWS))
 		}

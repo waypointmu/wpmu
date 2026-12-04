@@ -68,6 +68,7 @@ func (h *squatHost) HeadJoined(id, device, name, role string) {
 		Remote: true, Device: device, Name: name, Role: headRole(role),
 		Display: display.Caps{Frontend: display.GUI},
 	})
+	h.c.cmcpDisplaysChanged() // a display the game hears of (hostdisplays.go)
 }
 
 // HeadLeft (squatter.Host) detaches it. On the loop.

@@ -521,6 +521,7 @@ func (c *Client) restoreSession(r *Restoration, rec sessionRec, wasFg bool) erro
 			e.Color256 = strings.Contains(e.TermName, "256") || c.ui.Depth >= 256
 			e.TrueColor = c.trueColor()
 			e.ClientName, e.ClientVer = WireName, Version
+			c.hostTelnet(e)
 		})
 		if st.Cols != c.ui.W || st.Rows != c.ui.H {
 			s.resizeAfterRestore = true

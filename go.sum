@@ -14,8 +14,8 @@ github.com/itsnotyoutoday/gopher-lua v1.1.3 h1:EdktBS3wSZAqIeVVQy7UIsSJpF3gacTyL
 github.com/itsnotyoutoday/gopher-lua v1.1.3/go.mod h1:X785DY2Djg+AFGSGr6aSi+ucPqkSj8lE6aPh+XJ7Ysc=
 github.com/itsnotyoutoday/gtfparser v0.0.17 h1:bCG4A6R2oyHPhCMJNDdNM6CDReqUV/gVfNeFLhok+EA=
 github.com/itsnotyoutoday/gtfparser v0.0.17/go.mod h1:hEgn5xkOFqtna4Vf2A/HS1XvcSUep/dFddjUH2slacM=
-github.com/itsnotyoutoday/waypointmu v0.0.58 h1:eljhcP7J3bWapzPP5VUF7lpVRk2daPeH8G9CbMr8I2Q=
-github.com/itsnotyoutoday/waypointmu v0.0.58/go.mod h1:lWA+5bk9TDpZC/7vIk7Q7cson05v1SwsXRt/P3MORrk=
+github.com/itsnotyoutoday/waypointmu v0.0.60 h1:27eUhegoDfZArX18Qp82kVhUlCtt3AqzsdDzc92dxAs=
+github.com/itsnotyoutoday/waypointmu v0.0.60/go.mod h1:lWA+5bk9TDpZC/7vIk7Q7cson05v1SwsXRt/P3MORrk=
 github.com/itsnotyoutoday/waypointmu/help v0.0.18 h1:zdvT/ETNERLUShyDax3tr1oOLtqnIdyK474//Lb2Ol0=
 github.com/itsnotyoutoday/waypointmu/help v0.0.18/go.mod h1:MOLUsLiCzqfO4qU816/wq8548u9muqtOnCIEZGGtm1g=
 github.com/klauspost/compress v1.20.5 h1:rJj5VjH4xQxbnLphg6eqUcDxRFCw1jpMdDY9qXlrwSs=

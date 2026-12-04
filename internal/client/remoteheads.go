@@ -72,6 +72,7 @@ func (c *Client) layoutsFor(id head.ID) []head.Message {
 		if l, err := gui.LayoutFromWM(m, w, string(id)); err == nil {
 			out = append(out, head.Message{Class: head.State, Session: w, Key: "layout", Payload: l})
 		}
+		out = append(out, panelsFor(m, w, id)) // its panel list, badges, attention and focus (ext.head wm)
 	}
 	return out
 }
@@ -113,23 +114,33 @@ func (c *Client) attachRemoteToWMs(id head.ID, caps display.Caps) {
 	if c.js == nil {
 		return
 	}
-	for _, m := range c.js.wms {
+	for w, m := range c.js.wms {
+		fresh := !wmHasHead(m, string(id))
 		m.AttachHead(wmHeadInfo(id, caps))
-	}
-}
-
-// attachRemotesTo gives a new window manager the remote heads that are attached now.
-func (c *Client) attachRemotesTo(m *wm.WM) {
-	for _, in := range c.heads.List() {
-		if in.Remote && in.Display.Frontend != "" {
-			m.AttachHead(wmHeadInfo(in.ID, in.Display))
+		if fresh {
+			c.loadHeadProfile(m, w, id) // this display's own layout of the world (hostdisplays.go)
 		}
 	}
 }
 
-// headDetached forgets a head in the window managers. On the loop.
+// attachRemotesTo gives a new window manager the remote heads that are attached now.
+func (c *Client) attachRemotesTo(m *wm.WM, world string) {
+	for _, in := range c.heads.List() {
+		if in.Remote && in.Display.Frontend != "" {
+			m.AttachHead(wmHeadInfo(in.ID, in.Display))
+			c.loadHeadProfile(m, world, in.ID)
+		}
+	}
+}
+
+// headDetached forgets a head in the window managers and re-announces the displays. On the loop.
 func (c *Client) headDetached(in head.Info, _ string) {
-	if !in.Remote || c.js == nil {
+	if !in.Remote {
+		return
+	}
+	delete(c.hxPrefix, in.ID)
+	defer c.cmcpDisplaysChanged()
+	if c.js == nil {
 		return
 	}
 	for _, m := range c.js.wms {
@@ -148,8 +159,14 @@ func (c *Client) headInput(in head.Info, x head.Input) {
 			for _, m := range c.layoutsFor(in.ID) {
 				c.heads.PostTo(in.ID, m)
 			}
+			c.cmcpDisplaysChanged() // the game hears of the display (a re-Hello when it changes the union)
 		}
+	case head.Window:
+		c.headWindow(in, x) // its own layout and focus (hostdisplays.go)
 	case head.Key:
+		if in.Remote && c.headWindowKey(in, x) {
+			return // a window key acts on that display's layout, never this terminal's
+		}
 		if s := c.sessions[x.Session]; s != nil && s != c.fg {
 			c.foreground(s, true)
 		}
