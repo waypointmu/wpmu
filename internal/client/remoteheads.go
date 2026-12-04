@@ -33,6 +33,7 @@ func (c *Client) remoteHeadServer() *remote.Server {
 		Post:  func(f func()) { c.Post(func(*gtfparser.Interp) { f(); c.afterRemote() }) },
 		Hub:   func() *head.Hub { return c.heads },
 		Debug: c.debugServerForHeads, // ext.head devtools while %devtools_remote allows it (debugger.go)
+		Pkg:   c.packageHost(),       // package management for attached displays (packages.go)
 	}
 }
 

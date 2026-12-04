@@ -32,12 +32,35 @@ import (
 
 const mudletLuaID = "mudlet-lua"
 
-// luaMode is a world's lua_mode setting ("native" when unset).
+// luaMode is a world's lua_mode setting. Unset, it is "mudlet" for a world with a Mudlet package
+// installed (the package needs it: installing one turns it on, packages.go) and "native" otherwise.
 func (c *Client) luaMode(world string) string {
 	if v, ok := c.ws.book.Setting(world, "lua_mode"); ok && strings.TrimSpace(v) != "" {
 		return strings.ToLower(strings.TrimSpace(v))
 	}
+	if world != "" && c.pkgManager().WantsMudlet(world) {
+		return "mudlet"
+	}
 	return "native"
+}
+
+// packageMudletMode is mpkg's Options.MudletMode: a Mudlet package arrived in a world whose Lua
+// runs native. Unless the world's lua_mode says native, its Lua state starts again in Mudlet mode
+// (the new Mudlet layer loads the world's enabled packages). It reports whether the world runs
+// Mudlet mode now.
+func (c *Client) packageMudletMode(world string) bool {
+	if world == "" || c.luaMode(world) != "mudlet" || c.scriptsDisabled(world) {
+		return false
+	}
+	if c.ls != nil {
+		if _, ok := c.ls.worlds.Lookup(world); ok {
+			c.ls.worlds.Close(world)
+			delete(c.ls.mudlet, world)
+			c.pkgOutput(world, "% "+world+" runs Mudlet mode for its Mudlet packages: its Lua state was started again in that mode.")
+		}
+	}
+	c.luaRuntime(world)
+	return c.ls != nil && c.ls.mudlet[world] != nil
 }
 
 // mudletLuaDir finds the mudlet-lua library (see the file comment for the order).

@@ -17,6 +17,8 @@ import (
 	"strings"
 
 	"github.com/itsnotyoutoday/waypointmu/fetch"
+	"github.com/itsnotyoutoday/waypointmu/front/remote"
+	"github.com/itsnotyoutoday/waypointmu/head"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua/mudlet"
 	"github.com/itsnotyoutoday/waypointmu/perm"
@@ -50,8 +52,45 @@ func (c *Client) pkgManager() *mpkg.Manager {
 		},
 		Output:     c.pkgOutput,
 		PushPolicy: c.mudletPush,
+		MudletMode: c.packageMudletMode,
 	})
 	return c.pkgs
+}
+
+// packageHost serves the package manager to attached displays (ext.head pkg): a world attached
+// from the WaypointMU Client or another wpmu runs its scripts here, so its packages are installed,
+// listed and changed here, and every display and this terminal share one package state.
+func (c *Client) packageHost() *remote.PkgHost {
+	if c.pkgHost != nil {
+		return c.pkgHost
+	}
+	c.pkgHost = &remote.PkgHost{
+		Manager: c.pkgManager,
+		World:   c.packageWorld,
+		Session: func(world string) string {
+			if s := c.sessions[world]; s != nil {
+				return s.squatID
+			}
+			return ""
+		},
+		Hub:     func() *head.Hub { return c.heads },
+		TempDir: func() string { return filepath.Join(wpmuHome(c.cfg.HomeDir), "cache", "dropped") },
+		Notice:  func(world, text string) { c.pkgOutput(world, text) },
+	}
+	return c.pkgHost
+}
+
+// packageWorld is the world a display names: a session's squatter id, or a world's name.
+func (c *Client) packageWorld(session string) (string, bool) {
+	for _, s := range c.order {
+		if s.squatID == session && session != "" {
+			return s.World.Name, true
+		}
+	}
+	if s := c.sessions[session]; s != nil {
+		return s.World.Name, true
+	}
+	return "", false
 }
 
 // Packages implements tf.Packager.
@@ -65,6 +104,9 @@ func (c *Client) pkgOutput(world, text string) {
 	}
 	c.echoTo(scr, "", text)
 	c.scheduleRender()
+	if c.pkgHost != nil && world != "" {
+		c.pkgHost.Changed(world) // the attached displays read the world's packages again
+	}
 }
 
 // mudletPush is a world's setting for packages a game offers (Client.GUI): /worldset

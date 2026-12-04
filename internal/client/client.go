@@ -32,6 +32,7 @@ import (
 
 	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/cmcp"
+	"github.com/itsnotyoutoday/waypointmu/front/remote"
 	"github.com/itsnotyoutoday/waypointmu/gmcp"
 	"github.com/itsnotyoutoday/waypointmu/head"
 	"github.com/itsnotyoutoday/waypointmu/lang/tf"
@@ -157,6 +158,7 @@ type Client struct {
 	ls              *luaStage                 // Lua and the trigger dispatch after TF (luastage.go); nil until first used
 	sc              *scriptState              // the trigger dispatch and /scripts switch Lua and JS share (luastage.go); nil until first used
 	pkgs            *mpkg.Manager             // packages (packages.go); nil until first used
+	pkgHost         *remote.PkgHost           // packages for attached displays (ext.head pkg, packages.go)
 	http            *httpState                // scripts' web requests (http.go); nil until first used
 	items           map[string]*itemtree.Tree // each world's item tree, shared by Lua, Mudlet and JS (scriptdata.go)
 	cmdAsks         map[string]*cmdAsk        // packages waiting for an answer to add addon commands (addoncmds.go)

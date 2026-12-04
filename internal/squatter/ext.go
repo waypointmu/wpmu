@@ -18,7 +18,7 @@ import (
 // and tf.script.* are not supported (use tf.exec with /addworld, /load); they answer an error.
 func (b *backend) HandleExt(p wire.Peer, t, reqID string, raw []byte) (bool, error) {
 	if hs := b.s.heads; hs != nil {
-		if handled, err := hs.Handle(p, t, raw); handled {
+		if handled, err := hs.HandleReq(p, t, reqID, raw); handled {
 			return true, err
 		}
 	}
