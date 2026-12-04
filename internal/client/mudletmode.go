@@ -242,8 +242,11 @@ func cellColor(c *proto.Color) layout.Color {
 
 // echoCells shows a styled local line on scr, as echoTo does for plain text.
 func (c *Client) echoCells(scr *ui.Screen, cells []layout.Cell) {
-	if !c.addLine(scr, cells) && (scr == c.base || scr == c.fgScreen()) {
-		c.in.RecordLocalLine(ui.StripCells(cells))
+	if !c.addLine(scr, cells) {
+		c.recallKeep(cells)
+		if scr == c.base || scr == c.fgScreen() {
+			c.in.RecordLocalLine(ui.StripCells(cells))
+		}
 	}
 	c.scheduleRender()
 }

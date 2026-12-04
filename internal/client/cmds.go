@@ -33,6 +33,7 @@ func (c *Client) install() {
 	c.installGameType()                             // gametype.go: /gametype, gametype(), gametype_info()
 	c.installAddworld()                             // addworld.go: /addworld with per-world settings
 	in.RegisterCommand("diaglog", c.cmdDiaglog)     // diaglog.go
+	c.installRecall()                               // recallattrs.go: /recall keeps the lines' attributes
 	tf.WrapConnect(in, wpmuRelays{c})               // /connect -r and -L (relays.go)
 	funcs := map[string]fnf{
 		// gmcp()/msdp() keep real tf's meaning (send); the readers are new names.

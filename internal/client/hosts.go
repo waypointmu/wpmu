@@ -35,7 +35,12 @@ func (c *Client) target(t tf.Target) *ui.Screen {
 
 // PrintAttr implements tf.Output.
 func (c *Client) PrintAttr(t tf.Target, s gtfparser.AttrString) bool {
-	return c.addLine(c.target(t), c.attrCells(s))
+	cells := c.attrCells(s)
+	if c.addLine(c.target(t), cells) {
+		return true
+	}
+	c.recallKeep(cells)
+	return false
 }
 
 // PrintText implements tf.Output.
@@ -358,7 +363,9 @@ func (c *Client) showWorldLine(s *Session, cells []layout.Cell, plain string, re
 		c.withWorld(s, func() { c.in.FireHookArgs("PREACTIVITY", s.World.Name) })
 	}
 	c.tapGame = res != nil || c.gameLine
-	c.addLine(s.scr, cells)
+	if !c.addLine(s.scr, cells) {
+		c.recallKeep(cells)
+	}
 	c.tapGame = false
 	c.in.RecordWorldLineAttr(s.World.Name, plain, attrs)
 	if !fgNow {

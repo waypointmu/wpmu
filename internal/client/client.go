@@ -122,6 +122,7 @@ type Client struct {
 	dragging     bool        // the panel divider is being dragged
 	mouseNoted   bool        // the one-time note on selecting text while the mouse is on
 	mousePlain   bool        // mouse reports are on only for the wheel and selection over plain output
+	rcl          recallStore // the attributes of recent styled lines, for /recall (recallattrs.go)
 	sel          selState    // wpmu's own text selection (selection.go)
 	wmode        *windowMode // window mode, while it is on (wmode.go)
 	wmState                  // window management (wmhost.go; 19-window-management.md)
@@ -889,10 +890,16 @@ func (c *Client) echoLine(text string) {
 
 func (c *Client) echoTo(scr *ui.Screen, attrs, text string) {
 	for ln := range strings.SplitSeq(strings.TrimRight(text, "\n"), "\n") {
-		cells := c.attrsCells(ln, attrs)
+		var cells []layout.Cell
+		if c.rcl.active > 0 && attrs == "" {
+			cells = c.recallCells(ln) // a line /recall prints: with the recalled line's attributes (recallattrs.go)
+		} else {
+			cells = c.attrsCells(ln, attrs)
+		}
 		if c.addLine(scr, cells) {
 			continue
 		}
+		c.recallKeep(cells)
 		if scr == c.base || scr == c.fgScreen() {
 			c.in.RecordLocalLine(ln)
 		}

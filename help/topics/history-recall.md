@@ -24,7 +24,7 @@ Up and Ctrl-P bring back earlier lines, Down and Ctrl-N later ones. Esc p and Es
 /recall -g 50               everything, all worlds and wpmu messages
 ```
 
-Recalled lines are shown between a "Recall start" and a "Recall end" marker so you can tell them from new text. `-t` adds time stamps; `-A`, `-B` and `-C` add context lines around a match. The options and the exact meaning of ranges are in [[/recall]] and [[History]].
+Recalled lines are shown between a "Recall start" and a "Recall end" marker so you can tell them from new text. They come back in the colours and attributes they were shown with (bold, underline, a trigger's hilite included), as in TinyFugue 5. `-a` with attributes leaves those out: `-aB` without bold, `-aCred` without foreground colours, `-aCbgblack` without background colours, and `-ax` (wpmu) without any, the plain text. Output that does not go to the screen, as in `$(/recall 5)` or ``/quote `/recall 5``, is always plain text. wpmu keeps the attributes of the last 5000 styled lines; an older line is recalled plain. `-t` adds time stamps; `-A`, `-B` and `-C` add context lines around a match. The options and the exact meaning of ranges are in [[/recall]] and [[History]].
 
 ## Filtering what you see
 
