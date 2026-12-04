@@ -13,7 +13,6 @@ package client
 
 import (
 	"bytes"
-	"encoding/base64"
 	"errors"
 	"io"
 	"os"
@@ -111,9 +110,13 @@ func (o *osClipboard) SetClipboardText(s string) error {
 			}
 		}
 	}
+	if inTmux() && tmuxCopy(s) { // tmux's buffer and the attached terminal's clipboard (tmuxclip.go)
+		return nil
+	}
 	if overSSH() || !local {
 		if w, ok := o.c.cfg.Term.(io.Writer); ok && w != nil {
-			_, _ = io.WriteString(w, "\x1b]52;c;"+base64.StdEncoding.EncodeToString([]byte(s))+"\x07")
+			seq, _ := osc52(s)
+			_, _ = io.WriteString(w, seq)
 			return nil
 		}
 	}

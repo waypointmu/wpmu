@@ -3,10 +3,8 @@
 package client
 
 import (
-	"encoding/base64"
 	"fmt"
 	"io"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -165,43 +163,47 @@ func (c *Client) selectAndCopy(from, to [2]int) {
 	}
 }
 
-// copyText puts s on the system clipboard and says how: a local tool or the system clipboard
-// when not over SSH, else OSC 52 (through tmux or screen when inside one, and when allowed by
-// %clipboard_osc52), else nothing. The way is in %wpmu_clipboard.
+// copyText puts s on the system clipboard and says how: inside tmux through tmux (its paste buffer
+// and, by OSC 52 from tmux, the attached terminal's clipboard: tmuxclip.go) and the local tool when
+// not over SSH; elsewhere a local tool or the system clipboard when not over SSH; else OSC 52
+// (wrapped for tmux or screen when inside one, and when allowed by %clipboard_osc52), else nothing.
+// The way is in %wpmu_clipboard.
 func (c *Client) copyText(s string) string {
 	if copyHook != nil { // tests: never the real clipboard
 		path := copyHook(s)
 		c.in.SetVar("wpmu_clipboard", path)
 		return path
 	}
-	path := "none"
+	var ways []string
 	if !overSSH() {
 		if winSetClipboardText(s) == nil {
-			path = "windows"
+			ways = append(ways, "windows")
 		} else {
 			_, set := clipTools()
 			for _, args := range set {
 				if _, err := runClip(args, []byte(s)); err == nil {
-					path = args[0]
+					ways = append(ways, args[0])
 					break
 				}
 			}
 		}
 	}
-	if path == "none" && !strings.EqualFold(strings.TrimSpace(c.in.Var("clipboard_osc52")), "off") {
-		if w, ok := c.cfg.Term.(io.Writer); ok && w != nil && len(s) <= 75000 {
-			seq := "\x1b]52;c;" + base64.StdEncoding.EncodeToString([]byte(s)) + "\x07"
-			path = "osc52"
-			switch {
-			case os.Getenv("TMUX") != "":
-				seq = "\x1bPtmux;" + strings.ReplaceAll(seq, "\x1b", "\x1b\x1b") + "\x1b\\"
-				path = "osc52 via tmux"
-			case os.Getenv("STY") != "":
-				seq = "\x1bP" + seq + "\x1b\\"
-				path = "osc52 via screen"
-			}
-			_, _ = io.WriteString(w, seq)
+	if inTmux() {
+		c.tmuxClipHint()
+		if tmuxCopy(s) {
+			ways = append(ways, "tmux")
 		}
+	}
+	if len(ways) == 0 && !strings.EqualFold(strings.TrimSpace(c.in.Var("clipboard_osc52")), "off") {
+		if w, ok := c.cfg.Term.(io.Writer); ok && w != nil && len(s) <= 75000 {
+			seq, way := osc52(s)
+			_, _ = io.WriteString(w, seq)
+			ways = append(ways, way)
+		}
+	}
+	path := "none"
+	if len(ways) > 0 {
+		path = strings.Join(ways, " + ")
 	}
 	c.in.SetVar("wpmu_clipboard", path)
 	return path

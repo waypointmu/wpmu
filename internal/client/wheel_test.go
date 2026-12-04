@@ -19,11 +19,14 @@ func fillHistory(c *Client, n int) {
 	c.Flush()
 }
 
-// In a terminal wpmu detected, %mouse auto asks for mouse reports over plain output too: the wheel
-// scrolls wpmu's history (not the terminal's), a drag is wpmu's own selection, and the first report
-// says so once. /set mouse=off gives the mouse back to the terminal.
+// In a terminal wpmu detected on the player's own computer (a clipboard tool there), %mouse auto asks
+// for mouse reports over plain output too: the wheel scrolls wpmu's history (not the terminal's), a
+// drag is wpmu's own selection, and the first report says so once. /set mouse=off gives the mouse
+// back to the terminal. (Inside tmux and over SSH: wheel_tmux_test.go.)
 func TestWheelScrollsPlainOutput(t *testing.T) {
 	setTermEnv(t, map[string]string{"TERM": "xterm-256color"})
+	t.Setenv("SSH_TTY", "")
+	noLocalClipboard(t, true)
 	c, _, scr := newProbeClient(t)
 	c.Do(func(in *gtfparser.Interp) { in.Exec("/set term_probe=off") })
 	fillHistory(c, 100)
