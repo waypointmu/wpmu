@@ -574,6 +574,8 @@ func (r parityResult) sentText() string {
 
 func parityGolden(t *testing.T, name, got string) {
 	t.Helper()
+	// the client's version is announced in the hellos: the goldens hold a placeholder
+	got = strings.ReplaceAll(got, `"version":"`+Version+`"`, `"version":"VERSION"`)
 	p := filepath.Join("..", "..", "testdata", "cmcp", name)
 	if *updateGolden {
 		if err := os.WriteFile(p, []byte(got), 0o644); err != nil {
