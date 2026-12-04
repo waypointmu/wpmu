@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
 	"github.com/itsnotyoutoday/gtfparser"
 )
 
@@ -27,34 +26,6 @@ func TestCmcpClientDefaultAndSwitch(t *testing.T) {
 	})
 	if strings.Join(got, " ") != "js native js native" {
 		t.Fatalf("clients %v", got)
-	}
-}
-
-// With the default (js) and no cmcp-0.2 installed, the connection uses the built-in client, says
-// why in one line, and CMCP still comes up.
-func TestCmcpJSMissingFallsBackToBuiltin(t *testing.T) {
-	t.Setenv("WPMU_SCRIPTLIBS", t.TempDir()) // a library folder without cmcp-0.2
-	c, scr, d := newCmcpTest(t, testServerConfig())
-	exec(c, "/connect localhost 4101")
-	cmEventually(t, "server ready", func() bool { return d.gm() != nil && d.gm().srv.State() == session.SrvReady })
-	cmEventually(t, "client ready", func() bool {
-		var st session.State
-		c.Do(func(*gtfparser.Interp) {
-			if c.fg != nil && c.fg.cm != nil {
-				st = c.fg.cm.UI().State
-			}
-		})
-		return st == session.StateReady
-	})
-	const note = "cmcp-0.2 is not installed, so (unnamed1) uses"
-	waitScreen(t, c, scr, note)
-	var native, js bool
-	c.Do(func(*gtfparser.Interp) { native, js = c.fg.cmcpNative, c.fg.cmcpJS })
-	if !native || js {
-		t.Fatalf("cmcpNative %v cmcpJS %v", native, js)
-	}
-	if n := strings.Count(scr.Text(), note); n != 1 {
-		t.Fatalf("the notice appears %d times", n)
 	}
 }
 

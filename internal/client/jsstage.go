@@ -17,7 +17,6 @@ package client
 
 import (
 	"fmt"
-	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -401,11 +400,9 @@ func (c *Client) cmdJS(_ *gtfparser.Interp, args string) gtfparser.Value {
 	if c.scriptsDisabled(w) {
 		return c.jsOffNote(w)
 	}
-	c.jsWithUI(func() {
-		if err := c.jsConsole(w, func(r *js.Realm) { _ = r.Eval(code) }); err != nil {
-			c.echoLine("% /js: " + err.Error())
-		}
-	})
+	if err := c.jsConsole(w, func(r *js.Realm) { _ = r.Eval(code) }); err != nil {
+		c.echoLine("% /js: " + err.Error())
+	}
 	return gtfparser.Int(1)
 }
 
@@ -437,7 +434,7 @@ func (c *Client) cmdLoadJS(_ *gtfparser.Interp, args string) gtfparser.Value {
 	}
 	base := filepath.Base(path)
 	owner := perm.Principal{Kind: perm.User, ID: "loadjs:" + base, World: w}
-	c.jsWithUI(func() { c.loadJSRealm(st, w, owner, base, name, path, src) })
+	c.loadJSRealm(st, w, owner, base, name, path, src) // wpmu-ui is not offered here (25 4.5): a script that needs it is told how to install it
 	return gtfparser.Int(1)
 }
 
@@ -508,52 +505,16 @@ func truthy(v string) bool {
 	return false
 }
 
-// cmcpUses is the CMCP client session s runs: the world's choice (cmcpClient), except that "js"
-// falls back to the built-in client for the connection when the cmcp-0.2 library is not installed.
-// The fallback is decided once per connection and said in one line; CMCP is never switched off for
-// it. With scripts off for the world it stays "js", so the kill switch keeps CMCP off (jsCmcpStart).
+// cmcpUses is the CMCP client session s runs: the world's choice (cmcpClient). Both presentations
+// run only where the cmcp-0.2 package is installed and active (cmcpActive, waypointmu
+// docs/design/25 4.5): the built-in Go screens are its presentation then, never a stand-in for a
+// missing package. With scripts off for the world it stays "js", so the kill switch keeps CMCP off
+// (jsCmcpStart).
 func (c *Client) cmcpUses(s *Session) string {
-	world := s.World.Name
-	if c.cmcpClient(world) != "js" || s.cmcpNative {
+	if c.cmcpClient(s.World.Name) != "js" {
 		return "native"
 	}
-	if c.scriptsDisabled(world) {
-		return "js"
-	}
-	if _, ok := c.scriptLib(cmcpExtID); ok {
-		return "js"
-	}
-	s.cmcpNative = true
-	c.echoLine("% " + libMissingWhy(c.cfg.HomeDir, cmcpExtID) + ", so " + world + " uses wpmu's built-in CMCP screens.")
-	c.offerCmcp(world)
-	return "native"
-}
-
-// offerCmcp offers cmcp-0.2 when a game first offers CMCP 0.2 and it is not installed (on demand,
-// waypointmu docs/design/25 4.5): the connection keeps the built-in screens; once installed,
-// the world's next connection draws with it. A no is remembered (/lib install cmcp-0.2 later);
-// headless asks nothing and names it once.
-func (c *Client) offerCmcp(world string) {
-	if c.boot == nil {
-		return
-	}
-	c.boot.Offer(cmcpExtID, world+" offers CMCP 0.2 screens, which the cmcp-0.2 library draws.", func(r string) {
-		if r == boot.OfferInstalled {
-			c.echoLine("% cmcp-0.2 is installed: " + world + " uses it from its next connection.")
-		}
-	})
-}
-
-// jsWithUI runs fn after the first JavaScript of the session has been offered wpmu-ui (the
-// wpmu.ui classes, on demand: waypointmu docs/design/25 4.5), so a realm it starts has them when
-// the person says yes. Later calls, and a session where it is installed, run fn at once.
-func (c *Client) jsWithUI(fn func()) {
-	if c.boot == nil || c.uiOffered {
-		fn()
-		return
-	}
-	c.uiOffered = true
-	c.boot.Offer("wpmu-ui", "JavaScript draws windows and widgets with wpmu.ui, from the wpmu-ui library.", func(string) { fn() })
+	return "js"
 }
 
 // jsCmcpStart starts the cmcp-0.2 extension for s's world (GMCP came on, CMCP is on, cmcpUses is
@@ -562,7 +523,7 @@ func (c *Client) jsWithUI(fn func()) {
 func (c *Client) jsCmcpStart(s *Session) {
 	world := s.World.Name
 	if !c.extSwitches().Enabled(world, cmcpExtID) {
-		c.echoLine("% cmcp-0.2 is off in " + world + " (/extensions on cmcp-0.2 turns it on); no CMCP there.")
+		c.echoLine("% cmcp-0.2 is off in " + world + " (/package -e cmcp-0.2 turns it on); no CMCP there.")
 		return
 	}
 	st, err := c.jsStageGet()
@@ -574,7 +535,7 @@ func (c *Client) jsCmcpStart(s *Session) {
 		return
 	}
 	if _, ok := c.scriptLib(cmcpExtID); !ok {
-		// cmcpUses falls back to the built-in screens before this is reached; the library vanished since
+		// cmcpActive checks it before this is reached; the library vanished since
 		c.echoLine("% cmcp-0.2 is no longer installed, so " + world + " shows no CMCP screens until it reconnects.")
 		return
 	}

@@ -26,6 +26,7 @@ var extensionAbout = map[string]string{
 
 func (c *Client) extSwitches() *mpkg.ExtSwitches {
 	if c.exts == nil {
+		c.cmcpMigrate()
 		c.exts = mpkg.LoadExtSwitches(wpmuHome(c.cfg.HomeDir))
 	}
 	return c.exts
@@ -99,8 +100,12 @@ func (h extHost) ReloadExtension(world, id string) error {
 	return nil
 }
 
+// ExtensionSwitched applies a switch made by /extensions or /package (which wrote it through its
+// own view of the switches, so this one is read again): cmcp-0.2 declares or withdraws CMCP in each
+// connected world it changed for (cmcppkg.go).
 func (h extHost) ExtensionSwitched(world, id string, on bool) {
 	c := h.c
+	c.exts = nil
 	if id != cmcpExtID {
 		return
 	}
@@ -108,11 +113,7 @@ func (h extHost) ExtensionSwitched(world, id string, on bool) {
 		if world != "" && !strings.EqualFold(name, world) {
 			continue
 		}
-		if !on {
-			c.jsCmcpStop(name, "extension off")
-		} else if s.open() && c.cmcpEnabled() && c.cmcpUses(s) == "js" {
-			c.jsCmcpStart(s)
-		}
+		c.cmcpSwitched(s)
 	}
 }
 

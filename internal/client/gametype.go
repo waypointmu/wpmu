@@ -42,6 +42,7 @@ func (c *Client) gameTypeChanged(s *Session) {
 		return
 	}
 	s.gtLast = g
+	c.cmcpHint(s)
 	c.devtoolsEvent(s.World.Name, "session.gametype", "engine", g.Fields())
 	c.luaEvent(s.World.Name, "gametype", g.Fields())
 }

@@ -12,8 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
 	"github.com/itsnotyoutoday/waypointmu/ledger"
 	"github.com/itsnotyoutoday/waypointmu/pkg"
@@ -173,32 +171,18 @@ func TestFirstRunCairnOffline(t *testing.T) {
 	}
 }
 
-// With only the old cmcp-0.2 installed (the upgrade declined), a CMCP game still gets CMCP: the
-// built-in client, with one line saying why.
-func TestCmcpOldLibFallsBackToBuiltin(t *testing.T) {
+// With only the old cmcp-0.2 installed (the upgrade declined), cmcp-0.2 counts as not installed:
+// the game sees a plain client (waypointmu docs/design/25 4.5), and /cmcp status says why.
+func TestCmcpOldLibIsNotInstalled(t *testing.T) {
 	noBundledLibs(t)
-	c, scr, d := newCmcpTest(t, testServerConfig())
+	c, scr, d := newPlainCmcpClient(t, false)
 	installFake(t, c.cfg.HomeDir, cmcpExtID, "0.3.0")
 	declineUpgrade(c.cfg.HomeDir, needFor(cmcpExtID))
 	exec(c, "/connect localhost 4101")
-	cmEventually(t, "server ready", func() bool { return d.gm() != nil && d.gm().srv.State() == session.SrvReady })
-	cmEventually(t, "client ready", func() bool {
-		var st session.State
-		c.Do(func(*gtfparser.Interp) {
-			if c.fg != nil && c.fg.cm != nil {
-				st = c.fg.cm.UI().State
-			}
-		})
-		return st == session.StateReady
-	})
-	const note = "cmcp-0.2 0.3.0 is installed; this wpmu needs ^0.4.0, so (unnamed1) uses"
-	waitScreen(t, c, scr, note)
-	var native, js bool
-	c.Do(func(*gtfparser.Interp) { native, js = c.fg.cmcpNative, c.fg.cmcpJS })
-	if !native || js {
-		t.Fatalf("cmcpNative %v cmcpJS %v", native, js)
+	cmEventually(t, "GMCP on", func() bool { return d.gm() != nil && d.gm().received("Core.Supports.Set") == 1 })
+	if cobraDeclared(d.gm()) {
+		t.Fatal("CMCP declared with only an old cmcp-0.2")
 	}
-	if n := strings.Count(scr.Text(), note); n != 1 {
-		t.Fatalf("the notice appears %d times", n)
-	}
+	exec(c, "/cmcp status")
+	waitScreen(t, c, scr, "CMCP is off: cmcp-0.2 0.3.0 is installed; this wpmu needs ^0.4.0")
 }
