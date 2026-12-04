@@ -30,6 +30,8 @@ func (c *Client) install() {
 		in.RegisterCommand(n, f)
 	}
 	in.RegisterCommand("bugreport", c.cmdBugreport) // bugreport.go
+	c.installGameType()                             // gametype.go: /gametype, gametype(), gametype_info()
+	c.installAddworld()                             // addworld.go: /addworld with per-world settings
 	in.RegisterCommand("diaglog", c.cmdDiaglog)     // diaglog.go
 	tf.WrapConnect(in, wpmuRelays{c})               // /connect -r and -L (relays.go)
 	funcs := map[string]fnf{

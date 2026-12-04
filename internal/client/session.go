@@ -47,6 +47,11 @@ type Session struct {
 	promptCells []layout.Cell  // the same with its colours (the server's prompt is ANSI); nil when a script set it
 	opts        gtfparser.ConnectOptions
 	addr        string // "ip port" being tried / connected to
+	// gt is the connection's game-type detection (gametype.go); gtLast the result last announced,
+	// gtGen the version probe's generation
+	gt     *wsess.Detector
+	gtLast wsess.GameType
+	gtGen  int
 	// numquiet is tf's "quiet login": how many of the server's first lines are
 	// still to be hidden (/connect -q with automatic login)
 	numquiet int
@@ -145,6 +150,7 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 	if old != nil {
 		s.charset = old.charset
 	}
+	c.gameTypeStart(s)
 	if o.Quiet && !o.NoLogin && !c.cfg.NoLogin && w.Character != "" {
 		s.numquiet = maxQuiet
 	}

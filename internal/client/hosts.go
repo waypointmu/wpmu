@@ -112,7 +112,11 @@ func (c *Client) Send(world, text string) bool {
 	if !ok {
 		return true
 	}
-	return s.sendLine(text) == nil
+	if s.sendLine(text) != nil {
+		return false
+	}
+	c.gameTypeSent(s, text)
+	return true
 }
 
 // IsForeground implements tf.Sessions.
@@ -291,6 +295,9 @@ func (c *Client) Sockets() []gtfparser.SocketInfo { return c.host.Sockets() }
 func (c *Client) processLine(s *Session, line string) {
 	cells := s.ansi.Parse(line)
 	plain := ui.StripCells(cells)
+	if c.gameTypeLine(s, plain) {
+		return // the game-type probe's answer (gametype.go)
+	}
 	if s.ansi.Bells > 0 {
 		s.ansi.Bells = 0
 		c.bell()

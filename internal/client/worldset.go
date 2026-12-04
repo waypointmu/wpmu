@@ -129,6 +129,9 @@ func (c *Client) cmdWorldset(_ *gtfparser.Interp, args string) gtfparser.Value {
 		if strings.EqualFold(n, "lua_mode") && !c.ws.loading {
 			c.luaModeChanged(a.World)
 		}
+		if strings.EqualFold(n, world.GameTypeSetting) && !c.ws.loading {
+			c.gameTypeWorldSetting(a.World)
+		}
 	}
 	c.saveWorldsets()
 	return gtfparser.Int(1)

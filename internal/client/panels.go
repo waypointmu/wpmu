@@ -181,6 +181,7 @@ func (c *Client) onMessage(s *Session, m gnet.Message) {
 	case "gmcp":
 		record(s.World.Name, "in", "gmcp", m.Name, m.Raw)
 		c.gmcpFeed(s, m.Name, m.Raw)
+		c.gameTypeMessage(s, m.Proto, m.Name, m.Raw, m.Value)
 		c.cmcpReceive(s, m)
 		s.store.SetGMCP(m.Name, m.Value, m.Raw)
 		c.sq.gmcp(s, m.Name, m.Raw)
@@ -197,6 +198,7 @@ func (c *Client) onMessage(s *Session, m gnet.Message) {
 		c.withWorld(s, func() { c.in.FireHook("MSDP", m.Name+"="+flatten(m.Value)) })
 	case "mssp":
 		s.store.SetMSSP(m.Name, m.Value)
+		c.gameTypeMessage(s, m.Proto, m.Name, m.Raw, m.Value)
 		c.dataChanged(s, "mssp:"+m.Name)
 	}
 }

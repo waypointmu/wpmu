@@ -17,7 +17,8 @@ What wpmu itself provides, with a pointer to the topic that explains it. Everyth
 | `/canvas` | drawing surfaces | [[Canvases and sprites]] |
 | `/sprite` | vector pictures (experimental) | [[Canvases and sprites]] |
 | `/cmcp` | console protocol screens and settings | [[CMCP keys and commands]] |
-| `/worldset` | per-world settings (script limits and more) | [[/worldset]] |
+| `/worldset` | per-world settings (script limits, game type and more); `/addworld` takes them too | [[/worldset]] |
+| `/gametype` | the kind of game a world is (detected, or chosen) | [[Game type]] |
 | `/restart` | replace wpmu, keep connections | [[Restarting without dropping connections]] |
 | `/scrollback` | the scrollback kept on disk: status, clear, export | [[Kept scrollback]] |
 | `/update` | check for and install a new version | [[Updating wpmu]] |
