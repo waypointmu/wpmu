@@ -96,6 +96,8 @@ type sessionRec struct {
 	Conn           *connRec                 `json:"conn,omitempty"`
 	Reconnect      bool                     `json:"reconnect,omitempty"` // could not be carried: the new process connects again
 	EndReason      string                   `json:"endReason,omitempty"`
+	Pueblo         bool                     `json:"pueblo,omitempty"`  // the Pueblo banner was answered (mxp.go decCarry)
+	DecSeen        int                      `json:"decSeen,omitempty"` // game lines the markup decoder has seen
 }
 
 type sessionsSection struct {
@@ -207,6 +209,7 @@ func (c *Client) saveCore(f *handoff.File, w *RestartWriter, plan RestartPlan) e
 			ConnectedAt: unixNano(s.connectedAt), LastRecv: unixNano(s.lastRecv), LastSend: unixNano(s.lastSend),
 			Pend: s.pend, Prompt: s.prompt, Ansi: s.ansi, ActiveNotified: s.activeNotified, Store: s.store.State(),
 		}
+		rec.Pueblo, rec.DecSeen = s.mxpCarry()
 		if !s.dead() && !s.carried(plan) {
 			rec.Reconnect = true
 			for _, it := range plan.Ends {
@@ -553,6 +556,10 @@ func (c *Client) restoreSession(r *Restoration, rec sessionRec, wasFg bool) erro
 			return err
 		}
 		s.conn = conn
+		s.decSeen = rec.DecSeen
+		if mxpOn := conn.Enabled(telnet.OptMXP, telnet.Us) || conn.Enabled(telnet.OptMXP, telnet.Them); mxpOn || rec.Pueblo {
+			s.decCarried = &decCarry{MXP: mxpOn, Pueblo: rec.Pueblo}
+		}
 		st := cr.State.Env
 		conn.Env().Do(func(e *telnet.EnvInfo) {
 			e.TermName = strings.ToLower(envOr("TERM", "xterm"))

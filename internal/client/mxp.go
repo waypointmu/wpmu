@@ -77,8 +77,43 @@ func (c *Client) mxpDecoder(s *Session) *line.Decoder {
 	if s.dec == nil {
 		s.dec = line.NewDecoder(line.Options{Client: ShortName, Version: Version,
 			MXP: c.mxpSettingVar("mxp"), Pueblo: c.mxpSettingVar("pueblo")})
+		if k := s.decCarried; k != nil {
+			s.decCarried = nil
+			k.apply(s.dec)
+		}
 	}
 	return s.dec
+}
+
+// decCarry is the markup a connection carried across /restart had on. The game negotiated MXP (or
+// sent the Pueblo banner) once, at the start of the connection, and does not do it again: without
+// this the new process would show MXP's &lt; &gt; &amp; and tags as text.
+type decCarry struct {
+	MXP    bool `json:"mxp,omitempty"`    // telnet option 91 is on
+	Pueblo bool `json:"pueblo,omitempty"` // the Pueblo banner was answered
+}
+
+// apply turns the carried markup on in a new decoder. The decoder has no other way in to its
+// Pueblo state than the banner itself, which is decoded here and its reply dropped (the game had
+// it before /restart). What the game defined with <!ENTITY> and <!ELEMENT> is not carried.
+func (k *decCarry) apply(d *line.Decoder) {
+	if k.MXP {
+		d.EnableMXP(true)
+	}
+	if k.Pueblo && !d.MXP() {
+		d.Decode("This world is Pueblo 1.10 Enhanced.")
+	}
+}
+
+// mxpCarry is what restoreSession needs to pick the markup up again: MXP from the telnet state the
+// connection carries (the authority for option 91), Pueblo from the decoder.
+func (s *Session) mxpCarry() (pueblo bool, seen int) {
+	if s.dec != nil {
+		pueblo = s.dec.Pueblo()
+	} else if s.decCarried != nil {
+		pueblo = s.decCarried.Pueblo
+	}
+	return pueblo, s.decSeen
 }
 
 // mxpOption follows option 91: on and the server's start message turn MXP parsing on.

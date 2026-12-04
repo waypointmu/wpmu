@@ -69,7 +69,7 @@ why and starts fresh (the connections are lost, the inherited descriptors are cl
 | Remote heads | a squatter peer that agreed `ext.head` (the WaypointMU Client) is adopted as a head again (`remote.Server.Export`/`Adopt`): features, display record and view; it is sent the new model at once |
 | Foreground | the foreground world (or none); the status line is recomputed from the restored interpreter state |
 | Input line | text, cursor and input history (interpreter state); a held-back key prefix (a lone ESC) is flushed to its key before the save |
-| Game connections | plain TCP as an inherited descriptor; telnet state (RFC 1143 option states of every plugin, a subnegotiation in progress, a half-read IAC sequence), the MCCP2 decompressor mid-stream, an incomplete UTF-8 sequence, TTYPE cycle position, charset, the window size told to the server (a NAWS update is sent if the window changed meanwhile), the partial line and prompt state (the prompt timer re-arms), `numquiet`, the per-session GMCP/MSDP/MSSP store, timestamps, local-echo/no-echo mode |
+| Game connections | plain TCP as an inherited descriptor; telnet state (RFC 1143 option states of every plugin, a subnegotiation in progress, a half-read IAC sequence), the MCCP2 decompressor mid-stream, an incomplete UTF-8 sequence, TTYPE cycle position, charset, the window size told to the server (a NAWS update is sent if the window changed meanwhile), the partial line and prompt state (the prompt timer re-arms), `numquiet`, the per-session GMCP/MSDP/MSSP store, timestamps, local-echo/no-echo mode, MXP and Pueblo markup staying on (MXP from the carried option 91 state, Pueblo as a flag; entities and elements the game defined with `<!ENTITY>`/`<!ELEMENT>` are not carried) |
 | TLS connections | carried, with no new handshake (see below) |
 | Dead sockets | zombies keep their place in `/listsockets` and their screen |
 | Interpreter | everything gtfparser's `SaveState` carries (see the engine's `docs/state-export.md`): variables, macros with their ids, triggers, hooks, bindings, worlds, histories, `/repeat` `/quote` `/at` processes with remaining times, `/limit`, status line, ... |
@@ -124,7 +124,7 @@ encoding, the new one after importing. A rehearsal drops its adopted sessions wi
 | `terminal` | 1 | yes | original termios (opaque, same OS/arch), size |
 | `engine` | 1 | yes | gtfparser `SaveState` document (its own versioned format) |
 | `ui` | 1 | yes | base screen, per-world screens (`ScreenState`: lines as text + attribute runs, pager, wrap geometry), `UIState` |
-| `sessions` | 1 | yes | per world: state, options, partial line, prompt, ANSI colour state, GMCP/MSDP/MSSP store, `conn` (`kind` tcp/tls, descriptor slot, `HandoffState`: telnet machine state v1, UTF-8 carry, env, TLS blob), `reconnect`+`endReason` |
+| `sessions` | 1 | yes | per world: state, options, partial line, prompt, ANSI colour state, GMCP/MSDP/MSSP store, `pueblo` and `decSeen` (markup decoder), `conn` (`kind` tcp/tls, descriptor slot, `HandoffState`: telnet machine state v1, UTF-8 carry, env, TLS blob), `reconnect`+`endReason` |
 | `panels` | 1 | no | layouts (as scripts), current/per-world/file assignment, canvases (name, size) |
 | `client` | 1 | no | start time, alert |
 | `squatter` | 1 | only while descriptors ride along | the squatter's state, `bind` (world -> session id), `conns` (listener and clients, see below) |
