@@ -111,7 +111,7 @@ func (c *Client) showHelp(topic string) {
 	topic = strings.TrimSpace(topic)
 	key := strings.ToLower(topic)
 	switch key {
-	case "":
+	case "", "summary": // gtfparser's /help with no topic asks for "summary" (TinyFugue's first page)
 		key = "help-main"
 	case "index", "contents":
 		key = "topics"
