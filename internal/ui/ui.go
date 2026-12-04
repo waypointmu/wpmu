@@ -25,7 +25,10 @@ type UI struct {
 	Wrap   WrapConfig
 
 	Scr *Screen
-	In  *Input // the built-in editor (used when Ed is nil; tests)
+	// MoreOn, if set, reports whether output pages (tf's %more); AddLine applies it to the
+	// screen before each line, so paging follows the setting before any repaint.
+	MoreOn func() bool
+	In     *Input // the built-in editor (used when Ed is nil; tests)
 	// Ed supplies the input line; a client that owns the editor elsewhere
 	// (the engine's InputBuffer) plugs it in here.
 	Ed     Editor
@@ -189,6 +192,9 @@ func (u *UI) Clear() {
 func (u *UI) AddLine(s *Screen, cells []layout.Cell) {
 	main := u.MainRect()
 	s.rewrap(main.W, u.Wrap)
+	if u.MoreOn != nil {
+		s.More = u.MoreOn()
+	}
 	s.Add(cells, main.H)
 	if s != u.Scr {
 		s.Unseen++

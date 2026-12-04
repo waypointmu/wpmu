@@ -80,3 +80,40 @@ func TestCompatNeverLoadsCairn(t *testing.T) {
 		t.Fatalf("cairn-tf not loaded: common %q", common)
 	}
 }
+
+// With %more off (tf's default) the screen never pages, from the first line on. Startup output
+// and the -c commands run before the first repaint (which copies %more to the screens); the
+// no-world screen used to start with paging on, so a startup that wrote more than a window of
+// lines (long paths wrap) left lines held, and morepaused(), moresize() and nactive() reported
+// them: the compat gate's term case failed wherever the checkout or $TMPDIR path was long.
+func TestNoWorldScreenFollowsMoreBeforeFirstRepaint(t *testing.T) {
+	c, _, _ := newTestClient(t)
+	var got string
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/for i 1 100 /echo startup line $[i]")
+		got = in.Exec(`/test strcat(more, " ", morepaused(), " ", moresize(), " ", moresize("", "nowhere"), " ", nactive("nowhere"), " ", morescroll(5))`).String()
+	})
+	if got != "off 0 0 0 0 0" {
+		t.Fatalf("more, morepaused, moresize, moresize w, nactive w, morescroll after 100 startup lines = %q, want \"off 0 0 0 0 0\"", got)
+	}
+}
+
+// The compat gate prints the same paths on every machine: its run directory is under /tmp and the
+// libraries are reached through links in it, never through the checkout's or $TMPDIR's own path
+// (whose length decides how many rows the startup messages wrap onto, and so what the term case's
+// moresize(), morescroll() and nactive() report).
+func TestCompatPathsFixedLength(t *testing.T) {
+	b, err := os.ReadFile("../../scripts/compat.py")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	if !strings.Contains(s, "tempfile.mkdtemp(prefix='compat-', dir='/tmp'") {
+		t.Error("compat.py: the run directory is not made under /tmp")
+	}
+	for _, re := range []string{`env\['WPMU_LIBDIR'\] = os\.path\.join\(REPO`, `env\['WPMU_SCRIPTLIBS'\] = os\.path\.join\(REPO`, `'-L' \+ os\.path\.join\(REPO`} {
+		if regexp.MustCompile(re).MatchString(s) {
+			t.Errorf("compat.py passes a checkout path to the client (%s): use the links in the run directory", re)
+		}
+	}
+}

@@ -242,6 +242,11 @@ func New(cfg Config) (*Client, error) {
 	in := gtfparser.New(c.host, gtfparser.WithoutEnvironment())
 	c.host.Attach(in)
 	c.in = in
+	// Screens page exactly when %more is on (tf's default is off), checked as each line arrives:
+	// the repaint copies %more to the screens too, but startup output and the -c commands run
+	// before the first repaint, and the no-world screen paged then, leaving lines held that
+	// morepaused(), moresize(), morescroll() and nactive() reported.
+	c.ui.MoreOn = func() bool { v := in.Var("more"); return v == "on" || v == "1" }
 	// what /features reports: the capabilities gtf really has (the engine reports only what a client declares)
 	for _, f := range []string{"256colors", "IPv6", "MCCPv2", "ssl"} {
 		in.SetFeature(f, true)

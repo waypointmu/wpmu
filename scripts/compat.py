@@ -117,7 +117,15 @@ class FakeGame:
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def run(binary, case, timeout):
-    d = tempfile.mkdtemp(prefix='compat-')
+    # Every path the client prints (startup messages, "% Loading commands from ...", warnings naming
+    # the case file) has the same length on every machine: the run directory is under /tmp, not the
+    # OS temp directory ($TMPDIR is /var/folders/... on macOS, longer in sandboxes), and the
+    # libraries are reached through links in it rather than through the checkout's own path. A longer
+    # path wraps those lines onto more screen rows, which fills the window during startup and
+    # changes what moresize(), morescroll() and nactive() report (the term case).
+    d = tempfile.mkdtemp(prefix='compat-', dir='/tmp' if os.path.isdir('/tmp') else None)
+    os.symlink(os.path.join(REPO, 'gtflib'), os.path.join(d, 'gtflib'))
+    os.symlink(os.path.join(REPO, 'testdata', 'libs'), os.path.join(d, 'libs'))
     home, out, src = os.path.join(d, 'home'), os.path.join(d, 'out'), os.path.join(d, 'case.tf')
     os.mkdir(home)
     # Cases write their scratch files under /tmp/. Each run gets its own directory instead, so
@@ -142,8 +150,8 @@ def run(binary, case, timeout):
     # Libraries live outside the binary (waypointmu ruling R6): the pinned copies in the repository,
     # never the network. tf-lib through -L, wpmu's own scripts through WPMU_LIBDIR, the other libraries
     # (cmcp-0.2, wpmu-ui, mudlet-lua) through WPMU_SCRIPTLIBS, so the first-run download prompt never appears.
-    env['WPMU_LIBDIR'] = os.path.join(REPO, 'gtflib')
-    env['WPMU_SCRIPTLIBS'] = os.path.join(REPO, 'testdata', 'libs')
+    env['WPMU_LIBDIR'] = os.path.join(d, 'gtflib')
+    env['WPMU_SCRIPTLIBS'] = os.path.join(d, 'libs')
     m, s = pty.openpty()
     try:
         import fcntl, struct, termios
@@ -155,7 +163,7 @@ def run(binary, case, timeout):
     # pinned libraries in testdata/libs include it, so this must stay explicit; the Go test
     # TestCompatNeverLoadsCairn checks it.
     # --no-buffer: compatibility runs never open or write the persistent scrollback (buffer.go)
-    p = subprocess.Popen([binary, '--no-stdlib', '--no-buffer', '-n', '-L' + os.path.join(REPO, 'testdata', 'libs', 'tf-lib'), '-c', '/load ' + src], stdin=s, stdout=s, stderr=s,
+    p = subprocess.Popen([binary, '--no-stdlib', '--no-buffer', '-n', '-L' + os.path.join(d, 'libs', 'tf-lib'), '-c', '/load ' + src], stdin=s, stdout=s, stderr=s,
                          env=env, cwd=d, start_new_session=True)
     os.close(s)
     end = time.time() + timeout

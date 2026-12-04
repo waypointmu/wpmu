@@ -17,7 +17,7 @@ Each case runs in a pty with an isolated HOME, `-n` (no autoconnect), the client
 
 ## Scratch files
 
-Cases write scratch files under `/tmp/`. `scripts/compat.py` gives every run its own directory and maps `/tmp/` in the case to it (and back in the output), so two gate runs at once do not interfere and goldens stay the same everywhere.
+Cases write scratch files under `/tmp/`. `scripts/compat.py` gives every run its own directory and maps `/tmp/` in the case to it (and back in the output), so two gate runs at once do not interfere and goldens stay the same everywhere. That directory is always under `/tmp` (never `$TMPDIR`), and the libraries are reached through links in it rather than through the checkout's path, so every path the client prints has the same length on every machine: a longer one wraps the startup messages onto more rows, fills the window, and changes what the `term` case's `moresize()`, `morescroll()` and `nactive()` report.
 
 ## wpmu-only cases
 
