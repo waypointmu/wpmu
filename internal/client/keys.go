@@ -30,6 +30,10 @@ func (c *Client) onKeys(s string) {
 			return
 		}
 	}
+	if c.dialogKeys(s) { // a dialog (/addworld, /listworlds -g) is modal: dialog.go
+		c.afterTask()
+		return
+	}
 	if c.emojiPickerKeys(s) { // the emoji picker is modal: every key is its own while it is open (emojipick.go)
 		c.afterTask()
 		return

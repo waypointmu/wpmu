@@ -30,6 +30,11 @@ func inRect(r layout.Rect, x, y int) bool {
 // over a region, and a left press, which starts a selection or, released without moving, clicks
 // what is under it. It reports whether the report was used.
 func (c *Client) mouseHit(b, x, y int) bool {
+	if c.dlg != nil { // a dialog is modal (dialog.go)
+		c.dialogMouse(b, x, y)
+		c.afterTask()
+		return true
+	}
 	if c.wmMouse(b, x, y, false) { // panel edges and titles (wmmouse.go)
 		return true
 	}
@@ -93,6 +98,9 @@ func (c *Client) mouseHit(b, x, y int) bool {
 
 // mouseRelease ends a press: a selection is copied, a click without moving clicks.
 func (c *Client) mouseRelease(x, y int) {
+	if c.dlg != nil {
+		return // presses act at once in a dialog
+	}
 	if c.wmMouse(0, x, y, true) {
 		return
 	}
