@@ -373,6 +373,13 @@ func (c *Client) drawHostPanel(g *layout.Grid, over []bool, hp hostPanel, pl *wm
 					over[(inner.Y+y)*g.W+inner.X+x] = pl.Float || pl.Drawer
 				}
 			}
+			// the wheel over the panel scrolls its content when it does not fit (clicks fall through)
+			p := hp.gtf
+			c.hits = append(c.hits, hitRegion{r: inner, wheel: func(d int) {
+				if p.Scroll(d * wheelLines) {
+					c.scheduleRender()
+				}
+			}})
 		}
 	}
 	if c.wmode != nil && c.wmode.target == hp.key {

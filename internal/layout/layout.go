@@ -131,6 +131,19 @@ type Panel struct {
 	gh    int
 	lines int // content line count at last evaluation
 	cols  int // widest content line at last evaluation
+	top   int // first content line shown (the wheel scrolls a panel whose content does not fit)
+	ih    int // inner height at the last render
+}
+
+// Scroll moves a panel's content by n lines (negative: up) when it is taller than the panel; it
+// reports whether the view moved.
+func (p *Panel) Scroll(n int) bool {
+	top := max(min(p.top+n, p.lines-p.ih), 0)
+	if top == p.top {
+		return false
+	}
+	p.top, p.dirty = top, true
+	return true
 }
 
 // Rect is a screen rectangle (0-based).
@@ -408,7 +421,9 @@ func (l *Layout) Render(p *Panel, w, h int, r Resolver) *Grid {
 		if p.Wrap {
 			lines = wrapLines(lines, iw)
 		}
-		p.lines = len(lines)
+		p.lines, p.ih = len(lines), ih
+		p.top = max(min(p.top, len(lines)-ih), 0)
+		lines = lines[p.top:]
 		for y := 0; y < ih && y < len(lines); y++ {
 			for x := 0; x < iw && x < len(lines[y]); x++ {
 				c := lines[y][x]

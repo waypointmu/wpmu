@@ -121,6 +121,7 @@ type Client struct {
 	hits         []hitRegion // what the mouse can click on screen now (mouse.go)
 	dragging     bool        // the panel divider is being dragged
 	mouseNoted   bool        // the one-time note on selecting text while the mouse is on
+	mousePlain   bool        // mouse reports are on only for the wheel and selection over plain output
 	sel          selState    // wpmu's own text selection (selection.go)
 	wmode        *windowMode // window mode, while it is on (wmode.go)
 	wmState                  // window management (wmhost.go; 19-window-management.md)

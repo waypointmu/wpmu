@@ -16,8 +16,9 @@ import (
 // table or log widget that widget. The frame, the strips, the notice row and the hint row never move.
 // A terminal that sends no mouse events changes nothing.
 //
-// Trade-off: while mouse reporting is on the terminal's own text selection needs Shift (Option in
-// iTerm and Terminal.app).
+// With %mouse auto the reports are on over plain output too (setMouse), so the wheel scrolls the
+// history there as well. Trade-off: while mouse reporting is on the terminal's own text selection
+// needs Shift (Option in iTerm, Fn in Terminal.app); a plain drag is wpmu's own selection.
 
 var sgrMouse = regexp.MustCompile(`^\x1b\[<(\d+);(\d+);(\d+)([Mm])`)
 
@@ -32,6 +33,9 @@ func (c *Client) mouseEvents(s string) (string, bool) {
 		m := sgrMouse.FindStringSubmatch(s)
 		if m == nil {
 			return s, took
+		}
+		if !took {
+			c.mouseNote()
 		}
 		took = true
 		s = s[len(m[0]):]
@@ -77,20 +81,32 @@ func (c *Client) mouseEvent(b, x, y int) {
 	}
 }
 
-// setMouse switches terminal mouse reporting; it is on only while a CMCP screen is shown.
-func (c *Client) setMouse(on bool) {
-	// %mouse: auto (the default) asks for mouse reports only while a panel, popup, menu or window
-	// mode is on screen; on keeps them on; off never asks
+// setMouse switches terminal mouse reporting. want is what this frame asks for: a CMCP screen, a
+// panel, a popup or a Mudlet label on screen.
+//
+// %mouse: auto (the default) asks for mouse reports in a real terminal whenever wpmu draws its own
+// screen (visual mode), so the wheel scrolls wpmu's history and the panels instead of the
+// terminal's (or tmux's) own; drag selection is wpmu's (selection.go). on keeps them on always;
+// off never asks, leaving the wheel and selection to the terminal. %cmcp_mouse off and a terminal
+// that cannot report the mouse (GNU screen, reader mode) keep them off too.
+func (c *Client) setMouse(want bool) {
+	on := want
+	plain := false // on only for the wheel and selection over plain output
 	switch strings.ToLower(strings.TrimSpace(c.in.Var("mouse"))) {
 	case "off":
 		on = false
 	case "on":
 		on = true
+	default:
+		if !on && c.plainMouse() {
+			on, plain = true, true
+		}
 	}
 	if on && (strings.EqualFold(strings.TrimSpace(c.in.Var("cmcp_mouse")), "off") || !c.mouseAllowed()) {
 		on = false
 	}
-	if on && !c.mouseOn && !c.mouseNoted && c.term.on {
+	c.mousePlain = on && plain
+	if on && !plain && !c.mouseOn && !c.mouseNoted && c.term.on {
 		c.mouseNoted = true
 		c.echoLine("% Mouse on while panels are open: " + c.selectionHint() + ". /set mouse=off turns it off.")
 	}
@@ -109,6 +125,23 @@ func (c *Client) setMouse(on bool) {
 		}
 		fmt.Fprint(c.cfg.Term, seq)
 	}
+}
+
+// plainMouse says whether %mouse auto asks for mouse reports with nothing but output on screen: in a
+// terminal wpmu detected (not headless, tests or embedding) while it draws its own screen.
+func (c *Client) plainMouse() bool {
+	return c.term.on && c.ui != nil && c.ui.Visual
+}
+
+// mouseNote is said once, at the first mouse report wpmu takes in a terminal: what the mouse does
+// now and how to get the terminal's own selection back.
+func (c *Client) mouseNote() {
+	if c.mouseNoted || !c.mouseOn || !c.term.on {
+		return
+	}
+	c.mouseNoted = true
+	c.echoLine("% wpmu has the mouse: the wheel scrolls the history, a drag selects and copies; " +
+		c.selectionHint() + ". /set mouse=off gives the mouse back to the terminal.")
 }
 
 // scrolledBack says how many lines of history the player has scrolled back (0 at the live bottom).

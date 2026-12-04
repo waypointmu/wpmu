@@ -168,3 +168,37 @@ func TestCondBareWordIsLiteral(t *testing.T) {
 		}
 	}
 }
+
+// The wheel scrolls a panel whose content is taller than it, and never past either end.
+func TestPanelScroll(t *testing.T) {
+	l := New("t")
+	l.Set(&Panel{Name: "p", Dock: DockRight, Body: "l0\nl1\nl2\nl3\nl4\nl5"})
+	p := l.Get("p")
+	g := l.Render(p, 4, 3, mapRes{})
+	if !strings.HasPrefix(g.Row(0), "l0") {
+		t.Fatalf("first row %q", g.Row(0))
+	}
+	if p.Scroll(-1) {
+		t.Fatal("scrolled above the top")
+	}
+	if !p.Scroll(2) {
+		t.Fatal("did not scroll down")
+	}
+	if g = l.Render(p, 4, 3, mapRes{}); !strings.HasPrefix(g.Row(0), "l2") {
+		t.Fatalf("after 2 down: %q", g.Row(0))
+	}
+	p.Scroll(100) // clamps at the last screenful
+	if g = l.Render(p, 4, 3, mapRes{}); !strings.HasPrefix(g.Row(0), "l3") || !strings.HasPrefix(g.Row(2), "l5") {
+		t.Fatalf("at the end: %q %q", g.Row(0), g.Row(2))
+	}
+	if p.Scroll(1) {
+		t.Fatal("scrolled past the end")
+	}
+	// content that fits never scrolls
+	l.Set(&Panel{Name: "q", Dock: DockRight, Body: "a\nb"})
+	q := l.Get("q")
+	l.Render(q, 4, 3, mapRes{})
+	if q.Scroll(1) {
+		t.Fatal("a panel that fits scrolled")
+	}
+}
