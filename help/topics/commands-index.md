@@ -19,6 +19,7 @@ What wpmu itself provides, with a pointer to the topic that explains it. Everyth
 | `/cmcp` | console protocol screens and settings | [[CMCP keys and commands]] |
 | `/worldset` | per-world settings (script limits and more) | [[/worldset]] |
 | `/restart` | replace wpmu, keep connections | [[Restarting without dropping connections]] |
+| `/scrollback` | the scrollback kept on disk: status, clear, export | [[Kept scrollback]] |
 | `/update` | check for and install a new version | [[Updating wpmu]] |
 | `/version` | wpmu's version and copyright | [[Versions and update checks]] |
 | `/squatter` | the remote-access server | [[Squatter]] |

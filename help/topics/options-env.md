@@ -19,6 +19,7 @@ wpmu --update [-y] [-channel=stable|prerelease]
 | `-f` | do not load your startup file (`~/.tfrc` and its alternatives) |
 | `-c<cmd>` | run a command at startup, after your startup file; repeat the option for more commands |
 | `-n` | do not connect automatically |
+| `--no-buffer` | keep no scrollback on disk — [[Kept scrollback]] |
 | `-l` | no automatic login |
 | `-q` | quiet login (hides the first lines of the server's output while logging in) |
 | `-v`, `--version` | print the version and exit |

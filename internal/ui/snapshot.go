@@ -21,8 +21,9 @@ const ScreenStateVersion = 1
 // placeholder after a wide character) and R pairs of (run length, attribute
 // index) covering the cells; absent R means every cell has attribute 0.
 type LineState struct {
-	T string `json:"t,omitempty"`
-	R []int  `json:"r,omitempty"`
+	T string   `json:"t,omitempty"`
+	R []int    `json:"r,omitempty"`
+	K []uint32 `json:"k,omitempty"` // pairs of (run length, link id) when any cell is in a link
 }
 
 // ScreenState is the persistent state of a Screen.
@@ -70,6 +71,21 @@ func EncodeCells(cells []layout.Cell, table *[]layout.Attr, index map[layout.Att
 	if !allDefault {
 		ls.R = runs
 	}
+	var links []uint32
+	anyLink := false
+	for _, c := range cells {
+		if c.L != 0 {
+			anyLink = true
+		}
+		if n := len(links); n > 0 && links[n-1] == c.L {
+			links[n-2]++
+		} else {
+			links = append(links, 1, c.L)
+		}
+	}
+	if anyLink {
+		ls.K = links
+	}
 	return ls
 }
 
@@ -79,6 +95,22 @@ func DecodeCells(ls LineState, table []layout.Attr) ([]layout.Cell, error) {
 	cells := make([]layout.Cell, len(rs))
 	for i, r := range rs {
 		cells[i].R = r
+	}
+	if len(ls.K) > 0 {
+		if len(ls.K)%2 != 0 {
+			return nil, errors.New("ui: invalid link runs")
+		}
+		pos := 0
+		for k := 0; k < len(ls.K); k += 2 {
+			n := int(ls.K[k])
+			if pos+n > len(cells) {
+				return nil, errors.New("ui: invalid link runs")
+			}
+			for j := range n {
+				cells[pos+j].L = ls.K[k+1]
+			}
+			pos += n
+		}
 	}
 	if len(ls.R) == 0 {
 		return cells, nil

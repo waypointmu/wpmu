@@ -100,6 +100,9 @@ type peerBackendState struct {
 	Joined   int64     `json:"joined,omitempty"`
 	Attached []string  `json:"attached,omitempty"` // the sessions it follows live
 	GTF      *gtfState `json:"gtf,omitempty"`
+	// Head is the ext.head state of a peer that is a remote head (front/remote Server.Export): without
+	// it the new process would serve the peer as plain SWP and its screens would freeze.
+	Head json.RawMessage `json:"head,omitempty"`
 }
 
 // gtfState is the extension state of a client that negotiated it.
@@ -298,6 +301,11 @@ func (s *Squatter) exportPeerBackend(id uint64) json.RawMessage {
 	var st peerBackendState
 	if pi != nil {
 		st.Role, st.Joined = pi.role, pi.joined.UnixMilli()
+		if s.heads != nil {
+			if h, ok := s.heads.Export(pi.p); ok {
+				st.Head = h
+			}
+		}
 		if g := pi.gtf; g != nil {
 			gs := &gtfState{V: g.v, View: g.view, LastWidth: g.lastWidth}
 			for f := range g.features {
@@ -377,6 +385,12 @@ func (b *backend) AdoptPeer(p wire.Peer, data json.RawMessage) error {
 			ss.mu.Lock()
 			ss.attached[p.ID()] = p // no backlog: the client has everything up to here
 			ss.mu.Unlock()
+		}
+	}
+	if len(st.Head) > 0 && s.heads != nil {
+		// a remote head again: it gets the new process's whole model (the hub queues the snapshot)
+		if err := s.heads.Adopt(p, st.Head); err != nil {
+			return fmt.Errorf("ext.head state: %w", err)
 		}
 	}
 	return nil

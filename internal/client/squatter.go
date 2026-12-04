@@ -16,6 +16,7 @@ import (
 	"sync"
 
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/front/remote"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/squatter"
@@ -109,6 +110,7 @@ func (c *Client) squatSeed() {
 		if s.state == gtfparser.SockResolving || s.dead() && s.state == gtfparser.SockDead {
 			continue
 		}
+		s.restored = nil // the screen's lines below include what was restored from the buffer
 		c.squatOpen(s)
 		if s.squatID == "" {
 			continue
@@ -119,7 +121,7 @@ func (c *Client) squatSeed() {
 			if sb.IsLocal(i) && !keepLocal {
 				continue // client-produced text is not replayed to remote clients
 			}
-			c.sq.sq.Line(s.squatID, proto.KindGame, cellsToSpans(sb.Cells(i)), false, "")
+			c.sq.sq.Line(s.squatID, proto.KindGame, c.wireSpans(sb.Cells(i)), false, "")
 		}
 		if s.open() {
 			c.sq.sq.SessionConnected(s.squatID)
@@ -138,6 +140,7 @@ func (c *Client) squatOpen(s *Session) {
 	s.squatID = c.sq.sq.SessionOpened(squatter.SessionMeta{World: s.World.Name, Host: s.World.Host, Port: port, TLS: s.World.SSL,
 		StartedAt: c.cfg.Now().UnixMilli()})
 	c.lastSquatID = s.squatID
+	c.bufSeedSquatter(s)
 }
 
 func (c *Client) squatConnected(s *Session) {
@@ -184,7 +187,7 @@ func (c *Client) squatTap(s *Session, cells []layout.Cell) {
 	if !ok {
 		return
 	}
-	c.sq.sq.Line(s.squatID, kind, cellsToSpans(cells), false, "")
+	c.sq.sq.Line(s.squatID, kind, c.wireSpans(cells), false, "")
 }
 
 // tapKind says whether a line shown on a world's screen goes to the squatter's clients, and as what. Game text always does. Other text is the
@@ -216,7 +219,7 @@ func isClientMessage(text string) bool {
 // squatPrompt mirrors a prompt (a partial line flushed by GA/EOR/timeout).
 func (c *Client) squatPrompt(s *Session, cells []layout.Cell) {
 	if s.squatID != "" && len(cells) > 0 {
-		c.sq.sq.Line(s.squatID, proto.KindGame, cellsToSpans(cells), true, "")
+		c.sq.sq.Line(s.squatID, proto.KindGame, c.wireSpans(cells), true, "")
 	}
 }
 
@@ -238,6 +241,7 @@ func (c *Client) addLine(scr *ui.Screen, cells []layout.Cell) bool {
 	}
 	_, fwd := c.tapKind(cells)
 	scr.Local = !fwd // the client's own text is not replayed to remote clients when they attach
+	c.bufLine(scr, cells)
 	c.ui.AddLine(scr, cells)
 	scr.Local = false
 	return false
@@ -270,6 +274,12 @@ func colorOfCell(k layout.Color) *proto.Color {
 		return nil
 	}
 	return &out
+}
+
+// wireSpans converts display cells to wire spans for the squatter's clients: colours, attributes
+// and each MXP/Pueblo link whole (proto.Span.Lk), so a display's links work, also after a replay.
+func (c *Client) wireSpans(cells []layout.Cell) []proto.Span {
+	return remote.ProtoSpans(c.lineSpans(cells))
 }
 
 // cellsToSpans converts display cells to wire spans (adjacent cells of the same style merge).

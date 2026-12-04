@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/line"
 	gnet "github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/net/telnet"
 	"github.com/itsnotyoutoday/wpmu/internal/client/data"
@@ -57,6 +58,18 @@ type uiSection struct {
 	Base    ui.ScreenState   `json:"base"`
 	Screens []ui.ScreenState `json:"screens,omitempty"` // each world's screen (Name = world), also of worlds without a socket
 	UI      ui.UIState       `json:"ui"`
+	// the MXP, Pueblo and Mudlet links the screens' cells name (LineState.K), and the next id: without
+	// them a restored link would be dead, or name a different link made after the restart
+	Links    []linkRec `json:"links,omitempty"`
+	LinkNext uint32    `json:"linkNext,omitempty"`
+}
+
+type linkRec struct {
+	ID          uint32    `json:"id"`
+	World       string    `json:"world,omitempty"`
+	Link        line.Link `json:"link"`
+	MudletWorld string    `json:"mudletWorld,omitempty"`
+	MudletHref  string    `json:"mudletHref,omitempty"`
 }
 
 type connRec struct {
@@ -140,6 +153,7 @@ func fromNano(n int64) time.Time {
 // saveCore writes the core sections. Sockets of carried sessions are exported
 // and added to w; sessions in plan.Ends are recorded for reconnection.
 func (c *Client) saveCore(f *handoff.File, w *RestartWriter, plan RestartPlan) error {
+	c.bufSave() // the new process reads the buffer: everything shown so far is on disk first
 	// terminal
 	ts := terminalSection{W: c.ui.W, H: c.ui.H}
 	if t, ok := c.cfg.Term.(interface{ State() []byte }); ok {
@@ -169,6 +183,15 @@ func (c *Client) saveCore(f *handoff.File, w *RestartWriter, plan RestartPlan) e
 		st.Name = n
 		us.Screens = append(us.Screens, st)
 	}
+	us.LinkNext = c.mx.next
+	for id, k := range c.mx.links {
+		lr := linkRec{ID: id, Link: k.l, MudletWorld: k.mudletWorld, MudletHref: k.mudletHref}
+		if k.s != nil {
+			lr.World = k.s.World.Name
+		}
+		us.Links = append(us.Links, lr)
+	}
+	sort.Slice(us.Links, func(i, j int) bool { return us.Links[i].ID < us.Links[j].ID })
 	if err := f.Set(secUI, 1, true, us); err != nil {
 		return err
 	}
@@ -416,6 +439,20 @@ func (c *Client) restore(r *Restoration) error {
 	}
 	if ss.HasFg {
 		c.fg = c.sessions[ss.Fg]
+	}
+	// links, now that their sessions exist
+	if us.LinkNext > c.mx.next {
+		c.mx.next = us.LinkNext
+	}
+	for _, lr := range us.Links {
+		k := mxpLink{l: lr.Link, mudletWorld: lr.MudletWorld, mudletHref: lr.MudletHref, s: c.sessions[lr.World]}
+		if k.s == nil && k.mudletHref == "" {
+			continue // its world is gone: the link stays dead, as it would have
+		}
+		if c.mx.links == nil {
+			c.mx.links = map[uint32]mxpLink{}
+		}
+		c.mx.links[lr.ID] = k
 	}
 	if c.fg != nil {
 		c.ui.SetScreen(c.fg.scr)

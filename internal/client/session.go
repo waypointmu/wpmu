@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/bufstore"
 	"github.com/itsnotyoutoday/waypointmu/cmcp"
 	gnet "github.com/itsnotyoutoday/waypointmu/net"
 	"github.com/itsnotyoutoday/waypointmu/net/certpin"
@@ -83,6 +84,7 @@ type Session struct {
 	remote             *attachRemote // a session held by the engine this wpmu is attached to (attach.go); no conn
 	endReason          string        // why the connection ended (a squatter end reason), for the squatter
 	endDetail          string
+	restored           []bufstore.Record // lines the screen was filled with from the buffer, for the squatter (buffer.go)
 }
 
 func (s *Session) open() bool { return s.state == gtfparser.SockConnected }
@@ -91,7 +93,8 @@ func (s *Session) dead() bool { return s.state >= gtfparser.SockZombie }
 func (c *Client) newSession(w World, o gtfparser.ConnectOptions, scr *ui.Screen) *Session {
 	now := c.cfg.Now()
 	s := &Session{c: c, World: w, store: data.New(), scr: scr, opts: o, state: gtfparser.SockResolving, lastRecv: now, lastSend: now}
-	if scr == nil {
+	fresh := scr == nil
+	if fresh {
 		s.scr = ui.NewScreen(w.Name, 20000)
 		c.wscreens[w.Name] = s.scr
 	}
@@ -99,6 +102,9 @@ func (c *Client) newSession(w World, o gtfparser.ConnectOptions, scr *ui.Screen)
 	s.scr.OnPause = func() { c.in.FireHook("MORE", "") }
 	s.scr.Tap = func(cells []layout.Cell) { c.squatTap(s, cells) }
 	s.scr.SB.Keep = c.limitKeep(w.Name)
+	if fresh {
+		c.bufRestoreScreen(s) // %scrollback_restore: the world's history from the buffer
+	}
 	return s
 }
 
@@ -482,6 +488,7 @@ func (s *Session) sendLine(text string) error {
 	err := s.write(func(c *gnet.Conn) error { return c.SendLine(text) })
 	if err == nil {
 		s.c.squatLocalEcho(s, text)
+		s.c.bufEcho(s, text)
 	}
 	return err
 }
@@ -546,6 +553,7 @@ func (s *Session) promptEnd() {
 	pcells := p.Parse(line)
 	plain := ui.StripCells(pcells)
 	s.c.squatPrompt(s, pcells)
+	s.c.bufPrompt(s, pcells)
 	s.c.withWorld(s, func() {
 		if r := s.c.in.FireHookArgs("PROMPT", plain); r.Count == 0 {
 			s.setPrompt(plain)

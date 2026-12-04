@@ -312,13 +312,17 @@ func (c *Client) processLine(s *Session, line string) {
 	if len(lr.after) > 0 {
 		defer c.showAfter(s, lr.after)
 	}
+	c.bf.raw = cells // the line as received: kept beside a hilited or substituted one (buffer.go)
+	defer func() { c.bf.raw = nil }()
 	if lr.gag {
+		c.bufGagged(s, cells)
 		return
 	} else if lr.changed && !res.Gag {
 		c.showWorldLine(s, lr.cells, lr.text, res)
 		return
 	}
 	if res.Gag || s.isQuiet(plain) {
+		c.bufGagged(s, cells)
 		return
 	}
 	c.showWorldLine(s, c.overlay(cells, plain, res), res.Line.Text, res)

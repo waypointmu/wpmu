@@ -56,7 +56,9 @@ type Config struct {
 	NoUpdateCheck bool
 	// Headless: no terminal and no local head (wpmu --headless); the terminal is a sink.
 	Headless bool
-	NoRC     bool // -f: do not load the personal config
+	// Buffer keeps every world's scrollback on disk (buffer.go; Main sets it unless --no-buffer).
+	Buffer bool
+	NoRC   bool // -f: do not load the personal config
 	// Mode is the start mode: --safe, --no-stdlib, --no-rc, --no-ext, --stdlib=<path>, and
 	// $WPMU_BOOTMODE / $WPMU_STDLIB (boot.go; docs/design/08).
 	Mode     boot.Mode
@@ -145,6 +147,7 @@ type Client struct {
 	panels          *panelState
 	help            *helpData
 	sq              *squatState               // the squatter daemon (squatter.go); inert unless squatter=on
+	bf              bufState                  // the persistent scrollback (buffer.go)
 	att             *attachState              // /attach: this wpmu as a head of another engine (attach.go); nil when not attached
 	sl              scriptLimitsState         // script limits from /set (scriptlimits.go)
 	mx              mxpState                  // MXP/Pueblo links and settings (mxp.go)
@@ -264,7 +267,11 @@ func New(cfg Config) (*Client, error) {
 	c.install()
 	c.diagInstall() // the diagnostics log follows %diaglog and keeps the Console's script errors
 	c.cmcpKeyDefs(in)
-	c.newBoot() // /lib, /wpask, /wpstate, %wpstate_* (also after a /restart)
+	// /lib, /wpask, /wpstate, %wpstate_* (also after a /restart)
+	c.newBoot()
+	if cfg.Restore == nil || !cfg.Restore.Probe { // the rehearsal child never touches the buffer
+		c.bufOpen() // before a /restart's state takes over any connection
+	}
 	if cfg.Restore != nil {
 		if err := c.restore(cfg.Restore); err != nil {
 			return nil, fmt.Errorf("restoring after /restart: %w", err)
@@ -311,6 +318,7 @@ func (c *Client) Close() {
 			defer func() { recover() }()
 			c.run.Do(func(*gtfparser.Interp) {
 				ran = true
+				c.bufSave()
 				c.sq.stop()
 				c.heads.Close()
 				for _, s := range c.order {
@@ -324,6 +332,7 @@ func (c *Client) Close() {
 			}
 		}
 		c.run.Close() // what is still queued runs now
+		c.bufClose()
 		if c.js != nil {
 			c.js.stores.Close() // the packages' storage, once nothing runs on the loop
 		}
@@ -501,6 +510,7 @@ func (c *Client) Start() {
 		c.startRestored()
 		c.Post(func(*gtfparser.Interp) {
 			c.squatCheck()
+			c.bufLimits()
 			c.scriptLimitsCheck()
 			c.termCheck()
 			c.cmcpAfterRestore()
@@ -652,6 +662,7 @@ func (c *Client) afterTask() {
 	}
 	c.in.PollVars() // variable hooks: a /set of the read-only %wpmu_front is undone here
 	c.squatCheck()
+	c.bufLimits()
 	c.scriptLimitsCheck()
 	c.termCheck()
 	c.checkLayoutDeps()

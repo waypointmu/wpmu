@@ -15,6 +15,7 @@ import (
 const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--stdlib=<path>] [-L<dir>] [-f[file]] [-c<cmd>] [-nlq] [-v] [<world> | <host> <port>]
   --headless  run with no terminal: the rc (or -f<file>) script, squatter as configured, output
               logged under the data folder's logs/; stops on SIGINT or SIGTERM (or /quit)
+  --no-buffer  keep no scrollback on disk (the buffer under the data folder's buffer/; /scrollback)
   -L<dir>   use <dir> as the tf library directory (default: $TFLIBDIR, the installed library,
             or tf-lib in the data folder's libs/; see wpmu --fetch-libs)
 ` + bootUsage + `
@@ -35,7 +36,7 @@ The data folder is ~/.wpmu (Windows: %APPDATA%\WaypointMU); $WPMU_HOME overrides
 // Main is the program entry point (cmd/gtf is only a call to it). It returns
 // the process exit status.
 func Main(args []string) int {
-	cfg := Config{Interactive: true}
+	cfg := Config{Interactive: true, Buffer: true}
 	headless := false
 	var flags boot.Mode
 	var rest []string
@@ -84,6 +85,8 @@ func Main(args []string) int {
 			cfg.Commands = append(cfg.Commands, v)
 		case a == "--headless":
 			headless = true
+		case a == "--no-buffer":
+			cfg.Buffer = false
 		case strings.HasPrefix(a, "-f"):
 			cfg.NoRC = true
 			cfg.RCFile = strings.TrimPrefix(a, "-f")
