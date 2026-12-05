@@ -65,7 +65,7 @@ Other forms:
 
 ## Relays
 
-A relay is another WaypointMU engine this client is attached to: a `wpmu --headless` on a server, or any wpmu with its squatter on, paired in the WaypointMU Client's Relays dialog or attached with `/attach` in wpmu. A world opened on a relay keeps running there when this computer sleeps or quits, and shows here as a tab (in wpmu, a `world@relay` world).
+A relay is another WaypointMU engine this client is attached to: a `wpmu --headless` on a server, or any wpmu with its squatter on, paired in the WaypointMU Client's World manager (where it is a group showing its worlds) or attached with `/attach` in wpmu. A world opened on a relay keeps running there when this computer sleeps or quits, and shows here as a tab (in wpmu, a `world@relay` world).
 
 ```
 /connect -r Nexus mud.example.org 4000   on the relay named Nexus
@@ -77,7 +77,7 @@ A relay is another WaypointMU engine this client is attached to: a `wpmu --headl
 * **Which relay.** After `-r`, the next word is the relay when it is the name of a paired relay. Otherwise you named none, and `/connect` uses the relay you connected through last, else your default relay, else the only paired relay; with several paired and none of those, or none paired, it tells you and connects nothing.
 * **A relay and a host of the same name.** The relay wins. To mean the host, write `-r -- name port` or quote it: `-r "name" port`.
 * **A world.** A world you defined here is opened there at its address (its name and TLS go with it); a name you have not defined here is the relay's own world of that name.
-* **The default.** A plain `/connect` (no `-r`, no `-L`) opens on this computer unless you chose a relay: Preferences > Connections > "Open new worlds on" in the WaypointMU Client, `/set connect_via=` and the relay's name in wpmu (the host you attached to; empty is this computer). `-L` always opens here.
+* **The default.** A plain `/connect` (no `-r`, no `-L`) opens on this computer unless you chose a relay: "Open new worlds on" in the relay's group in the WaypointMU Client's World manager, `/set connect_via=` and the relay's name in wpmu (the host you attached to; empty is this computer). `-L` always opens here.
 * **Typed in a relay's world.** `/connect` is about this computer, so it runs here even when typed in a tab of a world held by a relay; so do the other client commands (`/quit`, `/help`, `/devtools` and the like). Game text and world commands such as `/def` or `/send` typed there go to the relay, where that world's scripts run.
 * `/rconnect` is `/connect -r` and `/lconnect` is `/connect -L` (both from the cairn-tf library).
 * A relay world that ended has a Reconnect button in the WaypointMU Client; a relay too old to reconnect a world from here says so in the world's strip.

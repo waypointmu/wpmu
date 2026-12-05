@@ -17,7 +17,7 @@ read it: it is in the `cairn-tf` folder of your library folder (`/echo %wpmu_cai
 |---|---|
 | 1 | the program reads the decisions file (`state.json`, below) into `wpstate_` variables, and sets `wpmu_front` |
 | 2 | cairn-tf checks the libraries. If one is missing and you have not said no to it before, it asks once whether to download it; the start waits for your answer |
-| 3 | TinyFugue's library (tf-lib) and its key bindings are loaded |
+| 3 | TinyFugue's library (tf-lib) and its key bindings are loaded, then cairn-tf's `/lconnect` and `/rconnect` and its `/addworld` and `/listworlds` (which open the world windows when typed: [[/wpmu_dialog]]) |
 | 4 | the parts for this client: in wpmu, the panel keys (`Ctrl-O` and the `Ctrl-X` family: [[Panel focus]]); the WaypointMU Client has its own menus and shortcuts and adds no keys |
 | 5 | the saved worlds (`~/.wpmu/worlds.tf`) |
 | 6 | your startup files ([[Startup files]]) |

@@ -6,7 +6,8 @@
 ;;;;
 ;;;;   1. (before any TF) the ledger ~/.wpmu/state.json is read into %wpstate_* variables
 ;;;;   2. libraries: anything missing and not declined is offered once (/lib offer); start-up waits
-;;;;   3. tf-lib's stdlib.tf, when it is installed, then cairn-connect.tf (/lconnect, /rconnect)
+;;;;   3. tf-lib's stdlib.tf, when it is installed, then cairn-connect.tf (/lconnect, /rconnect) and
+;;;;      cairn-worlds.tf (/addworld and /listworlds open the world windows when typed)
 ;;;;   4. the front end's own parts (/wpmu_front_boot)
 ;;;;   5. the saved world list               (/wpmu_boot worlds)
 ;;;;   6. your startup files                 (/wpmu_boot startup)
@@ -40,6 +41,7 @@
         /load %{_tf}/stdlib.tf%; \
     /endif%; \
     /load -q %{wpmu_cairn}/cairn-connect.tf%; \
+    /load -q %{wpmu_cairn}/cairn-worlds.tf%; \
     /if ( ismacro("wpmu_front_boot") ) \
         /wpmu_front_boot%; \
     /endif%; \

@@ -72,7 +72,7 @@ func TestGameTypeDetectedAndOverridden(t *testing.T) {
 
 // A world connected with game_type set starts with it, and no probe is sent.
 func TestGameTypeWorldSettingAtConnect(t *testing.T) {
-	c, _, d := newTestClient(t)
+	c, _, d := cairnClient(t) // /addworld's settings: cairn-tf's /addworld runs wpmu's (/@addworld)
 	c.Do(func(in *gtfparser.Interp) {
 		in.Exec("/addworld w localhost 4000 game_type=cobramush")
 		in.Exec("/connect w")
@@ -108,7 +108,7 @@ func TestGameTypeProbeAfterLogin(t *testing.T) {
 
 // /addworld takes per-world settings after the address; other words are TF's as before.
 func TestAddworldSettings(t *testing.T) {
-	c, scr, _ := newTestClient(t)
+	c, scr, _ := cairnClient(t) // cairn-tf's /addworld runs wpmu's (/@addworld), which takes the settings
 	var file, gt string
 	c.Do(func(in *gtfparser.Interp) {
 		in.Exec("/addworld -Ttiny.mush Typhon typhon.example.org 1701 game_type=cobramush lua_mode=mudlet script_memory=64M")

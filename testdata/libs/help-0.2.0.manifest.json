@@ -1,12 +1,12 @@
 {
   "id": "help",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "kind": "library",
   "lang": "md",
   "licence": "GPL-3.0-or-later",
   "source": {
     "repo": "https://github.com/itsnotyoutoday/waypointmu-libs",
-    "commit": "bf37212d98580cd29c03946bf8381ea37cea2efc"
+    "commit": "494195da14e86d1adf41ed8fd8bec67b31f69e28"
   },
   "files": [
     {
@@ -21,8 +21,8 @@
     },
     {
       "path": "topics/boot.md",
-      "size": 7561,
-      "sha256": "57a53ef153e7f85283c4fd626c41816a4e08de9c188d9df1c5da323518e61dff"
+      "size": 7704,
+      "sha256": "5740637d7f6fb5411a2b8d905399164fdf3962149625355b038492f78b8fb5ae"
     },
     {
       "path": "topics/canvases.md",
@@ -56,8 +56,8 @@
     },
     {
       "path": "topics/cmd-addworld.md",
-      "size": 5876,
-      "sha256": "b60f6f9f9d13b6fffe706bba8ceb19575f90f1e5ccd6eee4adbc5e9c77ab7e16"
+      "size": 6241,
+      "sha256": "781f8afd15ff0438f70c4a8069dbb693be4930b6b74ce86e8eb1b8f1e06cc8cc"
     },
     {
       "path": "topics/cmd-beep.md",
@@ -91,8 +91,8 @@
     },
     {
       "path": "topics/cmd-connect.md",
-      "size": 5609,
-      "sha256": "6492df5bfa27527392ebb733bf8377fb038ebf6f0b13e5682f74307fe350f5e8"
+      "size": 5659,
+      "sha256": "133d047a5c21fe008f29520c5a36112a46e6f9aaa108c1b82f3d9452493eb88e"
     },
     {
       "path": "topics/cmd-copy.md",
@@ -291,8 +291,8 @@
     },
     {
       "path": "topics/cmd-listworlds.md",
-      "size": 2989,
-      "sha256": "073dbda2c235120ff967cfce2b2ed495b181e0161a73b8c17e2751df6915e09a"
+      "size": 4035,
+      "sha256": "066e59f291e8e9ae693f2ed0d3c73ff5223e48ea295f8377fd4f82df7d0ca607"
     },
     {
       "path": "topics/cmd-load.md",
@@ -561,8 +561,8 @@
     },
     {
       "path": "topics/cmd-worldset.md",
-      "size": 3151,
-      "sha256": "715a1d27b7df1c5a8116b9848da0bb1c5e0b6d7db1ffdb28d9c877fec1deb601"
+      "size": 3313,
+      "sha256": "b4271a43bc70c34634f2286e74945928e6b5eb8a33be0cae17e12c264af6cf5f"
     },
     {
       "path": "topics/cmd-wpask.md",
@@ -573,6 +573,11 @@
       "path": "topics/cmd-wpmu-boot.md",
       "size": 1582,
       "sha256": "5080c649daf773260aa1cc2a6f421a8c8ef382bc8aa48726c5cd8d21ab8d9297"
+    },
+    {
+      "path": "topics/cmd-wpmu-dialog.md",
+      "size": 1828,
+      "sha256": "7300d622cb5be4dd8b16c7b4a651873ecee028056306852862a29522a984a852"
     },
     {
       "path": "topics/cmd-wpstate.md",
@@ -1061,8 +1066,8 @@
     },
     {
       "path": "topics/squatter-forwarding.md",
-      "size": 1490,
-      "sha256": "a9342bbf173ced5015e7d3fa548baa9bdbb70c0b98a468e7de30d0f0fd766365"
+      "size": 1979,
+      "sha256": "d5290054667bd668458fe6f5bd9397945115da4e6cd3dc758c2de6e6dea431c0"
     },
     {
       "path": "topics/squatter-hooks.md",
@@ -1160,9 +1165,14 @@
       "sha256": "bf4a8f8f820d24e3b0e574baf3f11a41769373f51c52c72e69049200351e7219"
     },
     {
+      "path": "topics/world-manager.md",
+      "size": 4693,
+      "sha256": "87c88cacb9b09e0bd8cbb36fc2e7b7cf54ddc2cfc0ad9ab88f3bda743221caee"
+    },
+    {
       "path": "topics/worlds-dialogs.md",
-      "size": 3653,
-      "sha256": "4e31ffe0682c8cf0c9d6f6297b5b33f3db0c7124d675c4bb460dc388e85a7a4d"
+      "size": 4479,
+      "sha256": "4f6553f731f4b6dd4e773d82f185b63acb2d7cc538176ad969c80bbe28d6ca42"
     },
     {
       "path": "topics/worlds.md",

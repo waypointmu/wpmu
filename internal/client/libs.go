@@ -41,7 +41,7 @@ import (
 // the others are on demand (onDemandLibs).
 var libNeeds = []pkg.Need{
 	{ID: "tf-lib", Range: "^5.0.8"},
-	{ID: boot.LibID, Range: "^0.1.2"}, // cairn-tf: WaypointMU's TF library, the boot layer (boot.go); 0.1.1: ^X t, ^X T, ^X a; 0.1.2: /lconnect, /rconnect
+	{ID: boot.LibID, Range: "^0.1.3"}, // cairn-tf: WaypointMU's TF library, the boot layer (boot.go); 0.1.1: ^X t, ^X T, ^X a; 0.1.2: /lconnect, /rconnect; 0.1.3: /addworld and /listworlds -g open the world dialogs (cairn-worlds.tf)
 	// help: the help topics (help.go). A floor, never a ceiling: the first help that documents every wpmu command; any newer is
 	// accepted. Raise it when a command is added (testdata/libs/help is that version: TestEveryCommandHasAHelpPage).
 	{ID: helpLibID, Range: ">=" + helpMinVersion},

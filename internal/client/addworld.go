@@ -15,7 +15,8 @@ import (
 // /addworld Typhon typhon.example.org 1701 game_type=cobramush lua_mode=mudlet defines the world and
 // then runs /worldset Typhon game_type=cobramush lua_mode=mudlet. Only names wpmu knows are taken
 // (addworldSetting): any other word, a macro file named a=b included, goes to TF as it always did.
-// With no arguments in visual mode it opens a form instead (worlddlg.go).
+// Typed with no arguments it opens a form instead: cairn-tf's /addworld macro (cairn-worlds.tf)
+// calls wpmu_dialog("worlds-add") (worlddlg.go) then, and this command as /@addworld otherwise.
 // /addtiny, /addlp and the other shortcuts are stdlib macros that call /addworld, so they take the
 // settings too.
 
@@ -56,25 +57,9 @@ func splitAddworld(args string) (tfArgs, name string, pairs []string) {
 	return strings.Join(words[:end], " "), name, pairs
 }
 
-// adoptAddworld removes tf-lib's /addworld macro once the library is loaded, so the command below
-// (which does what that macro does, through gtfparser's port of it) runs instead: a macro of a
-// name always wins over a command. A visible /addworld, the player's own, is kept.
-func (c *Client) adoptAddworld() {
-	if m := c.in.FindMacro("addworld"); m != nil && m.Invisible {
-		c.in.Undef("addworld")
-	}
-}
-
 func (c *Client) installAddworld() {
 	base := gtfparser.AddWorldCommand("addworld", "")
 	c.in.RegisterCommand("addworld", func(in *gtfparser.Interp, args string) gtfparser.Value {
-		if strings.TrimSpace(args) == "" && c.ui != nil && c.ui.Visual && !c.cfg.Headless {
-			// no arguments: the form (worlddlg.go); TF would only print its usage
-			if c.openWorldForm(nil) {
-				return gtfparser.Int(1)
-			}
-			c.termNote("% /addworld: the window is too small for the form; give the world on the command line.")
-		}
 		tfArgs, name, pairs := splitAddworld(args)
 		v := base(in, tfArgs)
 		if len(pairs) == 0 || name == "" || !v.Truth() {

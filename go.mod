@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/itsnotyoutoday/cmcp/sdks/go v0.0.3
 	github.com/itsnotyoutoday/gtfparser v0.0.20
-	github.com/itsnotyoutoday/waypointmu v0.0.80
+	github.com/itsnotyoutoday/waypointmu v0.0.81
 	github.com/itsnotyoutoday/waypointmu/help v0.0.28
 	golang.org/x/image v0.48.0
 	golang.org/x/sys v0.50.0

@@ -33,7 +33,7 @@ func (c *Client) install() {
 	c.installPackageCommands()                      // relayworld.go: /package names attached worlds by relay identity
 	c.installGameType()                             // gametype.go: /gametype, gametype(), gametype_info()
 	c.installAddworld()                             // addworld.go: /addworld with per-world settings
-	c.installWorldDialogs()                         // worlddlg.go: /listworlds -g, the world manager
+	c.installWorldDialogs()                         // worlddlg.go: wpmu_dialog() and wpmu_typed() (cairn-worlds.tf)
 	in.RegisterCommand("diaglog", c.cmdDiaglog)     // diaglog.go
 	c.installRecall()                               // recallattrs.go: /recall keeps the lines' attributes
 	tf.WrapConnect(in, wpmuRelays{c})               // /connect -r and -L (relays.go)

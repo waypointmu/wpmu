@@ -2,9 +2,11 @@
 
 package client
 
-// worlddlg.go: the world dialogs (dialog.go). /addworld with no arguments opens a form for a new
-// world; /listworlds -g opens the world manager (list, connect, add, edit, delete, save). With any
-// other arguments both commands are TinyFugue's, unchanged. Worlds are defined exactly as addworld()
+// worlddlg.go: the world dialogs (dialog.go): a form for a new world (worlds-add) and the world
+// manager (worlds: list, connect, add, edit, delete, save). TF opens them by name with
+// wpmu_dialog(name) or /wpmu_dialog name; cairn-tf's cairn-worlds.tf makes /addworld typed with no
+// arguments open the form and /listworlds -g the manager (wpmu_typed() tells a typed line from a
+// script). With any other arguments, and from scripts, both commands are TinyFugue's, unchanged. Worlds are defined exactly as addworld()
 // does (gtfparser DefineWorld) and saved to the world file WORLDFILE names (worlds.tf in the data
 // folder unless the player changed it) in the line format /saveworld writes, which TinyFugue reads:
 // the form's "Save to" box updates that world's line in the file (appending it when new) and leaves
@@ -588,22 +590,61 @@ func (c *Client) confirm(title, question, yes string, then func()) {
 	c.openDialog(d)
 }
 
-// installWorldDialogs wraps /listworlds for -g; /addworld's form is in installAddworld.
+// worldDialogs are the windows wpmu_dialog opens, by name (%wpmu_dialogs; the Client has the same
+// names for its World manager).
+var worldDialogs = []string{"worlds", "worlds-add"}
+
+// installWorldDialogs installs wpmu_dialog() and /wpmu_dialog, which open a dialog by name, and
+// wpmu_typed(), whether the macro asking was run by a line the user typed (gtfparser's Typed).
 func (c *Client) installWorldDialogs() {
-	base, ok := c.in.Command("listworlds")
-	if !ok {
-		return
-	}
-	c.in.RegisterCommand("listworlds", func(in *gtfparser.Interp, args string) gtfparser.Value {
-		if strings.TrimSpace(args) != "-g" {
-			return base(in, args)
+	c.in.RegisterCommand("wpmu_dialog", func(_ *gtfparser.Interp, args string) gtfparser.Value {
+		name, rest, _ := strings.Cut(strings.TrimSpace(args), " ")
+		return c.openNamedDialog(name, strings.TrimSpace(rest))
+	})
+	c.in.RegisterFunction("wpmu_dialog", func(_ *gtfparser.Interp, a []gtfparser.Value) (gtfparser.Value, error) {
+		name, rest := "", ""
+		if len(a) > 0 {
+			name = a[0].String()
 		}
-		if !c.worldsDialogOK("/listworlds -g") || !c.openWorldManager() {
-			if c.ui != nil && c.ui.Visual {
-				c.termNote("% /listworlds -g: the window is too small for the world manager.")
-			}
+		if len(a) > 1 {
+			rest = a[1].String()
+		}
+		return c.openNamedDialog(name, rest), nil
+	})
+	c.in.RegisterFunction("wpmu_typed", func(in *gtfparser.Interp, _ []gtfparser.Value) (gtfparser.Value, error) {
+		if in.Typed() {
+			return gtfparser.Int(1), nil
+		}
+		return gtfparser.Int(0), nil
+	})
+	c.in.SetVar("wpmu_dialogs", strings.Join(worldDialogs, " "))
+}
+
+// openNamedDialog opens the dialog name: 1 when it opened, 0 when it could not (no visual screen,
+// a window too small, a name wpmu does not know), with a note saying why. The new-world form says
+// nothing without a visual screen: /addworld then does what TF's does, as it always did.
+func (c *Client) openNamedDialog(name, _ string) gtfparser.Value {
+	switch name {
+	case "worlds-add":
+		if c.ui == nil || !c.ui.Visual || c.cfg.Headless {
 			return gtfparser.Int(0)
 		}
-		return gtfparser.Int(int64(len(c.managerWorlds())))
-	})
+		if c.openWorldForm(nil) {
+			return gtfparser.Int(1)
+		}
+		c.termNote("% /addworld: the window is too small for the form; give the world on the command line.")
+	case "worlds":
+		if !c.worldsDialogOK("/listworlds -g") {
+			return gtfparser.Int(0)
+		}
+		if c.openWorldManager() {
+			return gtfparser.Int(1)
+		}
+		c.termNote("% /listworlds -g: the window is too small for the world manager.")
+	case "":
+		c.termNote("% Usage: /wpmu_dialog <name> [args]  (names: " + strings.Join(worldDialogs, " ") + ")")
+	default:
+		c.termNote("% /wpmu_dialog: no window named " + name + " (names: " + strings.Join(worldDialogs, " ") + ")")
+	}
+	return gtfparser.Int(0)
 }

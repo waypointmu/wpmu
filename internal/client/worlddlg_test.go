@@ -10,11 +10,38 @@ import (
 
 	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/world"
+	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
 )
+
+// cairnClient is a test client started as wpmu starts: cairn-tf's entry point (the pinned copy in
+// testdata/libs) loads tf-lib with /load, then cairn-worlds.tf, whose /addworld and /listworlds
+// open the world dialogs.
+func cairnClient(t *testing.T) (*Client, *vt.Screen, *fakeDialer) {
+	t.Helper()
+	libs, err := filepath.Abs("../../testdata/libs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WPMU_SCRIPTLIBS", libs)
+	c, scr, d := newTestClientCfg(t, Config{LibDir: "../../testdata/libs/tf-lib"})
+	if !c.boot.Cairn() || !c.boot.Finished() {
+		t.Fatal("cairn-tf did not run the start-up")
+	}
+	var dlgs string
+	c.Do(func(in *gtfparser.Interp) { dlgs = in.Var("wpmu_dialogs") })
+	if dlgs == "" {
+		t.Fatal("no %wpmu_dialogs")
+	}
+	c.Flush()
+	if s := scr.Text(); strings.Contains(s, "Redefined macro addworld") || strings.Contains(s, "conflicts with the builtin") {
+		t.Fatalf("cairn-worlds.tf was not quiet:\n%s", s)
+	}
+	return c, scr, d.(*fakeDialer)
+}
 
 func dlgClient(t *testing.T) (*Client, func(keys ...string), func() string) {
 	t.Helper()
-	c, scr, _ := newTestClient(t)
+	c, scr, _ := cairnClient(t)
 	c.Do(func(in *gtfparser.Interp) { in.Exec("/visual on") })
 	keys := func(ks ...string) {
 		for _, k := range ks {
@@ -53,7 +80,7 @@ func TestAddworldForm(t *testing.T) {
 	c, keys, screen := dlgClient(t)
 	wf := worldFile(t, c)
 	os.WriteFile(wf, []byte("; my worlds\n/test addworld(\"Old\", \"tiny\", \"old.example\", \"23\")\n"), 0o600)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld") })
+	keys("/addworld", "\r") // typed: cairn-tf's macro opens the form
 	if got := dlgOpen(c); got != "Add world" {
 		t.Fatalf("/addworld with no arguments opened %q", got)
 	}
@@ -139,7 +166,7 @@ func TestWorldLineMatchesSaveworld(t *testing.T) {
 // The form refuses a host without a port and says why, keeping the dialog open; Esc cancels.
 func TestAddworldFormChecks(t *testing.T) {
 	c, keys, screen := dlgClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld") })
+	keys("/addworld", "\r")
 	keys("X", "\t", "host.example", "\r")
 	if dlgOpen(c) == "" || !strings.Contains(screen(), "both a host and a port") {
 		t.Fatalf("no error for a host without a port:\n%s", screen())
@@ -155,24 +182,84 @@ func TestAddworldFormChecks(t *testing.T) {
 	}
 }
 
-// With arguments /addworld is TinyFugue's: no dialog. Without visual mode it stays TinyFugue's too.
+// With arguments /addworld is TinyFugue's: no dialog, the world defined as TF defines it. From a
+// script, and without visual mode, /addworld alone stays TinyFugue's too (addworld() refuses the
+// empty name).
 func TestAddworldWithArgsNoDialog(t *testing.T) {
-	c, _, _ := dlgClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld Cave cave.example.org 4201") })
+	c, keys, screen := dlgClient(t)
+	keys("/addworld -Ttiny Cave bob sekrit cave.example.org 4201", "\r")
 	if dlgOpen(c) != "" {
 		t.Fatal("dialog opened for /addworld with arguments")
+	}
+	var w gtfparser.WorldInfo
+	var ok bool
+	c.Do(func(in *gtfparser.Interp) { w, ok = in.World("Cave") })
+	if !ok || w.Type != "tiny" || w.Character != "bob" || w.Password != "sekrit" || w.Host != "cave.example.org" || w.Port != "4201" {
+		t.Fatalf("Cave defined as %+v (%v)", w, ok)
+	}
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/def -i mine = /addworld")
+		in.Exec("/addworld")
+	})
+	if dlgOpen(c) != "" {
+		t.Fatal("dialog opened for /addworld run by a script")
+	}
+	keys("/mine", "\r")
+	if dlgOpen(c) != "" {
+		t.Fatal("dialog opened for /addworld in a macro the user typed")
+	}
+	if !strings.Contains(screen(), "addworld: illegal world name") {
+		t.Fatalf("a script's /addworld did not do what TF's does:\n%s", screen())
 	}
 	c.Do(func(in *gtfparser.Interp) { in.Exec("/visual off") })
 	c.Flush()
 	c.Flush()
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld") })
+	c.Do(func(in *gtfparser.Interp) { in.Input().Set("/addworld", -1); in.SubmitInput() })
 	if dlgOpen(c) != "" {
 		t.Fatal("dialog opened without visual mode")
 	}
 }
 
-// /listworlds -g lists the worlds; e edits the selected one, d deletes it after a confirmation, s
-// saves every world as /saveworld does. Plain /listworlds is unchanged.
+// A /def addworld or /def listworlds of the player's own (a startup file runs after cairn-tf)
+// replaces cairn-tf's: no dialog.
+func TestOwnWorldMacrosWin(t *testing.T) {
+	c, keys, screen := dlgClient(t)
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/def addworld = /echo my addworld %*")
+		in.Exec("/def listworlds = /echo my listworlds %*")
+	})
+	keys("/addworld", "\r")
+	keys("/listworlds -g", "\r")
+	if dlgOpen(c) != "" {
+		t.Fatal("a dialog opened over the player's own macros")
+	}
+	if s := screen(); !strings.Contains(s, "my addworld") || !strings.Contains(s, "my listworlds -g") {
+		t.Fatalf("the player's macros did not run:\n%s", s)
+	}
+}
+
+// /wpmu_dialog opens a dialog by name; an unknown name says so and returns 0.
+func TestWpmuDialog(t *testing.T) {
+	c, keys, screen := dlgClient(t)
+	var v int64
+	c.Do(func(in *gtfparser.Interp) { v = in.Exec("/wpmu_dialog klingon").Int() })
+	if v != 0 || !strings.Contains(screen(), "no window named klingon (names: worlds worlds-add)") {
+		t.Fatalf("unknown name: %d\n%s", v, screen())
+	}
+	c.Do(func(in *gtfparser.Interp) { v = in.Exec("/test wpmu_dialog(\"worlds-add\")").Int() })
+	if v != 1 || dlgOpen(c) != "Add world" {
+		t.Fatalf("wpmu_dialog(\"worlds-add\"): %d, %q", v, dlgOpen(c))
+	}
+	keys("\x1b")
+	c.Do(func(in *gtfparser.Interp) { v = in.Exec("/wpmu_dialog worlds").Int() })
+	if v != 1 || dlgOpen(c) != worldManagerTitle {
+		t.Fatalf("/wpmu_dialog worlds: %d, %q", v, dlgOpen(c))
+	}
+}
+
+// /listworlds -g lists the worlds (from a script too: -g is not TF's); e edits the selected one, d
+// deletes it after a confirmation, s saves every world as /saveworld does. Plain /listworlds, typed
+// or not, is TF's list in wpmu.
 func TestWorldManager(t *testing.T) {
 	c, keys, screen := dlgClient(t)
 	c.Do(func(in *gtfparser.Interp) {
@@ -235,13 +322,17 @@ func TestWorldManager(t *testing.T) {
 	if n != 1 || dlgOpen(c) != "" {
 		t.Fatalf("plain /listworlds -s: %d, dialog %q", n, dlgOpen(c))
 	}
+	keys("/listworlds", "\r")
+	if dlgOpen(c) != "" || !strings.Contains(screen(), "beta.example") {
+		t.Fatalf("typed /listworlds: dialog %q\n%s", dlgOpen(c), screen())
+	}
 }
 
 // The mouse: a click on a field focuses it, a click on a button presses it, and clicks outside the
 // dialog do nothing (it is modal).
 func TestDialogMouse(t *testing.T) {
 	c, keys, screen := dlgClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld") })
+	keys("/addworld", "\r")
 	screen()
 	var host, cancel, box [2]int
 	c.Do(func(*gtfparser.Interp) {

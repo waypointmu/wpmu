@@ -168,7 +168,7 @@ func TestWorldFormRenamesConnectedWorld(t *testing.T) {
 // of one's own; a new world's type follows its game type until one is chosen.
 func TestWorldFormType(t *testing.T) {
 	c, keys, screen := dlgClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld") })
+	keys("/addworld", "\r")
 	keys("Mush", "\t", "m.example", "\t", "1", "\t", "\t", "\t") // to Type
 	if s := screen(); !strings.Contains(s, "(none)") || !strings.Contains(s, "connect <name>") {
 		t.Fatalf("type choice and description:\n%s", s)
@@ -210,8 +210,8 @@ func TestWorldFormType(t *testing.T) {
 
 // A long dialog note wraps inside the box instead of being cut at its border.
 func TestDialogNoteWraps(t *testing.T) {
-	c, _, screen := dlgClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld") })
+	c, keys, screen := dlgClient(t)
+	keys("/addworld", "\r")
 	msg := "This is a long message that does not fit on one line of the dialog, so it has to wrap onto the next line."
 	c.Do(func(*gtfparser.Interp) { c.dlg.setNote(msg, true); c.dlgRefresh() })
 	if s := screen(); !strings.Contains(s, "wrap onto the next line.") {

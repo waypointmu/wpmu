@@ -29,7 +29,7 @@ type helpData struct {
 const helpLibID = "help"
 
 // helpMinVersion is the oldest help package wpmu accepts (libNeeds): the first that has a page for each of its commands.
-const helpMinVersion = "0.1.1"
+const helpMinVersion = "0.2.0"
 
 // helpNotInstalled is what /help says without the help package.
 const helpNotInstalled = "% Help is not installed: /lib install help"

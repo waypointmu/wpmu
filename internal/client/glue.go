@@ -45,7 +45,6 @@ func gtfLibDir() string {
 // loadGtfLib loads the wpmu-only scripts layered on top of the tf library.
 func (c *Client) loadGtfLib() {
 	c.startUpdateCheck()
-	c.adoptAddworld() // addworld.go: stdlib's /addworld becomes wpmu's
 	d := gtfLibDir()
 	if d == "" {
 		return
