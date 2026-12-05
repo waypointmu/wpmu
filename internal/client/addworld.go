@@ -73,7 +73,7 @@ func (c *Client) installAddworld() {
 			if c.openWorldForm(nil) {
 				return gtfparser.Int(1)
 			}
-			c.echoLine("% /addworld: the window is too small for the form; give the world on the command line.")
+			c.termNote("% /addworld: the window is too small for the form; give the world on the command line.")
 		}
 		tfArgs, name, pairs := splitAddworld(args)
 		v := base(in, tfArgs)

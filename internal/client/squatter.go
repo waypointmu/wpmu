@@ -122,10 +122,14 @@ func (c *Client) squatSeed() {
 		sb := s.scr.SB
 		keepLocal := c.sq.sq.Config().Local
 		for i := max(0, sb.Logical()-2000); i < sb.Logical(); i++ {
-			if sb.IsLocal(i) && !keepLocal {
-				continue // client-produced text is not replayed to remote clients
+			kind := proto.KindGame
+			if sb.IsLocal(i) {
+				if !keepLocal || sb.IsPrivate(i) {
+					continue // relay-local output is not replayed to remote clients (tapKind)
+				}
+				kind = proto.KindSystem
 			}
-			c.sq.sq.Line(s.squatID, proto.KindGame, c.wireSpans(sb.Cells(i)), false, "")
+			c.sq.sq.Line(s.squatID, kind, c.wireSpans(sb.Cells(i)), false, "")
 		}
 		if s.open() {
 			c.sq.sq.SessionConnected(s.squatID)
@@ -182,7 +186,8 @@ func (st *squatState) msdp(s *Session, name string, v any) {
 	}
 }
 
-// squatTap mirrors a line shown on a world's screen to the squatter.
+// squatTap mirrors a line shown on a world's screen to the squatter, when it goes there at all
+// (tapKind).
 func (c *Client) squatTap(s *Session, cells []layout.Cell) {
 	if s.squatID == "" || c.noTap {
 		return
@@ -194,30 +199,37 @@ func (c *Client) squatTap(s *Session, cells []layout.Cell) {
 	c.sq.sq.Line(s.squatID, kind, c.wireSpans(cells), false, "")
 }
 
-// tapKind says whether a line shown on a world's screen goes to the squatter's clients, and as what. Game text always does. Other text is the
-// client's own: it is NOT forwarded (script errors, "% ..." messages, command output, /recall, the output of hooks at connect time, and what a
-// command typed by a paired device prints: the typed line is echoed, gtf's answer stays on this screen), with one
-// exception: what a trigger or hook prints while a game line is being handled goes out as a "system" line, as the TinyFugue bridge does.
-// squatter_local=on forwards all of it.
+// squatGame forwards a line the game sent, as it arrived: before this wpmu's triggers, hilites,
+// substitutions, gags and Lua/JS see it. The displays run their own scripts on the game's stream
+// (waypointmu docs/design/05-forwarding.md, "Relay-local output stays local"), so what the relay's
+// own scripts do to a line changes this terminal only.
+func (c *Client) squatGame(s *Session, cells []layout.Cell) {
+	if s.squatID == "" || c.noTap {
+		return
+	}
+	c.sq.sq.Line(s.squatID, proto.KindGame, c.wireSpans(cells), false, "")
+}
+
+// tapKind says whether a line shown on a world's screen goes to the squatter's clients, and as what.
+//
+// Relay-local output stays local: the displays get the game's stream (squatGame, squatPrompt, the
+// echoes of what is sent to the game) and the session's state, and run their own scripts. Nothing
+// this wpmu prints for itself is forwarded: not its messages, command output, script errors, what
+// its triggers, hooks, Lua or JS print or add to a game line, /recall, nor the game line as its
+// triggers changed it (the raw line already went out). squatter_local=on is the explicit opt-in to
+// forward that text as "system" lines. Notes about this wpmu's own terminal or UI (termNote: the
+// mouse, tmux, the clipboard, panel keys, visual mode) never go out, squatter_local or not.
 func (c *Client) tapKind(cells []layout.Cell) (string, bool) {
-	if c.tapGame {
-		return proto.KindGame, true
+	if c.localOnly {
+		return "", false
+	}
+	if c.tapGame && !c.gameLine {
+		return "", false // a game line: forwarded raw before the triggers ran (squatGame)
 	}
 	if c.sq.sq.Config().Local {
 		return proto.KindSystem, true
 	}
-	if c.inWarn {
-		return "", false // an interpreter diagnostic (script error, "not supported by this client", ...)
-	}
-	if c.inLine && !isClientMessage(ui.StripCells(cells)) {
-		return proto.KindSystem, true
-	}
 	return "", false
-}
-
-// isClientMessage: TinyFugue's own errors, warnings and notices start with "% " (or "%% ").
-func isClientMessage(text string) bool {
-	return strings.HasPrefix(text, "% ") || strings.HasPrefix(text, "%% ")
 }
 
 // squatPrompt mirrors a prompt (a partial line flushed by GA/EOR/timeout).
@@ -243,12 +255,29 @@ func (c *Client) addLine(scr *ui.Screen, cells []layout.Cell) bool {
 		*c.capture = append(*c.capture, ui.StripCells(cells))
 		return true
 	}
-	_, fwd := c.tapKind(cells)
-	scr.Local = !fwd // the client's own text is not replayed to remote clients when they attach
-	c.bufLine(scr, cells)
+	// the client's own text (everything but the game's lines) is not replayed to remote clients when
+	// they attach, nor a terminal note even with squatter_local=on (squatSeed)
+	scr.Local = !c.tapGame || c.gameLine
+	scr.Private = c.localOnly
+	if !c.localOnly {
+		c.bufLine(scr, cells) // a terminal note is about this moment's terminal: not kept for a restore
+	}
 	c.ui.AddLine(scr, cells)
-	scr.Local = false
+	scr.Local, scr.Private = false, false
 	return false
+}
+
+// termNote shows a note about this wpmu's own terminal or UI (the mouse, tmux, the clipboard, panel
+// and screen keys, visual mode, the window's size) on the current screen. It stays on this terminal:
+// never forwarded to attached displays (whatever squatter_local says) and not stored in the
+// persistent scrollback. (A device's tf.exec still gets the output of the command it ran.)
+func (c *Client) termNote(text string) { c.termNoteTo(c.screenFor(), text) }
+
+// termNoteTo is termNote on a given screen.
+func (c *Client) termNoteTo(scr *ui.Screen, text string) {
+	c.localOnly = true
+	defer func() { c.localOnly = false }()
+	c.echoTo(scr, "", text)
 }
 
 // privateLine shows text to whoever ran the command, without recording it in history, the log or

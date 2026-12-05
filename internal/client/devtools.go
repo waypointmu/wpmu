@@ -214,7 +214,7 @@ func (c *Client) cmdDevtools(_ *gtfparser.Interp, args string) gtfparser.Value {
 		return gtfparser.Int(1)
 	case "", "console", "net", "network", "events", "elements", "sources", "storage", "perf", "performance":
 		if c.cfg.Headless || !c.ui.Visual {
-			c.echoLine("% devtools: needs the visual screen (/visual on); /devtools eval and /devtools export work anywhere.")
+			c.termNote("% devtools: needs the visual screen (/visual on); /devtools eval and /devtools export work anywhere.")
 			return gtfparser.Int(0)
 		}
 		c.devtoolsOpen(panelByName(strings.ToLower(verb)), focus)

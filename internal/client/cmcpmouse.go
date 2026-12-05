@@ -109,7 +109,7 @@ func (c *Client) setMouse(want bool) {
 	c.mousePlain = on && plain
 	if on && !plain && !c.mouseOn && !c.mouseNoted && c.term.on {
 		c.mouseNoted = true
-		c.echoLine("% Mouse on while panels are open: " + c.selectionHint() + ". /set mouse=off turns it off.")
+		c.termNote("% Mouse on while panels are open: " + c.selectionHint() + ". /set mouse=off turns it off.")
 	}
 	if on == c.mouseOn {
 		return
@@ -160,7 +160,7 @@ func (c *Client) mouseNote() {
 		return
 	}
 	c.mouseNoted = true
-	c.echoLine("% wpmu has the mouse: the wheel scrolls the history, a drag selects and copies; " +
+	c.termNote("% wpmu has the mouse: the wheel scrolls the history, a drag selects and copies; " +
 		c.selectionHint() + ". /set mouse=off gives the mouse back to the terminal.")
 }
 

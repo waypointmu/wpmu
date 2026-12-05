@@ -25,7 +25,7 @@ func (c *Client) speechMgr() *speech.Manager {
 
 // /speech: says why wpmu cannot listen.
 func (c *Client) cmdSpeech(_ *gtfparser.Interp, _ string) gtfparser.Value {
-	c.echoLine("% Speech to text is not available in wpmu; it works in the WaypointMU Client.")
+	c.termNote("% Speech to text is not available in wpmu; it works in the WaypointMU Client.")
 	return gtfparser.Int(0)
 }
 

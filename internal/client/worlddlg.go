@@ -24,7 +24,7 @@ import (
 // worldsDialogOK says whether the dialogs can be shown: wpmu draws its own screen.
 func (c *Client) worldsDialogOK(cmd string) bool {
 	if c.ui == nil || !c.ui.Visual || c.cfg.Headless {
-		c.echoLine("% " + cmd + " needs visual mode (/visual on).")
+		c.termNote("% " + cmd + " needs visual mode (/visual on).")
 		return false
 	}
 	return true
@@ -503,7 +503,7 @@ func (c *Client) installWorldDialogs() {
 		}
 		if !c.worldsDialogOK("/listworlds -g") || !c.openWorldManager() {
 			if c.ui != nil && c.ui.Visual {
-				c.echoLine("% /listworlds -g: the window is too small for the world manager.")
+				c.termNote("% /listworlds -g: the window is too small for the world manager.")
 			}
 			return gtfparser.Int(0)
 		}

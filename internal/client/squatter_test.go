@@ -173,10 +173,11 @@ func TestSquatterEndToEnd(t *testing.T) {
 	}
 	got := readUntil(t, pc, func(l string) bool { return l == "game:Welcome to the test game" })
 	_ = got
-	// gagged text never reaches the peer; a trigger's output does (as a system line); live game text arrives
+	// the peer gets the game's stream as the game sent it: a line this wpmu gags still reaches it (the
+	// display runs its own triggers), what this wpmu's trigger prints does not; live game text arrives
 	srv.Send([]byte("secret plans\r\nalert dragon\r\nplain line\r\n"))
 	got = readUntil(t, pc, func(l string) bool { return l == "game:plain line" })
-	if contains(got, "game:secret plans") || !contains(got, "game:alert dragon") || !contains(got, "system:trigger fired: alert dragon") {
+	if !contains(got, "game:secret plans") || !contains(got, "game:alert dragon") || slices.ContainsFunc(got, func(l string) bool { return strings.Contains(l, "trigger fired") }) {
 		t.Fatalf("%q", got)
 	}
 	// input from the peer reaches the game and is echoed with its origin
@@ -589,8 +590,8 @@ func TestRestrictLevelDefaultsToFile(t *testing.T) {
 	}
 }
 
-// The client's own text (script errors, "% ..." messages, command output, /recall) is not forwarded to remote clients, only game text and what a
-// trigger prints while a game line is handled; squatter_local=on forwards it all.
+// Relay-local output stays local: the client's own text (script errors, "% ..." messages, command output, /recall, what a trigger prints while a
+// game line is handled) is not forwarded to remote clients, only game text; squatter_local=on is the opt-in that forwards it.
 func TestSquatterDoesNotForwardTheClientsOwnText(t *testing.T) {
 	c, scr, d := squatClient(t)
 	c.Do(func(in *gtfparser.Interp) {
@@ -621,12 +622,12 @@ func TestSquatterDoesNotForwardTheClientsOwnText(t *testing.T) {
 	srv.Send([]byte("alert dragon\r\nmarker one\r\n"))
 	got := readUntil(t, pc, func(l string) bool { return l == "game:marker one" })
 	for _, l := range got {
-		if strings.HasPrefix(l, "system:") && !strings.Contains(l, "trigger output") {
+		if strings.HasPrefix(l, "system:") {
 			t.Fatalf("the client's own text reached the remote client: %q in %q", l, got)
 		}
 	}
-	if contains(got, "system:local note one") || !contains(got, "system:trigger output") {
-		t.Fatalf("local text is not forwarded, a trigger's output is: %q", got)
+	if !contains(got, "game:alert dragon") {
+		t.Fatalf("the game line a trigger matched is forwarded: %q", got)
 	}
 
 	// squatter_local=on forwards it
@@ -714,4 +715,175 @@ func TestACommandADeviceTypedDoesNotForwardGtfsOutput(t *testing.T) {
 		}
 	}
 	waitScreen(t, c, scr, "no such command") // the local user does see it
+}
+
+// Notes about this wpmu's own terminal or UI (the mouse, panel keys, the clipboard: termNote) stay on
+// this terminal: an attached display never gets them, not even with squatter_local=on, which does
+// forward the rest of the client's own text.
+func TestSquatterTerminalNotesStayLocal(t *testing.T) {
+	c, scr, d := squatClient(t, "/set squatter_local=on")
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/addworld w god pw localhost 4000")
+		in.Exec("/connect w")
+	})
+	srv := <-d.srv
+	srv.Expect([]byte("connect god pw\r\n"))
+	srv.Send([]byte("Welcome\r\n"))
+	waitScreen(t, c, scr, "Welcome")
+	pc, _ := pairPeer(t, c, "admin", "gui")
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	id := pc.Sessions()[0].ID
+	if err := pc.Attach(ctx, id, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	readUntil(t, pc, func(l string) bool { return l == "game:Welcome" })
+
+	c.Do(func(in *gtfparser.Interp) {
+		// the notes the terminal code gives on its own, as in a real terminal
+		c.term.on, c.mouseOn = true, true
+		c.mouseNote()
+		c.term.on = false
+		c.cairnNote()
+		c.termNote("% tmux owns the mouse here (test note)")
+		in.Exec("/speech")
+		in.Exec("/echo forwarded with squatter_local")
+	})
+	waitScreen(t, c, scr, "wpmu has the mouse")
+	waitScreen(t, c, scr, "tmux owns the mouse here")
+	waitScreen(t, c, scr, "The panel keys")
+	waitScreen(t, c, scr, "Speech to text is not available")
+	srv.Send([]byte("marker\r\n"))
+	got := readUntil(t, pc, func(l string) bool { return l == "game:marker" })
+	for _, l := range got {
+		for _, bad := range []string{"has the mouse", "tmux owns", "panel keys", "Speech to text"} {
+			if strings.Contains(l, bad) {
+				t.Fatalf("a terminal note reached the display: %q in %q", l, got)
+			}
+		}
+	}
+	if !contains(got, "system:forwarded with squatter_local") {
+		t.Fatalf("squatter_local=on forwards the client's other text: %q", got)
+	}
+
+	// a display attaching later is replayed none of them either
+	pc2, _ := pairPeer(t, c, "viewer", "late")
+	if err := pc2.Attach(ctx, id, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	all := readUntil(t, pc2, func(l string) bool { return l == "game:marker" })
+	for _, l := range all {
+		if strings.Contains(l, "has the mouse") || strings.Contains(l, "tmux owns") {
+			t.Fatalf("a terminal note was replayed: %q", all)
+		}
+	}
+}
+
+// Switching the squatter on seeds it from the screens: with squatter_local=on the client's own
+// text goes as system lines, a terminal note never.
+func TestSquatterSeedSkipsTerminalNotes(t *testing.T) {
+	c, scr, d := newTestClient(t)
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/addworld w god pw localhost 4000")
+		in.Exec("/connect w")
+	})
+	srv := <-d.srv
+	srv.Expect([]byte("connect god pw\r\n"))
+	srv.Send([]byte("game before\r\n"))
+	waitScreen(t, c, scr, "game before")
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/echo local before")
+		c.termNote("% wpmu has the mouse: seed note")
+	})
+	waitScreen(t, c, scr, "seed note")
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/set squatter_dir=" + t.TempDir() + "/s")
+		in.Exec("/set squatter_port=0")
+		in.Exec("/set squatter_bind=127.0.0.1")
+		in.Exec("/set squatter_local=on")
+		in.Exec("/set squatter=on")
+		c.squatCheck()
+	})
+	eventually(t, "listening", func() bool { return v(c, "squatter_state") == "listening" })
+	pc, _ := pairPeer(t, c, "operator", "late")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := pc.Attach(ctx, pc.Sessions()[0].ID, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	got := readUntil(t, pc, func(l string) bool { return l == "system:local before" })
+	if !contains(got, "game:game before") || slices.ContainsFunc(got, func(l string) bool { return strings.Contains(l, "seed note") }) {
+		t.Fatalf("seed: %q", got)
+	}
+}
+
+// The displays get the game's lines as the game sent them and run their own triggers: what this
+// wpmu's triggers do (a gag, a substitution, a hilite, a line a trigger prints) changes only its
+// own screen.
+func TestSquatterForwardsTheRawGameStream(t *testing.T) {
+	c, scr, d := squatClient(t)
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/addworld w god pw localhost 4000")
+		in.Exec("/def -t'secret*' -ag hush")
+		in.Exec("/def -t'foo*' sub = /substitute REPLACED BY THE RELAY")
+		in.Exec("/def -t'important*' -aBCred hi")
+		in.Exec("/def -t'alert*' add = /echo added by the relay")
+		in.Exec("/connect w")
+	})
+	srv := <-d.srv
+	srv.Expect([]byte("connect god pw\r\n"))
+	srv.Send([]byte("Welcome\r\n"))
+	waitScreen(t, c, scr, "Welcome")
+	pc, _ := pairPeer(t, c, "admin", "gui")
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if err := pc.Attach(ctx, pc.Sessions()[0].ID, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	readUntil(t, pc, func(l string) bool { return l == "game:Welcome" })
+	srv.Send([]byte("secret plans\r\nfoo bar\r\nimportant news\r\nalert dragon\r\nmarker\r\n"))
+	var got []string
+	var hilite *proto.Line
+	deadline := time.After(5 * time.Second)
+	for !contains(got, "game:marker") {
+		select {
+		case ev := <-pc.Events():
+			if e, ok := ev.(wire.Line); ok && strings.HasPrefix(e.Line.Spans[0].S, "important") {
+				l := e.Line
+				hilite = &l
+			}
+			got = append(got, peerLines([]wire.Event{ev})...)
+		case <-deadline:
+			t.Fatalf("timed out: %q", got)
+		}
+	}
+	for _, want := range []string{"game:secret plans", "game:foo bar", "game:important news", "game:alert dragon"} {
+		if !contains(got, want) {
+			t.Errorf("the display lacks %q: %q", want, got)
+		}
+	}
+	for _, l := range got {
+		if strings.Contains(l, "REPLACED") || strings.Contains(l, "added by the relay") {
+			t.Errorf("the relay's trigger changed the display's stream: %q in %q", l, got)
+		}
+	}
+	if hilite == nil {
+		t.Fatal("no hilited line")
+	}
+	for _, sp := range hilite.Spans {
+		if sp.B || sp.Fg != nil {
+			t.Fatalf("the relay's hilite reached the display: %+v", hilite.Spans)
+		}
+	}
+	// this terminal shows what its triggers made of the lines
+	c.Flush()
+	txt := scr.Text()
+	for _, want := range []string{"REPLACED BY THE RELAY", "added by the relay", "important news"} {
+		if !strings.Contains(txt, want) {
+			t.Fatalf("local screen lacks %q:\n%s", want, txt)
+		}
+	}
+	if strings.Contains(txt, "secret plans") {
+		t.Fatalf("the gag does not hold locally:\n%s", txt)
+	}
 }

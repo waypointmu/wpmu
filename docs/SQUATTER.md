@@ -44,7 +44,7 @@ devices are kept**. Switching `squatter=off` drops everything the squatter held.
 | `squatter` | `off` | `on` starts the daemon |
 | `squatter_port` | `10328` | TCP port (`0` = any free port, see `squatter_addr`). 10328 is tf-squatterd's port; squatterd itself uses 10327 |
 | `squatter_bind` | `0.0.0.0` | address to listen on: every interface by default (the public address, Tailscale, the LAN). `127.0.0.1` keeps it on this machine; with `squatter_tls=off` the default is `127.0.0.1` (plain `ws://` is loopback only). Anything but loopback prints where it listens when it starts (see Security) |
-| `squatter_local` | `off` | `on` also forwards the client's own text (messages, script errors, `/recall` output, command output) to remote clients as `system` lines. Off: only game text and what a trigger or hook prints while a game line is handled are forwarded (see "What remote clients see") |
+| `squatter_local` | `off` | explicit opt-in: `on` also forwards the client's own text (messages, script errors, `/recall` output, command output, what triggers, hooks and scripts print) to remote clients as `system` lines; notes about this terminal (`termNote`: mouse, tmux, clipboard, panel keys) never go. Off: only the game's stream as the game sent it (see "What remote clients see") |
 | `squatter_name` | the host name | the instance name announced in the welcome |
 | `squatter_dir` | `~/.wpmu/squatter` | state directory (mode 0700): TLS key and certificate, paired devices, pairing codes |
 | `squatter_kind` | `tf` | `tf`: announce `tf-squatterd` on `/tfsp` (SquatClient treats wpmu as a TinyFugue, enabling control/world/exec features); `swp`: announce plain `squatterd` on `/swp`, sessions only |
@@ -195,18 +195,22 @@ The file is written on the engine goroutine (it is small).
 
 ## What remote clients see
 
-A remote client (SquatClient) shows what the game sent, plus the lines you and it typed. wpmu knows where
-every line came from and forwards only what belongs there:
+A remote client (SquatClient, the WaypointMU Client) shows what the game sent, plus the lines you and it typed. It
+runs its own triggers and scripts on the game's text, so **relay-local output stays local**: what this wpmu does for
+itself changes this terminal only.
 
-* **Forwarded:** game text (after your triggers and highlights), what you sent to the game (echo), and what a trigger
-  or hook prints while a game line is being handled (as a `system` line).
-* **Not forwarded:** wpmu's own messages and script errors (`% ...`, "not supported by this client"), the output of commands you
-  type, `/recall` output (it carries its own `[hh:mm]` stamps, which would show twice next to the remote client's
-  timestamps), and the output of hooks that run at connect time. A client that attaches later is not replayed these either.
+* **Forwarded:** game text exactly as the game sent it, before this wpmu's triggers, gags, substitutions, highlights,
+  Lua and JS (a line gagged here still reaches the display; it applies its own triggers), prompts, what you sent to the
+  game (echo), and the session's state (connection status, GMCP/MSDP).
+* **Not forwarded:** what this wpmu's triggers, hooks and scripts print or add, wpmu's own messages and script errors
+  (`% ...`, "not supported by this client"), the output of commands you type, `/recall` output (it carries its own
+  `[hh:mm]` stamps, which would show twice next to the remote client's timestamps), the output of hooks that run at
+  connect time, and notes about this terminal (mouse, tmux, clipboard, panel keys, visual mode, window size). A client
+  that attaches later is not replayed these either, nor seeded with them from the stored scrollback after a restart.
 * **A command a paired device typed** is echoed (the device shows what it typed through that echo), but wpmu's own output for it, such as errors or the `/restart` plan, is not forwarded: it appears on this screen only. (`tf.exec` returns its output in its reply, as before.)
 
-`/set squatter_local=on` forwards the client's own text as well; it takes effect at once and does not
-disconnect anyone.
+`/set squatter_local=on` is the explicit opt-in (default off) that forwards the client's own text as well, as `system`
+lines; notes about this terminal still stay here. It takes effect at once and does not disconnect anyone.
 
 ## Choosing the address
 

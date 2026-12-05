@@ -23,6 +23,9 @@ type Screen struct {
 	Tap func(cells []layout.Cell)
 	// Local marks the lines added while it is set as client-produced text (messages, errors, /recall output) rather than game output.
 	Local bool
+	// Private marks the lines added while it is set as being about this client's own terminal or UI
+	// (Line.Private): never forwarded to attached displays.
+	Private bool
 }
 
 // NewScreen makes an empty screen.
@@ -52,7 +55,9 @@ func (s *Screen) Add(cells []layout.Cell, winlines int) int {
 	before := s.SB.Len()
 	oldVis := s.vis
 	var added, dropped int
-	if s.Local {
+	if s.Private {
+		added, dropped = s.SB.AddPrivate(cells)
+	} else if s.Local {
 		added, dropped = s.SB.AddLocal(cells)
 	} else {
 		added, dropped = s.SB.Add(cells)

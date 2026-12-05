@@ -288,13 +288,13 @@ func (c *Client) cmdHints(_ *gtfparser.Interp, args string) gtfparser.Value {
 		}
 		setMode(strings.ToLower(f[0]))
 	case "list":
-		c.echoLine(fmt.Sprintf("%% Hints: %s", c.hintMode()))
+		c.termNote(fmt.Sprintf("%% Hints: %s", c.hintMode()))
 		for _, ci := range s.List() {
 			st := "on "
 			if !ci.On {
 				st = "off"
 			}
-			c.echoLine(fmt.Sprintf("%%   %-12s %s  %d hints, %d one-time dismissed", ci.Name, st, ci.Hints, ci.Dismissed))
+			c.termNote(fmt.Sprintf("%%   %-12s %s  %d hints, %d one-time dismissed", ci.Name, st, ci.Hints, ci.Dismissed))
 		}
 	case "reset":
 		cat := ""
@@ -302,7 +302,7 @@ func (c *Client) cmdHints(_ *gtfparser.Interp, args string) gtfparser.Value {
 			cat = f[1]
 		}
 		s.Reset(cat)
-		c.echoLine("% Dismissed hints will show again.")
+		c.termNote("% Dismissed hints will show again.")
 	case "dismiss":
 		if !s.Dismiss("") {
 			c.in.Exec("/beep")

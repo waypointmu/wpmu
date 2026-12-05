@@ -284,7 +284,7 @@ func (c *Client) stopKey(b []byte) bool {
 	}
 	n := c.debugStop("")
 	c.Post(func(*gtfparser.Interp) {
-		c.echoLine(fmt.Sprintf("%% Ctrl-\\: stopped %d running script call(s).", n))
+		c.termNote(fmt.Sprintf("%% Ctrl-\\: stopped %d running script call(s).", n))
 		c.afterTask()
 	})
 	return true

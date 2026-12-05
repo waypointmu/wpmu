@@ -92,7 +92,7 @@ type Config struct {
 	GTF         bool   // negotiate the gtf extension (docs/SWP-GTF.md)
 	NAWS        string // NAWSActive, NAWSMin, NAWSMax or NAWSLocal
 	WorldSave   bool   // save the world file after a peer changed a world
-	Local       bool   // also forward the client's own text (messages, script errors, /recall output) as system lines (default off: only game text)
+	Local       bool   // opt-in: also forward the client's own text (messages, script errors, script output, /recall) as system lines (default off: relay-local output stays local; terminal notes never go)
 }
 
 // DataDir is wpmu's data folder for a home folder; the squatter keeps its state in squatter/ there.

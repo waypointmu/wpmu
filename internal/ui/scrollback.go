@@ -193,6 +193,9 @@ func Wrap(s []layout.Cell, width int, cfg WrapConfig) [][]layout.Cell {
 type Line struct {
 	Cells []layout.Cell
 	Local bool // text the client itself produced (messages, errors, /recall output), not a line from the game
+	// Private marks a Local line about this client's own terminal or UI (a mouse, tmux or clipboard
+	// hint): it is never forwarded to attached displays, whatever squatter_local says.
+	Private bool
 	// Live, when set, draws the line's physical lines for the current width instead of wrapping
 	// Cells (a block that must always fit, such as the startup mark); Cells is its plain text.
 	Live func(width int) [][]layout.Cell
@@ -254,19 +257,29 @@ func (s *Scrollback) Phys(i int) []layout.Cell { return s.phys[i] }
 // Add appends a logical line and returns how many physical lines it became
 // and how many physical lines were dropped from the front.
 func (s *Scrollback) Add(cells []layout.Cell) (added, dropped int) {
-	return s.add(cells, false)
+	return s.add(cells, false, false)
 }
 
 // AddLocal is Add for text the client itself produced (see Line.Local).
 func (s *Scrollback) AddLocal(cells []layout.Cell) (added, dropped int) {
-	return s.add(cells, true)
+	return s.add(cells, true, false)
+}
+
+// AddPrivate is AddLocal for a line about this client's own terminal or UI (see Line.Private).
+func (s *Scrollback) AddPrivate(cells []layout.Cell) (added, dropped int) {
+	return s.add(cells, true, true)
+}
+
+// IsPrivate reports whether logical line i is about this client's own terminal or UI.
+func (s *Scrollback) IsPrivate(i int) bool {
+	return i >= 0 && i < len(s.lines) && s.lines[i].Private
 }
 
 // IsLocal reports whether logical line i is client-produced text.
 func (s *Scrollback) IsLocal(i int) bool { return i >= 0 && i < len(s.lines) && s.lines[i].Local }
 
-func (s *Scrollback) add(cells []layout.Cell, local bool) (added, dropped int) {
-	s.lines = append(s.lines, Line{Cells: cells, Local: local})
+func (s *Scrollback) add(cells []layout.Cell, local, private bool) (added, dropped int) {
+	s.lines = append(s.lines, Line{Cells: cells, Local: local, Private: private})
 	var p [][]layout.Cell
 	if s.Keep == nil || s.Keep(cells) {
 		p = Wrap(cells, s.width, s.cfg)

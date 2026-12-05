@@ -107,7 +107,7 @@ func (c *Client) emojiTab(s string) bool {
 			}
 			fmt.Fprintf(&b, "%s :%s:", m.Emoji.Char, m.Code)
 		}
-		c.echoLine(b.String())
+		c.termNote(b.String()) // the input line's completions
 	}
 	return true // a shortcode word with no match: Tab does nothing rather than insert a tab
 }

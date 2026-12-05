@@ -489,13 +489,13 @@ func (c *Client) rememberEmoji(e string) {
 // /emoji pick
 func (c *Client) cmdEmojiPick(*gtfparser.Interp) gtfparser.Value {
 	if !c.ui.Visual {
-		c.echoLine("% /emoji pick needs visual mode (/visual on).")
+		c.termNote("% /emoji pick needs visual mode (/visual on).")
 		return gtfparser.Int(0)
 	}
 	c.openEmojiPicker()
 	if c.ui.Overlay == nil {
 		c.closeEmojiPicker()
-		c.echoLine("% /emoji pick: the window is too small for the picker.")
+		c.termNote("% /emoji pick: the window is too small for the picker.")
 		return gtfparser.Int(0)
 	}
 	return gtfparser.Int(1)

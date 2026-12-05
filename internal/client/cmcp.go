@@ -215,7 +215,7 @@ func (c *Client) cmcpNote(s *Session, n session.Note) {
 		// one quiet line, so the player knows the keys; everything else lives behind /cmcp status
 		if !s.cmScr().told && c.cmcpScreensOn() {
 			s.cmScr().told = true
-			c.echoTo(s.scr, "", "% CMCP: interface available. Tab: screen keys, F3: log view, F4: screen off, /cmcp status.")
+			c.termNoteTo(s.scr, "% CMCP: interface available. Tab: screen keys, F3: log view, F4: screen off, /cmcp status.")
 		}
 	case session.NoteError:
 		c.cmcpDebug("server error: %s", n.Text)

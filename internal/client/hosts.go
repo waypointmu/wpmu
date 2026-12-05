@@ -307,6 +307,7 @@ func (c *Client) processLine(s *Session, line string) {
 		s.ansi.Bells = 0
 		c.bell()
 	}
+	c.squatGame(s, cells) // the displays get the line as the game sent it, and run their own triggers
 	var res *gtfparser.LineResult
 	c.inLine = true
 	c.withWorld(s, func() {

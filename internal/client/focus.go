@@ -397,7 +397,7 @@ func (c *Client) cmdWinnav(_ *gtfparser.Interp, args string) gtfparser.Value {
 			}
 		}
 		if n == 0 {
-			c.echoLine(cairnMissingNote)
+			c.termNote(cairnMissingNote)
 		}
 	default:
 		c.echoLine(winnavUsage)
@@ -1119,5 +1119,5 @@ func (c *Client) cairnNote() {
 		return
 	}
 	c.cairnNoted = true
-	c.echoLine(cairnMissingNote)
+	c.termNote(cairnMissingNote)
 }

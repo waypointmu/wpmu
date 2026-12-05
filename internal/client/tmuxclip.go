@@ -81,7 +81,7 @@ func (c *Client) tmuxClipHint() {
 	}
 	c.tmux.hinted = true
 	if v := tmuxOption("-s", "set-clipboard"); v == "off" {
-		c.echoLine("% tmux's set-clipboard is off, so copies cannot reach your computer's clipboard: add " +
+		c.termNote("% tmux's set-clipboard is off, so copies cannot reach your computer's clipboard: add " +
 			"`set -g set-clipboard on` to ~/.tmux.conf (and allow clipboard access in your terminal). See /help mouse.")
 	}
 }

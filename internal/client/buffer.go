@@ -292,6 +292,9 @@ func (c *Client) bufRestoreScreen(s *Session) {
 	n, unseen := 0, 0
 	var last time.Time
 	for _, r := range recs {
+		if r.Gagged && r.Kind == bufstore.Game {
+			s.restored = append(s.restored, r) // not on this screen, but the game sent it: the displays get it
+		}
 		if r.Gagged || r.Kind == bufstore.Echo || r.Kind == bufstore.Prompt {
 			continue
 		}
@@ -319,17 +322,26 @@ func plural(n int) string {
 }
 
 // bufSeedSquatter gives a new squatter session the lines its screen was restored with, so a
-// display that attaches sees the history (once: a reconnect is a new connection).
+// display that attaches sees the history (once: a reconnect is a new connection). As live
+// (squatGame, tapKind): the game's lines as the game sent them, gagged ones included; this wpmu's
+// own text only with squatter_local=on.
 func (c *Client) bufSeedSquatter(s *Session) {
 	if s.squatID == "" || len(s.restored) == 0 {
 		return
 	}
+	keepLocal := c.sq.sq.Config().Local
 	for _, r := range s.restored {
-		kind := proto.KindGame
-		if r.Kind != bufstore.Game {
+		kind, spans := proto.KindGame, r.Spans
+		if r.Kind == bufstore.Game {
+			if r.Raw != nil {
+				spans = r.Raw // the line as received, before a hilite or substitution
+			}
+		} else if keepLocal {
 			kind = proto.KindSystem
+		} else {
+			continue
 		}
-		c.sq.sq.Line(s.squatID, kind, remote.ProtoSpans(r.Spans), false, "")
+		c.sq.sq.Line(s.squatID, kind, remote.ProtoSpans(spans), false, "")
 	}
 	s.restored = nil
 }

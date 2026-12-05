@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -229,6 +230,8 @@ func TestBufferRestoresAtStart(t *testing.T) {
 	g := acceptConn(t, ln)
 	sendHistory(t, g)
 	p.waitFor("important news")
+	p.keys("/speech\r") // a note about this terminal: not kept for a restore, never sent to a display
+	p.waitFor("Speech to text")
 	p.keys("/quit\r")
 	<-p.done
 
@@ -263,6 +266,15 @@ func TestBufferRestoresAtStart(t *testing.T) {
 	}
 	defer l.Close()
 	eventually(t, "the restored link line on the remote head", func() bool { return sink.linkTo("look door") })
+	// relay-local output stays local: the display gets the game's lines as sent (the gagged one too,
+	// the hilited one without the hilite), none of this wpmu's own notices
+	eventually(t, "the gagged line on the remote head", func() bool { return sink.has("buy spam now") })
+	if sink.anyWith("% ") || sink.anyWith("Speech to text") {
+		t.Fatalf("the relay's own text reached the display: %q", sink.texts())
+	}
+	if c := sink.colorOf("important news"); !sink.has("important news") || c != (line.Color{}) {
+		t.Fatalf("the relay's hilite reached the display: %+v", c)
+	}
 	l.Suspend(bg(t))
 	g2.Write([]byte("while away \x1b[38;2;1;2;3mrgb\x1b[0m\r\n"))
 	time.Sleep(300 * time.Millisecond)
@@ -309,6 +321,20 @@ func (s *lineSink) has(text string) bool {
 		}
 	}
 	return false
+}
+
+func (s *lineSink) anyWith(sub string) bool {
+	return slices.ContainsFunc(s.texts(), func(t string) bool { return strings.Contains(t, sub) })
+}
+
+func (s *lineSink) texts() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []string
+	for _, l := range s.lines {
+		out = append(out, l.Text())
+	}
+	return out
 }
 
 func (s *lineSink) linkTo(action string) bool {

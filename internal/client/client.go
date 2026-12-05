@@ -193,7 +193,7 @@ type Client struct {
 	captureWarn                          bool
 	tapGame, gameLine, noTap, remoteSend bool
 	inLine                               bool // a line received from a world is being run through triggers and hooks
-	inWarn                               bool // the interpreter is printing a diagnostic (its Warn hook)
+	localOnly                            bool // a note about this wpmu's own terminal or UI is being shown (termNote)
 	lastSquatID                          string
 	worldAuthor                          string // device name while a peer's world edit runs ("" = local)
 
@@ -277,9 +277,7 @@ func New(cfg Config) (*Client, error) {
 		if c.capture != nil {
 			c.captureWarn = true
 		}
-		c.inWarn = true // an interpreter diagnostic: the squatter does not forward these (see tapKind)
-		c.echoLine("% " + s)
-		c.inWarn = false
+		c.echoLine("% " + s) // relay-local: the squatter does not forward it (tapKind)
 	}
 	// %wpmu_front is "tui" (read-only) before the library or any startup file loads, so a file both
 	// clients share can tell which one runs it

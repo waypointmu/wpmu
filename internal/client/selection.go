@@ -159,7 +159,7 @@ func (c *Client) selectAndCopy(from, to [2]int) {
 	c.sel.lastText = text
 	path := c.copyText(text)
 	if path == "none" {
-		c.echoLine("% Nothing here can reach the clipboard; /set mouse=off gives the terminal its own selection back.")
+		c.termNote("% Nothing here can reach the clipboard; /set mouse=off gives the terminal its own selection back.")
 	}
 }
 
@@ -248,10 +248,10 @@ func (c *Client) cmdCopy(_ *gtfparser.Interp, args string) gtfparser.Value {
 	}
 	path := c.copyText(text)
 	if path == "none" {
-		c.echoLine("% /copy: no way to reach the clipboard here.")
+		c.termNote("% /copy: no way to reach the clipboard here.")
 		return gtfparser.Int(0)
 	}
-	c.echoLine(fmt.Sprintf("%% Copied %d characters (%s).", len([]rune(text)), path))
+	c.termNote(fmt.Sprintf("%% Copied %d characters (%s).", len([]rune(text)), path))
 	return gtfparser.Int(1)
 }
 
