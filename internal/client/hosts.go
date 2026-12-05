@@ -296,7 +296,11 @@ func (c *Client) MoreScroll(n int) int { return c.host.MoreScroll(n) }
 func (c *Client) Sockets() []gtfparser.SocketInfo { return c.host.Sockets() }
 
 // processLine is the pipeline for one line received from a world:
-// triggers and gags, attributes, display, history and log.
+// triggers and gags, attributes, display, history and log. The line goes through the execution
+// contexts' line sequencer (contexts.go): TF in the TF context (lineTF), Lua and JS in the world's
+// context when it has scripts (luaLine), then display on main (lineCommit). A world's next line
+// starts only after the previous one is committed, so a line a trigger causes for the same world
+// is handled after the one that caused it.
 func (c *Client) processLine(s *Session, line string) {
 	cells := s.ansi.Parse(line)
 	plain := ui.StripCells(cells)
@@ -308,20 +312,33 @@ func (c *Client) processLine(s *Session, line string) {
 		c.bell()
 	}
 	c.squatGame(s, cells) // the displays get the line as the game sent it, and run their own triggers
+	l := &recvLine{s: s, cells: cells, plain: plain}
+	s.lineSeq++
+	c.cx.lines.Push(s.World.Name, l, c.publishWorld(s, s.lineSeq))
+}
+
+// lineTF is the TF stage of a received line: triggers, hooks, gags and tf's watchdog.
+func (c *Client) lineTF(l *recvLine) *gtfparser.LineResult {
+	s := l.s
 	var res *gtfparser.LineResult
 	c.inLine = true
 	c.withWorld(s, func() {
-		res = c.in.ProcessText(gtfparser.LineInput{Text: plain, World: s.World.Name})
+		res = c.in.ProcessText(gtfparser.LineInput{Text: l.plain, World: s.World.Name})
 		// tf gags a line its watchdog or watchname catches, after the triggers ran
 		if !res.Gag && c.in.CheckWatch(s.World.Name, res.Line.Text) {
 			res.Gag = true
 		}
 	})
 	c.inLine = false
+	return res
+}
+
+// lineCommit shows (or gags) a received line once TF and the scripts have answered.
+func (c *Client) lineCommit(l *recvLine, res *gtfparser.LineResult, lr luaResult) {
+	s, cells, plain := l.s, l.cells, l.plain
 	if res.Bell {
 		c.bell()
 	}
-	lr := c.luaLine(s.World.Name, plain, cells, res.Gag)
 	if len(lr.after) > 0 {
 		defer c.showAfter(s, lr.after)
 	}

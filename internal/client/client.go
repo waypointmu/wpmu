@@ -134,6 +134,7 @@ type Client struct {
 	in          *gtfparser.Interp
 	host        *tf.Host // the interpreter's host (waypointmu lang/tf); this client implements tf.Client
 	run         *engine
+	cx          *ctxState        // execution contexts and the line sequencer (contexts.go)
 	heads       *head.Hub        // the attached displays (heads.go)
 	hxPrefix    map[head.ID]bool // a remote display's ^X waiting for its next key (hostdisplays.go)
 	ui          *ui.UI
@@ -283,6 +284,7 @@ func New(cfg Config) (*Client, error) {
 	// clients share can tell which one runs it
 	tf.SetFront(in, tf.FrontTUI)
 	c.run = newEngine(in) // the loop starts at the end of New; work posted before then waits
+	c.contextsInit()      // execution contexts (contexts.go), before any script runtime
 	c.debugInit()         // before any script loads, so the debugger keeps every source (debugger.go)
 	c.newHeads()
 	c.termInit()

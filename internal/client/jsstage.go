@@ -130,6 +130,7 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 		st.stores.Close()
 		return nil, err
 	}
+	rs.SetContexts(c.cx.cs) // each world's realms in its world context (contexts.go)
 	st.rs = rs
 	c.js = st
 	return st, nil

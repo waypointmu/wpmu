@@ -70,6 +70,7 @@ func (c *Client) lua() *luaStage {
 		Watchdog: c.run.loop.Watchdog(),
 		Front:    tf.FrontTUI, // wpmu.front
 	})
+	ls.worlds.SetContexts(c.cx.cs, nil) // each world's state in its world context (contexts.go)
 	_ = c.scripts().reg.RegisterMatcher(lua.Matcher{Worlds: ls.worlds})
 	c.ls = ls
 	return ls

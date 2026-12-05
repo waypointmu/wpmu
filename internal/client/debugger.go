@@ -26,15 +26,15 @@ import (
 // the loop is busy with it.
 
 type debugger struct {
-	srv    *debug.Server
+	srv *debug.Server
 	// the agents, one set per language (each binding keeps its own: bindings never import
 	// each other)
 	tfAgents  tf.DebugAgents
 	luaAgents lua.DebugAgents
 	jsAgents  js.DebugAgents
-	local  *debug.Session
-	policy atomic.Value // string: %devtools_remote, readable off the loop
-	echo   atomic.Bool  // trace events are printed (/devtools trace on)
+	local     *debug.Session
+	policy    atomic.Value // string: %devtools_remote, readable off the loop
+	echo      atomic.Bool  // trace events are printed (/devtools trace on)
 
 	// the Sources panel (debugui.go), on the loop
 	ctx    string // the context picked
@@ -59,6 +59,7 @@ func (c *Client) debugInit() {
 		},
 		Hub:      c.devtoolsHub(),
 		Watchdog: c.run.loop.Watchdog(),
+		Contexts: c.cx.cs, // which context is running, from its accounting (contexts.go)
 		Policy:   func() debug.Policy { return debug.ParsePolicy(d.policy.Load().(string)) },
 		Now:      c.cfg.Now,
 	})

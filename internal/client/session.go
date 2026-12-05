@@ -61,6 +61,7 @@ type Session struct {
 	connectedAt    time.Time
 	lastRecv       time.Time
 	lastSend       time.Time
+	lineSeq        uint64 // lines received, for the world's frozen state (contexts.go)
 	activeNotified bool
 	logfile        io.Closer
 
@@ -614,6 +615,7 @@ func (c *Client) reap() {
 		c.order = append(c.order[:i], c.order[i+1:]...)
 		if c.sessions[s.World.Name] == s {
 			delete(c.sessions, s.World.Name)
+			c.forgetWorldLines(s.World.Name)
 		}
 		if s.alertID != 0 && s.alertID == c.alertSeq {
 			c.clearAlert()
