@@ -118,7 +118,17 @@ func (c *Client) onKeys(s string) {
 		}
 		before := c.in.Input().Text()
 		at := c.ui.Scr.Vis()
-		c.in.KeyPressed(seg)
+		secret := (last == '\r' || last == '\n') && c.secretInputLine(before)
+		if secret { // a /package settings line setting a secret: kept out of the history (pkgsettings.go)
+			w := c.ForegroundWorld() // the world LocalEcho("") reads
+			was := c.in.LocalEcho(w)
+			c.in.SetLocalEcho(w, false)
+			c.in.KeyPressed(seg)
+			c.in.SetLocalEcho(w, was)
+			before = ""
+		} else {
+			c.in.KeyPressed(seg)
+		}
 		c.emoticonTyped(seg)
 		c.suggestUpdate()
 		if last == '\r' || last == '\n' {
