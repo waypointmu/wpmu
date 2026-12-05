@@ -176,6 +176,7 @@ type Client struct {
 	exts            *mpkg.ExtSwitches         // extension switches (extensions.go)
 	js              *jsStage                  // JS (lang/js), the window manager and the cmcp-0.2 path (jsstage.go); nil until first used
 	ws              worldsetState             // per-world settings, /worldset (worldset.go)
+	rw              relayWorldsState          // the world list as attached displays know it (relayworlds.go)
 	tls             tlsState                  // TLS certificate pins (tlscheck.go)
 	cmcpMigrated    bool                      // cmcp-0.2's migration to a package ran (cmcppkg.go)
 	cmcpWanted      atomic.Bool               // %cmcp as of the last connect (read by the dialer goroutine)

@@ -193,6 +193,19 @@ run therefore backs up your hand-edited file; the 5 newest backups are kept) and
 Worlds that only exist in memory (typed `/addworld`, not yet saved) are written too, as with `/saveworld`.
 The file is written on the engine goroutine (it is small).
 
+**The world list for displays (ext.head `worlds`).** A display attached over ext.head (the WaypointMU Client)
+shows this wpmu's worlds as a relay group in its World manager, read live: `worlds.list` gives every named world
+(not DEFAULT, not `/connect host port` ones) with its group and game type (`/worldset <world> group=...`,
+`game_type=...`: they travel as world settings, outside TF's world file format) and, while it is connected, its
+session; `worlds.changed` tells every display each change, whatever made it: `/addworld`, the `/listworlds -g`
+form (which has a Group field), `/renameworld` (a live rename), `/unworld`, `/worldset group=` or `game_type=`,
+or another display. A display paired as admin may ask for edits (`worlds.put`, `worlds.rename`,
+`worlds.delete`, each naming the world's `rev`, refused `conflict` when stale, `busy` for deleting a connected
+world); viewers and operators only read. An edit runs here as your own would, with one audit line on your screen,
+and is told to every display before the one that asked is answered. When the display asks to save, or
+`squatter_world_save` is on, only that world's line in the world file is rewritten (or removed), as the form's
+"Save to" does; the rest of the file stays. Design: waypointmu `docs/design/27-world-manager-relay-groups.md`.
+
 ## What remote clients see
 
 A remote client (SquatClient, the WaypointMU Client) shows what the game sent, plus the lines you and it typed. It

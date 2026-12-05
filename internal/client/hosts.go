@@ -201,11 +201,12 @@ func (c *Client) RequestEcho(world string, on bool) {
 }
 
 // WorldEvent implements tf.Sessions. A rename moves the world's state first (worldrename.go), then
-// peers with the worlds feature hear of it.
+// attached displays and peers with the worlds feature hear of it.
 func (c *Client) WorldEvent(e gtfparser.Event) {
 	if e.Kind == "renameworld" && len(e.Args) >= 2 {
 		c.worldRenamed(e.Args[0], e.Args[1])
 	}
+	c.relayWorldEvent(e) // attached displays' world lists (relayworlds.go)
 	c.squatWorldEvent(e)
 }
 

@@ -145,6 +145,10 @@ func (c *Client) openWorldForm(old *gtfparser.WorldInfo) bool {
 	if old == nil {
 		followGameType(typ, gt)
 	}
+	group := ""
+	if old != nil {
+		group, _ = c.ws.book.Setting(old.Name, world.GroupSetting)
+	}
 	d.fields = []*dlgField{
 		text("Name", "no spaces", w.Name),
 		text("Host", "e.g. game.example.org", w.Host),
@@ -154,6 +158,7 @@ func (c *Client) openWorldForm(old *gtfparser.WorldInfo) bool {
 		typ,
 		text("Other type", "when Type is Other...", otherType(w.Type)),
 		gt,
+		text("Group", "optional: World managers list it there", group),
 		{kind: fCheck, label: "TLS (encrypted connection)", on: w.SSL},
 		{kind: fCheck, label: "Save to " + file, on: true},
 		{kind: fButton, label: ok, act: func() { c.submitWorldForm(d, old) }},
@@ -201,6 +206,11 @@ func (c *Client) submitWorldForm(d *dialog, old *gtfparser.WorldInfo) {
 		fail("Other type", "The type may not contain spaces.")
 		return
 	}
+	group := get("Group")
+	if err := validGroup(group); err != nil {
+		fail("Group", "The group may not contain quotes, backslashes or control characters (64 at most).")
+		return
+	}
 	if old == nil {
 		if _, exists := c.in.World(w.Name); exists {
 			fail("Name", "A world "+w.Name+" exists already: edit it in /listworlds -g.")
@@ -246,6 +256,7 @@ func (c *Client) submitWorldForm(d *dialog, old *gtfparser.WorldInfo) {
 	if !strings.EqualFold(gt, orStr(cur, "auto")) {
 		c.cmdWorldset(c.in, w.Name+" "+world.GameTypeSetting+"="+gt)
 	}
+	c.setWorldGroup(w.Name, group)
 	verb := "Added"
 	if old != nil {
 		verb = "Updated"

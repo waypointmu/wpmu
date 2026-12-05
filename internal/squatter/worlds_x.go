@@ -208,6 +208,9 @@ func ValidateWorld(w proto.TFWorld) error {
 	return nil
 }
 
+// ValidatePassword checks a password a peer wants to store.
+func ValidatePassword(p string) error { return validatePassword(p) }
+
 func validatePassword(p string) error {
 	if len(p) > 256 || hasControl(p) || !utf8.ValidString(p) || strings.ContainsAny(p, "\"\\") {
 		return errors.New("bad password (up to 256 characters, no control characters, quotes or backslashes)")

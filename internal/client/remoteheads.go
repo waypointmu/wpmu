@@ -35,6 +35,7 @@ func (c *Client) remoteHeadServer() *remote.Server {
 		Debug:   c.debugServerForHeads, // ext.head devtools while %devtools_remote allows it (debugger.go)
 		Pkg:     c.packageHost(),       // package management for attached displays (packages.go)
 		Capture: c.relayCapture,        // quiet reads for an attached display's extension (capture.go)
+		Worlds:  c.relayWorldsHost(),   // the world list, read by every display, edited by admins (relayworlds.go)
 	}
 }
 

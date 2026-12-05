@@ -12,6 +12,7 @@ import (
 
 	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/itsnotyoutoday/waypointmu/swp/wire"
 	"github.com/itsnotyoutoday/waypointmu/world"
 )
 
@@ -131,6 +132,13 @@ func (c *Client) cmdWorldset(_ *gtfparser.Interp, args string) gtfparser.Value {
 		}
 		if strings.EqualFold(n, world.GameTypeSetting) && !c.ws.loading {
 			c.gameTypeWorldSetting(a.World)
+		}
+	}
+	for _, n := range append(append([]string(nil), a.Names...), pairNames(a.Pairs)...) {
+		// a world's group and game type are part of it as attached displays list it
+		if (strings.EqualFold(n, world.GroupSetting) || strings.EqualFold(n, world.GameTypeSetting)) && !c.ws.loading {
+			c.relayWorldChanged(wire.WorldsOpPut, a.World, "")
+			break
 		}
 	}
 	c.saveWorldsets()

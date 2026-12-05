@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/itsnotyoutoday/waypointmu/world"
 )
 
 func dlgClient(t *testing.T) (*Client, func(keys ...string), func() string) {
@@ -64,6 +65,7 @@ func TestAddworldForm(t *testing.T) {
 		t.Fatalf("password not masked:\n%s", s)
 	}
 	keys("\t", "\t", "\x1b[C") // past Other type; game type: the next choice after auto
+	keys("\t", "Caves")        // Group
 	keys("\t", " ")            // TLS on
 	keys("\r")
 	if got := dlgOpen(c); got != "" {
@@ -91,6 +93,11 @@ func TestAddworldForm(t *testing.T) {
 	}
 	if !strings.Contains(screen(), "Added world Cave") {
 		t.Fatal("no confirmation in the output")
+	}
+	var group string
+	c.Do(func(*gtfparser.Interp) { group, _ = c.ws.book.Setting("Cave", world.GroupSetting) })
+	if group != "Caves" {
+		t.Fatalf("the form's Group is the world's group setting: %q", group)
 	}
 }
 
