@@ -8,8 +8,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/wpmu/internal/ui"
 )
 
 // The new process's side of /restart (restart.go has the old process's).

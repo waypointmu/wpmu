@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/ledger"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/ui/wm"
+	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/ui"
 )
 
 // Panel focus (waypointmu docs/design/19-window-management.md, section 2): the world's input and

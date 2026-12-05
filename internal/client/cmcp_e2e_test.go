@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/cmcp/sdks/go/session"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // TestCmcpEvenniaE2E drives gtf against the Evennia PoC on 127.0.0.1:4101 (GTF_E2E_EVENNIA=1;

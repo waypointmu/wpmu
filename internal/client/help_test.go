@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	shared "github.com/itsnotyoutoday/waypointmu/help"
-	"github.com/itsnotyoutoday/waypointmu/net/nettest"
-	"github.com/itsnotyoutoday/wpmu/internal/squatter"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/gtfparser"
+	shared "github.com/waypointmu/waypointmu/help"
+	"github.com/waypointmu/waypointmu/net/nettest"
+	"github.com/waypointmu/wpmu/internal/squatter"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // The tests read the help package at the minimum version wpmu requires (testdata/libs/help, helpMinVersion), unless $WPMU_HELP names

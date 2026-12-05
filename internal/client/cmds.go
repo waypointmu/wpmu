@@ -6,9 +6,9 @@ package client
 import (
 	"strings"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/lang/tf"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/lang/tf"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 type (

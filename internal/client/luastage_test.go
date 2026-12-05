@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/net/nettest"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/net/nettest"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // luaClient is a connected test client (world "w") with its screen.

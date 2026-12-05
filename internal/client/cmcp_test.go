@@ -16,12 +16,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/frame"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/gtfparser"
-	gnet "github.com/itsnotyoutoday/waypointmu/net"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/cmcp/sdks/go/frame"
+	"github.com/waypointmu/cmcp/sdks/go/msg"
+	"github.com/waypointmu/cmcp/sdks/go/session"
+	"github.com/waypointmu/gtfparser"
+	gnet "github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // cmcpGame is a fake game: a telnet peer that speaks GMCP and runs the core's session.Server.

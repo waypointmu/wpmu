@@ -6,7 +6,7 @@ package ui
 import (
 	"strings"
 
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // Overlay is a small panel drawn over everything else (the emoji picker, the shortcode

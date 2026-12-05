@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // typed sends keys one by one, as a person types them.

@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/emoji"
-	gnet "github.com/itsnotyoutoday/waypointmu/net"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/emoji"
+	gnet "github.com/waypointmu/waypointmu/net"
 )
 
 // emoji.go is emoji shortcodes on the input line (docs/design/18-input-emoji-speech.md, A4): Tab

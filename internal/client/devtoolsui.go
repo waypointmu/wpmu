@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/devtools"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/devtools"
+	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/ui"
 )
 
 // The DevTools panels, in tab order.

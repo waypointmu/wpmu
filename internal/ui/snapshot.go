@@ -6,7 +6,7 @@ package ui
 import (
 	"errors"
 
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // Snapshots of the display state, for /restart (docs/RESTART.md): a screen's

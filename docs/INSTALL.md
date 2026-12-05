@@ -3,8 +3,8 @@
 ## Install
 
 ```
-curl -fsSL https://raw.githubusercontent.com/itsnotyoutoday/wpmu/main/install.sh | sh              # just you
-curl -fsSL https://raw.githubusercontent.com/itsnotyoutoday/wpmu/main/install.sh | sh -s -- --global   # everyone on the machine
+curl -fsSL https://raw.githubusercontent.com/waypointmu/wpmu/main/install.sh | sh              # just you
+curl -fsSL https://raw.githubusercontent.com/waypointmu/wpmu/main/install.sh | sh -s -- --global   # everyone on the machine
 ```
 
 | | user (default) | `--global` |

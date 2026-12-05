@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/itsnotyoutoday/wpmu/internal/squatter"
+	"github.com/waypointmu/wpmu/internal/squatter"
 )
 
 // The listening socket and the connected clients of the squatter ride along with /restart (phase two

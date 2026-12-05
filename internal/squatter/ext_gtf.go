@@ -16,9 +16,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/front/remote"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/front/remote"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/wire"
 )
 
 // Extension identity and versions.

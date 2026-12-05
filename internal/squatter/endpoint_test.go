@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/auth"
+	"github.com/waypointmu/waypointmu/swp/auth"
 )
 
 // TestPairOfflineForARunningSquatter is `wpmu --pair` against a listening squatter: the endpoint

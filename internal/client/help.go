@@ -12,8 +12,8 @@ import (
 	"sort"
 	"strings"
 
-	shared "github.com/itsnotyoutoday/waypointmu/help"
-	wpmuhelp "github.com/itsnotyoutoday/wpmu/help"
+	shared "github.com/waypointmu/waypointmu/help"
+	wpmuhelp "github.com/waypointmu/wpmu/help"
 )
 
 // helpData holds what /help reads: the help package (the "help" library, installed like tf-lib), wpmu's own topics included; nothing of

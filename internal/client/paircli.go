@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/wpmu/internal/squatter"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/wpmu/internal/squatter"
 )
 
 // pairUsage is wpmu --pair's usage.

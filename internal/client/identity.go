@@ -6,7 +6,7 @@ package client
 import (
 	"runtime/debug"
 
-	"github.com/itsnotyoutoday/wpmu"
+	"github.com/waypointmu/wpmu"
 )
 
 // Identity: the single source of truth for the program's name, version and
@@ -24,8 +24,8 @@ const (
 	Holder    = "Rick Bird"
 	Year      = "2026"
 	License   = "GPL-3.0-or-later"
-	ClientURL = "https://github.com/itsnotyoutoday/wpmu"
-	EngineURL = "https://github.com/itsnotyoutoday/gtfparser"
+	ClientURL = "https://github.com/waypointmu/wpmu"
+	EngineURL = "https://github.com/waypointmu/gtfparser"
 )
 
 // Version is the release string. It comes from the VERSION file at the repository root, embedded at
@@ -65,7 +65,7 @@ func EngineVersion() string {
 		return ""
 	}
 	for _, d := range bi.Deps {
-		if d.Path == "github.com/itsnotyoutoday/gtfparser" {
+		if d.Path == "github.com/waypointmu/gtfparser" {
 			if d.Replace != nil && d.Replace.Version == "" {
 				return d.Version + " (local)"
 			}

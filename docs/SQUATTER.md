@@ -332,7 +332,7 @@ WantedBy=default.target
 
 ```
 internal/squatter/            the wpmu-specific daemon (config, listener, sessions, backend, TFSP subset, handoff)
-github.com/itsnotyoutoday/waypointmu/swp/{wire,auth,tlsutil,proto,scrollback}
+github.com/waypointmu/waypointmu/swp/{wire,auth,tlsutil,proto,scrollback}
                               the protocol packages, in the shared engine module (moved there from
                               internal/squatter). scrollback has Store.Seed for state handoff.
 internal/client/squatter.go   the glue: variables, squatter.Host, taps, /squatter, /pair
@@ -340,7 +340,7 @@ internal/client/squatter_test.go, internal/squatter/*_test.go (protocol tests li
 ```
 
 The protocol packages used to be copied from squatClientDaemon; they now live once, in
-github.com/itsnotyoutoday/waypointmu/swp (see its README for squatClientDaemon differences still to port).
+github.com/waypointmu/waypointmu/swp (see its README for squatClientDaemon differences still to port).
 `internal/squatter` imports no wpmu package and no engine (enforced by `internal/archtest`); only `internal/client` imports
 it. The squatter reaches wpmu through the `squatter.Host` interface (`Do`/`Post` plus the operations
 it needs); `internal/ui.Screen.Tap` is the one hook in the UI that mirrors every line added to a world's

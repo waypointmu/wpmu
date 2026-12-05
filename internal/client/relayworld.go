@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/lang/js"
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/lang/js"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
 
 // relayworld.go: an attached world's script world is its relay identity (waypointmu

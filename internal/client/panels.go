@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	gnet "github.com/itsnotyoutoday/waypointmu/net"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	gnet "github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // panelState holds the named layouts and resolves their data bindings:

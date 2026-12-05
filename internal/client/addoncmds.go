@@ -19,10 +19,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua/mudlet"
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/lang/lua/mudlet"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // cmdAsk is one package waiting for the player's answer: every command it asked for meanwhile.

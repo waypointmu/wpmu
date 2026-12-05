@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 func inputText(c *Client) string {

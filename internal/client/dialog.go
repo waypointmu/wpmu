@@ -16,8 +16,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
+	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/ui"
 )
 
 type fieldKind int

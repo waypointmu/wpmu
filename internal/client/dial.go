@@ -13,9 +13,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	gnet "github.com/itsnotyoutoday/waypointmu/net"
-	"github.com/itsnotyoutoday/waypointmu/net/certpin"
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	gnet "github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/net/certpin"
+	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
 // lookupWait is how long a name lookup may take before tf says

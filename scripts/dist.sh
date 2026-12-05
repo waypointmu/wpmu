@@ -37,7 +37,7 @@ os="$2"; arch="$3"; arm="${4:-}"
 vflag=""
 if [ "$ver" != "$(tr -d '[:space:]' < VERSION)" ]; then
   [ -n "${WPMU_VERSION_OVERRIDE:-}" ] || { echo "version $ver does not match the VERSION file ($(tr -d '[:space:]' < VERSION)); bump VERSION first" >&2; exit 2; }
-  vflag="-X github.com/itsnotyoutoday/wpmu/internal/client.versionOverride=$ver"
+  vflag="-X github.com/waypointmu/wpmu/internal/client.versionOverride=$ver"
 fi
 
 label="$os-$arch"; [ "$arch" = arm ] && label="$os-armv7"

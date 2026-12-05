@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/net/nettest"
-	wsess "github.com/itsnotyoutoday/waypointmu/session"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/net/nettest"
+	wsess "github.com/waypointmu/waypointmu/session"
 )
 
 // wpmu.session.capture: the commands go out between marker lines and the game's answer comes back

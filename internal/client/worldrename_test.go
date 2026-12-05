@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/net/nettest"
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/swp/wire"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/net/nettest"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/ui/wm"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // renameRig is a client with the persistent scrollback on and world w connected.

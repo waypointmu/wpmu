@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/display"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 func artText(lines [][]layout.Cell) string {

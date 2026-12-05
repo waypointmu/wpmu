@@ -6,8 +6,8 @@ package client
 import (
 	"errors"
 
-	"github.com/itsnotyoutoday/waypointmu/gmcp"
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/gmcp"
+	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
 // gmcp.go wires the engine's GMCP layer (waypointmu/gmcp) to wpmu's sessions, keyed by world name:

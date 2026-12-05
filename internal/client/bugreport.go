@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/devtools"
-	"github.com/itsnotyoutoday/waypointmu/diaglog"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/diaglog"
 )
 
 // /bugreport (waypointmu docs/design/20-bug-reports.md): the facts a bug report needs, gathered into
@@ -25,7 +25,7 @@ import (
 // and nothing is written until the user has seen the list and typed /bugreport save.
 
 // bugRepo is where wpmu's issues are filed; the form is .github/ISSUE_TEMPLATE/bug-report.yml there.
-const bugRepo = "itsnotyoutoday/wpmu"
+const bugRepo = "waypointmu/wpmu"
 
 // bugIssueURLMax keeps the issue address short enough to survive copying out of a terminal.
 const bugIssueURLMax = 1800

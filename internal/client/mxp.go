@@ -8,13 +8,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/waypointmu/net/proto/mxp"
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/net/proto/mxp"
+	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/ui"
 
-	gnet "github.com/itsnotyoutoday/waypointmu/net"
+	gnet "github.com/waypointmu/waypointmu/net"
 )
 
 // MXP and Pueblo (waypointmu docs/design/10-mxp-pueblo.md, wave 1).

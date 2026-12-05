@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // gtfparser.Runner's channel held 256 items and Post blocked when it was full. On core.Loop a

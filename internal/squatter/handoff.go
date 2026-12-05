@@ -24,9 +24,9 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/swp/scrollback"
-	"github.com/itsnotyoutoday/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/scrollback"
+	"github.com/waypointmu/waypointmu/swp/wire"
 )
 
 // stateVersion is the version of the Export format. Adding optional members never changes it; a

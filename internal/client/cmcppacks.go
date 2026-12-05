@@ -13,11 +13,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/theme"
-	"github.com/itsnotyoutoday/waypointmu/cmcp"
-	cmcpui "github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell"
+	"github.com/waypointmu/cmcp/sdks/go/pack"
+	"github.com/waypointmu/cmcp/sdks/go/session"
+	"github.com/waypointmu/cmcp/sdks/go/theme"
+	"github.com/waypointmu/waypointmu/cmcp"
+	cmcpui "github.com/waypointmu/waypointmu/front/tui/cmcpcell"
 )
 
 // cmcpPacks are the layout packs session s's core holds, by id (nil when there is no core).

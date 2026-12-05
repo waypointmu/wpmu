@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 func newUI(w, h int) (*UI, *vt.Screen) {

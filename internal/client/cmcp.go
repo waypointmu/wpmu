@@ -20,13 +20,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/fetch"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/cmcp"
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
+	"github.com/waypointmu/cmcp/sdks/go/fetch"
+	"github.com/waypointmu/cmcp/sdks/go/msg"
+	"github.com/waypointmu/cmcp/sdks/go/pack"
+	"github.com/waypointmu/cmcp/sdks/go/session"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/cmcp"
+	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
 // cmcpEnabled is the %cmcp setting (default on; "off", "0", "no" disable).

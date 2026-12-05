@@ -5,12 +5,12 @@ package client
 
 import (
 	"fmt"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/textport"
+	"github.com/waypointmu/cmcp/sdks/go/textport"
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/cmcp/sdks/go/session"
+	"github.com/waypointmu/gtfparser"
 )
 
 // cmcpUsage is the one-line usage shown for a mistake; the full text is /help cmcp.

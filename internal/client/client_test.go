@@ -5,17 +5,17 @@ package client
 
 import (
 	"context"
-	"github.com/itsnotyoutoday/wpmu"
-	"github.com/itsnotyoutoday/wpmu/internal/update"
+	"github.com/waypointmu/wpmu"
+	"github.com/waypointmu/wpmu/internal/update"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	gnet "github.com/itsnotyoutoday/waypointmu/net"
-	"github.com/itsnotyoutoday/waypointmu/net/nettest"
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/gtfparser"
+	gnet "github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/net/nettest"
+	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 type fakeDialer struct {

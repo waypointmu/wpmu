@@ -18,7 +18,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/lang/lua/mudlet"
+	"github.com/waypointmu/waypointmu/lang/lua/mudlet"
 )
 
 // Qt key codes (mudlet.key) of the keys wpmu passes on.

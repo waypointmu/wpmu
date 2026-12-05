@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	sdk "github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/head"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	sdk "github.com/waypointmu/cmcp/sdks/go/session"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/ui/wm"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // TestHostDisplaysLive is the end-to-end check of a host and its displays against the local

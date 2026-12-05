@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // localhostFamilies is what "localhost" resolves to on this machine.

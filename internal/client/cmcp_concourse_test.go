@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/cmcp/sdks/go/msg"
+	"github.com/waypointmu/cmcp/sdks/go/session"
+	"github.com/waypointmu/gtfparser"
 )
 
 func concourseFixture(t *testing.T, w, h int) *screenFixture {

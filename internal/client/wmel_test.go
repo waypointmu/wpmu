@@ -5,10 +5,10 @@ package client
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/ui"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // Native Lua has wpmu.ui.el over the world's window manager (lua.Runtime.SetWM); a floating

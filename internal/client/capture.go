@@ -8,16 +8,16 @@ import (
 	"errors"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 
-	"github.com/itsnotyoutoday/waypointmu/front/remote"
-	"github.com/itsnotyoutoday/waypointmu/lang/js"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/line"
-	gnet "github.com/itsnotyoutoday/waypointmu/net"
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	wsess "github.com/itsnotyoutoday/waypointmu/session"
-	"github.com/itsnotyoutoday/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/front/remote"
+	"github.com/waypointmu/waypointmu/lang/js"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/line"
+	gnet "github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/perm"
+	wsess "github.com/waypointmu/waypointmu/session"
+	"github.com/waypointmu/waypointmu/swp/wire"
 )
 
 // capture.go: quiet reads (waypointmu docs/design/03 "Capture", 05 "Remote capture", 11 step 2).

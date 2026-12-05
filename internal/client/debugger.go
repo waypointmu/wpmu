@@ -10,12 +10,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/debug"
-	"github.com/itsnotyoutoday/waypointmu/devtools"
-	"github.com/itsnotyoutoday/waypointmu/lang/js"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/lang/tf"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/debug"
+	"github.com/waypointmu/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/lang/js"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/lang/tf"
 )
 
 // The debugger (waypointmu docs/design/24-execution-contexts.md, phase P1): the debug protocol's

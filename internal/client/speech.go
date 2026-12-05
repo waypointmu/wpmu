@@ -4,9 +4,9 @@
 package client
 
 import (
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/speech"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/speech"
 )
 
 // speech.go: speech to text is not supported in wpmu, only in the WaypointMU Client (owner ruling;

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/itsnotyoutoday/waypointmu/emoji"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/waypointmu/emoji"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // AnsiParser converts text containing ANSI SGR sequences into styled cells.

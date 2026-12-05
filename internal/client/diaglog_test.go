@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/devtools"
-	"github.com/itsnotyoutoday/waypointmu/diaglog"
-	"github.com/itsnotyoutoday/waypointmu/ledger"
-	"github.com/itsnotyoutoday/waypointmu/net/nettest"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/diaglog"
+	"github.com/waypointmu/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/net/nettest"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // newDiagClient is a test client with a diagnostics log in a temporary data folder (never the

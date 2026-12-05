@@ -5,7 +5,7 @@ package client
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // lua_force_mudlet reaches the resolver (mpkg Options.ForceMudlet): /worldset for one world, else /set.

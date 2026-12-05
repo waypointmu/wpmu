@@ -13,10 +13,10 @@ import (
 	"encoding/json"
 	"sort"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/gtfparser"
-	cmcpui "github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell"
+	"github.com/waypointmu/cmcp/sdks/go/pack"
+	"github.com/waypointmu/cmcp/sdks/go/session"
+	"github.com/waypointmu/gtfparser"
+	cmcpui "github.com/waypointmu/waypointmu/front/tui/cmcpcell"
 )
 
 type dumpNode struct {

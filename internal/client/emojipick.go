@@ -8,10 +8,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/emoji"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/emoji"
+	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/ui"
 )
 
 // emojipick.go is the emoji picker (waypointmu docs/design/18-input-emoji-speech.md, A4): a modal

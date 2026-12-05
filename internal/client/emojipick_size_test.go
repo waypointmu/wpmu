@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/emoji"
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/emoji"
+	"github.com/waypointmu/wpmu/internal/ui"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 func sizedClient(t *testing.T, w, h int) *Client {

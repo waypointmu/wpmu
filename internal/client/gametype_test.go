@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/net/nettest"
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
-	wsess "github.com/itsnotyoutoday/waypointmu/session"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/net/nettest"
+	"github.com/waypointmu/waypointmu/net/telnet"
+	wsess "github.com/waypointmu/waypointmu/session"
 )
 
 func gameTypeOf(c *Client, w string) (g wsess.GameType) {

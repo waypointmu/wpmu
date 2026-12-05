@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // The execution contexts (waypointmu doc 24 P2): TF has its context from the start, a world's Lua

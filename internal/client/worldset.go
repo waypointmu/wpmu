@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/swp/wire"
-	"github.com/itsnotyoutoday/waypointmu/world"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/world"
 )
 
 // worldset.go is /worldset: per-world settings TF world records have no slot for

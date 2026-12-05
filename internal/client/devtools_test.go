@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/devtools"
-	gnet "github.com/itsnotyoutoday/waypointmu/net"
-	"github.com/itsnotyoutoday/waypointmu/net/nettest"
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/devtools"
+	gnet "github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/net/nettest"
+	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // tapDialer is the test dialer with the client's DevTools tap, as NetDialer gives it.

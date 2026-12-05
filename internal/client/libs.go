@@ -22,16 +22,16 @@ import (
 	"bufio"
 	"context"
 	"fmt"
-	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
-	"github.com/itsnotyoutoday/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/lang/tf/boot"
+	"github.com/waypointmu/waypointmu/ledger"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/fetch"
-	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/fetch"
+	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // libNeeds are the libraries this wpmu works with (tf-lib first: findTFLib reads libNeeds[0]):

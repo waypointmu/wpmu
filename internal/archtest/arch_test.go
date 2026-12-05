@@ -16,11 +16,11 @@ import (
 	"testing"
 )
 
-const mod = "github.com/itsnotyoutoday/wpmu"
-const engine = "github.com/itsnotyoutoday/gtfparser"
+const mod = "github.com/waypointmu/wpmu"
+const engine = "github.com/waypointmu/gtfparser"
 
 // core is the shared WaypointMU engine module (its net/... connection stack lives there now).
-const core = "github.com/itsnotyoutoday/waypointmu"
+const core = "github.com/waypointmu/waypointmu"
 
 // rule says which internal packages (by prefix, relative to the module) a
 // package group may import, and whether it may import the engine module.

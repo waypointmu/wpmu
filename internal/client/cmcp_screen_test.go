@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/defs"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/frame"
+	"github.com/waypointmu/cmcp/sdks/go/defs"
+	"github.com/waypointmu/cmcp/sdks/go/frame"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -18,11 +18,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/cmcp/sdks/go/msg"
+	"github.com/waypointmu/cmcp/sdks/go/session"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // recTerm is a terminal that keeps the byte stream (for vtdump -png) besides the vt model.

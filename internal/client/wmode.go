@@ -8,9 +8,9 @@ import (
 	"sort"
 	"strings"
 
-	cmcpui "github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	cmcpui "github.com/waypointmu/waypointmu/front/tui/cmcpcell"
+	"github.com/waypointmu/waypointmu/ui/wm"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // Where the DevTools panel sits (19-window-management.md; window mode below): docked on an edge

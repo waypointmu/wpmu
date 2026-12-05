@@ -18,11 +18,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/net/nettest"
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/net/nettest"
+	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/wpmu/internal/ui"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // rig runs an "old" client and, after a restart, the "new" one on the same

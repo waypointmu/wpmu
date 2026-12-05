@@ -4,9 +4,9 @@
 package client
 
 import (
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/display"
-	"github.com/itsnotyoutoday/waypointmu/head"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/head"
 )
 
 // The client's displays are heads in a waypointmu head.Hub (docs/design/05-forwarding.md): the

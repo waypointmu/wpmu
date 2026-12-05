@@ -16,8 +16,8 @@ import (
 	"path/filepath"
 	"sort"
 
-	shared "github.com/itsnotyoutoday/waypointmu/help"
-	"github.com/itsnotyoutoday/wpmu/help"
+	shared "github.com/waypointmu/waypointmu/help"
+	"github.com/waypointmu/wpmu/help"
 )
 
 func main() {

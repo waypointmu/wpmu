@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
-	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/lang/tf/boot"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
 
 // scope.go: a package's reach comes from its activation (waypointmu docs/design/25 2.1, 3.5,

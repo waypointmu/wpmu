@@ -10,8 +10,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/wpmu/internal/update"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/wpmu/internal/update"
 )
 
 // The distribution package build (deb/rpm, built with -tags pkgbuild). The package manager owns the

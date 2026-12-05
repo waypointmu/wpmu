@@ -5,7 +5,7 @@ package client
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // The emoji picker is clickable: a category tab switches, an emoji is inserted (19 §2.6, owner:

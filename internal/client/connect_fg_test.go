@@ -6,7 +6,7 @@ package client
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // A /connect typed in the foreground world brings the new world to the

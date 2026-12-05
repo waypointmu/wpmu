@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // Mouse support for panels (waypointmu docs/design/13-ui-api.md, "Panel focus"): a panel registers

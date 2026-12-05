@@ -7,8 +7,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/wpmu/internal/ui"
 )
 
 // fakeTmux replaces the tmux command: opts are its option values, loadErr makes load-buffer fail

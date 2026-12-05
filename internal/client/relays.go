@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/lang/tf"
-	"github.com/itsnotyoutoday/waypointmu/ledger"
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/lang/tf"
+	"github.com/waypointmu/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
 // Relays for /connect -r (waypointmu lang/tf WrapConnect; docs/design/05-forwarding.md, "Relays"):

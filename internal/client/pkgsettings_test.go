@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // A /package settings line that sets a value is kept out of the input history when it may set a

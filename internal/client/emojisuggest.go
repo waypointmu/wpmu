@@ -6,9 +6,9 @@ package client
 import (
 	"unicode/utf8"
 
-	"github.com/itsnotyoutoday/waypointmu/emoji"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
+	"github.com/waypointmu/waypointmu/emoji"
+	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/ui"
 )
 
 // emojisuggest.go is the live shortcode list (waypointmu docs/design/18, A4): with emojitype on, in

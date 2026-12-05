@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // TestCmcpLiveOps runs the real client against the local Evennia test game (WPMU_LIVE=127.0.0.1:4101,

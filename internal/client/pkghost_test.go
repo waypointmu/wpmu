@@ -15,13 +15,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/display"
-	"github.com/itsnotyoutoday/waypointmu/front/gui"
-	"github.com/itsnotyoutoday/waypointmu/front/remote"
-	"github.com/itsnotyoutoday/waypointmu/head"
-	"github.com/itsnotyoutoday/waypointmu/swp/auth"
-	wui "github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/front/gui"
+	"github.com/waypointmu/waypointmu/front/remote"
+	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/swp/auth"
+	wui "github.com/waypointmu/waypointmu/ui"
 )
 
 // pkgDisplay is an attached window (a front/gui head fed by a remote.Link) that answers the

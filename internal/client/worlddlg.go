@@ -18,9 +18,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/session"
-	"github.com/itsnotyoutoday/waypointmu/world"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/session"
+	"github.com/waypointmu/waypointmu/world"
 )
 
 // worldsDialogOK says whether the dialogs can be shown: wpmu draws its own screen.

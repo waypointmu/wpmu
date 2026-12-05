@@ -6,7 +6,7 @@ package client
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // wpmu.input reaches the terminal input line, wpmu.settings the world's /worldset values (a

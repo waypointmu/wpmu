@@ -25,9 +25,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	gnet "github.com/itsnotyoutoday/waypointmu/net"
-	"github.com/itsnotyoutoday/wpmu/internal/handoff"
+	"github.com/waypointmu/gtfparser"
+	gnet "github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/wpmu/internal/handoff"
 )
 
 // tlsDialer connects every world to a local TLS server. migratable chooses the

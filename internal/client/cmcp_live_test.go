@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // TestCmcpLiveTestgame runs the real client against the local Evennia testgame (GTF_LIVE=127.0.0.1:4101):

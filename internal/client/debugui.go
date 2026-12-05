@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/debug"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/waypointmu/debug"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // The DevTools Sources panel as the debugger's view (waypointmu docs/design 24 section 5): the

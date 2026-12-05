@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/display"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // termdetect.go adapts wpmu to the terminal it runs in (docs/design/04-widget-display-standard.md,

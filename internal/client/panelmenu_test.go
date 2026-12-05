@@ -5,7 +5,7 @@ package client
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // ^X m on any panel (19 §7.2): a gtf /panel gets the Panel, Arrange, Layout and View menus; letters

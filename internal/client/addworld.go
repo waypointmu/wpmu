@@ -6,8 +6,8 @@ package client
 import (
 	"strings"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/world"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/world"
 )
 
 // addworld.go is wpmu's /addworld: TF's (gtfparser.AddWorldCommand, the stdlib macro's port), plus

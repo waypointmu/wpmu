@@ -8,15 +8,15 @@ package client
 import (
 	"context"
 	"fmt"
-	"github.com/itsnotyoutoday/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/ledger"
 	"net/http"
 	"os"
 	"runtime"
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/wpmu/internal/update"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/wpmu/internal/update"
 )
 
 // /update checks the GitHub releases for a newer gtf and, with -y, installs it (binary and library

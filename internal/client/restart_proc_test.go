@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/lang/tf/boot"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // Real processes: the test binary is its own "gtf". With GTF_TEST_HELPER=client

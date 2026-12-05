@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // The first run after the rename moves ~/.gtf to ~/.wpmu; later runs, or a home that already has

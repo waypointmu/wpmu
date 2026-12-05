@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/display"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // portal.go is the /restart portal: a ring of energy ignites, the old version is drawn into its

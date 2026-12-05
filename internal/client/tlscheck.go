@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/net/certpin"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/net/certpin"
 )
 
 // tlscheck.go is the certificate policy of TLS worlds. TinyFugue never checks a certificate;

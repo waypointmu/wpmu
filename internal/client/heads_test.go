@@ -6,8 +6,8 @@ package client
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/head"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/head"
 )
 
 func TestHeadsLocalAndRemote(t *testing.T) {

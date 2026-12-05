@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // A live block is drawn again for every width: it never wraps and never overflows.

@@ -4,10 +4,10 @@
 package client
 
 import (
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/core"
-	"github.com/itsnotyoutoday/waypointmu/line"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // Execution contexts (waypointmu docs/design/24-execution-contexts.md, phase P2). Every context is

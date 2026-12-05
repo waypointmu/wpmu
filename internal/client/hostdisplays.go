@@ -20,14 +20,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/waypointmu/cmcp"
-	"github.com/itsnotyoutoday/waypointmu/display"
-	"github.com/itsnotyoutoday/waypointmu/front/remote"
-	"github.com/itsnotyoutoday/waypointmu/head"
-	"github.com/itsnotyoutoday/waypointmu/net/proto/ttype"
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
+	"github.com/waypointmu/cmcp/sdks/go/session"
+	"github.com/waypointmu/waypointmu/cmcp"
+	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/front/remote"
+	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/net/proto/ttype"
+	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // varSquatterCaps is the TTYPE/MTTS ceiling a host advertises (ttype.Caps*).

@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/wpmu/internal/squatter"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/wpmu/internal/squatter"
 )
 
 // The squatter's carrier for /restart (docs/RESTART.md, "The squatter"). The section "squatter" holds

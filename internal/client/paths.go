@@ -16,8 +16,8 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/itsnotyoutoday/waypointmu/paths"
-	"github.com/itsnotyoutoday/wpmu/internal/squatter"
+	"github.com/waypointmu/waypointmu/paths"
+	"github.com/waypointmu/wpmu/internal/squatter"
 )
 
 // pathsEnv is the paths environment for the home folder home ("" or the user's own: the system's).

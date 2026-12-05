@@ -2,7 +2,7 @@
 
 WaypointMU (binary `wpmu`) is a terminal MU* client that is compatible with TinyFugue (tf); it is its own program, not TinyFugue. It is
 **only the client**: the TinyFugue-compatible scripting language and its state live in the shared
-engine module [`github.com/itsnotyoutoday/gtfparser`](https://github.com/itsnotyoutoday/gtfparser),
+engine module [`github.com/waypointmu/gtfparser`](https://github.com/waypointmu/gtfparser),
 which this repository consumes as an ordinary pinned dependency (the same
 engine that backs SquatClient). The client attaches to the engine only through
 its public extension points.
@@ -18,7 +18,7 @@ internal/client/     application wiring: sessions (one per world connection), ev
                      (the TF decisions: hook-message placement, /dc, the socket list, Notify);
                      internal/client implements its tf.Client primitives (hosts.go)
 internal/client/data per-session store of GMCP/MSDP/MSSP data (gmcp:Char.Vitals.hp ...)
-The connection stack now lives in the shared engine module github.com/itsnotyoutoday/waypointmu
+The connection stack now lives in the shared engine module github.com/waypointmu/waypointmu
 (net/...), imported only by internal/client; the squatter wire protocol is waypointmu/swp/...,
 imported by internal/client and internal/squatter:
 waypointmu/net/     transports (tcp, tls) and Conn, which yields typed events; no knowledge of
@@ -37,10 +37,10 @@ internal/update/     self-update: GitHub releases lookup, checksums, atomic repl
                      library directory, install record (used by /update and wpmu --update)
 internal/squatter/   squatter daemon + tf bridge built into wpmu (SquatClient pairs with it); the wpmu-specific
                      glue only: the protocol packages (wire/auth/proto/scrollback/tlsutil) are
-                     github.com/itsnotyoutoday/waypointmu/swp/...; imports nothing from wpmu; only
+                     github.com/waypointmu/waypointmu/swp/...; imports nothing from wpmu; only
                      internal/client imports it (docs/SQUATTER.md)
 internal/layout/     panel/layout system: templates, bindings, widgets, layout engine -> cell grids
-help/                wpmu's own help topics (topics/), merged with WaypointMU's shared help (the github.com/itsnotyoutoday/waypointmu/help module: the topics, renderer, search and wiki writer); see help/README.md
+help/                wpmu's own help topics (topics/), merged with WaypointMU's shared help (the github.com/waypointmu/waypointmu/help module: the topics, renderer, search and wiki writer); see help/README.md
 gtflib/              wpmu-only scripts (wpmu-lib) loaded on top of the TinyFugue library; plain files, not compiled in (gtflib/wpmu/layout.tf, gtflib/wpmu/layouts/*.layout)
 testdata/libs/       the pinned copy of the signed tf-lib release, for tests, the compatibility gate and release archives
 docs/                this file, PROTOCOLS.md, LAYOUTS.md, COMMAND-STATUS.md
@@ -56,10 +56,10 @@ in wpmu and is loaded on top of it.
 
 ```
 cmd/wpmu          -> internal/client
-internal/client  -> internal/ui, github.com/itsnotyoutoday/waypointmu/net(/...), internal/layout, internal/update, internal/handoff, help, the engine module
+internal/client  -> internal/ui, github.com/waypointmu/waypointmu/net(/...), internal/layout, internal/update, internal/handoff, help, the engine module
 internal/handoff -> nothing internal
-internal/client  -> internal/ui, github.com/itsnotyoutoday/waypointmu/{net,swp}(/...), internal/layout, internal/squatter, help, the engine module
-internal/squatter -> github.com/itsnotyoutoday/waypointmu/swp/... only (no wpmu package, no engine)
+internal/client  -> internal/ui, github.com/waypointmu/waypointmu/{net,swp}(/...), internal/layout, internal/squatter, help, the engine module
+internal/squatter -> github.com/waypointmu/waypointmu/swp/... only (no wpmu package, no engine)
 internal/ui      -> internal/layout
 internal/layout  -> nothing internal
 internal/update  -> nothing internal

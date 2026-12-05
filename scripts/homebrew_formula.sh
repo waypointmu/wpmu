@@ -9,7 +9,7 @@ set -eu
 cd "$(dirname "$0")/.."
 tag="${1:?usage: $0 TAG [BASE_URL]}"
 ver="${tag#v}"; ver="${ver%-rel}"
-base="${2:-https://github.com/itsnotyoutoday/wpmu/releases/download/$tag}"
+base="${2:-https://github.com/waypointmu/wpmu/releases/download/$tag}"
 sums="dist/SHA256SUMS"
 [ -f "$sums" ] || { echo "$sums not found: run scripts/dist.sh --sums first" >&2; exit 1; }
 

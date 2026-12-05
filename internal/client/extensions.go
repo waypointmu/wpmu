@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
 
 // extensionIDs are the client extensions wpmu knows how to run.

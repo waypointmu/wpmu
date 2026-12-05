@@ -1,8 +1,8 @@
 #!/bin/sh
 # Installs WaypointMU (wpmu), a TinyFugue-compatible terminal MU* client.
 #
-#   curl -fsSL https://raw.githubusercontent.com/itsnotyoutoday/wpmu/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/itsnotyoutoday/wpmu/main/install.sh | sh -s -- --global
+#   curl -fsSL https://raw.githubusercontent.com/waypointmu/wpmu/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/waypointmu/wpmu/main/install.sh | sh -s -- --global
 #
 # By default it installs for the CURRENT USER ONLY: the program goes into ~/bin and its library into
 # ~/lib/wpmu. No root, no Go. With --global it installs for every user of the machine: /usr/local/bin and
@@ -29,7 +29,7 @@
 # (download base URL) override GitHub.
 set -eu
 
-REPO="${WPMU_REPO:-${GTF_REPO:-itsnotyoutoday/wpmu}}"
+REPO="${WPMU_REPO:-${GTF_REPO:-waypointmu/wpmu}}"
 API_BASE="${WPMU_API_BASE:-${GTF_API_BASE:-https://api.github.com}}"
 DL_BASE="${WPMU_RELEASE_BASE:-${GTF_RELEASE_BASE:-https://github.com/$REPO/releases/download}}"
 WEB_BASE="${WPMU_WEB_BASE:-${GTF_WEB_BASE:-https://github.com}}"

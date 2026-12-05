@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/waypointmu/ui/wm"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // edgeHit is one grabbable thing: a dock divider, a slot boundary, a float edge or corner, a title.

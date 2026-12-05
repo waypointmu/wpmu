@@ -2,7 +2,7 @@
 
 package client
 
-import "github.com/itsnotyoutoday/waypointmu/ui/wm"
+import "github.com/waypointmu/waypointmu/ui/wm"
 
 // panelsAPI is wpmu.ui.panels() for Lua: the places of the ring (the world, DevTools, gtf panels)
 // and the world's window-manager panels, as the terminal shows them (19-window-management.md §7.4).

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/perm"
 )
 
 // wpmu's text permission prompt: one key answers it; "every world where it is active" is offered

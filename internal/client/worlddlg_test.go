@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/world"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/world"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // cairnClient is a test client started as wpmu starts: cairn-tf's entry point (the pinned copy in

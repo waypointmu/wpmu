@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/pkg"
 )
 
 // The pinned library copies in testdata (used by the tests, the compatibility gate, `make run` and

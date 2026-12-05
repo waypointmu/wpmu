@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/lang/tf"
-	wsess "github.com/itsnotyoutoday/waypointmu/session"
-	"github.com/itsnotyoutoday/waypointmu/world"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/lang/tf"
+	wsess "github.com/waypointmu/waypointmu/session"
+	"github.com/waypointmu/waypointmu/world"
 )
 
 // gametype.go wires the engine's game-type detection (waypointmu session.Detector, docs/design/26)

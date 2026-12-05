@@ -6,10 +6,10 @@ import (
 	"sort"
 	"strings"
 
-	cmcpui "github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
+	cmcpui "github.com/waypointmu/waypointmu/front/tui/cmcpcell"
+	"github.com/waypointmu/waypointmu/ui/wm"
+	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/ui"
 )
 
 // The panel menu (^X m, /winnav menu [panel]; 19-window-management.md section 7.2): a DOS-style

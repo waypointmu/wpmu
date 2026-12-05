@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/net/certpin"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/net/certpin"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // selfSignedServer is a TLS game with a freshly made self-signed certificate: it greets and keeps the connection.

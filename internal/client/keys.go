@@ -6,7 +6,7 @@ package client
 import (
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // onKeys feeds raw terminal bytes to the engine, which owns the key bindings

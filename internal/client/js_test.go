@@ -6,7 +6,7 @@ package client
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // /js runs console code in the current world; a JS trigger runs after TF's on a game line; two /js

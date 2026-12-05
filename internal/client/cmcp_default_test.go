@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // The cmcp-0.2 extension is the default CMCP client; enable_builtin_cmcp2 picks the built-in one,

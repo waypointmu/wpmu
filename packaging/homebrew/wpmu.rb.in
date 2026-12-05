@@ -7,7 +7,7 @@
 # (lib/wpmu/install.json records managed_by "brew").
 class Gtf < Formula
   desc "WaypointMU (wpmu), a TinyFugue-compatible terminal MU* client"
-  homepage "https://github.com/itsnotyoutoday/wpmu"
+  homepage "https://github.com/waypointmu/wpmu"
   version "@VERSION@"
   license "GPL-3.0-or-later"
 

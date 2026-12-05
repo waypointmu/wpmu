@@ -12,9 +12,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	cmcpui "github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/gtfparser"
+	cmcpui "github.com/waypointmu/waypointmu/front/tui/cmcpcell"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // The keys of panel focus that never depend on a library (13-ui-api.md, "Panel focus"):

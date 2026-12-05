@@ -11,7 +11,7 @@ import (
 	"sync"
 
 	"fmt"
-	"github.com/itsnotyoutoday/waypointmu/display"
+	"github.com/waypointmu/waypointmu/display"
 	"strconv"
 	"strings"
 )

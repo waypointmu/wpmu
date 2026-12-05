@@ -4,9 +4,9 @@ import (
 	"net/http/cookiejar"
 	"path/filepath"
 
-	"github.com/itsnotyoutoday/waypointmu/fetch"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	"github.com/itsnotyoutoday/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/fetch"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	"github.com/waypointmu/waypointmu/perm"
 )
 
 // http.go: scripts' web requests (Lua's wpmu.http, Mudlet's getHTTP family) through one

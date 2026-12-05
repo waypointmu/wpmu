@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // engine runs the interpreter on waypointmu's core.Loop: one goroutine owns the interpreter and

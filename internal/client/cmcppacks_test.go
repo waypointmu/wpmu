@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/fetch"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/msg"
-	"github.com/itsnotyoutoday/gtfparser"
-	cmcpui "github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/cmcp/sdks/go/fetch"
+	"github.com/waypointmu/cmcp/sdks/go/msg"
+	"github.com/waypointmu/gtfparser"
+	cmcpui "github.com/waypointmu/waypointmu/front/tui/cmcpcell"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 func readPack(t *testing.T) ([]byte, msg.PackRef) {

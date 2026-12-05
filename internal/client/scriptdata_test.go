@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/pkg/itemtree"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/pkg/itemtree"
 )
 
 // One item tree per world: an item native Lua adds is in the client's tree and JavaScript finds

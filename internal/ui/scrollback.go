@@ -4,7 +4,7 @@
 package ui
 
 import (
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // WrapConfig mirrors tf's wrap, wrapsize, wrapspace and wrappunct variables.

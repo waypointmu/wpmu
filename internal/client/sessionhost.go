@@ -6,9 +6,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/lang/js"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua"
-	gnet "github.com/itsnotyoutoday/waypointmu/net"
+	"github.com/waypointmu/waypointmu/lang/js"
+	"github.com/waypointmu/waypointmu/lang/lua"
+	gnet "github.com/waypointmu/waypointmu/net"
 )
 
 // The world's game session as scripts reach it (lua.SessionHost and js.SessionHost:

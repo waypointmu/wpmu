@@ -16,7 +16,7 @@ description: |
   WaypointMU (wpmu), a TinyFugue-compatible terminal MU* client.
   Telnet with GMCP/MSDP/MSSP/MCCP2/TLS, TinyFugue scripting, panels and layouts.
 vendor: WaypointMU
-homepage: https://github.com/itsnotyoutoday/wpmu
+homepage: https://github.com/waypointmu/wpmu
 license: GPL-3.0-or-later
 contents:
   - src: dist/.pkg-root/bin/wpmu

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/wpmu/internal/handoff"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/wpmu/internal/handoff"
 )
 
 // /restart: replace the running gtf with a fresh copy of its own binary while

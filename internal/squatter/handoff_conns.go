@@ -29,7 +29,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/swp/wire"
 )
 
 // connsVersion is the version of ConnsState (optional additions do not change it).

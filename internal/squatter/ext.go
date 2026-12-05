@@ -9,8 +9,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/wire"
 )
 
 // HandleExt implements the tf-squatterd (TFSP) extension messages that make sense inside gtf:

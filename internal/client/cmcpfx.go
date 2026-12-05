@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/ambient"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/shake"
-	cmcpui "github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell"
-	clayout "github.com/itsnotyoutoday/waypointmu/front/tui/cmcpcell/layout"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
+	"github.com/waypointmu/cmcp/sdks/go/ambient"
+	"github.com/waypointmu/cmcp/sdks/go/session"
+	"github.com/waypointmu/cmcp/sdks/go/shake"
+	cmcpui "github.com/waypointmu/waypointmu/front/tui/cmcpcell"
+	clayout "github.com/waypointmu/waypointmu/front/tui/cmcpcell/layout"
+	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/ui"
 )
 
 // cmcpFxConfig gives the core the settings of the alert ambience (spec 6.17.1) and the hit shake (6.18):

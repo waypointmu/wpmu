@@ -5,7 +5,7 @@ package ui
 import (
 	"strings"
 
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // Selection is a stretch of the screen selected with the mouse, confined to one region (the

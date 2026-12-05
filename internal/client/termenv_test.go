@@ -5,7 +5,7 @@ package client
 import (
 	"testing"
 
-	"github.com/itsnotyoutoday/waypointmu/display"
+	"github.com/waypointmu/waypointmu/display"
 )
 
 // A Windows console sets no TERM, COLORTERM or LANG: layer 1 then reads xterm-256color, truecolor

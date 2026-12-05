@@ -15,8 +15,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/auth"
-	"github.com/itsnotyoutoday/waypointmu/swp/tlsutil"
+	"github.com/waypointmu/waypointmu/swp/auth"
+	"github.com/waypointmu/waypointmu/swp/tlsutil"
 )
 
 // A headless wpmu has no screen for /pair's output. While a squatter listens it publishes where it

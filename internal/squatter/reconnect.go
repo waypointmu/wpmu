@@ -6,8 +6,8 @@ package squatter
 import (
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/wire"
 )
 
 // reconnect is ext.head's session.reconnect (waypointmu front/remote, feature session): a display

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 func TestWorldsetSetListRemoveAndReload(t *testing.T) {

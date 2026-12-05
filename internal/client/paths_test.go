@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/paths"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/paths"
 )
 
 func envMap(m map[string]string) func(string) string { return func(k string) string { return m[k] } }

@@ -123,7 +123,7 @@ Reacting from scripts: `/def -hGMCP -t'Char.Vitals *' ~lowhp = /if (gmcp_get("Ch
 
 ## Sprites (experimental)
 
-The shared core package `github.com/itsnotyoutoday/cmcp/sdks/go/raster` (formerly `internal/raster`) rasterises vector art (layers of paths, polygons, ellipses, rects, strokes with caps and joins,
+The shared core package `github.com/waypointmu/cmcp/sdks/go/raster` (formerly `internal/raster`) rasterises vector art (layers of paths, polygons, ellipses, rects, strokes with caps and joins,
 solid/linear/radial fills, opacity, transforms, clips, named tint zones and glow anchors in a viewBox) into an
 anti-aliased RGBA buffer at any size and converts it to terminal cells. It knows nothing about the CMCP wire
 format; the JSON form documented on `raster.Sprite` is a stand-in that is easy to map to the final spec. Samples

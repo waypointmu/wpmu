@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/ui/wm"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 func sgr(b, x, y int, end string) string { return fmt.Sprintf("\x1b[<%d;%d;%d%s", b, x+1, y+1, end) }

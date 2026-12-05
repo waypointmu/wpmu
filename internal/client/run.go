@@ -5,11 +5,11 @@ package client
 
 import (
 	"fmt"
-	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
+	"github.com/waypointmu/waypointmu/lang/tf/boot"
 	"os"
 	"strings"
 
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
+	"github.com/waypointmu/wpmu/internal/ui"
 )
 
 const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--stdlib=<path>] [-L<dir>] [-f[file]] [-c<cmd>] [-nlq] [-v] [<world> | <host> <port>]

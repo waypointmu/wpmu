@@ -3,7 +3,7 @@
 WaypointMU (`wpmu`) is a terminal MU* client written in Go. It is TinyFugue-compatible: it reads and runs
 TinyFugue scripts and library files, but it is its own program, not TinyFugue, and is not made or endorsed by
 the TinyFugue authors. It is built on the shared scripting engine
-[gtfparser](https://github.com/itsnotyoutoday/gtfparser).
+[gtfparser](https://github.com/waypointmu/gtfparser).
 
 - A screen laid out like TinyFugue's (output window, status line, input window), the same default key bindings
   (TinyFugue's own `kbbind.tf` runs unmodified), and TinyFugue's commands (the gtfparser engine implements them).
@@ -31,8 +31,8 @@ two GUI heads, CMCP screen, suspend and resume): `GTF_LIVE=127.0.0.1:4101 GOWORK
 
 ## Install
 
-    curl -fsSL https://raw.githubusercontent.com/itsnotyoutoday/wpmu/main/install.sh | sh              # just you (~/bin)
-    curl -fsSL https://raw.githubusercontent.com/itsnotyoutoday/wpmu/main/install.sh | sh -s -- --global   # everyone (/usr/local)
+    curl -fsSL https://raw.githubusercontent.com/waypointmu/wpmu/main/install.sh | sh              # just you (~/bin)
+    curl -fsSL https://raw.githubusercontent.com/waypointmu/wpmu/main/install.sh | sh -s -- --global   # everyone (/usr/local)
 
 Then `/update` checks for a newer version and `/update -y` installs it. See `docs/INSTALL.md`.
 
@@ -45,10 +45,10 @@ Needs Go 1.27 or newer.
 Speech to text is only in the WaypointMU Client: wpmu never sets the `wpmu_speech` build tag (waypointmu's design
 doc 18), links no recognizer, and `/speech` says so.
 
-wpmu imports the shared engine module github.com/itsnotyoutoday/waypointmu (its connection stack is
+wpmu imports the shared engine module github.com/waypointmu/waypointmu (its connection stack is
 `waypointmu/net`) at a tagged release. To change both at once, use a `go.work` listing both checkouts.
 
-The scripting engine is a separate module, [gtfparser](https://github.com/itsnotyoutoday/gtfparser), pulled in as a
+The scripting engine is a separate module, [gtfparser](https://github.com/waypointmu/gtfparser), pulled in as a
 normal dependency (pinned in `go.mod`). To work on both repositories at once, a git-ignored `go.work`
 (`use ( . ../gtfparser )` with a sibling checkout) gives one compile with engine edits seen immediately. Any change
 the client needs in the scripting engine is made in the engine repository, not here.
@@ -65,7 +65,7 @@ GPL-3.0-or-later; see `LICENSE`.
 - TinyFugue (GPL-2.0-or-later) is the
   program wpmu is compatible with; wpmu is not affiliated with it. TinyFugue's standard library and manual
   are not compiled into wpmu: they are the `tf-lib` library (unmodified, from
-  [waypointmu-libs](https://github.com/itsnotyoutoday/waypointmu-libs), see its `TF-NOTICE.md`), installed next to the
+  [waypointmu-libs](https://github.com/waypointmu/waypointmu-libs), see its `TF-NOTICE.md`), installed next to the
   binary by the release archive or downloaded with `wpmu --fetch-libs`, and keep their own copyright notices. `/help copyright` shows wpmu's notice first, then TinyFugue's.
 - The [PCRE2](https://www.pcre.org/) project, whose regexp semantics the engine's `pcre`
   package follows.

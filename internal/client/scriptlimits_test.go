@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 func TestScriptLimitsFromSet(t *testing.T) {

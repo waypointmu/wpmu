@@ -14,9 +14,9 @@ package client
 import (
 	"slices"
 
-	"github.com/itsnotyoutoday/waypointmu/gmcp"
-	"github.com/itsnotyoutoday/waypointmu/net/telnet"
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/gmcp"
+	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
 
 // cmcpInstalled reports whether the cmcp-0.2 library can be loaded (not in safe mode).

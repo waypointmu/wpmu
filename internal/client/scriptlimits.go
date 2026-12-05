@@ -6,7 +6,7 @@ package client
 import (
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/waypointmu/waypointmu/core"
 )
 
 // scriptLimitsState holds the script limits set with /set (docs/design/06-preferences-security.md,

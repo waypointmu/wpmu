@@ -15,12 +15,12 @@ import (
 	"math"
 	"strings"
 
-	"github.com/itsnotyoutoday/waypointmu/front/tui"
-	"github.com/itsnotyoutoday/waypointmu/lang/lua/mudlet"
-	wui "github.com/itsnotyoutoday/waypointmu/ui"
-	"github.com/itsnotyoutoday/waypointmu/ui/wm"
-	"github.com/itsnotyoutoday/wpmu/internal/layout"
-	"github.com/itsnotyoutoday/wpmu/internal/ui"
+	"github.com/waypointmu/waypointmu/front/tui"
+	"github.com/waypointmu/waypointmu/lang/lua/mudlet"
+	wui "github.com/waypointmu/waypointmu/ui"
+	"github.com/waypointmu/waypointmu/ui/wm"
+	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/ui"
 )
 
 // mudletUI is what the last frame drew of the foreground world's Mudlet windows.

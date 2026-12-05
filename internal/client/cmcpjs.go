@@ -18,12 +18,12 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/itsnotyoutoday/cmcp/sdks/go/ambient"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/notice"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/pack"
-	"github.com/itsnotyoutoday/cmcp/sdks/go/session"
-	"github.com/itsnotyoutoday/waypointmu/front/tui"
-	wui "github.com/itsnotyoutoday/waypointmu/ui"
+	"github.com/waypointmu/cmcp/sdks/go/ambient"
+	"github.com/waypointmu/cmcp/sdks/go/notice"
+	"github.com/waypointmu/cmcp/sdks/go/pack"
+	"github.com/waypointmu/cmcp/sdks/go/session"
+	"github.com/waypointmu/waypointmu/front/tui"
+	wui "github.com/waypointmu/waypointmu/ui"
 
 	"time"
 )

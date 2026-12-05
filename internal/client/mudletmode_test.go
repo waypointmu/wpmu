@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
+	"github.com/waypointmu/gtfparser"
 )
 
 // pinnedMudletLua is the repository's pinned copy of mudlet-lua (mudlet-lua 5.1.2: Mudlet-5.1.2 with its Lua translations, unmodified).

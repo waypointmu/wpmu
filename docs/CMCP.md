@@ -2,7 +2,7 @@
 
 CMCP is the CobraMUSH client protocol (spec: `~/mush/squat/cmcp/spec`): consoles, gauges, radar, a viewscreen and damage-control
 screens carried inside GMCP, while the game stays a text game. wpmu is the **`cell` renderer class**: a terminal of 24-bit UTF-8 cells.
-Protocol logic lives in the shared Go core (`github.com/itsnotyoutoday/cmcp/sdks/go`: frame, msg, data, session, pack, fetch);
+Protocol logic lives in the shared Go core (`github.com/waypointmu/cmcp/sdks/go`: frame, msg, data, session, pack, fetch);
 wpmu adds only rendering, keys and platform glue.
 
 A game that does not offer CMCP, or a wpmu with `%cmcp off`, is plain text as always. Nothing CMCP is sent before wpmu declared it.

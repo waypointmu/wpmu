@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/front/remote"
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
-	"github.com/itsnotyoutoday/wpmu/internal/ui/vt"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/front/remote"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // TestAttachedPackagesLive is the end-to-end check of packages for an attached world against the

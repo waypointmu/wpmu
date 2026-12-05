@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/gtfparser"
-	"github.com/itsnotyoutoday/waypointmu/devtools"
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/devtools"
 )
 
 func TestBugreportShowWritesNothingAndSaveWritesTheZip(t *testing.T) {
@@ -36,7 +36,7 @@ func TestBugreportShowWritesNothingAndSaveWritesTheZip(t *testing.T) {
 
 	c.Do(func(in *gtfparser.Interp) { in.Exec("/bugreport save the panel flickers") })
 	waitScreen(t, c, scr, "bugreport: saved")
-	waitScreen(t, c, scr, "https://github.com/itsnotyoutoday/wpmu/issues/new?template=bug-")
+	waitScreen(t, c, scr, "https://github.com/waypointmu/wpmu/issues/new?template=bug-")
 	l, _ := os.ReadDir(downloads)
 	if len(l) != 1 || !strings.HasPrefix(l[0].Name(), "wpmu-bugreport-") || !strings.HasSuffix(l[0].Name(), ".zip") {
 		t.Fatalf("zip: %v", l)

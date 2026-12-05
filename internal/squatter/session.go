@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/itsnotyoutoday/waypointmu/swp/proto"
-	"github.com/itsnotyoutoday/waypointmu/swp/scrollback"
-	"github.com/itsnotyoutoday/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/scrollback"
+	"github.com/waypointmu/waypointmu/swp/wire"
 )
 
 // maskedEcho replaces echoed text while the game has asked for no echo (password prompts).

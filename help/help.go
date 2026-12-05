@@ -10,7 +10,7 @@ package help
 import (
 	"os"
 
-	shared "github.com/itsnotyoutoday/waypointmu/help"
+	shared "github.com/waypointmu/waypointmu/help"
 )
 
 // Index is the type of the help index.

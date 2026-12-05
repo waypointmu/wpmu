@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itsnotyoutoday/wpmu/internal/update"
+	"github.com/waypointmu/wpmu/internal/update"
 )
 
 // In the distribution build /update compares with what the package manager installed on disk.
