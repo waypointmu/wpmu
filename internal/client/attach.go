@@ -20,6 +20,7 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/front/remote"
 	"github.com/itsnotyoutoday/waypointmu/head"
 	"github.com/itsnotyoutoday/waypointmu/line"
+	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
 	"github.com/itsnotyoutoday/waypointmu/swp/auth"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
@@ -38,15 +39,17 @@ import (
 // (~/.wpmu/attach/device.key, 0600), and a one-time pairing code made with /pair on the engine.
 
 type attachState struct {
-	link   *remote.Link
-	local  *remote.Local     // runs the attached worlds' scripts here (attachlocal.go)
-	names  map[string]string // the engine's session id -> local world name
-	open   map[string]bool   // local world -> its session is connected (for connect events)
-	gmcp   map[string]bool   // local world -> GMCP resumed for it
-	target string            // host[:port] as given
-	host   string            // the suffix of the local world names
-	byID   map[string]*Session
-	state  string
+	link  *remote.Link
+	local *remote.Local     // runs the attached worlds' scripts here (attachlocal.go)
+	names map[string]string // the engine's session id -> local world name
+	open  map[string]bool   // local world -> its session is connected (for connect events)
+	gmcp  map[string]bool   // local world -> GMCP resumed for it
+	// collect is where attachCommit puts a line's output while Line waits for it
+	collect *[]line.Line
+	target  string // host[:port] as given
+	host    string // the suffix of the local world names
+	byID    map[string]*Session
+	state   string
 }
 
 // attachRemote is a local world shown for a session held by the engine.
@@ -118,8 +121,13 @@ func (c *Client) cmdAttach(_ *gtfparser.Interp, args string) gtfparser.Value {
 	name, _ := os.Hostname()
 	// the attached worlds' scripts run here, fed by the relay's stream (attachlocal.go)
 	st.local = remote.NewLocal(remote.LocalConfig{Relay: host, Sink: attachSink{c: c, st: st}, Runner: attachRunner{c: c, st: st},
-		Post:     func(f func()) { c.Post(func(*gtfparser.Interp) { f(); c.afterTask() }) },
-		WorldKey: func(info proto.SessionInfo) string { return c.attachNameFor(st, info) }})
+		Post: func(f func()) { c.Post(func(*gtfparser.Interp) { f(); c.afterTask() }) },
+		WorldKey: func(info proto.SessionInfo) string { // the relay identity (relayworld.go)
+			if info.Host == "" || info.Port <= 0 {
+				return c.attachNameFor(st, info)
+			}
+			return mpkg.RelayWorld(info.Host, info.Port, st.host)
+		}})
 	st.link = remote.NewLink(remote.LinkConfig{
 		URL: url, InsecureLoopback: insecure, Key: key, PairCode: code, DeviceName: "wpmu on " + name, ClientName: "wpmu",
 		Fingerprint: pin, Display: &caps, Sink: st.local, AutoReconnect: true,
@@ -281,10 +289,17 @@ func (c *Client) attachSession(st *attachState, info proto.SessionInfo) {
 		w := World{Name: name, Host: info.Host, Port: strconv.Itoa(info.Port), SSL: info.TLS}
 		s = c.newSession(w, gtfparser.ConnectOptions{NoLogin: true}, c.wscreens[name])
 		s.remote = &attachRemote{id: info.ID}
+		if info.Host != "" && info.Port > 0 {
+			s.key = mpkg.RelayWorld(info.Host, info.Port, st.host) // its scripts' world (relayworld.go)
+			c.relayKeyMigrate(name, s.key)
+		}
 		s.restartEnd = "held by " + st.target + " (/attach): attach again after the restart"
 		s.state = gtfparser.SockConnected
 		s.connectedAt = c.cfg.Now()
 		c.sessions[name] = s
+		if s.key != "" {
+			c.sessions[s.key] = s // the relay identity, as scripts and packages name the world
+		}
 		c.order = append(c.order, s)
 		st.byID[info.ID] = s
 		if c.fg == nil {
@@ -306,7 +321,7 @@ func (c *Client) attachSend(s *Session, text string) error {
 	if c.att.local != nil {
 		// the user's typed line always goes; a script's only while this display has the scripts
 		// focus (head.scripts auto; remote.Local drops it otherwise and says so once)
-		return c.att.local.Send(s.World.Name, text)
+		return c.att.local.Send(s.scriptWorld(), text)
 	}
 	c.att.link.SendLine(s.remote.id, text)
 	return nil

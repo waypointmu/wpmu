@@ -189,7 +189,7 @@ func (c *Client) pastedPackage(text string) bool {
 	}
 	world := ""
 	if c.fg != nil {
-		world = c.fg.World.Name
+		world = c.fg.scriptWorld()
 	}
 	if world == "" {
 		c.echoLine("% That is a package file (" + p + "). Open a world, then /package install " + p + " to install it there.")

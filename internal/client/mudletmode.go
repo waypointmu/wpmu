@@ -16,11 +16,12 @@ package client
 // table.save) live in ~/.wpmu/mudlet/<world>.
 
 import (
-	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
+	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
 
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua/mudlet"
@@ -118,19 +119,8 @@ func findMudletLua(home, set string) (string, bool) {
 
 // mudletHome is the folder behind a world's /profile.
 func (c *Client) mudletHome(world string) string {
-	safe := strings.Map(func(r rune) rune {
-		switch {
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-', r == '_', r == '.':
-			return r
-		case r >= 'A' && r <= 'Z':
-			return r + ('a' - 'A')
-		}
-		return '_'
-	}, world)
-	if safe == "" || strings.Trim(safe, ".") == "" {
-		safe = "_"
-	}
-	return filepath.Join(wpmuHome(c.cfg.HomeDir), "mudlet", safe)
+	// mpkg.SafeWorld, as the WaypointMU Client names the folder (a relay identity has its own form)
+	return filepath.Join(wpmuHome(c.cfg.HomeDir), "mudlet", mpkg.SafeWorld(world))
 }
 
 // luaSetupMode applies a world's lua_mode to its new Lua state.

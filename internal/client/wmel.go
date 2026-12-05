@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
 	"github.com/itsnotyoutoday/waypointmu/ui"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
@@ -43,7 +44,7 @@ func hasElementWindows(m *wm.WM) bool {
 type layoutStore struct{ dir string }
 
 func (c *Client) layoutStore(world string) layoutStore {
-	return layoutStore{dir: filepath.Join(wpmuHome(c.cfg.HomeDir), "ui-layouts", url.PathEscape(nzWorld(world)))}
+	return layoutStore{dir: filepath.Join(wpmuHome(c.cfg.HomeDir), "ui-layouts", mpkg.SafeWorld(nzWorld(world)))}
 }
 
 func nzWorld(w string) string {
@@ -169,7 +170,7 @@ func (c *Client) elMouse(b, x, y int, release bool) bool {
 	if release || motion || b&64 != 0 || b&3 != 0 || c.js == nil || c.fg == nil {
 		return false
 	}
-	m := c.js.wms[c.fg.World.Name]
+	m := c.js.wms[c.fg.scriptWorld()]
 	if m == nil {
 		return false
 	}

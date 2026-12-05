@@ -152,7 +152,7 @@ func (c *Client) mudletKey(s string) bool {
 	if c.ls == nil || c.fg == nil {
 		return false
 	}
-	l := c.ls.mudlet[c.fg.World.Name]
+	l := c.ls.mudlet[c.fg.scriptWorld()]
 	if l == nil {
 		return false
 	}

@@ -115,7 +115,7 @@ func (c *Client) commandSetOf(world string) *wm.CommandSet {
 func (c *Client) cmdCommand(in *gtfparser.Interp, args string, list bool) gtfparser.Value {
 	world := ""
 	if c.fg != nil {
-		world = c.fg.World.Name
+		world = c.fg.scriptWorld()
 	}
 	args = strings.TrimSpace(args)
 	verb, rest, _ := strings.Cut(args, " ")

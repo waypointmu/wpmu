@@ -104,7 +104,7 @@ func (c *Client) devtoolsOpen(panel int, focus bool) {
 	}
 	v := &dtView{panel: panel, open: map[string]bool{}, lang: "lua", feed: &dtFeed{}}
 	if c.fg != nil {
-		v.world = c.fg.World.Name
+		v.world = c.fg.scriptWorld()
 	}
 	for i := range v.follow {
 		v.follow[i] = true

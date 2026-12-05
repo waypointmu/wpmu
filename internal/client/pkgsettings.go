@@ -53,7 +53,7 @@ func (c *Client) secretInputLine(line string) bool {
 	}
 	world, global := "", false
 	if c.fg != nil {
-		world = c.fg.World.Name
+		world = c.fg.scriptWorld()
 	}
 	// options before and after the subcommand: -w <world>, -g, -l
 	rest := f[1:]
@@ -92,7 +92,7 @@ func (c *Client) secretInputLine(line string) bool {
 	if global {
 		world = ""
 	}
-	v, err := c.pkgManager().Settings(world, id)
+	v, err := c.pkgManager().Settings(c.scriptWorld(world), id)
 	if err != nil {
 		return true
 	}

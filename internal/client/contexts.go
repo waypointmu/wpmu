@@ -6,6 +6,7 @@ package client
 import (
 	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/core"
+	"github.com/itsnotyoutoday/waypointmu/line"
 	"github.com/itsnotyoutoday/wpmu/internal/layout"
 )
 
@@ -61,13 +62,14 @@ type recvLine struct {
 	s     *Session
 	cells []layout.Cell
 	plain string
+	att   *line.Line // an attached world's line as the relay sent it (attachlocal.go); nil for a direct one
 }
 
 // publishWorld freezes world's state into its mirror (read by contexts without asking main).
 func (c *Client) publishWorld(s *Session, seq uint64) *core.WorldState {
-	st := &core.WorldState{World: s.World.Name, Seq: seq, Connected: !s.dead(), Prompt: s.prompt,
+	st := &core.WorldState{World: s.scriptWorld(), Seq: seq, Connected: !s.dead(), Prompt: s.prompt,
 		LastInput: s.lastSend, LastRecv: s.lastRecv, At: c.cfg.Now()}
-	c.cx.mirrors.Mirror(s.World.Name).Publish(st)
+	c.cx.mirrors.Mirror(s.scriptWorld()).Publish(st)
 	return st
 }
 

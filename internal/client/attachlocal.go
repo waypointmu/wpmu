@@ -6,9 +6,11 @@ package client
 import (
 	"encoding/json"
 
+	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/front/remote"
 	"github.com/itsnotyoutoday/waypointmu/line"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
+	"github.com/itsnotyoutoday/wpmu/internal/layout"
 	"github.com/itsnotyoutoday/wpmu/internal/ui"
 )
 
@@ -21,8 +23,10 @@ import (
 // packages start when its session is first seen. What the user types always goes to the relay;
 // automatic sends (triggers, timers, events) go only while this display holds the session's
 // scripts focus (head.scripts auto), else the Local drops them and says so once. Replayed lines
-// (an attach's backlog) are shown as they are. The world's script context is its local name,
-// <world>@<host>.
+// (an attach's backlog) are shown as they are. Live lines go through the line sequencer and are
+// kept in the global history (/recall -g; an attached world is not a TF-defined world, so it has no
+// world history). The world's scripts, packages and data are keyed by its relay identity,
+// "host:port @relay" (relayworld.go); TF and the status line call it <world>@<host>.
 
 // attachRunner is remote.LocalRunner and LocalSessions for one attach. Every call is on the loop.
 type attachRunner struct {
@@ -78,35 +82,68 @@ func (r attachRunner) Session(world string, info proto.SessionInfo) {
 	}
 }
 
-// Line implements remote.LocalRunner: a live game line runs through TF, then Lua and JS.
+// Line implements remote.LocalRunner: a live game line goes through the line sequencer as a
+// direct connection's does (contexts.go): TF in the TF context, Lua and JS in the world's context,
+// then attachCommit, which hands back what to show and keeps it in the world's history (/recall).
 func (r attachRunner) Line(world string, l line.Line, live bool) []line.Line {
 	c := r.c
 	s := c.sessions[world]
 	if s == nil || s.remote == nil || !live || l.Prompt || c.att != r.st {
 		return []line.Line{l}
 	}
+	s.lastRecv = c.cfg.Now()
 	cells := spansToCells(protoSpans(l.Spans))
-	plain := ui.StripCells(cells)
-	res := c.lineTF(&recvLine{s: s, cells: cells, plain: plain})
-	lr := c.luaLine(world, plain, cells, res.Gag)
+	rl := &recvLine{s: s, cells: cells, plain: ui.StripCells(cells), att: &l}
+	var out []line.Line
+	prev := r.st.collect
+	r.st.collect = &out
+	s.lineSeq++
+	c.cx.lines.Push(s.scriptWorld(), rl, c.publishWorld(s, s.lineSeq))
+	r.st.collect = prev
+	return out // a line queued behind an earlier one of the world is shown by attachCommit itself
+}
+
+// attachCommit is the sequencer's last stage for an attached world's line: the line as TF and the
+// scripts left it (gagged, substituted, hilited) and the lines they added, recorded in the world's
+// history; handed to Line when it waits for them, else shown at once.
+func (c *Client) attachCommit(l *recvLine, res *gtfparser.LineResult, lr luaResult) {
+	s, cells, plain, src := l.s, l.cells, l.plain, *l.att
+	world := s.scriptWorld()
 	if res.Bell {
 		c.bell()
 	}
 	var out []line.Line
+	shown := func(cs []layout.Cell, text string) {
+		src.Spans = c.lineSpans(cs)
+		out = append(out, src)
+		attrs := ""
+		if res.NoHistory {
+			attrs += "G"
+		}
+		if res.NoLog {
+			attrs += "L"
+		}
+		c.in.RecordWorldLineAttr(s.World.Name, text, attrs)
+	}
 	switch {
 	case lr.gag:
 	case lr.changed && !res.Gag:
-		l.Spans = c.lineSpans(lr.cells)
-		out = append(out, l)
+		shown(lr.cells, lr.text)
 	case res.Gag || s.isQuiet(plain):
 	default:
-		l.Spans = c.lineSpans(c.overlay(cells, plain, res))
-		out = append(out, l)
+		shown(c.overlay(cells, plain, res), res.Line.Text)
 	}
 	for _, a := range lr.after {
-		out = append(out, line.Line{Session: l.Session, Origin: line.Script, Time: l.Time, Spans: c.lineSpans(c.mudletLinkCells(world, a))})
+		out = append(out, line.Line{Session: src.Session, Origin: line.Script, Time: src.Time, Spans: c.lineSpans(c.mudletLinkCells(world, a))})
 	}
-	return out
+	if st := c.att; st != nil && st.collect != nil {
+		*st.collect = append(*st.collect, out...)
+		return
+	}
+	for _, o := range out {
+		c.ui.AddLine(s.scr, spansToCells(protoSpans(o.Spans)))
+	}
+	c.scheduleRender()
 }
 
 // Data implements remote.LocalRunner: GMCP and MSDP of an attached world, live only (a replayed
@@ -127,7 +164,12 @@ func (r attachRunner) Data(world string, msg any, live bool) {
 			c.gm.Resume(world) // negotiated by the relay: nothing is sent from here
 		}
 		raw := string(m.Data)
-		c.gmcpFeed(s, m.Package, raw)
+		p := m.Package // the world's GMCP tree and Lua's gmcp event, under its relay identity
+		if raw != "" {
+			p += " " + raw
+		}
+		_, _ = c.gm.Feed(world, []byte(p))
+		c.luaGMCP(world, m.Package, raw)
 		var v any
 		_ = json.Unmarshal(m.Data, &v)
 		s.store.SetGMCP(m.Package, v, raw)
@@ -153,7 +195,7 @@ func (c *Client) attachTyped(s *Session, fn func()) {
 		fn()
 		return
 	}
-	c.att.local.Typed(s.World.Name, fn)
+	c.att.local.Typed(s.scriptWorld(), fn)
 }
 
 // attachSendGMCP is a script's sendGMCP in an attached world, under the automatic-send rule.
@@ -161,5 +203,5 @@ func (c *Client) attachSendGMCP(s *Session, pkg, data string) error {
 	if c.att == nil || c.att.local == nil {
 		return remote.ErrNotAttached
 	}
-	return c.att.local.SendGMCP(s.World.Name, pkg, data)
+	return c.att.local.SendGMCP(s.scriptWorld(), pkg, data)
 }

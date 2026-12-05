@@ -71,7 +71,7 @@ func (c *Client) mudletSyncSurface() {
 	if c.ui.Surf != nil || !c.ui.Visual || c.fg == nil || c.js == nil {
 		return
 	}
-	world := c.fg.World.Name
+	world := c.fg.scriptWorld()
 	var l *mudlet.Layer
 	if c.ls != nil {
 		l = c.ls.mudlet[world]

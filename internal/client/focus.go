@@ -464,7 +464,7 @@ func (c *Client) fgWM() *wm.WM {
 	if c.fg == nil || c.js == nil {
 		return nil
 	}
-	return c.js.wms[c.fg.World.Name]
+	return c.js.wms[c.fg.scriptWorld()]
 }
 
 func (c *Client) fgName() string {

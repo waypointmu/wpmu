@@ -317,7 +317,7 @@ func (c *Client) processLine(s *Session, line string) {
 	c.squatGame(s, cells) // the displays get the line as the game sent it, and run their own triggers
 	l := &recvLine{s: s, cells: cells, plain: plain}
 	s.lineSeq++
-	c.cx.lines.Push(s.World.Name, l, c.publishWorld(s, s.lineSeq))
+	c.cx.lines.Push(s.scriptWorld(), l, c.publishWorld(s, s.lineSeq))
 }
 
 // lineTF is the TF stage of a received line: triggers, hooks, gags and tf's watchdog.
@@ -338,6 +338,10 @@ func (c *Client) lineTF(l *recvLine) *gtfparser.LineResult {
 
 // lineCommit shows (or gags) a received line once TF and the scripts have answered.
 func (c *Client) lineCommit(l *recvLine, res *gtfparser.LineResult, lr luaResult) {
+	if l.att != nil {
+		c.attachCommit(l, res, lr) // an attached world's line: what the relay's display shows (attachlocal.go)
+		return
+	}
 	s, cells, plain := l.s, l.cells, l.plain
 	if res.Bell {
 		c.bell()

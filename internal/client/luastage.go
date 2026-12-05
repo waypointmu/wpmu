@@ -54,7 +54,11 @@ func (c *Client) scripts() *scriptState {
 
 // scriptsDisabled reports whether /scripts off covers world.
 func (c *Client) scriptsDisabled(world string) bool {
-	return c.sc != nil && (c.sc.allOff || c.sc.off[world])
+	if c.sc == nil {
+		return false
+	}
+	// /scripts off -w takes the TF name; scripts name an attached world by its relay identity
+	return c.sc.allOff || c.sc.off[world] || c.sc.off[c.tfWorld(world)] || c.sc.off[c.scriptWorld(world)]
 }
 
 // luaDir is where /loadlua resolves relative script names: ~/.wpmu/lua.
@@ -190,10 +194,10 @@ func (c *Client) luaGMCP(world, pkg, raw string) {
 // luaWorld is the world a /lua command acts for: the current context, else the foreground world.
 func (c *Client) luaWorld() string {
 	if w := c.CurrentWorld(); w != "" {
-		return w
+		return c.scriptWorld(w) // an attached world's relay identity (relayworld.go)
 	}
 	if c.fg != nil {
-		return c.fg.World.Name
+		return c.fg.scriptWorld()
 	}
 	return ""
 }

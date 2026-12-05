@@ -185,6 +185,28 @@ func TestAttachCommand(t *testing.T) {
 	if !strings.Contains(hscr.Text(), "REWRITTEN HERE") || strings.Contains(hscr.Text(), "please rewrite me") {
 		t.Fatalf("the local Lua handler did not run:\n%s", hscr.Dump())
 	}
+	// the world's scripts and packages know it by its relay identity, as the WaypointMU Client does
+	// (mpkg.RelayWorld); its lines are in the local global history (/recall -g)
+	key := "localhost:4000 @127.0.0.1"
+	hc.Do(func(in *gtfparser.Interp) {
+		s := hc.sessions[world]
+		if s == nil || s.key != key || hc.sessions[key] != s {
+			t.Errorf("relay identity: session %+v", s)
+		}
+		if _, ok := hc.ls.worlds.Lookup(key); !ok {
+			t.Errorf("no Lua state under %q", key)
+		}
+		if w := hc.packageCmdWorld(in); w != key {
+			t.Errorf("/package acts on %q, want %q", w, key)
+		}
+		if got := hc.relayArgs("-w " + world + " list"); got != `-w "`+key+`" list` {
+			t.Errorf("relayArgs: %q", got)
+		}
+		hist := strings.Join(in.HistoryLines(gtfparser.HistGlobal, ""), "\n") // not a TF-defined world: the global history (/recall -g)
+		if !strings.Contains(hist, "last attached line") || !strings.Contains(hist, "REWRITTEN HERE") || strings.Contains(hist, "A Secret line") {
+			t.Errorf("the attached world's history:\n%s", hist)
+		}
+	})
 
 	hc.Do(func(in *gtfparser.Interp) { in.Exec("/attach suspend") })
 	waitScreen(t, hc, hscr, "suspended")

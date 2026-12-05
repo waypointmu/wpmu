@@ -23,10 +23,10 @@ import (
 // termInput is head.InputLine over TF's keyboard buffer.
 type termInput struct{ c *Client }
 
-func (t termInput) mine(w string) bool { return t.c.fg != nil && t.c.fg.World.Name == w }
+func (t termInput) mine(w string) bool { return t.c.fg != nil && t.c.fg.scriptWorld() == w }
 
 func (t termInput) InputText(w string) string {
-	if !t.mine(w) || !t.c.in.LocalEcho(w) {
+	if !t.mine(w) || !t.c.in.LocalEcho(t.c.tfWorld(w)) {
 		return ""
 	}
 	return t.c.in.Input().Text()
@@ -77,6 +77,7 @@ func (t termInput) Completions(w string) *head.Completions {
 type scriptSettings struct{ c *Client }
 
 func (s scriptSettings) Setting(w, name string) (string, bool) {
+	w = s.c.tfWorld(w) // the world's settings are kept under its TF name
 	if v, ok := s.c.ws.book.Setting(w, name); ok {
 		return v, true
 	}
@@ -89,6 +90,7 @@ func (s scriptSettings) Setting(w, name string) (string, bool) {
 }
 
 func (s scriptSettings) SetSetting(w, name, value string) error {
+	w = s.c.tfWorld(w) // the world's settings are kept under its TF name
 	if err := world.CheckScriptWrite(name, value); err != nil {
 		return err
 	}
@@ -104,6 +106,7 @@ func (s scriptSettings) SetSetting(w, name, value string) error {
 }
 
 func (s scriptSettings) UnsetSetting(w, name string) error {
+	w = s.c.tfWorld(w) // the world's settings are kept under its TF name
 	if err := world.CheckScriptWrite(name, ""); err != nil {
 		return err
 	}
@@ -114,6 +117,7 @@ func (s scriptSettings) UnsetSetting(w, name string) error {
 }
 
 func (s scriptSettings) SettingNames(w string) []string {
+	w = s.c.tfWorld(w) // the world's settings are kept under its TF name
 	return slices.Sorted(maps.Keys(s.c.ws.book.WorldSettings(w)))
 }
 
@@ -125,7 +129,7 @@ func (c *Client) scriptTab(s string) bool {
 	if s != "\t" || c.fg == nil {
 		return false
 	}
-	cp := c.completions[c.fg.World.Name]
+	cp := c.completions[c.fg.scriptWorld()]
 	if cp == nil || len(cp.List(head.Suggest)) == 0 || !c.in.LocalEcho(c.fg.World.Name) {
 		return false
 	}

@@ -89,6 +89,9 @@ func (h extHost) ReloadExtension(world, id string) error {
 		return errUnknownExt(id)
 	}
 	for name, s := range c.sessions {
+		if isAlias(name, s) {
+			continue
+		}
 		if world != "" && !strings.EqualFold(name, world) {
 			continue
 		}
@@ -110,6 +113,9 @@ func (h extHost) ExtensionSwitched(world, id string, on bool) {
 		return
 	}
 	for name, s := range c.sessions {
+		if isAlias(name, s) {
+			continue
+		}
 		if world != "" && !strings.EqualFold(name, world) {
 			continue
 		}

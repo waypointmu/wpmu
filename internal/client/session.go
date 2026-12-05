@@ -62,6 +62,7 @@ type Session struct {
 	lastRecv       time.Time
 	lastSend       time.Time
 	lineSeq        uint64          // lines received, for the world's frozen state (contexts.go)
+	key            string          // an attached world's relay identity, its scripts' world (relayworld.go); "" otherwise
 	capr           *wsess.Capturer // quiet reads on this connection (capture.go); nil until the first
 	activeNotified bool
 	logfile        io.Closer
@@ -618,6 +619,10 @@ func (c *Client) reap() {
 		if c.sessions[s.World.Name] == s {
 			delete(c.sessions, s.World.Name)
 			c.forgetWorldLines(s.World.Name)
+		}
+		if s.key != "" && c.sessions[s.key] == s {
+			delete(c.sessions, s.key) // its relay identity's alias (relayworld.go)
+			c.forgetWorldLines(s.key)
 		}
 		if s.alertID != 0 && s.alertID == c.alertSeq {
 			c.clearAlert()
