@@ -61,7 +61,8 @@ type Session struct {
 	connectedAt    time.Time
 	lastRecv       time.Time
 	lastSend       time.Time
-	lineSeq        uint64 // lines received, for the world's frozen state (contexts.go)
+	lineSeq        uint64          // lines received, for the world's frozen state (contexts.go)
+	capr           *wsess.Capturer // quiet reads on this connection (capture.go); nil until the first
 	activeNotified bool
 	logfile        io.Closer
 
@@ -596,6 +597,7 @@ func (c *Client) zombie(s *Session) {
 		return
 	}
 	c.diagEnded(s)
+	c.captureEnded(s) // running quiet reads fail (capture.go)
 	s.state = gtfparser.SockZombie
 	c.squatEnded(s)
 	s.close()

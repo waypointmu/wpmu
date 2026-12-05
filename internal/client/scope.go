@@ -161,7 +161,7 @@ func (c *Client) permAsk(q perm.Question, answer func(perm.Answer)) {
 	if q.Principal.World != "" {
 		where = " in " + q.Principal.World
 	}
-	title := fmt.Sprintf("%s%s asks to %s", who, where, perm.Prompt(q.Cap))
+	title := fmt.Sprintf("%s%s asks to %s", who, where, permWording(q.Cap))
 	var details []string
 	if q.Why != "" {
 		details = append(details, "Why: "+q.Why)
@@ -177,4 +177,13 @@ func (c *Client) permAsk(q perm.Question, answer func(perm.Answer)) {
 	}
 	choices = append(choices, keyChoice{'n', "no", func() { answer(perm.DenyAnswer) }})
 	c.askChoice(boot.Question{Title: title, Details: details, Text: "Allow it?"}, choices, 'n')
+}
+
+// permWording is the prompt's line for a capability. session:capture is said as what it does: it
+// sends commands to the world without showing them and reads their answers.
+func permWording(c perm.Capability) string {
+	if c == perm.SessionCapture {
+		return "send commands to this world quietly and read their answers (" + string(c) + ")"
+	}
+	return perm.Prompt(c)
 }

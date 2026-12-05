@@ -304,6 +304,9 @@ func (c *Client) Sockets() []gtfparser.SocketInfo { return c.host.Sockets() }
 func (c *Client) processLine(s *Session, line string) {
 	cells := s.ansi.Parse(line)
 	plain := ui.StripCells(cells)
+	if c.captureOffer(s, plain) {
+		return // a quiet read's marker or answer (capture.go): no triggers, display or history
+	}
 	if c.gameTypeLine(s, plain) {
 		return // the game-type probe's answer (gametype.go)
 	}

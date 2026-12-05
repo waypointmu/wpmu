@@ -69,3 +69,10 @@ func TestCheckExtManifest(t *testing.T) {
 		t.Fatalf("a global extension may declare it: %v", err)
 	}
 }
+
+// session:capture's prompt says that it sends commands quietly.
+func TestPermWordingCapture(t *testing.T) {
+	if w := permWording(perm.SessionCapture); !strings.Contains(w, "send commands") || !strings.Contains(w, "quietly") {
+		t.Fatalf("%q", w)
+	}
+}
