@@ -46,6 +46,16 @@ func (c *Client) luaMode(world string) string {
 	return "native"
 }
 
+// luaForceMudlet is a world's lua_force_mudlet (waypointmu docs/design/16 2.7): module names, or
+// "all", that resolve to Mudlet's real module whatever the compatibility table says. /worldset for
+// one world, else /set for every world; "" none.
+func (c *Client) luaForceMudlet(world string) string {
+	if v, ok := c.ws.book.Setting(world, "lua_force_mudlet"); ok && strings.TrimSpace(v) != "" {
+		return strings.TrimSpace(v)
+	}
+	return strings.TrimSpace(c.in.Var("lua_force_mudlet"))
+}
+
 // packageMudletMode is mpkg's Options.MudletMode: a Mudlet package arrived in a world whose Lua
 // runs native. Unless the world's lua_mode says native, its Lua state starts again in Mudlet mode
 // (the new Mudlet layer loads the world's enabled packages). It reports whether the world runs

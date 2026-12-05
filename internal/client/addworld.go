@@ -21,7 +21,7 @@ import (
 
 // addworldSettings are the /worldset names /addworld takes besides the script limits.
 var addworldSettings = map[string]bool{
-	world.GameTypeSetting: true, "lua_mode": true, tlsVar: true, builtinCmcpVar: true, "mudlet_push": true,
+	world.GameTypeSetting: true, "lua_mode": true, "lua_force_mudlet": true, tlsVar: true, builtinCmcpVar: true, "mudlet_push": true,
 	"ui_place": true, emojiVar: true, emojitypeVar: true,
 }
 

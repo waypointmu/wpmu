@@ -50,10 +50,11 @@ func (c *Client) pkgManager() *mpkg.Manager {
 			}
 			return mudlet.TargetFor(rt)
 		},
-		Output:     c.pkgOutput,
-		PushPolicy: c.mudletPush,
-		MudletMode: c.packageMudletMode,
-		Extensions: extHost{c}, // /package install|-e|-d cmcp-0.2 (waypointmu docs/design/25 4.5)
+		Output:      c.pkgOutput,
+		PushPolicy:  c.mudletPush,
+		MudletMode:  c.packageMudletMode,
+		Extensions:  extHost{c},       // /package install|-e|-d cmcp-0.2 (waypointmu docs/design/25 4.5)
+		ForceMudlet: c.luaForceMudlet, // lua_force_mudlet: the resolver's forced Mudlet modules
 	})
 	if c.boot != nil {
 		c.pkgs.SetLibraries(c.boot) // which Lua library a Mudlet package runs on; mudlet-lua on demand
