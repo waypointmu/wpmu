@@ -39,8 +39,12 @@ import (
 
 type attachState struct {
 	link   *remote.Link
-	target string // host[:port] as given
-	host   string // the suffix of the local world names
+	local  *remote.Local     // runs the attached worlds' scripts here (attachlocal.go)
+	names  map[string]string // the engine's session id -> local world name
+	open   map[string]bool   // local world -> its session is connected (for connect events)
+	gmcp   map[string]bool   // local world -> GMCP resumed for it
+	target string            // host[:port] as given
+	host   string            // the suffix of the local world names
 	byID   map[string]*Session
 	state  string
 }
@@ -112,10 +116,15 @@ func (c *Client) cmdAttach(_ *gtfparser.Interp, args string) gtfparser.Value {
 	caps.Frontend = display.TUI
 	st := &attachState{target: target, host: host, byID: map[string]*Session{}}
 	name, _ := os.Hostname()
+	// the attached worlds' scripts run here, fed by the relay's stream (attachlocal.go)
+	st.local = remote.NewLocal(remote.LocalConfig{Relay: host, Sink: attachSink{c: c, st: st}, Runner: attachRunner{c: c, st: st},
+		Post:     func(f func()) { c.Post(func(*gtfparser.Interp) { f(); c.afterTask() }) },
+		WorldKey: func(info proto.SessionInfo) string { return c.attachNameFor(st, info) }})
 	st.link = remote.NewLink(remote.LinkConfig{
 		URL: url, InsecureLoopback: insecure, Key: key, PairCode: code, DeviceName: "wpmu on " + name, ClientName: "wpmu",
-		Fingerprint: pin, Display: &caps, Sink: attachSink{c: c, st: st}, AutoReconnect: true,
+		Fingerprint: pin, Display: &caps, Sink: st.local, AutoReconnect: true,
 	})
+	st.local.SetLink(st.link)
 	c.att = st
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -268,10 +277,7 @@ func (c *Client) attachLinkState(st *attachState, in remote.Info) {
 func (c *Client) attachSession(st *attachState, info proto.SessionInfo) {
 	s := st.byID[info.ID]
 	if s == nil {
-		name := attachWorldName(info.Name, st.host)
-		if old := c.sessions[name]; old != nil && old.remote == nil {
-			name = attachWorldName(info.Name+"-"+info.ID, st.host)
-		}
+		name := c.attachNameFor(st, info)
 		w := World{Name: name, Host: info.Host, Port: strconv.Itoa(info.Port), SSL: info.TLS}
 		s = c.newSession(w, gtfparser.ConnectOptions{NoLogin: true}, c.wscreens[name])
 		s.remote = &attachRemote{id: info.ID}
@@ -296,6 +302,11 @@ func (c *Client) attachSession(st *attachState, info proto.SessionInfo) {
 func (c *Client) attachSend(s *Session, text string) error {
 	if c.att == nil {
 		return fmt.Errorf("not attached")
+	}
+	if c.att.local != nil {
+		// the user's typed line always goes; a script's only while this display has the scripts
+		// focus (head.scripts auto; remote.Local drops it otherwise and says so once)
+		return c.att.local.Send(s.World.Name, text)
 	}
 	c.att.link.SendLine(s.remote.id, text)
 	return nil

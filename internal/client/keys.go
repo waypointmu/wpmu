@@ -126,6 +126,8 @@ func (c *Client) onKeys(s string) {
 			c.in.KeyPressed(seg)
 			c.in.SetLocalEcho(w, was)
 			before = ""
+		} else if last == '\r' || last == '\n' {
+			c.attachTyped(c.fg, func() { c.in.KeyPressed(seg) }) // in an attached world, the user's sends (attachlocal.go)
 		} else {
 			c.in.KeyPressed(seg)
 		}

@@ -31,6 +31,9 @@ func (g gmcpSender) SendGMCP(world string, payload []byte) error {
 		return errors.New("gmcp: no connection to " + world)
 	}
 	name, data := gmcp.Split(payload)
+	if s.remote != nil {
+		return g.c.attachSendGMCP(s, name, string(data)) // an attached world: through its relay
+	}
 	var v any
 	if len(data) > 0 {
 		v = string(data) // JSON text: the telnet layer sends it verbatim

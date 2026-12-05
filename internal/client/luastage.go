@@ -412,6 +412,9 @@ func (h *luaHost) SendGMCP(world, pkg, data string) error {
 	if s == nil || !s.open() {
 		return errors.New("not connected")
 	}
+	if s.remote != nil {
+		return h.c.attachSendGMCP(s, pkg, data) // an attached world: through its relay (attachlocal.go)
+	}
 	var v any
 	if data != "" {
 		v = data

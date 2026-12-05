@@ -162,8 +162,29 @@ func TestAttachCommand(t *testing.T) {
 	hc.Do(func(in *gtfparser.Interp) { in.Exec("/fg " + world) })
 	waitScreen(t, hc, hscr, "Welcome to the test game")
 
-	hc.Do(func(in *gtfparser.Interp) { in.Exec("/send -w" + world + " look") })
+	// a trigger's (automatic) send is not this display's to make: the engine's own terminal is the
+	// session's primary display, so it is dropped here and the display says so once
+	hc.Do(func(in *gtfparser.Interp) { in.Exec("/send -w" + world + " automatic") })
+	waitScreen(t, hc, hscr, "automatic sends of this world's scripts")
+	// what the user types always goes
+	hc.Do(func(*gtfparser.Interp) { hc.onKeys("look\r") })
 	srv.Expect([]byte("look\r\n"))
+
+	// the attached world's triggers run here: a local gag hides a line the engine still shows, and
+	// a Lua handler's replacement is what this display shows
+	hc.Do(func(in *gtfparser.Interp) {
+		in.Exec(`/def -i -ag -t'*Secret*' attgag`)
+		in.Exec(`/lua wpmu.on('line', function(l) if l.text:find('rewrite me') then return {spans = {{s = 'REWRITTEN HERE'}}} end end)`)
+	})
+	srv.Send([]byte("A Secret line\r\nplease rewrite me\r\nlast attached line\r\n"))
+	waitScreen(t, eng, escr, "last attached line")
+	waitScreen(t, hc, hscr, "last attached line")
+	if !strings.Contains(escr.Text(), "A Secret line") || strings.Contains(hscr.Text(), "A Secret line") {
+		t.Fatalf("the local gag: engine\n%s\ndisplay\n%s", escr.Dump(), hscr.Dump())
+	}
+	if !strings.Contains(hscr.Text(), "REWRITTEN HERE") || strings.Contains(hscr.Text(), "please rewrite me") {
+		t.Fatalf("the local Lua handler did not run:\n%s", hscr.Dump())
+	}
 
 	hc.Do(func(in *gtfparser.Interp) { in.Exec("/attach suspend") })
 	waitScreen(t, hc, hscr, "suspended")
