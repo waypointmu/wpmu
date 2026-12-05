@@ -258,3 +258,17 @@ func TestRenameSeenByAttachedDisplay(t *testing.T) {
 	}
 	srv.Expect([]byte("look\r\n"))
 }
+
+// WORLD_RENAMED fires after the move, with the old and new names.
+func TestWorldRenamedHook(t *testing.T) {
+	c, _, _ := renameRig(t)
+	var got string
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/def -hWORLD_RENAMED wr = /set renamed=%{*} $[fg_world()]")
+		in.Exec("/renameworld w haven")
+		got = in.Var("renamed")
+	})
+	if got != "w haven haven" {
+		t.Fatalf("hook saw %q", got)
+	}
+}

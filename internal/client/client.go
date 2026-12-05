@@ -236,7 +236,7 @@ type Client struct {
 // the window system's (focus.go). They are enabled again after /restart loads an interpreter state,
 // since a state from an older binary (gtf) carries its own, shorter list.
 var optionalHookEvents = []string{"GMCP", "GMCP_LOGIN", "MSDP", "SQUAT_CONNECT", "SQUAT_DISCONNECT", "SQUAT_PAIR",
-	"PANEL_FOCUS", "PANEL_OPEN", "PANEL_CLOSE", "PANEL_ATTENTION"}
+	"PANEL_FOCUS", "PANEL_OPEN", "PANEL_CLOSE", "PANEL_ATTENTION", "WORLD_RENAMED"}
 
 func New(cfg Config) (*Client, error) {
 	if cfg.Now == nil {
