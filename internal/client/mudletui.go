@@ -26,6 +26,7 @@ import (
 // mudletUI is what the last frame drew of the foreground world's Mudlet windows.
 type mudletUI struct {
 	world   string
+	eld     *elDragState // a script's element window being dragged (wmel.go)
 	targets []tui.Target
 	headW   float64
 	headH   float64
@@ -67,14 +68,17 @@ func (c *Client) mudletResized() {
 // CMCP screen, which wins when both exist).
 func (c *Client) mudletSyncSurface() {
 	c.mui.targets = nil
-	if c.ui.Surf != nil || !c.ui.Visual || c.fg == nil || c.ls == nil || c.js == nil {
+	if c.ui.Surf != nil || !c.ui.Visual || c.fg == nil || c.js == nil {
 		return
 	}
 	world := c.fg.World.Name
-	l := c.ls.mudlet[world]
+	var l *mudlet.Layer
+	if c.ls != nil {
+		l = c.ls.mudlet[world]
+	}
 	m := c.js.wms[world]
-	if l == nil || m == nil {
-		return
+	if m == nil || (l == nil && !hasElementWindows(m)) {
+		return // no Mudlet windows and no script elements (wmel.go)
 	}
 	w, h := c.ui.W, c.ui.OutRows()
 	if c.mui.world != world || c.mui.headW != float64(w) || c.mui.headH != float64(h) {
@@ -87,12 +91,15 @@ func (c *Client) mudletSyncSurface() {
 	}
 	views := sc.Views[:0]
 	for _, v := range sc.Views {
-		if mudlet.IsWindowID(v.Window) {
+		if (l != nil && mudlet.IsWindowID(v.Window)) || isElementWindow(v.Window) {
 			views = append(views, v)
 		}
 	}
 	sc.Views = views
-	b := l.Borders()
+	var b [4]int
+	if l != nil {
+		b = l.Borders()
+	}
 	if len(views) == 0 && b == [4]int{} {
 		return
 	}
@@ -110,6 +117,9 @@ func (c *Client) mudletSyncSurface() {
 			grid.Cells[y*w+x] = tuiCell(ce)
 		}
 	}
+	for _, v := range views { // element windows' chrome, over their boxes (wmel.go)
+		drawElementChrome(grid, over, v.Placement, v.Title)
+	}
 	// borders in cells (8 x 16 px each), the text inside them
 	cw, ch := wui.Nominal.CellW, wui.Nominal.CellH
 	top := int(math.Round(float64(b[0]) / ch))
@@ -119,7 +129,11 @@ func (c *Client) mudletSyncSurface() {
 	text := layout.Rect{X: left, Y: top, W: max(w-left-right, 1), H: max(h-top-bottom, 1)}
 	c.ui.Surf = &ui.Surface{Grid: grid, Text: text, Over: over}
 	c.mui.targets = targets
-	c.mouseWant = len(targets) > 0 // asked for at the end of the frame (wmhost.go)
+	els := false
+	for _, v := range views {
+		els = els || isElementWindow(v.Window)
+	}
+	c.mouseWant = len(targets) > 0 || els // asked for at the end of the frame (wmhost.go); element windows drag
 }
 
 // tuiCell converts a front/tui cell to one of wpmu's (a wide rune's right half is R 0).

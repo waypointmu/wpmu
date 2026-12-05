@@ -106,6 +106,7 @@ func (c *Client) postTreeUpdate(u wui.Update) {
 // wmHeadInfo is a remote head as a window manager sees it.
 func wmHeadInfo(id head.ID, caps display.Caps) wm.HeadInfo {
 	return wm.HeadInfo{ID: string(id), Front: string(caps.Frontend), W: float64(caps.Cols), H: float64(caps.Rows),
+		CellW: float64(caps.Cell.PxW), CellH: float64(caps.Cell.PxH), // its cell in px, as its display reported (0: 8 x 16)
 		Supports: func(f string) bool {
 			return caps.Supports(f, display.SupportOptions{JS: true, Session: true}) != display.None
 		}}

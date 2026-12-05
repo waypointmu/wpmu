@@ -200,7 +200,7 @@ func (c *Client) jsWM(st *jsStage, world string) *wm.WM {
 	if m, ok := st.wms[world]; ok {
 		return m
 	}
-	m, err := wm.New(wm.Options{Trees: st.trees, Session: world, Events: func(e wm.Event) {
+	m, err := wm.New(wm.Options{Trees: st.trees, Session: world, Layouts: c.layoutStore(world), Events: func(e wm.Event) {
 		if st.rs != nil {
 			st.rs.WMEvent(world, e)
 		}
@@ -252,6 +252,7 @@ func (c *Client) jsWM(st *jsStage, world string) *wm.WM {
 func (c *Client) jsHeadInfo() wm.HeadInfo {
 	caps := c.jsCaps()
 	return wm.HeadInfo{ID: tuiHead, Front: "tui", W: float64(c.ui.W), H: float64(c.ui.OutRows()),
+		CellW: float64(caps.Cell.PxW), CellH: float64(caps.Cell.PxH), // the terminal's cell in px (0: 8 x 16)
 		Supports: func(f string) bool {
 			return caps.Supports(f, display.SupportOptions{JS: true, Session: true}) != display.None
 		}}

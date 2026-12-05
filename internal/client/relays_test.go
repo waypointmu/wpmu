@@ -134,7 +134,7 @@ func TestRelayReconnectsAWorldForADisplay(t *testing.T) {
 // nullSink is a head that drops what it is delivered.
 type nullSink struct{}
 
-func (*nullSink) ID() head.ID                    { return "null" }
-func (*nullSink) Kind() head.Kind                { return head.GUI }
-func (*nullSink) Close(string)                   {}
+func (*nullSink) ID() head.ID                  { return "null" }
+func (*nullSink) Kind() head.Kind              { return head.GUI }
+func (*nullSink) Close(string)                 {}
 func (*nullSink) Deliver([]head.Message) error { return nil }
