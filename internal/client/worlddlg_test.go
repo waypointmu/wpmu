@@ -59,12 +59,12 @@ func TestAddworldForm(t *testing.T) {
 	if s := screen(); !strings.Contains(s, "Add world") || !strings.Contains(s, "Save to ") {
 		t.Fatalf("form not drawn:\n%s", s)
 	}
-	keys("Cave", "\t", "cave.example.org", "\t", "4201", "\t", "bob", "\t", "sw0rd fish", "\t", "tiny")
+	keys("Cave", "\t", "cave.example.org", "\t", "4201", "\t", "bob", "\t", "sw0rd fish", "\t", "\x1b[C") // Type: tiny
 	if s := screen(); strings.Contains(s, "sw0rd") || !strings.Contains(s, "••••") {
 		t.Fatalf("password not masked:\n%s", s)
 	}
-	keys("\t", "\x1b[C") // game type: the next choice after auto
-	keys("\t", " ")      // TLS on
+	keys("\t", "\t", "\x1b[C") // past Other type; game type: the next choice after auto
+	keys("\t", " ")            // TLS on
 	keys("\r")
 	if got := dlgOpen(c); got != "" {
 		t.Fatalf("form still open (%q):\n%s", got, screen())

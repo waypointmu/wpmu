@@ -54,7 +54,8 @@ type attachState struct {
 
 // attachRemote is a local world shown for a session held by the engine.
 type attachRemote struct {
-	id string // the engine's session id
+	id   string // the engine's session id
+	name string // the session's world name there, as last told
 }
 
 func (c *Client) attachDir() string { return filepath.Join(wpmuHome(c.cfg.HomeDir), "attach") }
@@ -306,6 +307,18 @@ func (c *Client) attachSession(st *attachState, info proto.SessionInfo) {
 			c.foreground(s, true)
 		}
 	}
+	if want := attachWorldName(info.Name, st.host); s.remote.name != "" && s.remote.name != info.Name && c.sessions[want] == nil {
+		// the world was renamed on the engine: the local world follows, keeping its screen
+		old := s.World.Name
+		if _, ok := c.in.World(old); ok {
+			if _, err := c.in.RenameWorld(old, want); err != nil {
+				c.worldRenamed(old, want)
+			}
+		} else {
+			c.worldRenamed(old, want)
+		}
+	}
+	s.remote.name = info.Name
 	if info.State == proto.StateEnded && !s.dead() {
 		s.endReason = info.EndReason
 		c.ui.AddLine(s.scr, ui.PlainCells("% the game connection ended on "+st.target+": "+orStr(info.EndDetail, info.EndReason), attrDim()))

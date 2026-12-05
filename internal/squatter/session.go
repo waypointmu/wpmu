@@ -195,6 +195,23 @@ func (s *Squatter) SetRemoteEcho(id string, on bool) {
 	}
 }
 
+// RenameSession gives a session its world's new name (the world was renamed while connected):
+// every attached display is told at once with session.state, keeping its attachment, and later
+// infos, handoffs and reconnects use the new name.
+func (s *Squatter) RenameSession(id, world string) {
+	ss := s.session(id)
+	if ss == nil {
+		return
+	}
+	ss.mu.Lock()
+	defer ss.mu.Unlock()
+	if ss.closed || ss.world == world {
+		return
+	}
+	ss.world = world
+	ss.broadcastLocked()
+}
+
 func (ss *session) update(f func()) {
 	ss.mu.Lock()
 	defer ss.mu.Unlock()

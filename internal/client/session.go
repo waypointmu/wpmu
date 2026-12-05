@@ -332,9 +332,20 @@ func (c *Client) connectFailed(s *Session, err error) {
 // withWorld runs f with the interpreter acting for s's world.
 func (c *Client) withWorld(s *Session, f func()) {
 	old, oldx := c.in.CurrentWorld(), c.xworld
+	// f may rename a world (/renameworld in a trigger): what is put back is that world's name then
+	oldS, oldxS := c.sessions[old], c.sessions[oldx]
 	c.in.SetWorld(s.World.Name)
 	c.xworld = s.World.Name
-	defer func() { c.in.SetWorld(old); c.xworld = oldx }()
+	defer func() {
+		if oldS != nil {
+			old = oldS.World.Name
+		}
+		if oldxS != nil {
+			oldx = oldxS.World.Name
+		}
+		c.in.SetWorld(old)
+		c.xworld = oldx
+	}()
 	f()
 }
 

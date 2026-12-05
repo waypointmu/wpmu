@@ -905,3 +905,32 @@ func expectError(t *testing.T, c *wire.Client, code string) {
 		t.Fatalf("error %s (%s), want %s", e.Code, e.Message, code)
 	}
 }
+
+// A world renamed while a display is attached: the display is told the new name with
+// session.state, stays attached and keeps receiving the session's lines.
+func TestRenameSessionKeepsDisplayAttached(t *testing.T) {
+	r := newRig(t, nil)
+	id := r.open("mud")
+	c, _ := r.paired("operator", "laptop")
+	ctx := tctx(t)
+	if err := c.Attach(ctx, id, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	collect(t, c, isBacklogDone)
+	r.sq.RenameSession(id, "haven")
+	evs := collect(t, c, func(ev wire.Event) bool { st, ok := ev.(wire.SessionState); return ok && st.Info.Name == "haven" })
+	st := evs[len(evs)-1].(wire.SessionState)
+	if st.Info.ID != id || st.Info.TF == nil || st.Info.TF.World != "haven" {
+		t.Fatalf("state %+v", st.Info)
+	}
+	r.line(id, proto.KindGame, "after")
+	evs = collect(t, c, func(ev wire.Event) bool { l, ok := ev.(wire.Line); return ok && l.Kind == proto.KindGame })
+	if g := linesOf(evs); len(g) != 1 || g[0] != "game:after" {
+		t.Fatalf("lines after the rename %v", g)
+	}
+	// a display that connects later is welcomed with the new name
+	c2, _ := r.paired("viewer", "phone")
+	if ss := c2.Sessions(); len(ss) != 1 || ss[0].Name != "haven" {
+		t.Fatalf("welcome after the rename %+v", ss)
+	}
+}

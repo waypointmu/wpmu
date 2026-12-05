@@ -41,7 +41,22 @@ func hasElementWindows(m *wm.WM) bool {
 }
 
 // layoutStore keeps owners' saved element layouts of one world as files.
-type layoutStore struct{ dir string }
+type layoutStore struct {
+	dir string
+	at  func() string // when set, the folder now (the world may be renamed while its window manager lives)
+}
+
+// liveLayoutStore is the store of the world a window manager has, following its renames.
+func (c *Client) liveLayoutStore(name *wmName) layoutStore {
+	return layoutStore{at: func() string { return c.layoutStore(name.s).dir }}
+}
+
+func (s layoutStore) root() string {
+	if s.at != nil {
+		return s.at()
+	}
+	return s.dir
+}
 
 func (c *Client) layoutStore(world string) layoutStore {
 	return layoutStore{dir: filepath.Join(wpmuHome(c.cfg.HomeDir), "ui-layouts", mpkg.SafeWorld(nzWorld(world)))}
@@ -55,7 +70,7 @@ func nzWorld(w string) string {
 }
 
 func (s layoutStore) path(owner ui.Owner, name string) string {
-	return filepath.Join(s.dir, url.PathEscape(string(owner)), url.PathEscape(name)+".json")
+	return filepath.Join(s.root(), url.PathEscape(string(owner)), url.PathEscape(name)+".json")
 }
 
 // LoadLayout implements wm.LayoutStore.

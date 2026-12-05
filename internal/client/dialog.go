@@ -44,14 +44,22 @@ type dlgField struct {
 	header  string   // a list's column header, drawn dim above its rows
 	sel     int
 	top     int
-	height  int    // a list's rows on screen
-	act     func() // a button; a list's Enter and double click
+	height  int                        // a list's rows on screen
+	act     func()                     // a button; a list's Enter and double click
+	desc    func(choice string) string // a choice's description, shown dim on the rows under it
+	changed func()                     // a choice was changed by the user
 	at      layout.Rect
 }
 
 func (f *dlgField) value() string { return string(f.text) }
 
 func (f *dlgField) set(s string) { f.text = []rune(s); f.cur = len(f.text) }
+
+func (f *dlgField) choiceChanged() {
+	if f.changed != nil {
+		f.changed()
+	}
+}
 
 func (f *dlgField) choice() string {
 	if f.ci < len(f.choices) {
@@ -76,6 +84,9 @@ type dialog struct {
 	sizeW   int // the screen size it was laid out for
 	sizeH   int
 }
+
+// choiceDescRows are the rows a choice's description takes under it.
+const choiceDescRows = 2
 
 func (d *dialog) focused() *dlgField {
 	if d.focus >= 0 && d.focus < len(d.fields) {
@@ -169,6 +180,9 @@ func (c *Client) dlgDraw(d *dialog) *ui.Overlay {
 		case fText, fPassword, fChoice:
 			labelW = max(labelW, utf8.RuneCountInString(f.label))
 			rows++
+			if f.desc != nil {
+				rows += choiceDescRows
+			}
 		case fCheck:
 			rows++
 		case fList:
@@ -180,7 +194,12 @@ func (c *Client) dlgDraw(d *dialog) *ui.Overlay {
 			buttons = true
 		}
 	}
-	h := 2 + rows + 2 // border, fields, blank, note
+	// a long note wraps at the box's inner width instead of being cut at the border
+	note := []string{""}
+	if d.note != "" {
+		note = wrapWords(d.note, max(w-4, 1))
+	}
+	h := 2 + rows + 1 + len(note) // border, fields, blank, note
 	if rows == 0 {
 		h-- // a question: the note and the buttons only
 	}
@@ -249,6 +268,15 @@ func (c *Client) dlgDraw(d *dialog) *ui.Overlay {
 			end := boxPut(gr, fx, y, "‹ "+f.choice()+" ›", a)
 			f.at = layout.Rect{X: fx, Y: y, W: end - fx, H: 1}
 			y++
+			if f.desc != nil {
+				lines := wrapWords(f.desc(f.choice()), max(w-fx-2, 1))
+				for i := 0; i < choiceDescRows; i++ {
+					if i < len(lines) {
+						boxPut(gr, fx, y, lines[i], pickDim)
+					}
+					y++
+				}
+			}
 		case fList:
 			if f.header != "" {
 				boxPut(gr, 2, y, f.header, pickDim)
@@ -300,9 +328,11 @@ func (c *Client) dlgDraw(d *dialog) *ui.Overlay {
 		if d.noteErr {
 			a = dlgErr
 		}
-		boxPut(gr, 2, y, d.note, a)
+		for i, l := range note {
+			boxPut(gr, 2, y+i, l, a)
+		}
 	}
-	y++
+	y += len(note)
 	for i, f := range d.fields {
 		if f.kind != fButton {
 			continue
@@ -468,8 +498,10 @@ func (c *Client) dialogKey(d *dialog, k string) {
 		switch k {
 		case " ", "\x1b[C", "\x1bOC":
 			f.ci = (f.ci + 1) % max(len(f.choices), 1)
+			f.choiceChanged()
 		case "\x1b[D", "\x1bOD":
 			f.ci = (f.ci + len(f.choices) - 1) % max(len(f.choices), 1)
+			f.choiceChanged()
 		}
 	case fText, fPassword:
 		switch k {
@@ -539,6 +571,7 @@ func (c *Client) dialogMouse(b, x, y int) {
 			f.on = !f.on
 		case fChoice:
 			f.ci = (f.ci + 1) % max(len(f.choices), 1)
+			f.choiceChanged()
 		case fList:
 			row := f.top + ly - f.at.Y
 			if row < len(f.rows) {

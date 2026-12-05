@@ -48,6 +48,7 @@ type jsStage struct {
 	trees   *wui.Trees
 	pm      *perm.Manager
 	wms     map[string]*wm.WM
+	wmNames map[string]*wmName              // each window manager's world as it is named now (worldrename.go)
 	console map[string]*js.Realm            // /js: one console realm per world
 	pending map[string][]func(*js.Realm)    // /js code waiting for the world's console realm to load
 	scripts map[string]map[string]*js.Realm // /loadjs: per world, by file
@@ -68,7 +69,7 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 	if c.js != nil {
 		return c.js, nil
 	}
-	st := &jsStage{wms: map[string]*wm.WM{}, console: map[string]*js.Realm{}, scripts: map[string]map[string]*js.Realm{},
+	st := &jsStage{wms: map[string]*wm.WM{}, wmNames: map[string]*wmName{}, console: map[string]*js.Realm{}, scripts: map[string]map[string]*js.Realm{},
 		cmcp: map[string]*js.Realm{}, loading: map[string]bool{}, pending: map[string][]func(*js.Realm){}, auto: map[string][]perm.Capability{}}
 	st.trees = wui.NewTrees(wui.Options{
 		Events: uiSink(func(o wui.Owner, e wui.Event) {
@@ -200,7 +201,10 @@ func (c *Client) jsWM(st *jsStage, world string) *wm.WM {
 	if m, ok := st.wms[world]; ok {
 		return m
 	}
-	m, err := wm.New(wm.Options{Trees: st.trees, Session: world, Layouts: c.layoutStore(world), Events: func(e wm.Event) {
+	// the window manager outlives a rename of its world: its callbacks ask for the name now
+	name := &wmName{s: world}
+	m, err := wm.New(wm.Options{Trees: st.trees, Session: world, Layouts: c.liveLayoutStore(name), Events: func(e wm.Event) {
+		world := name.s
 		if st.rs != nil {
 			st.rs.WMEvent(world, e)
 		}
@@ -220,13 +224,13 @@ func (c *Client) jsWM(st *jsStage, world string) *wm.WM {
 	},
 		// /worldset <world> ui_place=allow|ask|deny: what a game's new panel does (19 section 5.3)
 		Policy: func(string) wm.Policy {
-			v, _ := c.ws.book.Setting(world, "ui_place")
+			v, _ := c.ws.book.Setting(name.s, "ui_place")
 			return wm.ParsePolicy(strings.ToLower(strings.TrimSpace(v)))
 		},
 		Budget: c.wmBudget(),
 		// ui:focus: an extension needs it in its manifest, then focus_installed decides; the
 		// player's own scripts follow focus_user; games never (19 section 5.3)
-		FocusPolicy: wm.PermFocus(wm.FocusHost{Perm: st.pm, World: world,
+		FocusPolicy: wm.PermFocus(wm.FocusHost{Perm: st.pm, World: world, Name: func() string { return name.s },
 			Declared: func(id string) bool {
 				dir, ok := c.scriptLib(id)
 				if !ok {
@@ -235,7 +239,7 @@ func (c *Client) jsWM(st *jsStage, world string) *wm.WM {
 				m, _ := mpkg.ReadExtManifest(dir)
 				return m.Declares(string(perm.UIFocus))
 			},
-			Setting: func(s perm.CommandScope) string { return c.focusSetting(world, s) }}),
+			Setting: func(s perm.CommandScope) string { return c.focusSetting(name.s, s) }}),
 	})
 	if err != nil {
 		return nil
@@ -246,8 +250,12 @@ func (c *Client) jsWM(st *jsStage, world string) *wm.WM {
 	}
 	c.attachRemotesTo(m, world)
 	st.wms[world] = m
+	st.wmNames[world] = name
 	return m
 }
+
+// wmName is a window manager's world, renamed with it.
+type wmName struct{ s string }
 
 func (c *Client) jsHeadInfo() wm.HeadInfo {
 	caps := c.jsCaps()

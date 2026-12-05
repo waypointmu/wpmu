@@ -39,6 +39,79 @@ func gameTypeChoices() []string {
 	return append(out, session.GameTypeOther)
 }
 
+// tfTypeOther is the Type choice for a type the list does not have (TF allows any).
+const tfTypeOther = "Other..."
+
+// tfTypeField is the form's Type choice: the types tf-lib knows, then Other... (the world's own
+// type when the list lacks it, in the Other type field).
+func tfTypeField(cur string) *dlgField {
+	f := &dlgField{kind: fChoice, label: "Type"}
+	for _, t := range world.TFTypes {
+		f.choices = append(f.choices, t.Label)
+	}
+	f.choices = append(f.choices, tfTypeOther)
+	f.ci = len(f.choices) - 1
+	if t, ok := world.TFTypeInfo(cur); ok {
+		for i, x := range world.TFTypes {
+			if x.Type == t.Type {
+				f.ci = i
+			}
+		}
+	}
+	f.desc = func(choice string) string {
+		if choice == tfTypeOther {
+			return "A type of your own (TF allows any): give it below; tf-lib's hooks match it as a pattern (tiny.* is tiny)."
+		}
+		for _, t := range world.TFTypes {
+			if t.Label == choice {
+				return t.Summary
+			}
+		}
+		return ""
+	}
+	return f
+}
+
+// followGameType makes a new world's Type follow its Game type (world.DefaultTFType) until the
+// player chooses a Type.
+func followGameType(typ, gt *dlgField) {
+	touched := false
+	typ.changed = func() { touched = true }
+	gt.changed = func() {
+		if touched {
+			return
+		}
+		want := world.DefaultTFType(gt.choice())
+		for i, t := range world.TFTypes {
+			if t.Type == want {
+				typ.ci = i
+			}
+		}
+	}
+}
+
+// otherType is what the Other type field starts with: the world's type when the list lacks it.
+func otherType(t string) string {
+	if _, ok := world.TFTypeInfo(t); ok {
+		return ""
+	}
+	return t
+}
+
+// formTFType is the type the form gives: the chosen one, or the Other type field's.
+func formTFType(d *dialog) string {
+	ch := d.field("Type").choice()
+	if ch == tfTypeOther {
+		return strings.TrimSpace(d.field("Other type").value())
+	}
+	for _, t := range world.TFTypes {
+		if t.Label == ch {
+			return t.Type
+		}
+	}
+	return ""
+}
+
 // openWorldForm opens the form: for a new world (old == nil) or to edit one.
 func (c *Client) openWorldForm(old *gtfparser.WorldInfo) bool {
 	title, ok := "Add world", "Add"
@@ -68,13 +141,18 @@ func (c *Client) openWorldForm(old *gtfparser.WorldInfo) bool {
 			}
 		}
 	}
+	typ := tfTypeField(w.Type)
+	if old == nil {
+		followGameType(typ, gt)
+	}
 	d.fields = []*dlgField{
 		text("Name", "no spaces", w.Name),
 		text("Host", "e.g. game.example.org", w.Host),
 		text("Port", "e.g. 4201", w.Port),
 		text("Character", "optional: logs you in", w.Character),
 		pass,
-		text("Type", "tiny, lp, diku, aber, lpp, telnet (login style)", w.Type),
+		typ,
+		text("Other type", "when Type is Other...", otherType(w.Type)),
 		gt,
 		{kind: fCheck, label: "TLS (encrypted connection)", on: w.SSL},
 		{kind: fCheck, label: "Save to " + file, on: true},
@@ -88,7 +166,7 @@ func (c *Client) openWorldForm(old *gtfparser.WorldInfo) bool {
 func (c *Client) submitWorldForm(d *dialog, old *gtfparser.WorldInfo) {
 	get := func(l string) string { return strings.TrimSpace(d.field(l).value()) }
 	w := gtfparser.WorldInfo{Name: get("Name"), Host: get("Host"), Port: get("Port"), Character: get("Character"),
-		Password: d.field("Password").value(), Type: get("Type"), SSL: d.field("TLS (encrypted connection)").on}
+		Password: d.field("Password").value(), Type: formTFType(d), SSL: d.field("TLS (encrypted connection)").on}
 	fail := func(focus, msg string) {
 		d.setNote(msg, true)
 		for i, f := range d.fields {
@@ -116,8 +194,11 @@ func (c *Client) submitWorldForm(d *dialog, old *gtfparser.WorldInfo) {
 	case strings.ContainsAny(w.Port, " \t"):
 		fail("Port", "The port may not contain spaces.")
 		return
+	case d.field("Type").choice() == tfTypeOther && w.Type == "":
+		fail("Other type", "Give the type, or choose one of the list.")
+		return
 	case strings.ContainsAny(w.Type, " \t"):
-		fail("Type", "The type may not contain spaces.")
+		fail("Other type", "The type may not contain spaces.")
 		return
 	}
 	if old == nil {
@@ -127,37 +208,42 @@ func (c *Client) submitWorldForm(d *dialog, old *gtfparser.WorldInfo) {
 		}
 	} else {
 		w.MFile, w.SrcHost, w.NoProxy, w.Echo = old.MFile, old.SrcHost, old.NoProxy, old.Echo
-		renamed := !strings.EqualFold(old.Name, w.Name)
-		if renamed {
+		renamed := old.Name != w.Name
+		if renamed && !strings.EqualFold(old.Name, w.Name) {
 			if _, exists := c.in.World(w.Name); exists {
 				fail("Name", "A world "+w.Name+" exists already.")
 				return
 			}
 		}
-		// addworld() keeps a field it is given empty: clearing one, or renaming, defines the world
-		// afresh, which needs it not to be in use
-		cleared := old.Host != "" && w.Host == "" || old.Port != "" && w.Port == "" ||
-			old.Character != "" && w.Character == "" || old.Password != "" && w.Password == "" || old.Type != "" && w.Type == ""
-		if renamed || cleared {
-			if !c.in.RemoveWorld(old.Name) {
-				fail("Name", "Disconnect from "+old.Name+" first to rename it or clear a field.")
+		if renamed {
+			// a rename keeps the connection: the world and everything kept by its name move
+			if _, err := c.in.RenameWorld(old.Name, w.Name); err != nil {
+				fail("Name", "Could not rename "+old.Name+": "+err.Error())
 				return
 			}
 		}
 	}
-	if !c.in.DefineWorld(w) {
+	define := c.in.DefineWorld
+	if old != nil && !strings.EqualFold(w.Name, "default") {
+		// every field as given, an empty one cleared, the connection and history kept
+		define = func(w gtfparser.WorldInfo) bool { _, err := c.in.PutWorld(w); return err == nil }
+	}
+	if !define(w) {
 		d.setNote("The world was refused (see the output).", true)
-		if old != nil {
-			c.in.DefineWorld(*old) // put it back as it was
+		if old != nil { // put it back as it was
+			if old.Name != w.Name {
+				c.in.RenameWorld(w.Name, old.Name)
+			}
+			c.in.PutWorld(*old)
 		}
 		return
 	}
 	gt := d.field("Game type").choice()
 	cur := ""
 	if old != nil {
-		cur, _ = c.ws.book.Setting(old.Name, world.GameTypeSetting)
+		cur, _ = c.ws.book.Setting(w.Name, world.GameTypeSetting) // a rename moved it already
 	}
-	if !strings.EqualFold(gt, orStr(cur, "auto")) || old != nil && !strings.EqualFold(old.Name, w.Name) && gt != "auto" {
+	if !strings.EqualFold(gt, orStr(cur, "auto")) {
 		c.cmdWorldset(c.in, w.Name+" "+world.GameTypeSetting+"="+gt)
 	}
 	verb := "Added"
