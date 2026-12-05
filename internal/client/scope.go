@@ -5,6 +5,7 @@ package client
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
@@ -130,24 +131,9 @@ func (c *Client) reflectPermission(world string) func(owner string, answer func(
 	}
 }
 
-// checkExtManifest refuses an extension whose manifest asks for more than its scope may: running
-// as a world package (a manifest whose default scope is world) it may declare no cross-world
-// capability and never process (perm.CheckManifest, 25 7.1). ExtManifest.Scopes says which.
-func checkExtManifest(dir string) error {
-	m, ok := mpkg.ReadExtManifest(dir)
-	if !ok {
-		return nil // no manifest: it declares nothing
-	}
-	kind := perm.Extension
-	if s := m.Scopes(); len(s) > 0 && s[0] == mpkg.ScopeWorld {
-		kind = perm.WorldPkg
-	}
-	caps := make([]perm.Capability, 0, len(m.Permissions))
-	for _, p := range m.Permissions {
-		caps = append(caps, perm.Capability(strings.TrimSpace(p)))
-	}
-	return perm.CheckManifest(kind, caps)
-}
+// checkExtManifest refuses an extension whose manifest asks for more than its scope may (25 7.1):
+// the engine's mpkg.CheckExtManifest, the check its own installs make.
+func checkExtManifest(dir string) error { return mpkg.CheckExtManifest(filepath.Base(dir), dir) }
 
 // permAsk is wpmu's text permission prompt (25 phase E): one key answers it. "Every world where it
 // is active" (perm.AllowEveryWorld, 25 D4) is offered to packages the user installed; a package a
@@ -179,11 +165,6 @@ func (c *Client) permAsk(q perm.Question, answer func(perm.Answer)) {
 	c.askChoice(boot.Question{Title: title, Details: details, Text: "Allow it?"}, choices, 'n')
 }
 
-// permWording is the prompt's line for a capability. session:capture is said as what it does: it
-// sends commands to the world without showing them and reads their answers.
-func permWording(c perm.Capability) string {
-	if c == perm.SessionCapture {
-		return "send commands to this world quietly and read their answers (" + string(c) + ")"
-	}
-	return perm.Prompt(c)
-}
+// permWording is the prompt's line for a capability (the engine's wording; session:capture says it
+// sends commands quietly and reads the game's replies).
+func permWording(c perm.Capability) string { return perm.Prompt(c) }
