@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/lang/tf/boot"
@@ -247,14 +248,32 @@ func worldFilePath(c *Client) string {
 // ---- one-key questions (/wpask, /lib offer) ----
 
 type keyAsk struct {
-	q      boot.Question
-	answer func(bool)
+	q       boot.Question
+	answer  func(bool)
+	choices []keyChoice // more than yes and no (askChoice); answer is then unused
+	def     byte        // the choice Enter picks
+}
+
+// keyChoice is one answer of a question with choices: the key that picks it and what it does.
+type keyChoice struct {
+	key   byte
+	label string
+	pick  func()
+}
+
+// askChoice asks a question answered by one of choices' keys; Enter picks def, Esc the choice of
+// key 'n' (or def when there is none). Questions queue with askKey's.
+func (c *Client) askChoice(q boot.Question, choices []keyChoice, def byte) {
+	c.asks = append(c.asks, keyAsk{q: q, choices: choices, def: def})
+	if len(c.asks) == 1 {
+		c.showAsk()
+	}
 }
 
 // askKey asks in the output and takes the answer from the next key: y, n, Enter for the default,
 // Esc for no. Questions queue.
 func (c *Client) askKey(q boot.Question, answer func(bool)) {
-	c.asks = append(c.asks, keyAsk{q, answer})
+	c.asks = append(c.asks, keyAsk{q: q, answer: answer})
 	if len(c.asks) == 1 {
 		c.showAsk()
 	}
@@ -272,6 +291,13 @@ func (c *Client) showAsk() {
 	if q.Default {
 		keys = "[Y/n]"
 	}
+	if ch := c.asks[0].choices; ch != nil {
+		var l []string
+		for _, k := range ch {
+			l = append(l, fmt.Sprintf("%c %s", k.key, k.label))
+		}
+		keys = "[" + strings.Join(l, ", ") + "; Enter: " + string(c.asks[0].def) + "]"
+	}
 	c.echoLine(fmt.Sprintf("%% %s %s (one key)", q.Text, keys))
 	c.scheduleRender()
 }
@@ -281,6 +307,9 @@ func (c *Client) showAsk() {
 func (c *Client) answerKey(s string) (rest string) {
 	if len(c.asks) == 0 || s == "" {
 		return s
+	}
+	if c.asks[0].choices != nil {
+		return c.answerChoice(s)
 	}
 	var yes bool
 	switch s[0] {
@@ -306,6 +335,46 @@ func (c *Client) answerKey(s string) (rest string) {
 		c.echoLine("% No.")
 	}
 	a.answer(yes)
+	if len(c.asks) > 0 {
+		c.showAsk()
+	}
+	return s[1:]
+}
+
+// answerChoice answers a question with choices from the key at the start of s.
+func (c *Client) answerChoice(s string) (rest string) {
+	a := c.asks[0]
+	k := s[0]
+	switch {
+	case k == '\r' || k == '\n':
+		k = a.def
+	case k == 0x1b:
+		if len(s) > 1 {
+			return s // an escape sequence (an arrow key): not an answer
+		}
+		k = 'n'
+	case k >= 'A' && k <= 'Z':
+		k += 'a' - 'A'
+	}
+	var pick *keyChoice
+	for i := range a.choices {
+		if a.choices[i].key == k {
+			pick = &a.choices[i]
+		}
+	}
+	if pick == nil && s[0] == 0x1b {
+		for i := range a.choices {
+			if a.choices[i].key == a.def {
+				pick = &a.choices[i]
+			}
+		}
+	}
+	if pick == nil {
+		return s
+	}
+	c.asks = c.asks[1:]
+	c.echoLine("% " + strings.ToUpper(pick.label[:1]) + pick.label[1:] + ".")
+	pick.pick()
 	if len(c.asks) > 0 {
 		c.showAsk()
 	}

@@ -3,12 +3,10 @@ package client
 import (
 	"net/http/cookiejar"
 	"path/filepath"
-	"strings"
 
 	"github.com/itsnotyoutoday/waypointmu/fetch"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
 )
 
 // http.go: scripts' web requests (Lua's wpmu.http, Mudlet's getHTTP family) through one
@@ -32,7 +30,7 @@ func (c *Client) scriptPerm(st *httpState) *perm.Manager {
 		return js.pm
 	}
 	if st.pm == nil {
-		st.pm = perm.NewManager(perm.Options{Asker: jsAsker{c}})
+		st.pm = c.newPerm() // scope.go
 	}
 	return st.pm
 }
@@ -56,21 +54,7 @@ func (c *Client) httpGate() *fetch.Gate {
 	return st.gate
 }
 
-// scriptPrincipal: a Mudlet package ("pkg:<name>") is a world package, marked pushed when the
-// game delivered it; anything else is the player's own scripts.
-func (c *Client) scriptPrincipal(world, owner string) perm.Principal {
-	if name, ok := strings.CutPrefix(owner, "pkg:"); ok {
-		for _, r := range c.pkgManager().List(world) {
-			if r.Name == name {
-				return perm.Principal{Kind: perm.WorldPkg, ID: r.Name, World: world, Hash: r.SHA256, Pushed: r.Origin == mpkg.OriginGame}
-			}
-		}
-		return perm.Principal{Kind: perm.WorldPkg, ID: name, World: world}
-	}
-	return perm.Principal{Kind: perm.User, World: world, ID: owner}
-}
-
 // HTTP implements lang/lua.HTTPHost.
 func (h *luaHost) HTTP(world, owner string, req fetch.Request, progress func(fetch.Progress), done func(fetch.Response, error)) {
-	h.c.httpGate().Do(h.c.scriptPrincipal(world, owner), req, "web requests", progress, done)
+	h.c.httpGate().Do(h.c.principal(world, owner), req, "web requests", progress, done)
 }

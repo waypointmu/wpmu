@@ -135,6 +135,7 @@ type Client struct {
 	host        *tf.Host // the interpreter's host (waypointmu lang/tf); this client implements tf.Client
 	run         *engine
 	cx          *ctxState        // execution contexts and the line sequencer (contexts.go)
+	permSig     string           // the permission settings last applied (scope.go)
 	heads       *head.Hub        // the attached displays (heads.go)
 	hxPrefix    map[head.ID]bool // a remote display's ^X waiting for its next key (hostdisplays.go)
 	ui          *ui.UI
@@ -539,6 +540,7 @@ func (c *Client) Start() {
 			c.squatCheck()
 			c.bufLimits()
 			c.scriptLimitsCheck()
+			c.permSettingsCheck() // speech_packages (scope.go)
 			c.termCheck()
 			c.cmcpAfterRestore()
 			c.cairnAfterRestore()
@@ -556,6 +558,7 @@ func (c *Client) Start() {
 			}
 			c.squatCheck() // the rc file and -c commands have set the squatter variables by now
 			c.scriptLimitsCheck()
+			c.permSettingsCheck() // speech_packages (scope.go)
 			c.termCheck()
 			if c.restoreReady {
 				c.restoreRan = true
@@ -599,6 +602,7 @@ func (c *Client) pollLoop() {
 				c.pollPanels()
 				c.squatCheck()
 				c.scriptLimitsCheck()
+				c.permSettingsCheck() // speech_packages (scope.go)
 				c.debugPoll()
 				c.termCheck()
 				c.cmcpClock()
@@ -696,6 +700,7 @@ func (c *Client) afterTask() {
 	c.squatCheck()
 	c.bufLimits()
 	c.scriptLimitsCheck()
+	c.permSettingsCheck() // speech_packages (scope.go)
 	c.termCheck()
 	c.checkLayoutDeps()
 	c.scheduleRender()

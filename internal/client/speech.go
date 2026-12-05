@@ -32,7 +32,8 @@ func (c *Client) cmdSpeech(_ *gtfparser.Interp, _ string) gtfparser.Value {
 // luaHost gives Lua wpmu.speech (lang/lua.SpeechHost): always unavailable here.
 func (h *luaHost) Speech() *speech.Manager { return h.c.speechMgr() }
 
-// SpeechPrincipal is never consulted (nothing can start), but the interface needs it.
+// SpeechPrincipal is who owner is in world's context (scope.go); never consulted for listening
+// here (nothing can start), but the interface needs it.
 func (h *luaHost) SpeechPrincipal(world, owner string) perm.Principal {
-	return perm.Principal{Kind: perm.User, World: world, ID: owner}
+	return h.c.principal(world, owner)
 }

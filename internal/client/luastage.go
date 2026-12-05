@@ -17,6 +17,7 @@ import (
 	"github.com/itsnotyoutoday/waypointmu/lang/lua"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua/mudlet"
 	"github.com/itsnotyoutoday/waypointmu/lang/tf"
+	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
 	"github.com/itsnotyoutoday/waypointmu/swp/proto"
 	"github.com/itsnotyoutoday/waypointmu/trigger"
 	"github.com/itsnotyoutoday/waypointmu/vfs"
@@ -70,7 +71,9 @@ func (c *Client) lua() *luaStage {
 		Watchdog: c.run.loop.Watchdog(),
 		Front:    tf.FrontTUI, // wpmu.front
 	})
-	ls.worlds.SetContexts(c.cx.cs, nil) // each world's state in its world context (contexts.go)
+	// each world's state in its world context (contexts.go); a package active in a world is
+	// confined to it there (scope.go)
+	ls.worlds.SetContexts(c.cx.cs, mpkg.Confined)
 	_ = c.scripts().reg.RegisterMatcher(lua.Matcher{Worlds: ls.worlds})
 	c.ls = ls
 	return ls

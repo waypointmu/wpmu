@@ -84,7 +84,7 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 		}),
 	})
 	st.trees.Subscribe(func(u wui.Update) { c.scheduleRender(); c.postTreeUpdate(u) })
-	st.pm = perm.NewManager(perm.Options{Asker: jsAsker{c}})
+	st.pm = c.newPerm() // scope.go
 	bus := &hostBus{subs: map[string]map[int]func(args ...any){}, hook: c.jsBusRaised}
 	st.stores = js.NewStores(c.jsStorageDir())
 	rs, err := js.New(js.Options{
@@ -535,9 +535,14 @@ func (c *Client) jsCmcpStart(s *Session) {
 	if st.cmcp[world] != nil || st.loading[world] {
 		return
 	}
-	if _, ok := c.scriptLib(cmcpExtID); !ok {
+	dir, ok := c.scriptLib(cmcpExtID)
+	if !ok {
 		// cmcpActive checks it before this is reached; the library vanished since
 		c.echoLine("% cmcp-0.2 is no longer installed, so " + world + " shows no CMCP screens until it reconnects.")
+		return
+	}
+	if err := checkExtManifest(dir); err != nil { // its manifest asks for more than its scope may (scope.go)
+		c.echoLine("% cmcp-0.2 is not loaded: " + err.Error())
 		return
 	}
 	s.cmcpJS = true
@@ -662,8 +667,12 @@ func (a jsAsker) Ask(q perm.Question, answer func(perm.Answer)) {
 			return
 		}
 	}
-	c.echoLine(fmt.Sprintf("%% %s asks for %s (%s): refused; wpmu has no permission prompt yet.", q.Principal.ID, cp, q.Why))
-	answer(perm.DenyAnswer)
+	if c.cfg.Headless { // nobody to ask
+		c.echoLine(fmt.Sprintf("%% %s asks for %s (%s): refused; nobody can answer a headless wpmu.", q.Principal.ID, cp, q.Why))
+		answer(perm.DenyAnswer)
+		return
+	}
+	c.permAsk(q, answer) // scope.go
 }
 
 // ---- the CMCP screen of cmcp-0.2 ----

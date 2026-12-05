@@ -22,7 +22,6 @@ import (
 	"github.com/itsnotyoutoday/gtfparser"
 	"github.com/itsnotyoutoday/waypointmu/lang/lua/mudlet"
 	"github.com/itsnotyoutoday/waypointmu/perm"
-	"github.com/itsnotyoutoday/waypointmu/pkg/mpkg"
 	"github.com/itsnotyoutoday/waypointmu/ui/wm"
 )
 
@@ -65,19 +64,7 @@ func (c *Client) focusSetting(world string, scope perm.CommandScope) string {
 // commandScope is the scope of a runtime owner in world: a package ("pkg:<name>") is the world's
 // when a game or world delivered it, else installed; anything else is the player's own.
 func (c *Client) commandScope(world, owner string) perm.CommandScope {
-	name, ok := strings.CutPrefix(owner, "pkg:")
-	if !ok {
-		return perm.ScopeUser
-	}
-	for _, r := range c.pkgManager().List(world) {
-		if r.Name == name {
-			if r.Origin == mpkg.OriginGame {
-				return perm.ScopeWorld
-			}
-			return perm.ScopeInstalled
-		}
-	}
-	return perm.ScopeInstalled
+	return perm.ScopeOf(c.principal(world, owner)) // from the package's activation (scope.go)
 }
 
 // commandPermission is the Mudlet layer's Options.CommandPermission for world.

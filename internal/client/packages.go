@@ -249,4 +249,5 @@ func (c *Client) mudletLayerOptions(world string, o *mudlet.Options) {
 	o.Limits = func() mudlet.UILimits { return mudlet.UILimitsFrom(c.WorldScriptLimits(world)) }
 	o.Breach = func(what string) { c.pkgOutput(world, "% Mudlet limit: "+what) }
 	o.CommandPermission = c.commandPermission(world)
+	o.ReflectPermission = c.reflectPermission(world) // lua_debug_reflection=ask (scope.go)
 }

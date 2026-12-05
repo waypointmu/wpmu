@@ -26,7 +26,7 @@ type ctxState struct {
 // contextsInit opens the contexts on the client's loop and the TF context, and makes the line
 // sequencer. Called in New right after the loop is made, before any script runtime exists.
 func (c *Client) contextsInit() {
-	cs, err := core.NewContexts(c.run.loop, core.ContextsOptions{})
+	cs, err := core.NewContexts(c.run.loop, core.ContextsOptions{Excluded: c.pkgExcluded})
 	if err != nil { // only ContextsThreads is refused, and wpmu asks for inline
 		panic(err)
 	}
