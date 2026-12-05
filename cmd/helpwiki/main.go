@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Command helpwiki builds GitHub wiki pages from wpmu's help: the help package (waypointmu-libs' help/files, or -help) and wpmu's own
-// topics (help/topics). It only writes files into -out; publishing the wiki (committing and pushing the wpmu.wiki repository) is a separate,
+// Command helpwiki builds GitHub wiki pages from wpmu's help: the help package (waypointmu-libs' help/files, or -help), as wpmu
+// shows it. It only writes files into -out; publishing the wiki (committing and pushing the wpmu.wiki repository) is a separate,
 // deliberate step.
 //
 //	go run ./cmd/helpwiki -help ../waypointmu-libs/help/files -out build/wiki

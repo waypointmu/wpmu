@@ -25,7 +25,11 @@ Shows lines again from a history: what a world sent, what the client printed, or
 | `-t[format]` | put a time stamp before each line; the format is as for `ftime()`, default `%time_format` in brackets |
 | `-v` | show the lines that do not match the pattern |
 | `-q` | no "Recall start" and "Recall end" lines |
+<!-- tui -->
+| `-aattrs` | suppress these attributes in what is shown: `-aB` bold, `-au` underline, `-ar` reverse, `-ai` italic, `-ah` the hilite, `-aCred` every foreground colour, `-aCbgblue` every background colour, `-ax` all of them (wpmu: the plain text); `-ag` shows gagged lines |
+<!-- gui -->
 | `-aattrs` | also show lines with these attributes; `-ag` shows gagged lines |
+<!-- end -->
 | `-mstyle` | the pattern style: `simple`, `glob` or `regexp` (default `%matching`) |
 | `-An`, `-Bn`, `-Cn` | add n lines of context after, before, or around each match |
 
@@ -80,6 +84,9 @@ More:
 ## Details
 
 * The pattern is matched against each line in the chosen style ([[Patterns]]). A range and a pattern together mean "within the range, the lines that match".
+<!-- tui -->
+* On the screen the lines come back with the colours and attributes they were shown with (a trigger's hilite included), as in TinyFugue 5; wpmu keeps them for the last 5000 styled lines, and an older line is recalled plain. Inside `$(...)`, ``/quote `/recall`` or a file the lines are plain text.
+<!-- end -->
 * The start and end markers appear only when the output goes to the screen, not inside `$(...)` or into a file.
 * Gagged lines are left out while `%gag` is on, unless you ask for them with `-ag`.
 * Context groups are separated by a `--` line.

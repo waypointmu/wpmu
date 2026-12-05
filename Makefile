@@ -42,7 +42,7 @@ helpcheck:
 	go run ./cmd/helpwiki -check
 
 # testdata/libs/help is the help package at the minimum version wpmu requires (helpMinVersion), its manifest beside it; the tests
-# read it. make help-fixture WPK=../waypointmu-libs/dist/help-0.1.0.wpk (and set helpMinVersion to that version)
+# read it. make help-fixture WPK=../waypointmu-libs/dist/help-0.1.1.wpk (and set helpMinVersion to that version)
 help-fixture:
 	@test -n "$(WPK)" || { echo "WPK is required"; exit 2; }
 	rm -fr testdata/libs/help

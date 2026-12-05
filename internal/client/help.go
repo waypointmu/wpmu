@@ -16,8 +16,8 @@ import (
 	wpmuhelp "github.com/itsnotyoutoday/wpmu/help"
 )
 
-// helpData holds what /help reads: the help package (the "help" library, installed like tf-lib) merged with wpmu's own topics (package
-// help). TinyFugue's manual is not consulted; the only text /help still takes from the tf-lib library is TinyFugue's original copyright
+// helpData holds what /help reads: the help package (the "help" library, installed like tf-lib), wpmu's own topics included; nothing of
+// the help is compiled in. TinyFugue's manual is not consulted; the only text /help still takes from the tf-lib library is TinyFugue's original copyright
 // notice, shown by /help copyright after wpmu's own, because that library is TinyFugue's.
 type helpData struct {
 	ix  *wpmuhelp.Index
@@ -29,7 +29,7 @@ type helpData struct {
 const helpLibID = "help"
 
 // helpMinVersion is the oldest help package wpmu accepts (libNeeds): the first that has a page for each of its commands.
-const helpMinVersion = "0.1.0"
+const helpMinVersion = "0.1.1"
 
 // helpNotInstalled is what /help says without the help package.
 const helpNotInstalled = "% Help is not installed: /lib install help"

@@ -14,7 +14,14 @@ Defines a world: a name for a game's address, with an optional character and pas
 /addworld [-pxe] [-Ttype] [-ssrc] name [char pass] host port [file]
 /addworld [-Ttype] name
 /addworld [-Ttype] DEFAULT [char pass [file]]
+/addworld
 ```
+
+<!-- tui -->
+With no arguments, wpmu opens a form to fill in instead; see [[The world form and manager]].
+<!-- gui -->
+With no arguments, the WaypointMU Client opens its World manager on a new world instead.
+<!-- end -->
 
 ## Options
 
@@ -62,12 +69,27 @@ The last line shows how the world was stored:
 * A world you add lasts for this session. [[/saveworld]] writes the worlds to your world file, which both clients read at start (see [[Worlds]]). In the WaypointMU Client you usually define worlds in the world manager (Ctrl-O), which saves them for you.
 * Passwords are kept in plain text in a world file. When a file you load defines a password and other people can read the file, you get a warning.
 * **wpmu settings.** In wpmu, words of the form `name=value` after the address are per-world settings, as [[/worldset]] sets them (`game_type=cobramush`, `lua_mode=mudlet`, `tls=pin`, script limits): the world is defined first, then the settings are saved. Only the setting names wpmu knows are taken this way, so a macro file name with `=` in it still works. TinyFugue has no such words.
+<!-- tui -->
+* **The form.** In wpmu, `/addworld` alone opens a form with the name, host, port, character, password (shown as dots), type, game type and TLS, and a **Save to** box (on at first) that writes the world to your world file at once. Tab moves through it, Enter adds the world, Esc cancels. Without visual mode `/addworld` alone does what TinyFugue does. See [[The world form and manager]].
+<!-- gui -->
+* **The World manager.** In the WaypointMU Client, `/addworld` alone opens the World manager on a new world, ready to fill in; **Save** keeps it in your world list. It works the same in a tab attached from a relay: the manager opens in this window.
+* **Save to your world file.** When TinyFugue's `WORLDFILE` names a file other than the client's own world list, `worlds.tf` (a `~/tiny.world` you kept, or one your startup file names), the World manager shows **Save to** with that file's name, ticked at first. Saving then also writes the world's line into that file, as [[/saveworld]] does: its old line is replaced (after a rename, the line under its old name) or a new one added, and the rest of the file stays as it was. No password is written there. With `/restrict file` the box cannot be ticked.
+<!-- end -->
 * `/addworld` is a library macro that calls the `addworld()` function ([[World and connection functions]]). It returns 1 on success and 0 on failure.
 
 ## Compatibility
 
-TinyFugue-compatible. The world's macro file, `-e` and `-s` are kept but not used, and proxies are not supported ([[Connecting through a proxy]]).
+TinyFugue-compatible, except with no arguments, where TinyFugue only prints the usage and
+<!-- tui -->
+wpmu opens its own form.
+<!-- gui -->
+the WaypointMU Client opens its World manager.
+<!-- end -->
+The world's macro file, `-e` and `-s` are kept but not used, and proxies are not supported ([[Connecting through a proxy]]).
 
 ## See also
 
+<!-- tui -->
+[[The world form and manager]],
+<!-- end -->
 [[/connect]], [[/world]], [[/listworlds]], [[/saveworld]], [[/worldset]], [[Game type]], [[Worlds]], [[Connecting to a game]], [[Hooks]]
