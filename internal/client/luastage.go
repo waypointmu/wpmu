@@ -169,8 +169,10 @@ func (c *Client) atSend(world, text string) (string, bool) {
 }
 
 // luaEvent delivers an event (connect, disconnect, gmcp) to world's Lua handlers, if it has Lua.
+// JavaScript packages get the connection events here too.
 func (c *Client) luaEvent(world, name string, payload any) {
 	c.devtoolsEvent(world, name, "lua", payload)
+	c.jsConnection(world, name)
 	if !c.luaActive(world) {
 		return
 	}
