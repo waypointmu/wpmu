@@ -112,6 +112,7 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 		Cache:       js.NewCache(filepath.Join(wpmuHome(c.cfg.HomeDir), "cache", "js"), nil),
 		Triggers:    c.scripts().reg,
 		GMCP:        c.gm,
+		GNext:       c.gnextClient(), // GMCP+ packages' gnext (gmcpplus.go)
 		CMCP:        c.cmcpHub(),
 		UI:          st.trees,
 		Perm:        st.pm,

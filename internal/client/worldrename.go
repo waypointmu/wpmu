@@ -91,6 +91,7 @@ func (c *Client) worldRenamed(old, newName string) {
 		note("scrollback", c.bf.st.Rename(old, newName))
 	}
 	if c.gm != nil {
+		c.gpRename(old, newName) // the GNext session and the widget choices (gmcpplus.go)
 		c.gm.Rename(old, newName)
 	}
 	if c.cmHub != nil {

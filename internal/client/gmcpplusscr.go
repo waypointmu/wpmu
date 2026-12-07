@@ -1,0 +1,517 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package client
+
+// gmcpplusscr.go shows the foreground world's GMCP+ presentation (internal/gpcell) around the
+// game text and operates it: the keyboard (SPEC.3 3.2.7 and 3.2.13) and the mouse. The input line
+// keeps its place under the status line and always takes typing; the screen has the keyboard only
+// after the focus key, and gives it back on Esc or on any key that is not its own.
+
+import (
+	"errors"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/waypointmu/waypointmu/gplus"
+	"github.com/waypointmu/wpmu/internal/gpcell"
+	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/ui"
+)
+
+// transitionTime is how long the text takes to move, in four whole-cell steps; a screen may say
+// otherwise for its own (<transition ref="textport">). Typing and output go on meanwhile.
+const transitionTime = 200 * time.Millisecond
+
+// gpMove starts a transition.
+func (c *Client) gpMove(v *gpView, d time.Duration) {
+	v.anim, v.animFor = time.Time{}, 0
+	if c.gpMotion() && d > 0 {
+		v.anim, v.animFor = c.cfg.Now(), min(d, 2*time.Second)
+	}
+}
+
+// gpShows reports whether a model has anything of its own to draw.
+func gpShows(m *gplus.Model) bool {
+	if len(m.Screens)+len(m.Widgets)+len(m.Extra)+len(m.Notices) > 0 || m.Presentation == gplus.Widgets {
+		return true
+	}
+	if m.Presentation != gplus.TextOnly {
+		return false
+	}
+	// the text presentation chosen where something else is offered, or panels with something in them
+	return len(m.Available) > 1 ||
+		slices.ContainsFunc(m.Panels, func(p gplus.PanelView) bool { return p.Data != nil || p.Unavailable != "" })
+}
+
+// gpModel is the current model of a view.
+func (c *Client) gpModel(v *gpView) *gplus.Model {
+	if v.model == nil || v.dirty {
+		v.dirty = false
+		v.model = v.world.Model()
+	}
+	return v.model
+}
+
+// gpSyncSurface draws the presentation (from syncUI, after a CMCP screen would have).
+func (c *Client) gpSyncSurface() {
+	c.gp.active = false
+	c.gpSettings()
+	s := c.fg
+	if p := c.gp.picker; p != nil && p.s != s {
+		c.gpClosePicker()
+	}
+	if s == nil || s.gpv == nil {
+		return
+	}
+	v := s.gpv
+	defer c.gpDrawPicker()
+	if c.ui.Surf != nil || !c.ui.Visual {
+		return
+	}
+	m := c.gpModel(v)
+	if !gpShows(m) || v.off || c.ui.OutRows() < 4 {
+		v.focus = false
+		return
+	}
+	if on := m.Textport.Expanded; on != v.raised {
+		v.raised = on
+		d, move := transitionTime, m.Textport.Expand
+		if !on {
+			move = m.Textport.Shrink
+		}
+		if move != nil {
+			d = time.Duration(move.MS) * time.Millisecond
+		}
+		c.gpMove(v, d)
+	}
+	step := 0.0
+	if !v.anim.IsZero() {
+		part := max(v.animFor/4, time.Millisecond)
+		n := int(c.cfg.Now().Sub(v.anim)/part) + 1
+		if n < 4 {
+			step = float64(n) / 4
+			time.AfterFunc(part, c.scheduleRender)
+		} else {
+			v.anim = time.Time{}
+		}
+	}
+	cols, _ := strconv.Atoi(c.gpVar("gmcpplus_textport_cols"))
+	o := gpcell.Options{W: c.ui.W, H: c.ui.OutRows(), Depth: c.ui.Depth, ASCII: c.cmcpASCII(),
+		Textport: c.gpVar("gmcpplus_textport"), Size: c.gpVar("gmcpplus_textport_size"), MaxCols: cols,
+		Expanded: v.expanded, Raised: m.Textport.Expanded && !v.expanded, Step: step, Focused: v.focus, Developer: c.gpDeveloper(),
+		Widgets: len(v.world.Catalogue()) > 0, LogKey: c.gpKeySetting("gmcpplus_key_log", "F3"),
+		OffKey: c.gpKeySetting("gmcpplus_key_screen", "F4"), Art: v.drawing, State: v.state}
+	res := gpcell.Draw(m, o)
+	if v.focus && gpIndex(res.Controls, v.state.Focus) < 0 {
+		// what had the keyboard is gone: the control now in its place takes it
+		if len(res.Controls) == 0 {
+			v.focus = false
+		} else {
+			i := max(gpIndex(v.result.Controls, v.state.Focus), 0)
+			v.state.Focus = res.Controls[min(i, len(res.Controls)-1)].ID
+		}
+		o.Focused = v.focus
+		res = gpcell.Draw(m, o)
+	}
+	v.result = res
+	c.ui.Surf = &ui.Surface{Grid: res.Grid, Text: res.Text, Over: res.Over}
+	c.gp.active = true
+	c.mouseWant = true
+}
+
+func gpIndex(list []gpcell.Control, id string) int {
+	return slices.IndexFunc(list, func(k gpcell.Control) bool { return k.ID == id })
+}
+
+// gpMouseRegions makes the drawn controls clickable (after the host layer, which owns the mouse
+// regions of a frame).
+func (c *Client) gpMouseRegions() {
+	if !c.gp.active || c.surfOwn || c.fg == nil || c.fg.gpv == nil || c.gp.picker != nil {
+		return
+	}
+	s, v := c.fg, c.fg.gpv
+	for _, k := range v.result.Controls {
+		if k.Rect.W <= 0 || k.Rect.H <= 0 {
+			continue
+		}
+		if k.Kind != "rows" {
+			c.hits = append(c.hits, hitRegion{r: k.Rect, click: func() { c.gpActivate(s, k) }})
+			continue
+		}
+		for y := 0; y < k.Rect.H && k.Off+y < len(k.Rows); y++ {
+			row := k.Off + y
+			c.hits = append(c.hits, hitRegion{r: layout.Rect{X: k.Rect.X, Y: k.Rect.Y + y, W: k.Rect.W, H: 1},
+				click: func() {
+					v.state.Cursor[k.ID] = row
+					k.Cursor = row
+					c.gpActivate(s, k)
+				},
+				wheel: func(dir int) {
+					v.focus, v.state.Focus = true, k.ID
+					v.state.Cursor[k.ID] = max(min(k.Cursor+dir*wheelLines, len(k.Rows)-1), 0)
+					c.scheduleRender()
+				}})
+		}
+	}
+}
+
+var gpKeyNames = map[string]string{
+	"\t": "tab", "\x1b[Z": "btab", "\r": "enter", "\n": "enter", " ": "space", "\x1b": "esc",
+	"\x1b[A": "up", "\x1bOA": "up", "\x1b[B": "down", "\x1bOB": "down",
+	"\x1b[C": "right", "\x1bOC": "right", "\x1b[D": "left", "\x1bOD": "left",
+	"\x1bOP": "f1", "\x1b[11~": "f1", "\x1bOQ": "f2", "\x1b[12~": "f2", "\x1bOR": "f3", "\x1b[13~": "f3",
+	"\x1bOS": "f4", "\x1b[14~": "f4", "\x1b[15~": "f5", "\x1b[17~": "f6", "\x1b[18~": "f7",
+	"\x1b[19~": "f8", "\x1b[20~": "f9", "\x1b[21~": "f10", "\x1b[23~": "f11", "\x1b[24~": "f12",
+}
+
+// gpKeySetting is a key setting as written: F1 to F12, Tab, or ^X for a control key.
+func (c *Client) gpKeySetting(name, def string) string {
+	if v := strings.TrimSpace(c.in.Var(name)); v != "" {
+		return v
+	}
+	return def
+}
+
+func gpKeyIs(raw, setting string) bool {
+	if len(setting) == 2 && setting[0] == '^' {
+		return raw == string(rune(unicode.ToUpper(rune(setting[1]))&0x1f))
+	}
+	return gpKeyNames[raw] != "" && gpKeyNames[raw] == strings.ToLower(setting)
+}
+
+// gpFirstKey is the length of the first key of what a read gave: a terminal may deliver several
+// keys at once.
+func gpFirstKey(s string) int {
+	if s == "" {
+		return 0
+	}
+	if s[0] != 0x1b {
+		_, n := utf8.DecodeRuneInString(s)
+		return n
+	}
+	if len(s) > 2 && (s[1] == '[' || s[1] == 'O') {
+		for i := 2; i < len(s); i++ {
+			if s[i] >= 0x40 && s[i] <= 0x7e {
+				return i + 1
+			}
+		}
+	}
+	if len(s) == 1 || s[1] == 0x1b {
+		return 1
+	}
+	_, n := utf8.DecodeRuneInString(s[1:]) // Alt and a key
+	return 1 + n
+}
+
+// gpKeys gives the screen the keys that are its own and returns the rest.
+func (c *Client) gpKeys(s string) string {
+	for s != "" {
+		n := gpFirstKey(s)
+		if !c.gpKey(s[:n]) {
+			return s
+		}
+		s = s[n:]
+		if s != "" {
+			c.Render() // the next key acts on what this one made of the screen
+		}
+	}
+	return ""
+}
+
+// gpKey offers one key to the screen; true means it was taken.
+func (c *Client) gpKey(raw string) bool {
+	s := c.fg
+	if s == nil || s.gpv == nil {
+		return false
+	}
+	v := s.gpv
+	if gpKeyIs(raw, c.gpKeySetting("gmcpplus_key_screen", "F4")) && (c.gp.active || v.off) {
+		c.gpScreenToggle(s)
+		return true
+	}
+	if !c.gp.active {
+		return false
+	}
+	if gpKeyIs(raw, c.gpKeySetting("gmcpplus_key_log", "F3")) {
+		c.gpLogToggle(s)
+		return true
+	}
+	if !v.focus {
+		key := c.gpKeySetting("gmcpplus_key_focus", "Tab")
+		// Tab enters the screen only from an empty input line with no output waiting
+		if !gpKeyIs(raw, key) || strings.EqualFold(key, "tab") && (c.in.Input().Text() != "" || s.scr.Paused) {
+			return false
+		}
+		c.gpEnterFocus(s)
+		return true
+	}
+	list := v.result.Controls
+	i := gpIndex(list, v.state.Focus)
+	if i < 0 {
+		v.focus = false
+		c.scheduleRender()
+		return false
+	}
+	k := list[i]
+	move := func(d int) {
+		v.state.Focus = list[(i+d+len(list))%len(list)].ID
+	}
+	defer c.scheduleRender()
+	switch gpKeyNames[raw] {
+	case "tab":
+		move(1)
+	case "btab":
+		move(-1)
+	case "esc":
+		v.focus = false
+	case "up", "down":
+		d := 1
+		if gpKeyNames[raw] == "up" {
+			d = -1
+		}
+		if k.Kind == "rows" && (d < 0 && k.Cursor > 0 || d > 0 && k.Cursor < len(k.Rows)-1) {
+			v.state.Cursor[k.ID] = k.Cursor + d
+		} else {
+			move(d)
+		}
+	case "left", "right":
+		d := 1
+		if gpKeyNames[raw] == "left" {
+			d = -1
+		}
+		if k.Kind == "slider" {
+			v.state.Slide[k.ID] = math.Max(k.Min, math.Min(k.Value+float64(d)*k.Step, k.Max))
+		} else {
+			move(d)
+		}
+	case "enter", "space":
+		c.gpActivate(s, k)
+	case "":
+		r, n := utf8.DecodeRuneInString(raw)
+		if n == len(raw) && unicode.IsPrint(r) {
+			if k.Kind == "title" && c.gpTitleKey(s, k, r) {
+				return true
+			}
+			for _, o := range list {
+				if o.Letter != "" && strings.EqualFold(o.Letter, raw) {
+					v.state.Focus = o.ID
+					c.gpActivate(s, o)
+					return true
+				}
+			}
+		}
+		v.focus = false // anything else is typing
+		return false
+	default:
+		v.focus = false
+		return false
+	}
+	return true
+}
+
+func (c *Client) gpEnterFocus(s *Session) {
+	v := s.gpv
+	if len(v.result.Controls) == 0 {
+		return
+	}
+	v.focus = true
+	if gpIndex(v.result.Controls, v.state.Focus) < 0 {
+		// the screen's own controls before the bar's
+		v.state.Focus = v.result.Controls[0].ID
+		for _, k := range v.result.Controls {
+			if k.Kind != "bar" {
+				v.state.Focus = k.ID
+				break
+			}
+		}
+	}
+	c.scheduleRender()
+}
+
+func (c *Client) gpScreenToggle(s *Session) {
+	v := s.gpv
+	v.off, v.focus = !v.off, false
+	if v.off {
+		c.gpSay(s.World.Name, "% GMCP+ screen off. "+c.gpKeySetting("gmcpplus_key_screen", "F4")+" or /widget screen brings it back.")
+	}
+	c.scheduleRender()
+}
+
+// gpLogToggle is the player's own expand. When a screen raised the text, it lowers it: the
+// player's word wins.
+func (c *Client) gpLogToggle(s *Session) {
+	v := s.gpv
+	if v.world.Raised() && !v.expanded {
+		v.world.RaiseTextport(false)
+		v.dirty = true
+	} else {
+		v.expanded = !v.expanded
+		if !v.expanded {
+			v.world.RaiseTextport(false)
+			v.raised = false
+		}
+		c.gpMove(v, transitionTime)
+	}
+	c.scheduleRender()
+}
+
+// gpError shows why something the player did could not be done.
+func (c *Client) gpError(s *Session, err error) {
+	if err == nil {
+		return
+	}
+	text := err.Error()
+	if errors.Is(err, gplus.ErrUnavailable) {
+		text = strings.TrimPrefix(text, gplus.ErrUnavailable.Error()+": ")
+	}
+	c.gpSay(s.World.Name, "% "+strings.TrimPrefix(text, "gplus: "))
+}
+
+// gpActivate does what a control does.
+func (c *Client) gpActivate(s *Session, k gpcell.Control) {
+	v := s.gpv
+	if v == nil {
+		return
+	}
+	defer c.scheduleRender()
+	if k.Action != "" {
+		c.gpAction(s, k.Action)
+		return
+	}
+	if k.Disabled {
+		if k.Why != "" {
+			c.gpSay(s.World.Name, "% "+k.Why)
+		}
+		return
+	}
+	ev := k.Event
+	if ev.Target == "" {
+		return
+	}
+	switch k.Kind {
+	case "rows":
+		if k.Cursor < 0 || k.Cursor >= len(k.Rows) {
+			return
+		}
+		ev.Key, ev.Value = k.Rows[k.Cursor].Key, k.Rows[k.Cursor].Value
+	case "slider":
+		if x, ok := v.state.Slide[k.ID]; ok {
+			ev.Value = x
+			delete(v.state.Slide, k.ID)
+		}
+	}
+	c.gpError(s, v.world.Activate(ev))
+}
+
+// gpAction is a control of the client's own.
+func (c *Client) gpAction(s *Session, action string) {
+	v := s.gpv
+	verb, arg, _ := strings.Cut(action, ":")
+	switch verb {
+	case "log":
+		c.gpLogToggle(s)
+	case "screen":
+		c.gpScreenToggle(s)
+	case "picker":
+		c.gpOpenPicker(s)
+	case "view":
+		c.gpError(s, v.world.SetView(arg))
+	case "show":
+		if i := strings.LastIndex(arg, ":"); i > 0 {
+			c.gpError(s, v.world.ShowView(arg[:i], "", arg[i+1:]))
+		}
+	case "add":
+		if err := v.world.Choose(arg); err != nil {
+			c.gpError(s, err)
+		} else {
+			c.gpAdded(s, arg)
+		}
+	case "later":
+		v.world.Dismiss(arg)
+	case "never":
+		c.gpError(s, v.world.NeverOffer(arg, true))
+	case "title":
+		for _, p := range c.gpModel(v).Widgets {
+			if p.ID == arg {
+				on := !p.Collapsed
+				c.gpError(s, v.world.SetOptions(arg, gplus.WidgetOptions{Collapsed: &on}))
+			}
+		}
+	case "tab":
+		// tab:<zone>:<group>:<widget>
+		i := strings.LastIndex(arg, ":")
+		if i > 0 {
+			v.state.Tab[arg[:i]] = arg[i+1:]
+			v.state.Focus = "title:" + arg[i+1:]
+		}
+	}
+	v.dirty = true
+}
+
+var gpZones = []string{gplus.ZoneLeft, gplus.ZoneRight, gplus.ZoneTop, gplus.ZoneBottom, gplus.ZoneFloat}
+
+func nextOf(list []string, now string) string {
+	return list[(slices.Index(list, now)+1)%len(list)]
+}
+
+// gpTitleKey arranges the widget whose title has the keyboard.
+func (c *Client) gpTitleKey(s *Session, k gpcell.Control, r rune) bool {
+	v := s.gpv
+	id := strings.TrimPrefix(k.Action, "title:")
+	var p *gplus.PlacedWidget
+	for _, w := range c.gpModel(v).Widgets {
+		if w.ID == id {
+			p = w
+		}
+	}
+	if p == nil {
+		return false
+	}
+	var err error
+	switch r {
+	case 'm':
+		err = v.world.Move(id, nextOf(gpZones, p.Zone), 0, 0, -1)
+	case 's':
+		var ids []string
+		for _, st := range p.Styles {
+			ids = append(ids, st.ID)
+		}
+		if len(ids) > 0 {
+			err = v.world.SetStyle(id, nextOf(ids, p.Style))
+		}
+	case 'p':
+		err = v.world.Pin(id, !p.Pinned)
+	case 'c':
+		c.gpAction(s, "title:"+id)
+	case 'x':
+		err = v.world.Remove(id)
+	case '+', '=', '-':
+		d := 2.0
+		if r == '-' {
+			d = -2
+		}
+		w, h := p.W, p.H
+		if p.Zone == gplus.ZoneTop || p.Zone == gplus.ZoneBottom {
+			if h == 0 {
+				h = 4
+			}
+			h = math.Max(h+d/2, 1)
+		} else {
+			if w == 0 {
+				w = float64(max(k.Rect.W, 16))
+			}
+			w = math.Max(w+d, 8)
+		}
+		err = v.world.Resize(id, w, h)
+	default:
+		return false
+	}
+	c.gpError(s, err)
+	v.dirty = true
+	return true
+}

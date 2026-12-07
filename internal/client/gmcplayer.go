@@ -55,8 +55,10 @@ func (c *Client) gmcpOption(s *Session, on bool) {
 		if s.conn != nil && s.conn.Env().Snapshot().Extra["cmcp"] == "1" && c.cmcpActive(s.World.Name) && (c.cmcpUses(s) != "js" || !c.scriptsDisabled(s.World.Name)) {
 			_ = c.gm.AddSupportsAs(s.World.Name, "cmcp", gmcp.CobraGate)
 		}
+		c.gpOption(s, true) // GNext in the first Core.Supports.Set
 		_ = c.gm.Enable(s.World.Name)
 	} else {
+		c.gpOption(s, false)
 		c.gm.Disable(s.World.Name)
 	}
 }
@@ -71,6 +73,7 @@ func (c *Client) gmcpResume(s *Session) {
 		_ = c.gm.AddSupportsAs(s.World.Name, "cmcp", gmcp.CobraGate)
 	}
 	c.gm.Resume(s.World.Name)
+	c.gpOption(s, true) // announced again: the game welcomes the new process
 }
 
 // gmcpFeed merges one received message into the world's tree.

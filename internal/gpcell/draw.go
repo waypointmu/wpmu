@@ -1,0 +1,1131 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package gpcell
+
+// The whole area above the status line: the client's bar, the player's widgets, the screen, and
+// the room for the player's own text (SPEC.3 3.2.13). The input line is below the status line
+// and is never part of this area. Widgets are placed from the player's arrangement only; no
+// property of a package moves or sizes them. The text keeps the size the player chose
+// (textport_default, large unless set) whatever the screen, the widgets or the terminal's size:
+// everything else gives way, down to one line.
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/waypointmu/waypointmu/gplus"
+	"github.com/waypointmu/waypointmu/ui/mudart"
+	"github.com/waypointmu/wpmu/internal/layout"
+)
+
+// raisedShare is the percentage of the screen's room a raised text takes.
+const raisedShare = 80
+
+// What the text keeps.
+const (
+	MinTextRows = 8
+	MinTextCols = 40
+)
+
+// Options say how to draw a model.
+type Options struct {
+	W, H  int // the area
+	Depth layout.Depth
+	ASCII bool // the terminal does not show UTF-8
+	// Textport is the player's textport_layout ("auto", "left", "right", "stacked"), Size
+	// textport_default ("compact", "balanced", "large"), MaxCols textport_max_cols.
+	Textport, Size string
+	MaxCols        int
+	Expanded       bool // the player's LOG control is on: the screen is one line
+	// Raised: the screen's script raised the text. The text takes most of the screen's room and
+	// the screen stays above it, with its controls; the player's widgets are not touched.
+	Raised bool
+	Step   float64 // of a transition, from 0 to 1; 1 or 0: none
+	// Focused means the keyboard is on the screen; State.Focus says where.
+	Focused   bool
+	Developer bool // developer mode of the packages is on
+	Widgets   bool // there are widgets to choose here
+	LogKey    string
+	OffKey    string
+	// Art reads a drawing of a package; nil or a nil result: no art.
+	Art   func(pkg, name string) *mudart.Doc
+	State *State
+}
+
+// State is what the player did to the view that is not the arrangement: it lasts as long as the
+// connection.
+type State struct {
+	Focus  string
+	Cursor map[string]int     // the chosen row of a list
+	Off    map[string]int     // the first row shown of a list
+	Scroll map[string]int     // the first row shown of a part of the screen
+	Tab    map[string]string  // tab group -> the widget shown
+	Slide  map[string]float64 // a slider being moved
+	hist   map[string]*series
+}
+
+type series struct {
+	rev  uint64
+	vals []float64
+}
+
+// NewState returns an empty one.
+func NewState() *State {
+	return &State{Cursor: map[string]int{}, Off: map[string]int{}, Scroll: map[string]int{}, Tab: map[string]string{},
+		Slide: map[string]float64{}, hist: map[string]*series{}}
+}
+
+func (s *State) sample(id string, v float64, rev uint64, limit int) []float64 {
+	h := s.hist[id]
+	if h == nil {
+		if len(s.hist) >= 256 {
+			return []float64{v}
+		}
+		h = &series{}
+		s.hist[id] = h
+	}
+	if h.rev != rev || len(h.vals) == 0 {
+		h.rev = rev
+		h.vals = append(h.vals, v)
+	}
+	limit = max(min(limit, 500), 2)
+	if len(h.vals) > limit {
+		h.vals = slices.Clone(h.vals[len(h.vals)-limit:])
+	}
+	return h.vals
+}
+
+// Control is something the player can operate from the keyboard or the mouse.
+type Control struct {
+	ID     string
+	Kind   string // "button", "toggle", "slider", "rows", "hit", "title", "tab", "bar"
+	Label  string
+	Letter string
+	Rect   layout.Rect // empty: scrolled out of sight (focusing it brings it in)
+	// Event is what the engine is told (Activate); zero Target: nothing of the game.
+	Event gplus.Event
+	// Action is something of the client's own: "log", "screen", "picker", "view:<v>",
+	// "show:<package>:<view>", "add:<widget>", "later:<widget>", "never:<widget>",
+	// "title:<widget>", "tab:<group>:<widget>".
+	Action                string
+	Rows                  []Row
+	Cursor, Off           int
+	Min, Max, Step, Value float64
+	Disabled              bool
+	Why                   string // why it is not available
+}
+
+// Result is a drawn area.
+type Result struct {
+	Grid *layout.Grid
+	Text layout.Rect // the player's text goes here
+	// Over marks cells that stay on top of the text: widgets the player floated.
+	Over     []bool
+	Controls []Control // in the order Tab goes through them
+	// Collapsed: there was no room, the screen is reduced to a line.
+	Collapsed bool
+}
+
+type renderer struct {
+	o   Options
+	rev uint64
+	m   *gplus.Model
+	// what the text keeps of the area: the player's chosen share, in cells
+	needH, needW int
+}
+
+func (r *renderer) focused(id string) bool { return r.o.Focused && r.o.State.Focus == id }
+
+// Draw draws a model.
+func Draw(m *gplus.Model, o Options) Result {
+	if o.State == nil {
+		o.State = NewState()
+	}
+	o.W, o.H = max(o.W, 1), max(o.H, 1)
+	if o.MaxCols < 60 || o.MaxCols > 120 {
+		o.MaxCols = 80
+	}
+	r := &renderer{o: o, rev: m.Rev, m: m}
+	out := newCanvas(o.W, o.H, o.ASCII, layout.Attr{})
+	area := layout.Rect{W: o.W, H: o.H}
+
+	// the client's own lines: never more than leaves the text its room
+	res := Result{}
+	if o.Expanded {
+		// LOG: everything else is one line (3.2.13, rule 4)
+		strip := r.strip(o.W)
+		out.blit(strip, layout.Rect{W: o.W, H: 1}, 0)
+		area.Y, area.H = 1, area.H-1
+	} else {
+		spare := max(o.H-MinTextRows, 1)
+		bar := r.bar2(o.W, min(spare, 3))
+		out.blit(bar, layout.Rect{Y: area.Y, W: o.W, H: bar.g.H}, 0)
+		area.Y, area.H = area.Y+bar.g.H, area.H-bar.g.H
+		if len(m.Notices) > 0 && area.H > MinTextRows {
+			n := r.notice(o.W)
+			out.blit(n, layout.Rect{Y: area.Y, W: o.W, H: n.g.H}, 0)
+			area.Y, area.H = area.Y+n.g.H, area.H-n.g.H
+		}
+	}
+	var hint *layout.Rect
+	if o.Focused && area.H > 2 {
+		hint = &layout.Rect{Y: o.H - 1, W: o.W, H: 1}
+		area.H--
+	}
+	r.needH = max(int(float64(area.H)*r.share(0.25, 0.35, 0.5)), min(MinTextRows, area.H))
+	r.needW = min(area.W, max(MinTextCols, min(o.MaxCols, int(float64(area.W)*r.share(0.38, 0.5, 0.65)))))
+
+	var floats []*gplus.PlacedWidget
+	docked := map[string][]*gplus.PlacedWidget{}
+	for _, p := range m.Widgets {
+		if p.Zone == gplus.ZoneFloat {
+			floats = append(floats, p)
+		} else {
+			docked[p.Zone] = append(docked[p.Zone], p)
+		}
+	}
+	small := o.W < MinTextCols || area.H < MinTextRows+2
+	switch {
+	case o.Expanded:
+		res.Text, res.Collapsed, floats = area, true, nil
+	case small:
+		res.Text, res.Collapsed, floats = r.summary(out, area), true, nil
+	default:
+		inner := r.zones(out, area, docked)
+		switch m.Presentation {
+		case gplus.Immersive:
+			res.Text = r.immersive(out, inner)
+		case gplus.Widgets:
+			res.Text = r.extra(out, inner)
+		default:
+			res.Text = r.panels(out, inner)
+		}
+		if res.Text.H < min(r.needH, area.H) || res.Text.W < min(MinTextCols, area.W) {
+			// something would take the text's room: the text first
+			out.fill(area, ' ', layout.Attr{})
+			out.ctl = slices.DeleteFunc(out.ctl, func(c Control) bool { return c.Rect.Y >= area.Y })
+			res.Text, res.Collapsed = r.summary(out, area), true
+		}
+	}
+	// a transition: the text moves to its new room in whole steps
+	if o.Step > 0 && o.Step < 1 {
+		if o.Expanded || o.Raised {
+			keep := int(float64(area.H) * (1 - o.Step) * 0.6)
+			res.Text.Y, res.Text.H = res.Text.Y+keep, res.Text.H-keep
+		} else {
+			grow := int(float64(res.Text.Y-area.Y) * (1 - o.Step))
+			res.Text.Y, res.Text.H = res.Text.Y-grow, res.Text.H+grow
+		}
+	}
+	// the text's room is blank: its lines are drawn on top, and nothing may show through
+	for i := range max(res.Text.W, 0) * max(res.Text.H, 0) {
+		out.g.Set(res.Text.X+i%max(res.Text.W, 1), res.Text.Y+i/max(res.Text.W, 1), layout.Cell{R: ' '})
+	}
+	res.Over = make([]bool, o.W*o.H)
+	r.floats(out, area, res.Text, floats, res.Over)
+	if hint != nil {
+		r.hint(out, *hint)
+	}
+	res.Grid, res.Controls = out.g, out.ctl
+	return res
+}
+
+// ---- the client's bar ----
+
+type item struct {
+	text   string
+	action string
+	label  string
+	on     bool
+}
+
+// flowItems lays controls out on at most rows lines.
+func (r *renderer) flowItems(w, rows int, items []item, a layout.Attr) *canvas {
+	type at struct{ x, y, w int }
+	var pos []at
+	x, y := 0, 0
+	for _, it := range items {
+		n := min(textWidth(Clean(it.text)), w)
+		if x > 0 && x+n > w {
+			x, y = 0, y+1
+		}
+		pos = append(pos, at{x, y, n})
+		x += n + 1
+	}
+	cv := newCanvas(w, min(y+1, rows), r.o.ASCII, a)
+	for i, it := range items {
+		p := pos[i]
+		s := a
+		if it.on {
+			s.Bold, s.Underline = true, true
+		}
+		if it.action != "" && r.focused("bar:"+it.action) {
+			s.Reverse = !s.Reverse
+		}
+		if p.y < cv.g.H {
+			cv.text(p.x, p.y, p.w, it.text, s)
+		}
+		if it.action == "" {
+			continue
+		}
+		c := Control{ID: "bar:" + it.action, Kind: "bar", Action: it.action, Label: nz(it.label, it.text)}
+		if p.y < cv.g.H {
+			c.Rect = layout.Rect{X: p.x, Y: p.y, W: p.w, H: 1}
+		}
+		cv.ctl = append(cv.ctl, c)
+	}
+	return cv
+}
+
+func (r *renderer) bar2(w, rows int) *canvas {
+	m, o := r.m, r.o
+	var items []item
+	if o.Developer {
+		items = append(items, item{text: "DEVELOPER MODE", on: true})
+	}
+	logText := "[LOG " + o.LogKey + "]"
+	if o.Expanded || o.Raised {
+		logText = "[LOG* " + o.LogKey + "]"
+	}
+	items = append(items, item{text: logText, action: "log", label: "expand the text", on: o.Expanded},
+		item{text: "[OFF " + o.OffKey + "]", action: "screen", label: "screen off"})
+	for _, v := range m.Available {
+		items = append(items, item{text: v, action: "view:" + v, label: "show " + v, on: v == m.Presentation})
+	}
+	if o.Widgets {
+		items = append(items, item{text: "[widgets]", action: "picker", label: "choose widgets"})
+	}
+	if len(m.Nav) > 1 && m.Presentation != gplus.TextOnly {
+		items = append(items, item{text: "|"})
+		wide, active := 0, 0
+		for i, n := range m.Nav {
+			wide += textWidth(Clean(n.Title)) + 1
+			if n.Active {
+				active = i
+			}
+		}
+		view := func(i int, text, label string) item {
+			n := m.Nav[(i+len(m.Nav))%len(m.Nav)]
+			return item{text: text, action: "show:" + n.Package + ":" + n.Name, label: label}
+		}
+		if wide > w && len(m.Nav) > 3 {
+			// too many for a line: the one before, this one, the one after
+			now := view(active, Clean(m.Nav[active].Title)+" ("+itoa(active+1)+"/"+itoa(len(m.Nav))+")", m.Nav[active].Title)
+			now.on = true
+			items = append(items, view(active-1, "[<]", "the view before"), now, view(active+1, "[>]", "the next view"))
+		} else {
+			for _, n := range m.Nav {
+				items = append(items, item{text: n.Title, action: "show:" + n.Package + ":" + n.Name, on: n.Active})
+			}
+		}
+	} else if m.Place.Label != "" {
+		items = append(items, item{text: "| " + m.Place.Label})
+	}
+	return r.flowItems(w, rows, items, layout.Attr{Dim: false})
+}
+
+// strip is the one line left of a screen while the text is expanded.
+func (r *renderer) strip(w int) *canvas {
+	items := []item{{text: "[LOG* " + r.o.LogKey + "]", action: "log", label: "back to the screen", on: true},
+		{text: "[OFF " + r.o.OffKey + "]", action: "screen", label: "screen off"}}
+	if r.o.Developer {
+		items = append(items, item{text: "DEVELOPER MODE", on: true})
+	}
+	items = append(items, item{text: strings.Join(r.names(), " | ")})
+	cv := r.flowItems(max(w, 1), 2, items, layout.Attr{})
+	if cv.g.H > 1 { // the names do not fit after the controls: they are cut, not wrapped
+		cv = r.flowItems(w, 1, items[:len(items)-1], layout.Attr{})
+		used := 0
+		for _, c := range cv.ctl {
+			used = max(used, c.Rect.X+c.Rect.W+1)
+		}
+		cv.text(used, 0, w-used, items[len(items)-1].text, layout.Attr{Dim: true})
+	}
+	return cv
+}
+
+func (r *renderer) notice(w int) *canvas {
+	n := r.m.Notices[0]
+	more := ""
+	if len(r.m.Notices) > 1 {
+		more = " (+" + itoa(len(r.m.Notices)-1) + ")"
+	}
+	return r.flowItems(w, 1, []item{
+		{text: "New here: " + Clean(n.Name) + more},
+		{text: "[add]", action: "add:" + n.ID, label: "add " + n.Name},
+		{text: "[later]", action: "later:" + n.ID, label: "not now"},
+		{text: "[never]", action: "never:" + n.ID, label: "never offer " + n.Name},
+	}, layout.Attr{Bold: true})
+}
+
+func (r *renderer) hint(cv *canvas, at layout.Rect) {
+	var cur *Control
+	for i := range cv.ctl {
+		if cv.ctl[i].ID == r.o.State.Focus {
+			cur = &cv.ctl[i]
+		}
+	}
+	s := "Tab: next   Esc: back to typing"
+	if cur != nil {
+		keys := "Enter: use"
+		switch cur.Kind {
+		case "rows":
+			keys = "Up/Down: row   Enter: choose"
+			if cur.Event.Target == "" {
+				keys = "Up/Down: scroll"
+			}
+		case "slider":
+			keys = "Left/Right: change   Enter: set"
+		case "title":
+			keys = "m move  s style  p pin  c fold  x remove  +/- size"
+		}
+		if cur.Disabled {
+			keys = "not available"
+		}
+		s = Clean(cur.Label) + " - " + keys + "   Tab: next   Esc: type"
+		if cur.Why != "" {
+			s = Clean(cur.Label) + " - " + cur.Why + "   Tab: next   Esc: type"
+		}
+	}
+	a := layout.Attr{Reverse: true}
+	cv.fill(at, ' ', a)
+	cv.text(at.X, at.Y, at.W, s, a)
+}
+
+// summary is the screen reduced to one line; the rest is the text's.
+func (r *renderer) summary(cv *canvas, area layout.Rect) layout.Rect {
+	names := r.names()
+	if len(names) == 0 || area.H < 2 {
+		return area
+	}
+	cv.text(area.X, area.Y, area.W, strings.Join(names, " | "), layout.Attr{Dim: true})
+	area.Y, area.H = area.Y+1, area.H-1
+	return area
+}
+
+// names are the titles of what is shown.
+func (r *renderer) names() []string {
+	m := r.m
+	var names []string
+	for _, s := range m.Screens {
+		names = append(names, nz(s.Title, s.View))
+	}
+	for _, p := range m.Widgets {
+		names = append(names, p.Name)
+	}
+	for _, p := range m.Panels {
+		names = append(names, p.Title)
+	}
+	return names
+}
+
+// ---- a part of the screen that may be taller than its room ----
+
+// viewport draws content of the given height into at, scrolled so that the focused control
+// shows.
+func (r *renderer) viewport(cv *canvas, key string, at layout.Rect, height int, fill layout.Attr, draw func(*canvas)) {
+	if at.W <= 0 || at.H <= 0 {
+		return
+	}
+	src := newCanvas(at.W, max(height, at.H), r.o.ASCII, fill)
+	draw(src)
+	off := max(min(r.o.State.Scroll[key], src.g.H-at.H), 0)
+	if r.o.Focused {
+		for _, c := range src.ctl {
+			if c.ID != r.o.State.Focus {
+				continue
+			}
+			if c.Rect.Y < off {
+				off = c.Rect.Y
+			} else if end := c.Rect.Y + min(c.Rect.H, at.H); end > off+at.H {
+				off = end - at.H
+			}
+		}
+	} else {
+		off = 0
+	}
+	r.o.State.Scroll[key] = off
+	cv.blit(src, at, off)
+	if src.g.H > at.H {
+		more := '↓'
+		if r.o.ASCII {
+			more = 'v'
+		}
+		if off+at.H >= src.g.H {
+			more = '↑'
+			if r.o.ASCII {
+				more = '^'
+			}
+		}
+		cv.put(at.X+at.W-1, at.Y+at.H-1, at.X+at.W, more, layout.Attr{Reverse: true})
+	}
+}
+
+// ---- widgets ----
+
+// box is a docked widget, or several sharing it as tabs.
+type box struct {
+	group   string
+	widgets []*gplus.PlacedWidget
+}
+
+func boxes(zone string, list []*gplus.PlacedWidget) []box {
+	var out []box
+	at := map[string]int{}
+	for _, p := range list {
+		if p.Tab == "" {
+			out = append(out, box{widgets: []*gplus.PlacedWidget{p}})
+			continue
+		}
+		if i, ok := at[p.Tab]; ok {
+			out[i].widgets = append(out[i].widgets, p)
+			continue
+		}
+		at[p.Tab] = len(out)
+		out = append(out, box{group: zone + ":" + p.Tab, widgets: []*gplus.PlacedWidget{p}})
+	}
+	return out
+}
+
+// shown is the widget of a box on top: the chosen tab, else the first.
+func (r *renderer) shown(b box) *gplus.PlacedWidget {
+	for _, p := range b.widgets {
+		if p.ID == r.o.State.Tab[b.group] {
+			return p
+		}
+	}
+	return b.widgets[0]
+}
+
+func (r *renderer) widgetCtx(p *gplus.PlacedWidget) ctx {
+	return ctx{s: r.style(nil), pkg: p.Package, scope: "w:"}
+}
+
+// boxHeight is what a box asks for at width w.
+func (r *renderer) boxHeight(b box, w int) int {
+	p := r.shown(b)
+	head := 0
+	if p.TitleBar || len(b.widgets) > 1 {
+		head = 1
+	}
+	if p.Collapsed {
+		return max(head, 1)
+	}
+	if p.H > 0 {
+		return max(int(p.H), 1)
+	}
+	body := 0
+	c := r.widgetCtx(p)
+	if p.Unavailable != "" {
+		body, c.reason = 1, p.Unavailable
+	}
+	if p.Content != nil {
+		nat, _ := r.measure(p.Content, w, c)
+		body += nat
+	} else if head == 0 {
+		body++
+	}
+	return head + body
+}
+
+// widget draws a box into at.
+func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
+	p := r.shown(b)
+	if at.W <= 0 || at.H <= 0 {
+		return
+	}
+	title := layout.Attr{Bold: true, Underline: true}
+	if p.Unavailable != "" {
+		title = layout.Attr{Dim: true, Underline: true}
+	}
+	if len(b.widgets) > 1 {
+		x := at.X
+		for _, t := range b.widgets {
+			s := layout.Attr{Dim: true}
+			id := "tab:" + b.group + ":" + t.ID
+			name := " " + Clean(t.Name) + " "
+			if t == p {
+				s = title
+				id = "title:" + t.ID
+			}
+			if r.focused(id) {
+				s.Reverse = true
+			}
+			n := min(textWidth(name), at.X+at.W-x)
+			k := Control{ID: id, Kind: "tab", Action: id, Label: t.Name}
+			if t == p {
+				k = Control{ID: id, Kind: "title", Action: id, Label: t.Name}
+			}
+			if n > 0 {
+				cv.text(x, at.Y, n, name, s)
+				k.Rect = layout.Rect{X: x, Y: at.Y, W: n, H: 1}
+			}
+			cv.ctl = append(cv.ctl, k)
+			x += n + 1
+		}
+		at.Y, at.H = at.Y+1, at.H-1
+	} else if p.TitleBar || p.Collapsed {
+		s := title
+		id := "title:" + p.ID
+		if r.focused(id) {
+			s.Reverse = true
+		}
+		name := Clean(p.Name)
+		if p.Collapsed {
+			name += " [+]"
+		}
+		cv.fill(layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}, ' ', s)
+		cv.text(at.X, at.Y, at.W, name, s)
+		cv.ctl = append(cv.ctl, Control{ID: id, Kind: "title", Action: id, Label: p.Name, Rect: layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}})
+		at.Y, at.H = at.Y+1, at.H-1
+	}
+	if p.Collapsed || at.H <= 0 {
+		return
+	}
+	c := r.widgetCtx(p)
+	if p.Unavailable != "" {
+		c.reason = p.Unavailable
+		cv.text(at.X, at.Y, at.W, "("+p.Unavailable+")", c.s.dim)
+		at.Y, at.H = at.Y+1, at.H-1
+	}
+	if p.Content == nil {
+		if !p.TitleBar {
+			cv.text(at.X, at.Y, at.W, p.Name, c.s.dim)
+		}
+		return
+	}
+	// a widget shorter than its content scrolls to what has the keyboard
+	nat, least := r.measure(p.Content, at.W, c)
+	if least <= at.H {
+		nat = at.H
+	}
+	r.viewport(cv, "w:"+p.ID, at, nat, layout.Attr{}, func(v *canvas) {
+		r.node(v, p.Content, layout.Rect{W: at.W, H: v.g.H}, c)
+	})
+}
+
+// column of boxes in a side zone.
+func (r *renderer) side(cv *canvas, key string, list []box, at layout.Rect) {
+	total := 0
+	h := make([]int, len(list))
+	for i, b := range list {
+		h[i] = r.boxHeight(b, at.W)
+		total += h[i]
+	}
+	total += len(list) - 1
+	r.viewport(cv, key, at, total, layout.Attr{}, func(v *canvas) {
+		y := 0
+		for i, b := range list {
+			r.widget(v, b, layout.Rect{Y: y, W: at.W, H: h[i]})
+			y += h[i] + 1
+		}
+	})
+}
+
+// row of boxes in the top or bottom zone: the player's widths, the rest shared; wrapping.
+func (r *renderer) rowRects(list []box, w int) (at []layout.Rect, height int) {
+	const least = 24
+	per := max(min(len(list), w/least), 1)
+	x, y, tall := 0, 0, 0
+	for i, b := range list {
+		bw := 0
+		if p := r.shown(b); p.W > 0 {
+			bw = min(int(p.W), w)
+		} else {
+			bw = max((w-(per-1))/per, 1)
+		}
+		if x > 0 && x+bw > w {
+			x, y, tall = 0, y+tall, 0
+		}
+		h := r.boxHeight(list[i], bw)
+		at = append(at, layout.Rect{X: x, Y: y, W: bw, H: h})
+		x, tall = x+bw+1, max(tall, h)
+	}
+	return at, y + tall
+}
+
+func (r *renderer) band(cv *canvas, key string, list []box, at layout.Rect) {
+	rects, h := r.rowRects(list, at.W)
+	r.viewport(cv, key, at, h, layout.Attr{}, func(v *canvas) {
+		for i, b := range list {
+			r.widget(v, b, rects[i])
+		}
+	})
+}
+
+// zones docks the widgets around area and returns what is left. The text's minimum comes first:
+// a narrow terminal shows the side zones above and below, and a short one scrolls them.
+func (r *renderer) zones(cv *canvas, area layout.Rect, docked map[string][]*gplus.PlacedWidget) layout.Rect {
+	top, bottom := boxes("top", docked[gplus.ZoneTop]), boxes("bottom", docked[gplus.ZoneBottom])
+	left, right := boxes("left", docked[gplus.ZoneLeft]), boxes("right", docked[gplus.ZoneRight])
+	sideWidth := func(list []box) int {
+		if len(list) == 0 {
+			return 0
+		}
+		w := 0
+		for _, b := range list {
+			w = max(w, int(r.shown(b).W))
+		}
+		if w == 0 {
+			w = max(min(area.W/4, 34), 22)
+		}
+		return w
+	}
+	lw, rw := sideWidth(left), sideWidth(right)
+	room := area.W - r.needW
+	for lw+rw+boolInt(lw > 0)+boolInt(rw > 0) > room && max(lw, rw) > 16 {
+		if lw >= rw {
+			lw--
+		} else {
+			rw--
+		}
+	}
+	if lw > 0 && lw+boolInt(rw > 0)*(rw+1)+1 > room {
+		top, left, lw = append(top, left...), nil, 0
+	}
+	if rw > 0 && rw+1+boolInt(lw > 0)*(lw+1) > room {
+		bottom, right, rw = append(bottom, right...), nil, 0
+	}
+	want := func(list []box) int {
+		if len(list) == 0 {
+			return 0
+		}
+		_, h := r.rowRects(list, area.W)
+		return h
+	}
+	th, bh := want(top), want(bottom)
+	// the text's rows, and for an immersive screen some of its own
+	keep := r.needH
+	if r.m.Presentation == gplus.Immersive {
+		keep += 4
+	}
+	spare := max(area.H-keep, 0)
+	if th+bh+boolInt(th > 0)+boolInt(bh > 0) > spare {
+		share := max(spare/max(boolInt(th > 0)+boolInt(bh > 0), 1)-1, 0)
+		th, bh = min(th, max(share, spare-bh-2)), min(bh, max(share, spare-th-2))
+		th, bh = max(th, 0), max(bh, 0)
+	}
+	line := layout.Attr{Dim: true}
+	rule := '─'
+	if r.o.ASCII {
+		rule = '-'
+	}
+	if th > 0 {
+		r.band(cv, "zone:top", top, layout.Rect{X: area.X, Y: area.Y, W: area.W, H: th})
+		cv.fill(layout.Rect{X: area.X, Y: area.Y + th, W: area.W, H: 1}, rule, line)
+		area.Y, area.H = area.Y+th+1, area.H-th-1
+	}
+	if bh > 0 {
+		cv.fill(layout.Rect{X: area.X, Y: area.Y + area.H - bh - 1, W: area.W, H: 1}, rule, line)
+		r.band(cv, "zone:bottom", bottom, layout.Rect{X: area.X, Y: area.Y + area.H - bh, W: area.W, H: bh})
+		area.H -= bh + 1
+	}
+	up := '│'
+	if r.o.ASCII {
+		up = '|'
+	}
+	if lw > 0 {
+		r.side(cv, "zone:left", left, layout.Rect{X: area.X, Y: area.Y, W: lw, H: area.H})
+		cv.fill(layout.Rect{X: area.X + lw, Y: area.Y, W: 1, H: area.H}, up, line)
+		area.X, area.W = area.X+lw+1, area.W-lw-1
+	}
+	if rw > 0 {
+		cv.fill(layout.Rect{X: area.X + area.W - rw - 1, Y: area.Y, W: 1, H: area.H}, up, line)
+		r.side(cv, "zone:right", right, layout.Rect{X: area.X + area.W - rw, Y: area.Y, W: rw, H: area.H})
+		area.W -= rw + 1
+	}
+	return area
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// floats draws the widgets the player floated, over everything: the player's choice, so they
+// may cover text, never the input line.
+func (r *renderer) floats(cv *canvas, area, text layout.Rect, list []*gplus.PlacedWidget, over []bool) {
+	next := 0
+	for _, b := range boxes("float", list) {
+		p := r.shown(b)
+		w := int(p.W)
+		if w <= 0 {
+			w = 30
+		}
+		w = max(min(w, area.W), min(8, area.W))
+		h := r.boxHeight(b, max(w-2, 1)) + 2
+		if p.H > 0 {
+			h = int(p.H) + 2
+		}
+		h = max(min(h, area.H), min(3, area.H))
+		x, y := area.X+int(p.X), area.Y+int(p.Y)
+		if p.X == 0 && p.Y == 0 {
+			x, y = text.X+text.W-w, text.Y+next
+			next += h
+		}
+		x = max(min(x, area.X+area.W-w), area.X)
+		y = max(min(y, area.Y+area.H-h), area.Y)
+		at := layout.Rect{X: x, Y: y, W: w, H: h}
+		cv.fill(at, ' ', layout.Attr{})
+		for i := range w * h {
+			cx, cy := x+i%w, y+i/w
+			cv.g.Set(cx, cy, layout.Cell{R: ' '})
+			if cx < r.o.W && cy < r.o.H && cx >= 0 && cy >= 0 {
+				over[cy*r.o.W+cx] = true
+			}
+		}
+		frame(cv, at, r.o.ASCII)
+		r.widget(cv, b, layout.Rect{X: x + 1, Y: y + 1, W: w - 2, H: h - 2})
+	}
+}
+
+func frame(cv *canvas, at layout.Rect, ascii bool) {
+	if at.W < 2 || at.H < 2 {
+		return
+	}
+	g := []rune("┌┐└┘─│")
+	if ascii {
+		g = []rune("++++-|")
+	}
+	a := layout.Attr{Dim: true}
+	x1, y1 := at.X+at.W-1, at.Y+at.H-1
+	for x := at.X + 1; x < x1; x++ {
+		cv.put(x, at.Y, x+1, g[4], a)
+		cv.put(x, y1, x+1, g[4], a)
+	}
+	for y := at.Y + 1; y < y1; y++ {
+		cv.put(at.X, y, at.X+1, g[5], a)
+		cv.put(x1, y, x1+1, g[5], a)
+	}
+	cv.put(at.X, at.Y, at.X+1, g[0], a)
+	cv.put(x1, at.Y, x1+1, g[1], a)
+	cv.put(at.X, y1, at.X+1, g[2], a)
+	cv.put(x1, y1, x1+1, g[3], a)
+}
+
+// ---- the widgets and text presentations ----
+
+// extra is the widgets presentation's own part: the fixed nodes of the widget-set layouts above
+// the text.
+func (r *renderer) extra(cv *canvas, area layout.Rect) layout.Rect {
+	if len(r.m.Extra) == 0 {
+		return area
+	}
+	c := ctx{s: r.style(nil), scope: "x:"}
+	nat, _ := r.measureColumn(r.m.Extra, area.W, 0, c)
+	h := min(nat, area.H/3, area.H-r.needH)
+	if h <= 0 {
+		return area
+	}
+	r.viewport(cv, "extra", layout.Rect{X: area.X, Y: area.Y, W: area.W, H: h}, nat, layout.Attr{}, func(v *canvas) {
+		r.column(v, r.m.Extra, layout.Rect{W: area.W, H: v.g.H}, 0, c)
+	})
+	area.Y, area.H = area.Y+h, area.H-h
+	return area
+}
+
+func panelLines(p gplus.PanelView) []string {
+	if p.Unavailable != "" {
+		return []string{"(" + p.Unavailable + ")"}
+	}
+	var out []string
+	switch d := p.Data.(type) {
+	case nil:
+	case map[string]any:
+		for _, row := range rowsOf(d) {
+			out = append(out, row.Key+": "+gplus.Text(row.Value))
+		}
+	case []any:
+		for _, row := range rowsOf(d) {
+			out = append(out, rowText(row))
+		}
+	default:
+		out = append(out, gplus.Text(d))
+	}
+	return out[:min(len(out), 40)]
+}
+
+// panels is the text presentation: the text, with the panel lists beside or above it.
+func (r *renderer) panels(cv *canvas, area layout.Rect) layout.Rect {
+	list := r.m.Panels
+	if len(list) == 0 {
+		return area
+	}
+	if area.W >= 100 {
+		w := min(area.W/4, 32)
+		total := 0
+		for _, p := range list {
+			total += len(panelLines(p)) + 2
+		}
+		at := layout.Rect{X: area.X + area.W - w, Y: area.Y, W: w, H: area.H}
+		r.viewport(cv, "panels", at, total, layout.Attr{}, func(v *canvas) {
+			y := 0
+			for _, p := range list {
+				v.text(0, y, w, p.Title, layout.Attr{Bold: true, Underline: true})
+				for _, line := range panelLines(p) {
+					y++
+					v.text(0, y, w, line, layout.Attr{Dim: p.Unavailable != ""})
+				}
+				y += 2
+			}
+		})
+		area.W -= w + 1
+		return area
+	}
+	y := area.Y
+	for _, p := range list {
+		if y-area.Y >= min(4, area.H-r.needH) {
+			break
+		}
+		cv.text(area.X, y, area.W, p.Title+": "+strings.Join(panelLines(p), ", "), layout.Attr{Dim: true})
+		y++
+	}
+	area.Y, area.H = y, area.H-(y-area.Y)
+	return area
+}
+
+// ---- immersive ----
+
+// textMode is where the text goes beside a screen: "left", "right" or "stacked".
+func (r *renderer) textMode(w int) string {
+	if r.o.Raised {
+		return "stacked"
+	}
+	switch r.o.Textport {
+	case "left", "right", "stacked":
+		if r.o.Textport != "stacked" && w-r.needW-1 < minColumn {
+			return "stacked"
+		}
+		return r.o.Textport
+	}
+	if w < 120 || w-r.needW-1 < minColumn || r.m.Textport.Side == "stacked" {
+		return "stacked"
+	}
+	if r.m.Textport.Side == "right" {
+		return "right"
+	}
+	return "left"
+}
+
+func (r *renderer) share(compact, balanced, large float64) float64 {
+	switch r.o.Size {
+	case "compact":
+		return compact
+	case "balanced":
+		return balanced
+	}
+	return large
+}
+
+// sideColumn splits off the text's column.
+func (r *renderer) sideColumn(cv *canvas, area layout.Rect, mode string) (rest, text layout.Rect) {
+	w := max(min(r.needW, area.W-minColumn-1), min(MinTextCols, area.W))
+	text, rest = area, area
+	text.W, rest.W = w, area.W-w-1
+	sep := area.X + w
+	if mode == "right" {
+		text.X = area.X + area.W - w
+		sep = text.X - 1
+	} else {
+		rest.X = area.X + w + 1
+	}
+	up := '│'
+	if r.o.ASCII {
+		up = '|'
+	}
+	cv.fill(layout.Rect{X: sep, Y: area.Y, W: 1, H: area.H}, up, layout.Attr{Dim: true})
+	return rest, text
+}
+
+func (r *renderer) screenCtx(s *gplus.Screen) ctx {
+	return ctx{s: r.style(s.Tokens), pkg: s.Package, scope: "s:"}
+}
+
+func (r *renderer) immersive(cv *canvas, area layout.Rect) layout.Rect {
+	screens := r.m.Screens
+	if len(screens) == 0 {
+		return area
+	}
+	if text, ok := r.art(cv, area, screens[0]); ok {
+		return text
+	}
+	mode := r.textMode(area.W)
+	if mode != "stacked" {
+		rest, text := r.sideColumn(cv, area, mode)
+		r.flowScreens(cv, rest)
+		return text
+	}
+	th := min(r.needH, area.H)
+	if r.o.Raised {
+		th = max(th, area.H*raisedShare/100)
+	}
+	// what the screens ask for without the text; room they do not use is the text's
+	nat, least := 0, 0
+	for _, s := range screens {
+		n, l := r.screenHeight(s, area.W, r.screenCtx(s))
+		nat, least = nat+n, least+l
+	}
+	room := area.H - th
+	if nat < room {
+		th = area.H - nat
+		room = nat
+	}
+	if len(screens) == 1 && least <= room && !r.o.Raised {
+		// the text where the package put it among the screen's parts
+		s := screens[0]
+		c := r.screenCtx(s)
+		var text layout.Rect
+		c.textH, c.text = th, &text
+		if _, l := r.screenHeight(s, area.W, c); l <= area.H {
+			r.viewport(cv, "screen", area, area.H, c.s.base, func(v *canvas) {
+				r.screen(v, s, layout.Rect{W: area.W, H: area.H}, c)
+			})
+			if text.H >= th && text.W >= min(r.needW, area.W) {
+				text.X, text.Y = text.X+area.X, text.Y+area.Y
+				return text
+			}
+			// it was not usable there (a narrow column): drawn again below
+			cv.fill(area, ' ', layout.Attr{})
+			cv.ctl = slices.DeleteFunc(cv.ctl, func(k Control) bool { return strings.HasPrefix(k.ID, "s:") })
+		}
+	}
+	top := layout.Rect{X: area.X, Y: area.Y, W: area.W, H: area.H - th}
+	r.flowScreens(cv, top)
+	return layout.Rect{X: area.X, Y: area.Y + top.H, W: area.W, H: th}
+}
+
+func (r *renderer) screenHeight(s *gplus.Screen, w int, c ctx) (nat, least int) {
+	nat, least = r.measureColumn(s.Nodes, w, 0, c)
+	if s.Unavailable != "" {
+		nat, least = nat+1, least+1
+	}
+	return nat, least
+}
+
+func (r *renderer) screen(cv *canvas, s *gplus.Screen, at layout.Rect, c ctx) {
+	if s.Unavailable != "" {
+		cv.text(at.X, at.Y, at.W, "("+s.Unavailable+")", c.s.dim)
+		at.Y, at.H = at.Y+1, at.H-1
+		c.reason = s.Unavailable
+	}
+	r.column(cv, s.Nodes, at, 0, c)
+}
+
+// flowScreens draws the screens, one under another, in at.
+func (r *renderer) flowScreens(cv *canvas, at layout.Rect) {
+	if at.H <= 0 || at.W <= 0 {
+		return
+	}
+	screens := r.m.Screens
+	nat, least := make([]int, len(screens)), make([]int, len(screens))
+	total, need := 0, 0
+	for i, s := range screens {
+		nat[i], least[i] = r.screenHeight(s, at.W, r.screenCtx(s))
+		total, need = total+nat[i], need+least[i]
+	}
+	height := at.H
+	if need > at.H {
+		height = need // scrolled to what has the keyboard
+	}
+	fill := r.screenCtx(screens[0]).s.base
+	r.viewport(cv, "screens", at, height, fill, func(v *canvas) {
+		y := 0
+		for i, s := range screens {
+			h := least[i]
+			if i == len(screens)-1 {
+				h = height - y
+			} else {
+				h = min(max(nat[i], least[i]), height-y)
+			}
+			r.screen(v, s, layout.Rect{Y: y, W: at.W, H: h}, r.screenCtx(s))
+			y += h
+		}
+	})
+}
+
+func anchored(list []*gplus.Node, depth int, found func(*gplus.Node)) {
+	for _, n := range list {
+		if n.Anchor != "" {
+			found(n)
+			continue
+		}
+		if depth < maxDepth {
+			anchored(n.Children, depth+1, found)
+			if n.Slot != nil {
+				anchored(n.Slot.Nodes, depth+1, found)
+			}
+		}
+	}
+}
+
+// art draws a screen on its character art, when it has a grid that fits and leaves the text its
+// room. Parts without an anchor are then not shown (document 14, section 7).
+func (r *renderer) art(cv *canvas, area layout.Rect, s *gplus.Screen) (layout.Rect, bool) {
+	f, ok := r.frame(s.Art)
+	if !ok {
+		return layout.Rect{}, false
+	}
+	room, side := area, layout.Rect{}
+	if m := r.o.Textport; (m == "left" || m == "right") && r.textMode(area.W) != "stacked" {
+		scratch := newCanvas(cv.g.W, cv.g.H, r.o.ASCII, layout.Attr{})
+		room, side = r.sideColumn(scratch, area, m)
+	}
+	for _, g := range grids(f, room.W, room.H) {
+		x := room.X + (room.W-g.Cols)/2
+		part := func(name string) layout.Rect {
+			q := partRect(f.Boxes[name], f.ViewBox, g)
+			q.X, q.Y = q.X+x, q.Y+room.Y
+			return q
+		}
+		text := side
+		switch {
+		case side.W > 0:
+		case r.m.Textport.Anchor != "":
+			text = part(r.m.Textport.Anchor)
+			if text.Y+text.H >= room.Y+g.Rows {
+				text.H = room.Y + room.H - text.Y // at the foot of the drawing: and the room below
+			}
+			if text.H < r.needH || text.W < min(MinTextCols, area.W) {
+				continue
+			}
+		default:
+			if room.H-g.Rows < r.needH {
+				continue
+			}
+			text = layout.Rect{X: area.X, Y: room.Y + g.Rows, W: area.W, H: room.H - g.Rows}
+		}
+		if side.W > 0 {
+			up := '│'
+			sep := side.X - 1
+			if side.X == area.X {
+				sep = side.X + side.W
+			}
+			cv.fill(layout.Rect{X: sep, Y: area.Y, W: 1, H: area.H}, up, layout.Attr{Dim: true})
+		}
+		paint(cv, x, room.Y, g)
+		c := r.screenCtx(s)
+		hits(cv, c.scope, s.Art, f, func(h mudart.Hit, _ int) layout.Rect {
+			q := partRect([]float64{h.X, h.Y, h.W, h.H}, f.ViewBox, g)
+			return layout.Rect{X: x + q.X, Y: room.Y + q.Y, W: max(q.W, 1), H: max(q.H, 1)}
+		}, r.focused)
+		anchored(s.Nodes, 0, func(n *gplus.Node) {
+			if n.Widget != "textport" {
+				r.node(cv, n, part(n.Anchor), c)
+			}
+		})
+		if r.o.Raised {
+			// raised over the drawing: its controls keep working by their letters and in turn
+			h := max(text.H, area.H*raisedShare/100)
+			text = layout.Rect{X: area.X, Y: area.Y + area.H - h, W: area.W, H: h}
+			for i, k := range cv.ctl {
+				if strings.HasPrefix(k.ID, c.scope) && k.Rect.Y+k.Rect.H > text.Y {
+					cv.ctl[i].Rect = layout.Rect{}
+				}
+			}
+		}
+		return text, true
+	}
+	return layout.Rect{}, false
+}

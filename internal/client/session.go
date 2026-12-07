@@ -87,6 +87,7 @@ type Session struct {
 	decSeen            int           // game lines the decoder has seen (Pueblo banner detection: the first 50)
 	decCarried         *decCarry     // markup that was on before /restart, applied when the decoder is made (mxp.go)
 	cs                 *cmcpScr      // the screen state of cm (cmcpscreen.go)
+	gpv                *gpView       // the GMCP+ presentation (gmcpplus.go); nil until GMCP is on
 	cm                 *cmcp.Session // the engine's CMCP core for this connection (cmcp.go); nil until GMCP is on
 	squatID            string        // this connection's id in the squatter ("" when it is off)
 	remote             *attachRemote // a session held by the engine this wpmu is attached to (attach.go); no conn
@@ -613,6 +614,7 @@ func (c *Client) zombie(s *Session) {
 	s.state = gtfparser.SockZombie
 	c.squatEnded(s)
 	s.close()
+	c.gpClose(s)
 	s.setPrompt("")
 	s.pend = ""
 }

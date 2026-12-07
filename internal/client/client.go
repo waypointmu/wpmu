@@ -164,6 +164,8 @@ type Client struct {
 	mx              mxpState                  // MXP/Pueblo links and settings (mxp.go)
 	term            termState                 // terminal detection and the local head's display record (termdetect.go)
 	gm              *gmcp.State               // the engine's GMCP layer (gmcplayer.go)
+	gp              gpState                   // GMCP+ (gmcpplus.go)
+	isz             inputState                // the input window's height per world (inputsize.go)
 	ls              *luaStage                 // Lua and the trigger dispatch after TF (luastage.go); nil until first used
 	sc              *scriptState              // the trigger dispatch and /scripts switch Lua and JS share (luastage.go); nil until first used
 	pkgs            *mpkg.Manager             // packages (packages.go); nil until first used
@@ -747,8 +749,10 @@ func (c *Client) Flush() { c.Do(func(*gtfparser.Interp) { c.checkLayoutDeps(); c
 // syncUI copies interpreter state that affects the display into the UI.
 func (c *Client) syncUI() {
 	c.cmcpSyncSurface()
+	c.gpSyncSurface() // GMCP+ (gmcpplusscr.go)
 	c.mudletSyncSurface()
 	c.devtoolsSyncSurface()
+	c.gpMouseRegions()
 	c.drawBadges()
 	c.drawPanelMenu()
 	if t := c.terminalName(); c.in.Var("wpmu_terminal") != t {
@@ -758,8 +762,8 @@ func (c *Client) syncUI() {
 	u := c.ui
 	ts := in.TermSettings()
 	u.SetVisual(ts.Visual)
-	if ts.Isize >= 1 {
-		u.ISize = min(ts.Isize, max(u.H-3, 1))
+	if n := c.inputSize(ts.Isize); n >= 1 { // per world (inputsize.go)
+		u.ISize = min(n, max(u.H-3, 1))
 	}
 	u.StatH = min(max(ts.StatusHeight, 0), 1)
 	u.Wrap.Wrap = ts.Wrap

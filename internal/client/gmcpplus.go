@@ -1,0 +1,381 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package client
+
+// gmcpplus.go wires GMCP+ (waypointmu gplus) to wpmu's connections: the GNext handshake on each
+// world's GMCP, the packages a game offers (asked in the output), their scripts' gnext object,
+// and one presentation per connection, which gmcpplusscr.go draws. Sessions are keyed by world
+// name, as the GMCP layer's are. Settings (/set, or /worldset for the first two):
+//
+//	gmcpplus               on (default) or off: announce GNext to games
+//	gmcpplus_packages      ask (default), never or automatic: the packages a game offers
+//	gmcpplus_view          immersive (default) or widgets: for a place not chosen for before
+//	gmcpplus_look          auto (default) or a look's name
+//	gmcpplus_textport      auto (default), left, right or stacked
+//	gmcpplus_textport_size large (default), balanced or compact: what the text always keeps
+//	gmcpplus_textport_cols 80 (60 to 120): the text beside a screen
+//	gmcpplus_motion        on (default) or off
+//	gmcpplus_key_log       F3, gmcpplus_key_screen F4, gmcpplus_key_focus Tab
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/waypointmu/waypointmu/gmcp/gnext"
+	"github.com/waypointmu/waypointmu/gplus"
+	"github.com/waypointmu/waypointmu/lang/tf/boot"
+	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/ui/mudart"
+	"github.com/waypointmu/wpmu/internal/gpcell"
+	"github.com/waypointmu/wpmu/internal/layout"
+)
+
+// gpState is the client's GMCP+ side.
+type gpState struct {
+	gnext  *gnext.Client
+	client *gplus.Client // nil until a game turns GMCP on
+	ticks  bool
+	dev    *bool // developer mode, as last read
+	caps   string
+	mode   string
+	look   string
+	active bool // the screen drawn this frame is ours
+	picker *gpPicker
+	// each world's LOG and screen-off state, kept across its connections (3.2.13, rule 8)
+	kept map[string][2]bool
+}
+
+// gpView is one connection's presentation.
+type gpView struct {
+	world    *gplus.World
+	model    *gplus.Model
+	dirty    bool
+	state    *gpcell.State
+	result   gpcell.Result
+	focus    bool // the keyboard is on the screen
+	expanded bool // the LOG control
+	off      bool // screen off
+	anim     time.Time
+	animFor  time.Duration
+	raised   bool // as the screen last had it
+	art      map[string]*mudart.Doc
+	versions map[string]string // package -> the release presented
+}
+
+// gnextClient is the GNext protocol on the client's GMCP layer, made before any script runtime.
+func (c *Client) gnextClient() *gnext.Client {
+	if c.gp.gnext == nil {
+		c.gp.gnext = gnext.New(c.gm, gplus.GNextOptions(c.gpCaps(), gnext.Options{
+			// room for a large command catalogue or document (the default is 16 KiB)
+			MaxBody: 1 << 18,
+			Show: func(session string, ev gnext.Event) {
+				if text := gpcell.Clean(ev.Text); text != "" {
+					c.gpSay(session, "% "+text)
+				}
+			},
+			OnError: func(session string, err error) { c.devtoolsLog("warn", "gmcp+", session, gpcell.Clean(err.Error())) },
+		}))
+	}
+	return c.gp.gnext
+}
+
+func (c *Client) gpCaps() gplus.Caps {
+	colour := "truecolor"
+	switch {
+	case c.ui.Depth <= layout.DepthMono:
+		colour = "mono"
+	case c.ui.Depth < layout.Depth256:
+		colour = "ansi16"
+	case c.ui.Depth < layout.DepthTrue:
+		colour = "ansi256"
+	}
+	features := slices.Clone(gplus.BaseFeatures)
+	if c.ui.Depth < layout.Depth256 || c.cmcpASCII() {
+		// no character art: package widgets take their fallbacks
+		features = slices.DeleteFunc(features, func(f string) bool { return f == "widgetdefs" })
+	}
+	return gplus.Caps{Client: WireName, Surface: gplus.Terminal, Classes: []string{"cell", "text"}, Colour: colour,
+		Cols: c.ui.W, Features: features, ReducedMotion: !c.gpMotion()}
+}
+
+func (c *Client) gpVar(name string) string { return strings.ToLower(strings.TrimSpace(c.in.Var(name))) }
+
+func (c *Client) gpWorldVar(world, name string) string {
+	if v, ok := c.ws.book.Setting(world, name); ok && strings.TrimSpace(v) != "" {
+		return strings.ToLower(strings.TrimSpace(v))
+	}
+	return c.gpVar(name)
+}
+
+func (c *Client) gpMotion() bool {
+	switch c.gpVar("gmcpplus_motion") {
+	case "off", "0", "no", "false":
+		return false
+	}
+	return true
+}
+
+func (c *Client) gpEnabled(world string) bool {
+	switch c.gpWorldVar(world, "gmcpplus") {
+	case "off", "0", "no", "false":
+		return false
+	}
+	return true
+}
+
+// gpClient is the presentation engine, made when first needed.
+func (c *Client) gpClient() *gplus.Client {
+	if c.gp.client != nil {
+		return c.gp.client
+	}
+	caps := c.gpCaps()
+	c.gp.client = gplus.NewClient(gplus.ClientOptions{
+		Engine: gplus.Options{Caps: caps, DataDir: wpmuHome(c.cfg.HomeDir), LayoutMode: c.gpVar("gmcpplus_view"),
+			Look: c.gpVar("gmcpplus_look")},
+		GNext: c.gnextClient(), GMCP: c.gm, Packages: c.pkgManager(), Policy: c.gpPolicy, Asker: gpAsker{c},
+		Show: c.gpSay,
+		// runs inside the engine: only note it
+		Changed: func(session string) {
+			if s := c.sessions[session]; s != nil && s.gpv != nil {
+				s.gpv.dirty = true
+				c.scheduleRender()
+			}
+		},
+	})
+	c.gp.caps, c.gp.mode, c.gp.look = gpCapsKey(caps), c.gpVar("gmcpplus_view"), c.gpVar("gmcpplus_look")
+	return c.gp.client
+}
+
+func gpCapsKey(c gplus.Caps) string {
+	return c.Colour + " " + strconv.Itoa(c.Cols) + " " + strings.Join(c.Features, ",") + " " + strconv.FormatBool(c.ReducedMotion)
+}
+
+// gpSettings passes changed settings and the terminal's size on.
+func (c *Client) gpSettings() {
+	if c.gp.client == nil {
+		return
+	}
+	if caps := c.gpCaps(); gpCapsKey(caps) != c.gp.caps {
+		c.gp.caps = gpCapsKey(caps)
+		c.gp.client.SetCaps(caps)
+	}
+	if v := c.gpVar("gmcpplus_view"); v != c.gp.mode {
+		c.gp.mode = v
+		c.gp.client.SetLayoutMode(v)
+	}
+	if v := c.gpVar("gmcpplus_look"); v != c.gp.look {
+		c.gp.look = v
+		c.gp.client.SetLook(v)
+	}
+}
+
+// gpSay puts a line of the client's own in a world's window. The text may come from a game or a
+// package: only its printable characters are shown.
+func (c *Client) gpSay(session, text string) {
+	scr := c.screenFor()
+	if s := c.sessions[session]; s != nil {
+		scr = s.scr
+	}
+	c.echoTo(scr, "", gpcell.Clean(text))
+}
+
+func (c *Client) gpPolicy(world string) perm.PushPolicy {
+	if p, err := perm.ParsePushPolicy(c.gpWorldVar(world, "gmcpplus_packages")); err == nil {
+		return p
+	}
+	return perm.PushAsk
+}
+
+// gpAsker asks about a game's packages with a one-key question in the output. Keys answer only
+// while the input line is empty, and Enter means no.
+type gpAsker struct{ c *Client }
+
+func (a gpAsker) Confirm(con mpkg.Consent, answer func(bool)) {
+	c := a.c
+	title := strings.TrimSuffix(gpcell.Clean(con.Title), "?") // the question adds its own mark
+	if con.World != "" {
+		title = gpcell.Clean(con.World) + ": " + title
+	}
+	var details []string
+	if con.Warn != "" {
+		details = append(details, "WARNING: "+gpcell.Clean(con.Warn))
+	}
+	for _, l := range con.Lines[:min(len(con.Lines), 24)] {
+		details = append(details, gpcell.Clean(l))
+	}
+	if c.cfg.Headless {
+		c.echoLine("% " + title + " Refused: nobody can answer a headless wpmu.")
+		answer(false)
+		return
+	}
+	yes, no := "install", "don't install"
+	if con.Yes != "" {
+		yes = gpcell.Clean(con.Yes)
+	}
+	if con.No != "" {
+		no = gpcell.Clean(con.No)
+	}
+	text := "Install it?"
+	if con.Question == mpkg.QuestionTrustGame {
+		text = "Run its code?"
+	}
+	c.askChoice(boot.Question{Title: title, Details: details, Text: text},
+		[]keyChoice{{'y', yes, func() { answer(true) }}, {'n', no, func() { answer(false) }}}, 'n')
+	c.asks[len(c.asks)-1].idle = true
+}
+
+// gpOption follows telnet option 201 of a world: called before GMCP is enabled, so the first
+// Core.Supports.Set names GNext. An attached world's engine presents it, not this display.
+func (c *Client) gpOption(s *Session, on bool) {
+	name := s.World.Name
+	if s.remote != nil {
+		return
+	}
+	if !on {
+		if s.gpv != nil {
+			c.gnextClient().Reset(name)
+			s.gpv.world.Disconnected()
+		}
+		return
+	}
+	if !c.gpEnabled(name) || s.gpv != nil {
+		return
+	}
+	port, err := strconv.Atoi(s.World.Port)
+	if f := strings.Fields(s.addr); err != nil && len(f) == 2 {
+		port, err = strconv.Atoi(f[1]) // a service name: the number connected to
+	}
+	if err != nil {
+		return
+	}
+	gp := c.gpClient()
+	gn := c.gnextClient()
+	// the origin is the address the player's world names, never anything the game says
+	w, err := gp.Attach(name, name, s.World.Host, port)
+	if err != nil {
+		c.gpSay(name, "% GMCP+: "+err.Error())
+		return
+	}
+	if err := gn.Attach(name); err != nil {
+		gp.Detach(name)
+		c.gpSay(name, "% GMCP+: "+err.Error())
+		return
+	}
+	s.gpv = &gpView{world: w, dirty: true, state: gpcell.NewState(), art: map[string]*mudart.Doc{}, versions: map[string]string{}}
+	s.gpv.expanded, s.gpv.off = c.gp.kept[name][0], c.gp.kept[name][1]
+	if err := w.ChoicesError(); err != nil {
+		c.gpSay(name, "% GMCP+: "+err.Error())
+	}
+	if !c.gp.ticks {
+		c.gp.ticks = true
+		c.run.loop.Every(250*time.Millisecond, gn.Tick)
+	}
+}
+
+// gpClose ends a connection's presentation. The listeners of running scripts stay for the next
+// connection of the world.
+func (c *Client) gpClose(s *Session) {
+	if s.gpv == nil {
+		return
+	}
+	name := s.World.Name
+	if c.gp.kept == nil {
+		c.gp.kept = map[string][2]bool{}
+	}
+	c.gp.kept[name] = [2]bool{s.gpv.expanded, s.gpv.off}
+	c.gp.client.Detach(name)
+	c.gnextClient().Suspend(name)
+	s.gpv = nil
+	if c.gp.picker != nil && c.gp.picker.s == s {
+		c.gpClosePicker()
+	}
+}
+
+// gpRename follows a world renamed while connected.
+func (c *Client) gpRename(old, name string) {
+	var err error
+	if c.gp.client != nil {
+		err = c.gp.client.Rename(old, name)
+	} else {
+		err = gplus.New(gplus.Options{DataDir: wpmuHome(c.cfg.HomeDir)}).Rename(old, name)
+	}
+	c.gnextClient().Rename(old, name)
+	if err != nil {
+		c.echoLine("% widget choices: " + err.Error())
+	}
+}
+
+// gpPackagesChanged follows an install, a removal or a switch of a world's packages. It runs
+// after the caller, which may be the presentation itself.
+func (c *Client) gpPackagesChanged() {
+	c.gp.dev = nil
+	if c.gp.client == nil {
+		return
+	}
+	c.run.loop.Post(srcEngine, func() {
+		for _, s := range c.order {
+			c.gpSyncPackages(s)
+		}
+	})
+}
+
+func (c *Client) gpSyncPackages(s *Session) {
+	v := s.gpv
+	if v == nil {
+		return
+	}
+	if _, ok := c.gnextClient().Welcome(s.World.Name); !ok {
+		return
+	}
+	clear(v.art) // a package may have changed on disk
+	have := v.world.Packages()
+	want := map[string]bool{}
+	for _, l := range c.pkgManager().Presented(s.World.Name) {
+		id := l.Manifest.ID
+		want[id] = true
+		release := l.Manifest.Version + " " + l.Dir
+		if old, ok := v.versions[id]; slices.Contains(have, id) && (!ok || old == release) {
+			v.versions[id] = release
+			continue
+		}
+		v.versions[id] = release
+		spec := gplus.PackageSpec{ID: id, Version: l.Manifest.Version, Dir: l.Dir,
+			Profile: l.Manifest.Profiles["gmcp-plus"].File, Skin: l.Manifest.Kind == "skin"}
+		if err := v.world.AddPackage(spec); err != nil {
+			c.gpSay(s.World.Name, "% "+err.Error())
+		}
+	}
+	for _, id := range have {
+		if !want[id] {
+			v.world.RemovePackage(id)
+			delete(v.versions, id)
+		}
+	}
+	c.scheduleRender()
+}
+
+func (c *Client) gpDeveloper() bool {
+	if c.gp.dev == nil {
+		on := c.pkgManager().Developer()
+		c.gp.dev = &on
+	}
+	return *c.gp.dev
+}
+
+// drawing reads a drawing of a presented package once.
+func (v *gpView) drawing(pkg, name string) *mudart.Doc {
+	key := pkg + "\x00" + name
+	d, ok := v.art[key]
+	if !ok {
+		if b, err := v.world.File(pkg, name); err == nil {
+			d, _ = mudart.Read(b)
+		}
+		if len(v.art) < 256 {
+			v.art[key] = d
+		}
+	}
+	return d
+}
