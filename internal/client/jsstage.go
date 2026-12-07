@@ -123,9 +123,10 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 			return fetch.New(fetch.Config{CacheDir: filepath.Join(wpmuHome(c.cfg.HomeDir), "cache", "fetch"),
 				AllowHTTP: http, UserAgent: "wpmu/" + Version})
 		},
-		Log: func(level, pkg, text string) { c.jsLog(level, pkg, text) },
-		TF:  func(world, code string) error { return (&luaHost{c: c}).RunTF(world, code) },
-		WM:  func(world string) *wm.WM { return c.jsWM(st, world) },
+		Send: (&luaHost{c: c}).Send, // a package's api.send goes where a Lua package's does
+		Log:  func(level, pkg, text string) { c.jsLog(level, pkg, text) },
+		TF:   func(world, code string) error { return (&luaHost{c: c}).RunTF(world, code) },
+		WM:   func(world string) *wm.WM { return c.jsWM(st, world) },
 		Libraries: func(id string) (fs.FS, bool) {
 			d, ok := c.scriptLib(id)
 			if !ok {
@@ -317,7 +318,15 @@ func (c *Client) jsActive(world string) bool {
 		return false
 	}
 	st := c.js
-	return st.console[world] != nil || len(st.scripts[world]) > 0 || st.cmcp[world] != nil
+	return st.console[world] != nil || len(st.scripts[world]) > 0 || st.cmcp[world] != nil ||
+		st.rs.Listening(world) // an installed package's line and input listeners
+}
+
+// jsConnection gives world's installed JavaScript packages "connect" and "disconnect".
+func (c *Client) jsConnection(world, name string) {
+	if c.js != nil && !c.scriptsDisabled(world) {
+		c.js.rs.ConnectionEvent(world, name) // it ignores every other event
+	}
 }
 
 // jsClose stops one world's JavaScript (the kill switch, a disconnect of a CMCP world).
