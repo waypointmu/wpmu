@@ -81,4 +81,7 @@ func (c *Client) gmcpFeed(s *Session, name, raw string) {
 		p += " " + raw
 	}
 	_, _ = c.gm.Feed(s.World.Name, []byte(p)) // a body that does not decode keeps the old value
+	if c.js != nil && c.js.wms[s.World.Name] != nil {
+		publishGMCP(c.js, c.gm, s.World.Name)
+	}
 }

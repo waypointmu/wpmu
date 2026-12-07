@@ -28,6 +28,7 @@ import (
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/fetch"
+	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/perm"
@@ -80,7 +81,12 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 				st.rs.HandleUIEvent(e.Session, o, e)
 			}
 		}),
-		Commands: uiCommands(func(session string, _ wui.Owner, command string, _ map[string]wui.Value) {
+		Commands: uiCommands(func(session string, o wui.Owner, command string, _ map[string]wui.Value) {
+			// a package's button sends only with the "send" permission
+			if !c.pkgManager().MaySend(session, string(o)) {
+				c.echoLine("% " + strings.TrimPrefix(strings.TrimPrefix(string(o), "pkg:"), "ext:") + " may not send commands (" + command + ").")
+				return
+			}
 			c.jsRunCommand(session, command)
 		}),
 	})
@@ -249,9 +255,17 @@ func (c *Client) jsWM(st *jsStage, world string) *wm.WM {
 		m.SetProfile(tuiHead, c.profileFor(world)) // shared with wpmu's own panels (wmhost.go)
 	}
 	c.attachRemotesTo(m, world)
+	publishGMCP(st, c.gm, world)
 	st.wms[world] = m
 	st.wmNames[world] = name
 	return m
+}
+
+// publishGMCP gives the widget trees a world's GMCP tree, which "gmcp:" bindings read.
+func publishGMCP(st *jsStage, g *gmcp.State, world string) {
+	if t := g.Tree(world); len(t) > 0 {
+		_ = st.trees.SetData("engine", world, "gmcp", t)
+	}
 }
 
 // wmName is a window manager's world, renamed with it.

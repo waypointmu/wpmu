@@ -40,6 +40,22 @@ func hasElementWindows(m *wm.WM) bool {
 	return false
 }
 
+// isScriptWindow reports whether a window is one a package or script opened itself
+// (wpmu.ui._raw.wm.window: cairn, api.panel), not an element's or the Mudlet layer's.
+func isScriptWindow(id string, owner ui.Owner) bool {
+	k := wm.KindOf(owner)
+	return id != wm.ConsoleID && !isElementWindow(id) && (k == wm.Game || k == wm.Extension)
+}
+
+func hasScriptWindows(m *wm.WM) bool {
+	for _, win := range m.Windows("") {
+		if isScriptWindow(win.Spec.ID, win.Owner) {
+			return true
+		}
+	}
+	return false
+}
+
 // layoutStore keeps owners' saved element layouts of one world as files.
 type layoutStore struct {
 	dir string
