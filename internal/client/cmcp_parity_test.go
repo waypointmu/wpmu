@@ -401,6 +401,7 @@ func replayParity(t *testing.T, mode string, rec []RecordEntry) parityResult {
 		in.Exec("/set script_load_deadline=120000")
 		in.Exec("/set cmcp_dev_loopback_http=on")
 		in.Exec("/set enable_builtin_cmcp2=" + strconv.FormatBool(mode == "native"))
+		in.Exec("/set gmcpplus=off") // the goldens are of CMCP alone
 		in.Exec("/addworld -Ttiny alice alice ember-tide-91 127.0.0.1 4101")
 		in.Exec("/connect alice")
 	})

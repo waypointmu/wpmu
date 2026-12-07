@@ -36,7 +36,8 @@ var rules = []rule{
 	{prefix: "cmd/wpmu", allow: []string{"internal/client"}},
 	{prefix: "cmd/vtdump", allow: []string{"internal/ui/vt"}},
 	{prefix: "cmd/helpwiki", allow: []string{"help"}}, // builds the GitHub wiki pages from the help topics
-	{prefix: "internal/client", allow: []string{"internal/ui", "internal/layout", "internal/update", "internal/handoff", "internal/squatter", "help"}, engine: true, core: true},
+	{prefix: "internal/client", allow: []string{"internal/ui", "internal/layout", "internal/gpcell", "internal/update", "internal/handoff", "internal/squatter", "help"}, engine: true, core: true},
+	{prefix: "internal/gpcell", allow: []string{"internal/ui", "internal/layout"}, core: true}, // GMCP+ screens in cells: no terminal I/O
 	{prefix: "internal/handoff", allow: nil},
 	{prefix: "internal/squatter", allow: nil, core: true}, // the squatter daemon glue: no wpmu package, no engine; the protocol is waypointmu/swp; only internal/client imports it
 	{prefix: "internal/ui", allow: []string{"internal/layout"}},

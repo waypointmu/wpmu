@@ -41,6 +41,21 @@ func (c *Client) onKeys(s string) {
 		c.afterTask()
 		return
 	}
+	if c.gp.picker != nil { // the widget picker is modal (widgetcmd.go)
+		for s != "" && c.gp.picker != nil {
+			n := gpFirstKey(s)
+			c.gpPickerKeys(s[:n])
+			s = s[n:]
+		}
+		if s == "" {
+			c.afterTask()
+			return
+		}
+	}
+	if c.inputSizeKeys(s) { // Alt-Up and Alt-Down (inputsize.go)
+		c.afterTask()
+		return
+	}
 	if c.ui.Sel.On {
 		c.ui.Sel.On = false // a key ends the selection's highlight (the text stays copied)
 		c.scheduleRender()
@@ -69,6 +84,10 @@ func (c *Client) onKeys(s string) {
 	}
 	if c.wheelHold {
 		c.wheelHold = false // typing returns to the live bottom, as it does today
+	}
+	if s = c.gpKeys(s); s == "" { // a GMCP+ screen (gmcpplusscr.go)
+		c.afterTask()
+		return
 	}
 	if c.cmcpKeys(s) {
 		return

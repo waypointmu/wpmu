@@ -319,8 +319,9 @@ func (u *UI) inputRows() ([][]layout.Cell, int, int) {
 	rows = append(rows, cur_rows...)
 	cy += off
 	if len(rows) > u.ISize {
-		drop := len(rows) - u.ISize
-		rows = rows[drop:]
+		// the end of the line, unless the cursor is further up a long one: then where it is
+		drop := max(min(len(rows)-u.ISize, cy), 0)
+		rows = rows[drop : drop+u.ISize]
 		cy -= drop
 	}
 	if cy >= u.ISize {

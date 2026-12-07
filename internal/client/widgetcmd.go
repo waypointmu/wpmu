@@ -1,0 +1,561 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package client
+
+// widgetcmd.go is /widget and its picker: the player's arrangement of a GMCP+ game's widgets
+// (SPEC.3 3.2.23). Only these and the screen's own controls change it; no package can.
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/gplus"
+	"github.com/waypointmu/wpmu/internal/gpcell"
+	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/ui"
+)
+
+const widgetUsage = `% /widget                         the picker (arrows, space)
+% /widget list
+% /widget add NAME [ZONE]          ZONE: left right top bottom float
+% /widget move NAME ZONE [N]       N: position along the edge
+% /widget float NAME [COL ROW]
+% /widget size NAME COLS [ROWS]    0: wpmu chooses
+% /widget style NAME STYLE
+% /widget pin|unpin NAME           shown at every place
+% /widget remove NAME
+% /widget fold|unfold|lock|unlock NAME, title NAME on|off, tab NAME [GROUP]
+% /widget never|offer NAME         whether to suggest it
+% /widget view immersive|widgets|text
+% /widget show VIEW, log, screen, focus
+% /widget scope place|kind         what the changes are kept for
+% /widget reset [all]`
+
+// words splits a command line; double or single quotes keep blanks.
+func words(s string) []string {
+	var out []string
+	var b strings.Builder
+	quote, in := rune(0), false
+	for _, r := range s {
+		switch {
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			} else {
+				b.WriteRune(r)
+			}
+		case r == '"' || r == '\'' && !in:
+			quote, in = r, true
+		case r == ' ' || r == '\t':
+			if in {
+				out = append(out, b.String())
+				b.Reset()
+				in = false
+			}
+		default:
+			b.WriteRune(r)
+			in = true
+		}
+	}
+	if in {
+		out = append(out, b.String())
+	}
+	return out
+}
+
+// gpWidget finds a widget the player named: by id or name, else the one name starting so. A name
+// of several words need not be quoted. rest are the words after it.
+func gpWidget(list []gplus.WidgetInfo, args []string) (w gplus.WidgetInfo, rest []string, err error) {
+	if len(args) == 0 {
+		return w, nil, fmt.Errorf("which widget? /widget list shows them")
+	}
+	for n := len(args); n > 0; n-- {
+		name := strings.Join(args[:n], " ")
+		for _, x := range list {
+			if strings.EqualFold(x.ID, name) || strings.EqualFold(x.Name, name) {
+				return x, args[n:], nil
+			}
+		}
+	}
+	var found []gplus.WidgetInfo
+	for _, x := range list {
+		if p := strings.ToLower(args[0]); strings.HasPrefix(strings.ToLower(x.ID), p) || strings.HasPrefix(strings.ToLower(x.Name), p) {
+			found = append(found, x)
+		}
+	}
+	if len(found) == 1 {
+		return found[0], args[1:], nil
+	}
+	if len(found) > 1 {
+		var names []string
+		for _, x := range found {
+			names = append(names, x.ID)
+		}
+		return w, nil, fmt.Errorf("%q could be %s", args[0], strings.Join(names, ", "))
+	}
+	return w, nil, fmt.Errorf("no widget %q here; /widget list shows them", args[0])
+}
+
+func widgetLine(x gplus.WidgetInfo) string {
+	mark := "[ ]"
+	if x.Chosen {
+		mark = "[x]"
+	}
+	extra := ""
+	if x.Chosen {
+		extra = "  " + x.Zone
+	}
+	if x.Pinned {
+		extra += "  pinned"
+	}
+	if len(x.Styles) > 1 {
+		var s []string
+		for _, st := range x.Styles {
+			if st.ID == x.Style {
+				s = append(s, "*"+st.ID)
+			} else {
+				s = append(s, st.ID)
+			}
+		}
+		extra += "  styles " + strings.Join(s, " ")
+	}
+	if x.NeverOffer {
+		extra += "  not offered"
+	}
+	return gpcell.Clean(fmt.Sprintf("%s %s (%s)%s", mark, x.Name, x.ID, extra))
+}
+
+// gpAdded says where an added widget shows, when it does not show now.
+func (c *Client) gpAdded(s *Session, id string) {
+	v := s.gpv
+	v.dirty = true
+	m := c.gpModel(v)
+	for _, p := range m.Widgets {
+		if p.ID == id {
+			return
+		}
+	}
+	c.gpSay(s.World.Name, "% Added "+id+". It shows in the widgets view (/widget view widgets), or everywhere with /widget pin "+id+".")
+}
+
+func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
+	fail := func(format string, a ...any) gtfparser.Value {
+		c.out(gpcell.Clean("% /widget: " + fmt.Sprintf(format, a...)))
+		return gtfparser.Int(0)
+	}
+	ok := func() gtfparser.Value {
+		c.scheduleRender()
+		return gtfparser.Int(1)
+	}
+	argv := words(args)
+	sub := ""
+	if len(argv) > 0 {
+		sub, argv = strings.ToLower(argv[0]), argv[1:]
+	}
+	if sub == "help" {
+		for _, l := range strings.Split(widgetUsage, "\n") {
+			c.out(l)
+		}
+		return gtfparser.Int(1)
+	}
+	s := c.fg
+	if s == nil || s.gpv == nil || len(s.gpv.world.Packages()) == 0 {
+		return fail("this world's game has no GMCP+ screens or widgets.")
+	}
+	v := s.gpv
+	w := v.world
+	v.dirty = true
+	list := w.Catalogue()
+	switch sub {
+	case "", "pick", "picker":
+		if len(list) == 0 {
+			return fail("no widgets are offered here.")
+		}
+		c.gpOpenPicker(s)
+		return ok()
+	case "list", "ls":
+		m := c.gpModel(v)
+		place := m.Place.Label
+		if place == "" {
+			place = strings.TrimSuffix(m.Place.Kind+":"+m.Place.ID, ":")
+		}
+		developer := ""
+		if c.gpDeveloper() {
+			developer = "; package developer mode is ON"
+		}
+		c.out(gpcell.Clean(fmt.Sprintf("%% Widgets at %s (view: %s, of %s)%s", orText(place, "no place"), m.Presentation, strings.Join(m.Available, " "), developer)))
+		group := ""
+		for _, x := range list {
+			if x.Group != group {
+				group = x.Group
+				c.out(gpcell.Clean("%  " + group))
+			}
+			c.out("%    " + widgetLine(x))
+		}
+		return gtfparser.Int(int64(len(list)))
+	case "view":
+		if len(argv) != 1 {
+			return fail("view immersive, widgets or text")
+		}
+		if err := w.SetView(strings.ToLower(argv[0])); err != nil {
+			return fail("%v", err)
+		}
+		v.off = false
+		if m := w.Model(); m.Presentation != m.Chosen {
+			c.out("% /widget: " + m.Chosen + " is not offered here; showing " + m.Presentation + ".")
+		}
+		v.dirty = true
+		return ok()
+	case "show":
+		if len(argv) != 1 {
+			return fail("show VIEW")
+		}
+		for _, n := range c.gpModel(v).Nav {
+			if strings.EqualFold(n.Name, argv[0]) || strings.EqualFold(n.Title, argv[0]) {
+				if err := w.ShowView(n.Package, "", n.Name); err != nil {
+					return fail("%v", err)
+				}
+				v.dirty = true
+				return ok()
+			}
+		}
+		var names []string
+		for _, n := range c.gpModel(v).Nav {
+			names = append(names, n.Name)
+		}
+		return fail("views here: %s", strings.Join(names, " "))
+	case "log":
+		c.gpLogToggle(s)
+		return ok()
+	case "screen":
+		c.gpScreenToggle(s)
+		return ok()
+	case "focus":
+		c.gpEnterFocus(s)
+		return ok()
+	case "scope":
+		if len(argv) != 1 || argv[0] != "place" && argv[0] != "kind" {
+			return fail("scope place (this place only) or kind (every place of its kind)")
+		}
+		w.EditKind(argv[0] == "kind")
+		c.out("% /widget: changes are now kept for this " + argv[0] + ".")
+		return ok()
+	case "reset":
+		var err error
+		if len(argv) == 1 && argv[0] == "all" {
+			err = w.ResetAll()
+		} else if len(argv) == 0 {
+			err = w.Reset()
+		} else {
+			return fail("reset, or reset all")
+		}
+		if err != nil {
+			return fail("%v", err)
+		}
+		v.off, v.expanded = false, false
+		return ok()
+	}
+
+	known := map[string]bool{"add": true, "remove": true, "move": true, "float": true, "size": true, "style": true,
+		"pin": true, "unpin": true, "fold": true, "unfold": true, "lock": true, "unlock": true, "title": true,
+		"tab": true, "never": true, "offer": true, "later": true}
+	if !known[sub] {
+		return fail("unknown: %s (/widget help)", sub)
+	}
+	// what is arranged may include widgets of other places
+	for _, p := range c.gpModel(v).Widgets {
+		found := false
+		for _, x := range list {
+			found = found || x.ID == p.ID
+		}
+		if !found {
+			list = append(list, gplus.WidgetInfo{ID: p.ID, Name: p.Name, Zone: p.Zone, Styles: p.Styles, Style: p.Style, Chosen: true, Pinned: p.Pinned})
+		}
+	}
+	x, rest, err := gpWidget(list, argv)
+	if err != nil {
+		return fail("%v", err)
+	}
+	number := func(s string) (float64, bool) {
+		n, err := strconv.Atoi(s)
+		return float64(n), err == nil && n >= 0 && n <= 10000
+	}
+	on, off := true, false
+	switch sub {
+	case "add":
+		if len(rest) > 1 {
+			return fail("add NAME [ZONE]")
+		}
+		err = w.Choose(x.ID)
+		if err == nil && len(rest) == 1 {
+			err = w.Move(x.ID, strings.ToLower(rest[0]), 0, 0, -1)
+		}
+		if err == nil {
+			c.gpAdded(s, x.ID)
+		}
+	case "remove":
+		err = w.Remove(x.ID)
+	case "move":
+		if len(rest) < 1 || len(rest) > 2 {
+			return fail("move NAME ZONE [POSITION]")
+		}
+		at := -1
+		if len(rest) == 2 {
+			n, good := number(rest[1])
+			if !good {
+				return fail("not a position: %s", rest[1])
+			}
+			at = max(int(n)-1, 0)
+		}
+		err = w.Move(x.ID, strings.ToLower(rest[0]), 0, 0, at)
+	case "float":
+		col, row := 0.0, 0.0
+		if len(rest) == 2 {
+			var a, b bool
+			col, a = number(rest[0])
+			row, b = number(rest[1])
+			if !a || !b {
+				return fail("float NAME [COL ROW]")
+			}
+		} else if len(rest) != 0 {
+			return fail("float NAME [COL ROW]")
+		}
+		err = w.Move(x.ID, gplus.ZoneFloat, col, row, -1)
+	case "size":
+		if len(rest) < 1 || len(rest) > 2 {
+			return fail("size NAME COLS [ROWS]")
+		}
+		width, good := number(rest[0])
+		height := 0.0
+		if len(rest) == 2 {
+			var b bool
+			height, b = number(rest[1])
+			good = good && b
+		}
+		if !good {
+			return fail("size NAME COLS [ROWS]")
+		}
+		err = w.Resize(x.ID, width, height)
+	case "style":
+		if len(rest) != 1 {
+			var s []string
+			for _, st := range x.Styles {
+				s = append(s, st.ID)
+			}
+			return fail("style NAME STYLE; %s has: %s", x.Name, strings.Join(s, " "))
+		}
+		style := rest[0]
+		for _, st := range x.Styles {
+			if strings.EqualFold(st.Name, style) || strings.EqualFold(st.ID, style) {
+				style = st.ID
+			}
+		}
+		err = w.SetStyle(x.ID, style)
+	case "pin":
+		err = w.Pin(x.ID, len(rest) == 0 || rest[0] != "off")
+	case "unpin":
+		err = w.Pin(x.ID, false)
+	case "fold":
+		err = w.SetOptions(x.ID, gplus.WidgetOptions{Collapsed: &on})
+	case "unfold":
+		err = w.SetOptions(x.ID, gplus.WidgetOptions{Collapsed: &off})
+	case "lock":
+		err = w.SetOptions(x.ID, gplus.WidgetOptions{Locked: &on})
+	case "unlock":
+		err = w.SetOptions(x.ID, gplus.WidgetOptions{Locked: &off})
+	case "title":
+		if len(rest) != 1 || rest[0] != "on" && rest[0] != "off" {
+			return fail("title NAME on|off")
+		}
+		bar := rest[0] == "on"
+		err = w.SetOptions(x.ID, gplus.WidgetOptions{TitleBar: &bar})
+	case "tab":
+		group := strings.Join(rest, " ")
+		err = w.SetOptions(x.ID, gplus.WidgetOptions{Tab: &group})
+	case "never":
+		err = w.NeverOffer(x.ID, true)
+	case "offer":
+		err = w.NeverOffer(x.ID, false)
+	case "later":
+		w.Dismiss(x.ID)
+	}
+	if err != nil {
+		return fail("%s", strings.TrimPrefix(err.Error(), "gplus: "))
+	}
+	v.dirty = true
+	return ok()
+}
+
+// ---- the picker ----
+
+type gpPicker struct {
+	s   *Session
+	sel int
+	off int
+}
+
+func (c *Client) gpOpenPicker(s *Session) {
+	c.gp.picker = &gpPicker{s: s}
+	if s.gpv != nil {
+		s.gpv.focus = false
+	}
+	c.scheduleRender()
+}
+
+func (c *Client) gpClosePicker() {
+	c.gp.picker = nil
+	c.ui.Overlay = nil
+	c.scheduleRender()
+}
+
+const pickerHelp = "space on/off  left/right zone  s style  p pin  v view  Esc close"
+
+// gpDrawPicker puts the open picker over the screen.
+func (c *Client) gpDrawPicker() {
+	p := c.gp.picker
+	if p == nil || p.s != c.fg || p.s.gpv == nil {
+		return
+	}
+	list := p.s.gpv.world.Catalogue()
+	if len(list) == 0 {
+		c.gpClosePicker()
+		return
+	}
+	p.sel = max(min(p.sel, len(list)-1), 0)
+	type line struct {
+		text string
+		item int
+	}
+	var lines []line
+	group, at := "", 0
+	for i, x := range list {
+		if x.Group != group {
+			group = x.Group
+			lines = append(lines, line{group, -1})
+		}
+		if i == p.sel {
+			at = len(lines)
+		}
+		lines = append(lines, line{" " + widgetLine(x), i})
+	}
+	w := max(min(c.ui.W-2, 72), 10)
+	h := max(min(len(lines)+3, c.ui.OutRows()), 4)
+	rows := h - 3
+	p.off = max(min(p.off, at, len(lines)-rows), 0, min(at-rows+1, len(lines)-rows))
+	g := layout.NewGrid(w, h)
+	side := '│'
+	if c.cmcpASCII() {
+		side = '|'
+	}
+	put := func(y int, s string, a layout.Attr) {
+		cells := ui.PlainCells(gpcell.Clean(s), a)
+		for x := 0; x < w; x++ {
+			cl := layout.Cell{R: ' ', A: a}
+			switch {
+			case x == 0 || x == w-1:
+				cl = layout.Cell{R: side}
+			case x-1 < len(cells) && x < w-1:
+				cl = cells[x-1]
+			}
+			g.Set(x, y, cl)
+		}
+	}
+	put(0, "Widgets here", layout.Attr{Reverse: true, Bold: true})
+	cur := 1
+	for i := 0; i < rows; i++ {
+		var l line
+		if p.off+i < len(lines) {
+			l = lines[p.off+i]
+		}
+		a := layout.Attr{}
+		switch {
+		case l.item < 0:
+			a.Bold = true
+		case l.item == p.sel:
+			a.Reverse = true
+			cur = i + 1
+		}
+		put(i+1, l.text, a)
+	}
+	put(h-2, pickerHelp, layout.Attr{Dim: true})
+	view := p.s.gpv.world.Model()
+	p.s.gpv.model, p.s.gpv.dirty = view, false
+	put(h-1, "view: "+view.Presentation+"   (shown in the widgets view, or when pinned)", layout.Attr{Dim: true})
+	c.ui.Overlay = &ui.Overlay{X: max((c.ui.W-w)/2, 0), Y: max((c.ui.OutRows()-h)/2, 0), Grid: g, CurX: 1, CurY: cur}
+}
+
+// gpPickerKeys takes every key while the picker is open.
+func (c *Client) gpPickerKeys(raw string) bool {
+	p := c.gp.picker
+	if p == nil {
+		return false
+	}
+	if p.s != c.fg || p.s.gpv == nil {
+		c.gpClosePicker()
+		return false
+	}
+	s, w := p.s, p.s.gpv.world
+	list := w.Catalogue()
+	if len(list) == 0 {
+		c.gpClosePicker()
+		return true
+	}
+	p.sel = max(min(p.sel, len(list)-1), 0)
+	x := list[p.sel]
+	var err error
+	name := gpKeyNames[raw]
+	switch {
+	case name == "esc" || name == "enter" || raw == "q" || raw == "\x07":
+		c.gpClosePicker()
+		return true
+	case name == "up":
+		p.sel = max(p.sel-1, 0)
+	case name == "down":
+		p.sel = min(p.sel+1, len(list)-1)
+	case name == "space":
+		if x.Chosen {
+			err = w.Remove(x.ID)
+		} else {
+			err = w.Choose(x.ID)
+		}
+	case name == "left" || name == "right":
+		zone := x.Zone
+		i := 0
+		for j, z := range gpZones {
+			if z == zone {
+				i = j
+			}
+		}
+		d := 1
+		if name == "left" {
+			d = len(gpZones) - 1
+		}
+		err = w.Move(x.ID, gpZones[(i+d)%len(gpZones)], 0, 0, -1)
+	case raw == "s":
+		var ids []string
+		for _, st := range x.Styles {
+			ids = append(ids, st.ID)
+		}
+		if len(ids) > 0 {
+			err = w.SetStyle(x.ID, nextOf(ids, x.Style))
+		}
+	case raw == "p":
+		err = w.Pin(x.ID, !x.Pinned)
+	case raw == "v":
+		m := w.Model()
+		err = w.SetView(nextOf(m.Available, m.Presentation))
+	}
+	c.gpError(s, err)
+	s.gpv.dirty = true
+	c.scheduleRender()
+	return true
+}
+
+func orText(s, or string) string {
+	if s == "" {
+		return or
+	}
+	return s
+}

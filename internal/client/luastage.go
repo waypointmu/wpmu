@@ -73,7 +73,8 @@ func (c *Client) lua() *luaStage {
 	ls.worlds = lua.NewWorlds(func(world string) lua.Host { return &luaHost{c: c} }, lua.Options{
 		Script:   c.ScriptLimits(),
 		Watchdog: c.run.loop.Watchdog(),
-		Front:    tf.FrontTUI, // wpmu.front
+		Front:    tf.FrontTUI,                                // wpmu.front
+		GNext:    &lua.GNextBinding{Client: c.gnextClient()}, // GMCP+ packages' gnext (gmcpplus.go)
 	})
 	// each world's state in its world context (contexts.go); a package active in a world is
 	// confined to it there (scope.go)

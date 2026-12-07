@@ -74,7 +74,7 @@ func TestConnectGmcpPanelAndInput(t *testing.T) {
 	srv.Send(nettest.IAC(telnet.WILL, telnet.OptGMCP))
 	srv.Expect(nettest.IAC(telnet.DO, telnet.OptGMCP))
 	srv.Read(len(nettest.SB(telnet.OptGMCP, []byte(`Core.Hello {"client":"wpmu","version":"`+Version+`"}`)...)))
-	srv.Read(len(nettest.SB(telnet.OptGMCP, []byte(`Core.Supports.Set ["Char 1","Room 1","Comm 1","Core 1","Group 1","Client.Media 1"]`)...)))
+	srv.Read(len(nettest.SB(telnet.OptGMCP, []byte(`Core.Supports.Set ["Char 1","Room 1","Comm 1","Core 1","Group 1","Client.Media 1","GNext.Core 1","GNext.Cmd 1","GNext.Subscribe 1","GNext.Layout 1","GNext.Package 1"]`)...)))
 	srv.Send([]byte("Welcome to the test game\r\nsecret plans\r\n"))
 	srv.Send(nettest.SB(telnet.OptGMCP, []byte(`Char.Vitals {"hp":40,"maxhp":80}`)...))
 	waitScreen(t, c, scr, "Welcome to the test game")

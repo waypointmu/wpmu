@@ -26,6 +26,7 @@ import (
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/wpmu/internal/gpcell"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
 
@@ -63,7 +64,7 @@ func (c *Client) pkgManager() *mpkg.Manager {
 		},
 		JS:          c.jsPackageTarget,
 		TF:          clientTF{c},
-		Std:         mpkg.StdOptions{Version: Version},
+		Std:         mpkg.StdOptions{Version: Version, Skins: true}, // GMCP+ looks are drawn too
 		Stopped:     c.scriptsDisabled,
 		Forget:      c.forgetPackageGrant,
 		Output:      c.pkgOutput,
@@ -128,11 +129,22 @@ func (c *Client) pkgOutput(world, text string) {
 	if s := c.sessions[world]; s != nil && world != "" {
 		scr = s.scr
 	}
-	c.echoTo(scr, "", text)
+	c.echoTo(scr, "", plainText(text)) // a package's own words are in it
 	c.scheduleRender()
+	c.gpPackagesChanged()
 	if c.pkgHost != nil && world != "" {
 		c.pkgHost.Changed(world) // the attached displays read the world's packages again
 	}
+}
+
+// plainText keeps what a package or a game says from reaching the terminal as controls.
+func plainText(text string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\t' || gpcell.Printable(r) {
+			return r
+		}
+		return -1
+	}, text)
 }
 
 // mudletPush is a world's setting for packages a game offers (Client.GUI): /worldset

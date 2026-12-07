@@ -26,7 +26,7 @@ func (c *Client) install() {
 		"cmcp": c.cmdCmcp, "squatter": c.cmdSquatter, "scrollback": c.cmdScrollback, "attach": c.cmdAttach, "detach": c.cmdDetach, "pair": c.cmdPair, "worldset": c.cmdWorldset,
 		"lua": c.cmdLua, "loadlua": c.cmdLoadLua, "lua_reload": c.cmdLuaReload, "scripts": c.cmdScripts, "js": c.cmdJS, "loadjs": c.cmdLoadJS,
 		"emoji": c.cmdEmoji, "speech": c.cmdSpeech, "devtools": c.cmdDevtools, "winnav": c.cmdWinnav, "hints": c.cmdHints, "copy": c.cmdCopy,
-		"command": c.cmdCommandOne, "commands": c.cmdCommands} {
+		"command": c.cmdCommandOne, "commands": c.cmdCommands, "widget": c.cmdWidget, "inputsize": c.cmdInputsize} {
 		in.RegisterCommand(n, f)
 	}
 	in.RegisterCommand("bugreport", c.cmdBugreport) // bugreport.go
