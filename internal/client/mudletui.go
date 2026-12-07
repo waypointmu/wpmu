@@ -104,6 +104,7 @@ func (c *Client) mudletSyncSurface() {
 		return
 	}
 	sc.Head.W, sc.Head.H = float64(w), float64(h)
+	sc.NoArt = c.cmcpASCII() || c.ui.Depth < 256 // no character art without UTF-8 and 256 colours
 	buf, targets := tui.Compose(sc)
 	grid := layout.NewGrid(w, h)
 	over := make([]bool, w*h)
