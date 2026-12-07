@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/front/tui"
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/wm"
 	"github.com/waypointmu/wpmu/internal/layout"
@@ -166,6 +167,9 @@ func drawElementChrome(g *layout.Grid, over []bool, p wm.Placement, title string
 		for _, r := range " " + title + " " {
 			if x >= x1 {
 				break
+			}
+			if tui.RuneWidth(r) == 0 {
+				continue // a title never carries controls to the terminal
 			}
 			set(x, b.Y, r, ta)
 			x++
