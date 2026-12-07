@@ -278,6 +278,10 @@ func (c *Client) hostSyncSurface() {
 			text.H = max(hl.h-text.Y, 1)
 		}
 	}
+	inputAt := 0
+	if len(hl.panels) == 0 && pre != nil && pre.InputAt >= text.Y+text.H && pre.InputAt <= hl.h {
+		inputAt = pre.InputAt
+	}
 	anyOver := false
 	for _, key := range c.drawOrder(hl) {
 		pl := hl.res.Places[key]
@@ -300,7 +304,7 @@ func (c *Client) hostSyncSurface() {
 		c.drawHintBar(g, over, hl.h)
 	}
 	c.addPopupHits()
-	c.ui.Surf = &ui.Surface{Grid: g, Text: text, Over: over}
+	c.ui.Surf = &ui.Surface{Grid: g, Text: text, Over: over, InputAt: inputAt}
 	c.surfOwn = true
 	c.setMouse(true)
 	c.setMotion(len(hl.panels) > 0)

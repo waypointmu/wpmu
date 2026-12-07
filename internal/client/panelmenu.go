@@ -388,6 +388,7 @@ func (c *Client) overlaySurface(w, h int) *ui.Surface {
 		sf = &ui.Surface{Grid: layout.NewGrid(w, h), Text: layout.Rect{W: w, H: h}}
 		c.ui.Surf = sf
 	}
+	sf.InputAt = 0 // what is drawn over the screen is not cut in two by the input window
 	if len(sf.Over) != w*h {
 		sf.Over = make([]bool, w*h)
 	}
