@@ -30,18 +30,10 @@ const cairnProbe = boot.Common
 // ~/.wpmu/libs.
 func findCairn(home string) (string, bool) {
 	var dirs []string
-	if d := os.Getenv("WPMU_SCRIPTLIBS"); d != "" {
+	if d := override(home, "WPMU_SCRIPTLIBS"); d != "" {
 		dirs = append(dirs, filepath.Join(d, boot.LibID), filepath.Join(d, boot.LibID, "files"))
 	}
-	if d, _, ok := installedLib(home); ok {
-		dirs = append(dirs, filepath.Join(d, boot.LibID))
-	}
-	if exe := exePath(); exe != "" {
-		if real, err := filepath.EvalSymlinks(exe); err == nil {
-			exe = real
-		}
-		dirs = append(dirs, filepath.Join(filepath.Dir(exe), "..", "share", "waypointmu", "libs", boot.LibID))
-	}
+	dirs = append(dirs, besideDirs(home, boot.LibID)...)
 	for _, d := range dirs {
 		if fileExists(filepath.Join(d, cairnProbe)) {
 			return d, true
@@ -153,6 +145,9 @@ func (c *Client) newBoot() {
 
 // startBoot runs start-up through the boot: cairn-tf's entry point, or the fixed order.
 func (c *Client) startBoot() {
+	for _, n := range pkg.OverrideNotes(wpmuHome(c.cfg.HomeDir)) {
+		c.echoLine(n)
+	}
 	cairn, _ := findCairn(c.cfg.HomeDir)
 	c.boot.Start(cairn)
 }

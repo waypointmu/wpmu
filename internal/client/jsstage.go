@@ -280,18 +280,10 @@ func (c *Client) scriptLib(id string) (string, bool) {
 // findScriptLib is scriptLib before a Client exists (the first-run library check).
 func findScriptLib(home, id string) (string, bool) {
 	var dirs []string
-	if d := os.Getenv("WPMU_SCRIPTLIBS"); d != "" {
+	if d := override(home, "WPMU_SCRIPTLIBS"); d != "" {
 		dirs = append(dirs, filepath.Join(d, id))
 	}
-	if d, _, ok := installedLib(home); ok {
-		dirs = append(dirs, filepath.Join(d, id))
-	}
-	if exe := exePath(); exe != "" {
-		if real, err := filepath.EvalSymlinks(exe); err == nil {
-			exe = real
-		}
-		dirs = append(dirs, filepath.Join(filepath.Dir(exe), "..", "share", "waypointmu", "libs", id))
-	}
+	dirs = append(dirs, besideDirs(home, id)...)
 	for _, d := range dirs {
 		if st, err := os.Stat(filepath.Join(d, id+".js")); err == nil && !st.IsDir() {
 			return d, true

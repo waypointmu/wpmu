@@ -118,10 +118,10 @@ func findTFLib(cfg Config) string {
 	if cfg.LibDir != "" {
 		return cfg.LibDir
 	}
-	if d := os.Getenv("TFLIBDIR"); d != "" {
+	if d := override(cfg.HomeDir, "TFLIBDIR"); d != "" {
 		return d
 	}
-	if d, rec, ok := installedLib(cfg.HomeDir); ok && rec.Version == Version {
+	if d, rec, ok := installedLib(cfg.HomeDir); ok && rec.Version == Version && developer(cfg.HomeDir) {
 		if st, err := os.Stat(filepath.Join(d, "tf", "stdlib.tf")); err == nil && !st.IsDir() {
 			return filepath.Join(d, "tf")
 		}
