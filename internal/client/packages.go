@@ -62,6 +62,7 @@ func (c *Client) pkgManager() *mpkg.Manager {
 		},
 		JS:          c.jsPackageTarget,
 		TF:          clientTF{c},
+		Std:         mpkg.StdOptions{Version: Version},
 		Stopped:     c.scriptsDisabled,
 		Forget:      c.forgetPackageGrant,
 		Output:      c.pkgOutput,

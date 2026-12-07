@@ -16,7 +16,6 @@ package client
 // table.save) live in ~/.wpmu/mudlet/<world>.
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -88,24 +87,16 @@ func (c *Client) mudletLuaDir() (string, bool) {
 // /set mudlet_lua_dir ("" when there is none).
 func findMudletLua(home, set string) (string, bool) {
 	var dirs []string
-	if set != "" {
+	if set != "" && developer(home) {
 		dirs = append(dirs, set)
 	}
-	if d := os.Getenv("WPMU_MUDLET_LUA"); d != "" {
+	if d := override(home, "WPMU_MUDLET_LUA"); d != "" {
 		dirs = append(dirs, d)
 	}
-	if d := os.Getenv("WPMU_SCRIPTLIBS"); d != "" {
+	if d := override(home, "WPMU_SCRIPTLIBS"); d != "" {
 		dirs = append(dirs, filepath.Join(d, mudletLuaID))
 	}
-	if d, _, ok := installedLib(home); ok {
-		dirs = append(dirs, filepath.Join(d, mudletLuaID))
-	}
-	if exe := exePath(); exe != "" {
-		if real, err := filepath.EvalSymlinks(exe); err == nil {
-			exe = real
-		}
-		dirs = append(dirs, filepath.Join(filepath.Dir(exe), "..", "share", "waypointmu", "libs", mudletLuaID))
-	}
+	dirs = append(dirs, besideDirs(home, mudletLuaID)...)
 	for _, d := range dirs {
 		if mudlet.CheckDir(d) == nil {
 			return d, true
@@ -136,7 +127,7 @@ func (c *Client) luaSetupMode(world string, rt *lua.Runtime) {
 	dir, ok := c.mudletLuaDir()
 	if !ok {
 		c.echoLine("% Mudlet's Lua library (mudlet-lua) is not installed, so Mudlet mode is off for " + world +
-			" (lua_mode=mudlet) and its Lua runs as native wpmu Lua for now. Point /set mudlet_lua_dir at a copy, or install it: /lib install " + mudletLuaID + ".")
+			" (lua_mode=mudlet) and its Lua runs as native wpmu Lua for now. Install it: /lib install " + mudletLuaID + ".")
 		c.offerMudletLua(world)
 		return
 	}

@@ -38,21 +38,13 @@ const helpNotInstalled = "% Help is not installed: /lib install help"
 // folder, the folder beside the program (share/waypointmu/libs/help), else the shared libraries folder (~/.wpmu/libs).
 func findHelp(home string) (string, bool) {
 	var dirs []string
-	if d := os.Getenv("WPMU_HELP"); d != "" {
+	if d := override(home, "WPMU_HELP"); d != "" {
 		dirs = append(dirs, d)
 	}
-	if d := os.Getenv("WPMU_SCRIPTLIBS"); d != "" {
+	if d := override(home, "WPMU_SCRIPTLIBS"); d != "" {
 		dirs = append(dirs, filepath.Join(d, helpLibID), filepath.Join(d, helpLibID, "files"))
 	}
-	if d, _, ok := installedLib(home); ok {
-		dirs = append(dirs, filepath.Join(d, helpLibID))
-	}
-	if exe := exePath(); exe != "" {
-		if real, err := filepath.EvalSymlinks(exe); err == nil {
-			exe = real
-		}
-		dirs = append(dirs, filepath.Join(filepath.Dir(exe), "..", "share", "waypointmu", "libs", helpLibID))
-	}
+	dirs = append(dirs, besideDirs(home, helpLibID)...)
 	for _, d := range dirs {
 		if isHelpDir(d) {
 			return d, true

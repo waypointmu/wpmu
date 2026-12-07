@@ -20,7 +20,7 @@ var cachedGtfLib string
 func gtfLibDir() string {
 	if cachedGtfLib == "" {
 		var cands []string
-		if d := os.Getenv("WPMU_LIBDIR"); d != "" {
+		if d := override(os.Getenv("HOME"), "WPMU_LIBDIR"); d != "" {
 			cands = append(cands, d)
 		}
 		if d, rec, ok := installedLib(os.Getenv("HOME")); ok && rec.Version == Version {
