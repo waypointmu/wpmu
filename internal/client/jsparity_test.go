@@ -84,20 +84,28 @@ func TestStdPackageParity(t *testing.T) {
 			waitScreen(t, c, scr, "/package yes")
 			c.Do(func(*gtfparser.Interp) { c.Packages().Package("w", "yes") })
 			waitScreen(t, c, scr, "Installed me/parity")
-			// "input" is not given by installing: allow it and start the package again
-			c.Do(func(*gtfparser.Interp) {
-				g, err := c.pkgManager().Std()
-				if err == nil {
-					yes := true
-					err = g.SetGrant("w", "me/parity", "w", "input", &yes)
-				}
-				if err != nil {
-					t.Error(err)
-				}
-				c.Packages().Package("w", "-d me/parity")
-				c.Packages().Package("w", "-e me/parity")
-			})
-			time.Sleep(200 * time.Millisecond) // a JavaScript package loads off the call
+			// "input" is not given by installing: the client asks when it is first used, and nothing
+			// is delivered before the answer. Typing in progress does not answer it.
+			waitScreen(t, c, scr, "passwords included")
+			g, err := c.pkgManager().Std()
+			if err != nil {
+				t.Fatal(err)
+			}
+			allowed := func() (yes bool) {
+				c.Do(func(*gtfparser.Interp) { yes, _ = g.Allowed("w", "me/parity", "input") })
+				return
+			}
+			c.Do(func(*gtfparser.Interp) { c.onKeys("say ") })
+			c.Do(func(*gtfparser.Interp) { c.onKeys("2") })
+			if allowed() {
+				t.Fatal("a key typed into a command answered the question")
+			}
+			c.Do(func(*gtfparser.Interp) { c.onKeys("\r") })
+			srv.Expect([]byte("say 2\r\n"))
+			c.Do(func(*gtfparser.Interp) { c.onKeys("2") }) // always in w
+			if !allowed() {
+				t.Fatal("the answer was not kept")
+			}
 			use(c, srv, scr)
 			c.Close()
 

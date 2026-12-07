@@ -166,6 +166,7 @@ func (c *Client) permAsk(q perm.Question, answer func(perm.Answer)) {
 	}
 	choices = append(choices, keyChoice{'n', "no", func() { answer(perm.DenyAnswer) }})
 	c.askChoice(boot.Question{Title: title, Details: details, Text: "Allow it?"}, choices, 'n')
+	c.asks[len(c.asks)-1].idle = true
 }
 
 // permWording is the prompt's line for a capability (the engine's wording; session:capture says it

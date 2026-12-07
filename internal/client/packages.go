@@ -37,6 +37,7 @@ func (c *Client) pkgManager() *mpkg.Manager {
 	home := wpmuHome(c.cfg.HomeDir)
 	c.pkgs = mpkg.NewManager(mpkg.Options{
 		DataDir:    home,
+		Perms:      c.perms,
 		MudletHome: c.mudletHome,
 		Loop:       c.run.loop,
 		Fetch: func() *fetch.Client {
