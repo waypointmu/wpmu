@@ -41,7 +41,10 @@ func (c *Client) principal(world, owner string) perm.Principal {
 // newPerm makes the permission manager scripts are checked against (one per client: the JS
 // stage's, or the HTTP state's when JavaScript is not available).
 func (c *Client) newPerm() *perm.Manager {
-	pm := perm.NewManager(perm.Options{Asker: jsAsker{c}, Logf: c.permLogf})
+	var pm *perm.Manager
+	pm = perm.NewManager(perm.Options{Asker: jsAsker{c}, Logf: c.permLogf, Records: pkgRecords{c},
+		Changed: func() { c.saveGrants(pm) }})
+	pm.Load(c.loadGrants())
 	c.permSettingsApply(pm)
 	return pm
 }

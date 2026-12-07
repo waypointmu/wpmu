@@ -167,6 +167,7 @@ type Client struct {
 	ls              *luaStage                 // Lua and the trigger dispatch after TF (luastage.go); nil until first used
 	sc              *scriptState              // the trigger dispatch and /scripts switch Lua and JS share (luastage.go); nil until first used
 	pkgs            *mpkg.Manager             // packages (packages.go); nil until first used
+	grantsBroken    bool                      // grants.tf could not be read: not written over (grants.go)
 	pkgHost         *remote.PkgHost           // packages for attached displays (ext.head pkg, packages.go)
 	http            *httpState                // scripts' web requests (http.go); nil until first used
 	items           map[string]*itemtree.Tree // each world's item tree, shared by Lua, Mudlet and JS (scriptdata.go)

@@ -5,9 +5,10 @@ package client
 
 // packages.go: packages in wpmu (waypointmu pkg/mpkg, shared with the WaypointMU Client).
 // /package and /mudletrepo come from waypointmu's TF host (this client implements tf.Packager);
-// installed Mudlet packages go to ~/.wpmu/mudlet/<world>/packages/<name>/, .wpk world packages to
-// ~/.wpmu/packages/<world>/wpk/<id>/. A world with packages gets its Lua state when it connects,
-// so they run without a /lua first. Pasting a package file's path on the input line offers to
+// installed Mudlet packages go to ~/.wpmu/mudlet/<world>/packages/<name>/, packages of the
+// gmcpkg standard (.mudcpk) to ~/.wpmu/gmcpkg. A world with packages gets its Lua state or
+// JavaScript realms when it connects, so they run without a /lua first; client-wide packages
+// start with the client. Pasting a package file's path on the input line offers to
 // install it. Games' Client.GUI offers follow mudlet_push (never, ask or automatic; default never),
 // /set for every world and /worldset for one.
 
@@ -21,6 +22,7 @@ import (
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/lang/lua"
 	"github.com/waypointmu/waypointmu/lang/lua/mudlet"
+	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/swp/proto"
@@ -50,6 +52,18 @@ func (c *Client) pkgManager() *mpkg.Manager {
 			}
 			return mudlet.TargetFor(rt)
 		},
+		// client-wide Lua packages run in the client's own state
+		Global: func() mpkg.Target {
+			rt := c.luaRuntime("")
+			if rt == nil {
+				return nil
+			}
+			return mudlet.TargetFor(rt)
+		},
+		JS:          c.jsPackageTarget,
+		TF:          clientTF{c},
+		Stopped:     c.scriptsDisabled,
+		Forget:      c.forgetPackageGrant,
 		Output:      c.pkgOutput,
 		PushPolicy:  c.mudletPush,
 		MudletMode:  c.packageMudletMode,
@@ -133,29 +147,69 @@ func (c *Client) mudletPush(world string) perm.PushPolicy {
 	return perm.PushNever
 }
 
-// packagesConnect starts a connecting world's Lua state when it has packages to run.
+// packagesConnect starts what a connecting world's packages run in: its Lua state, and its
+// JavaScript realms for the JavaScript ones.
 func (c *Client) packagesConnect(world string) {
 	if c.scriptsDisabled(world) {
 		return
 	}
-	for _, r := range c.pkgManager().List(world) {
+	m := c.pkgManager()
+	lua, js := false, false
+	for _, r := range m.List(world) {
 		if r.Enabled {
-			if !c.luaActive(world) {
-				c.luaRuntime(world)
-			}
+			js = js || r.Lang == "js"
+			lua = lua || r.Lang != "js"
+		}
+	}
+	if lua && !c.luaActive(world) {
+		c.luaRuntime(world)
+	}
+	if js {
+		if t := c.jsPackageTarget(world); t != nil {
+			m.Attach(world, t)
+		}
+	}
+	c.startClientWide()
+}
+
+// startClientWide runs the client-wide packages, unless the start is safe or without
+// extensions.
+func (c *Client) startClientWide() {
+	if c.boot != nil {
+		if mode := c.boot.Mode(); mode.Safe || mode.NoExt {
 			return
 		}
 	}
+	c.pkgManager().StartClientWide()
 }
 
-// packagesNative loads a world's Lua .wpk packages into a native (not Mudlet mode) Lua state; a
+// jsPackageTarget is a world's JavaScript runtime as the package manager loads into it (""
+// the client-wide one); nil in a build without JavaScript.
+func (c *Client) jsPackageTarget(world string) mpkg.Target {
+	st, err := c.jsStageGet()
+	if err != nil {
+		return nil
+	}
+	c.jsRuntimeDbg(st, world)
+	return st.rs.PackageTarget(world)
+}
+
+// clientTF runs the TF of packages in the client's interpreter of the moment.
+type clientTF struct{ c *Client }
+
+func (t clientTF) LoadTF(owner, file string) error {
+	return tf.PackageRunner(t.c.in).LoadTF(owner, file)
+}
+func (t clientTF) UnloadTF(owner string) { tf.PackageRunner(t.c.in).UnloadTF(owner) }
+
+// packagesNative loads a world's Lua packages of the standard into a native (not Mudlet mode) Lua state; a
 // Mudlet layer loads every package itself when it is installed.
 func (c *Client) packagesNative(world string, rt *lua.Runtime) {
 	if world == "" || c.ls.mudlet[world] != nil {
 		return
 	}
 	for _, r := range c.pkgManager().List(world) {
-		if r.Enabled && r.Kind == mpkg.KindWPK {
+		if r.Enabled && r.Lang == "lua" {
 			c.pkgManager().Attach(world, mudlet.TargetFor(rt))
 			return
 		}
@@ -175,7 +229,8 @@ func (c *Client) pastedPackage(text string) bool {
 		p = strings.TrimPrefix(p, "file://")
 	}
 	l := strings.ToLower(p)
-	if !mpkg.IsArchiveName(l) && !strings.HasSuffix(l, ".wpk") {
+	// (.wpk and .gnpk are taken too, so that the answer says they are retired)
+	if !mpkg.IsArchiveName(l) && !mpkg.IsStdFile(l) && !strings.HasSuffix(l, ".wpk") && !strings.HasSuffix(l, ".gnpk") {
 		return false
 	}
 	if strings.HasPrefix(p, "~/") {

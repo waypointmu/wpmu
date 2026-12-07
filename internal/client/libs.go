@@ -30,7 +30,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/waypointmu/fetch"
 	"github.com/waypointmu/waypointmu/pkg"
 )
 
@@ -111,11 +110,7 @@ func newLibs(home string) *pkg.Libs {
 		bundled = append(bundled, filepath.Join(filepath.Dir(exe), "..", "share", "waypointmu", "libs"))
 	}
 	h := wpmuHome(home)
-	return &pkg.Libs{
-		Home:    h,
-		Bundled: bundled,
-		Fetch:   fetch.New(fetch.Config{CacheDir: filepath.Join(h, "cache", "fetch"), UserAgent: "wpmu/" + Version}),
-	}
+	return &pkg.Libs{Home: h, Bundled: bundled}
 }
 
 // findTFLib returns the tf library directory, or "" when none is installed.
@@ -156,14 +151,14 @@ func describe(w io.Writer, miss []pkg.Missing) {
 	for _, m := range miss {
 		describeOne(w, m)
 	}
-	fmt.Fprintln(w, "Each is checked against the WaypointMU registry signature and its sha256 before it is installed under "+filepath.Join(wpmuHome(""), "libs")+".")
+	fmt.Fprintln(w, "Each is checked against the repository's signatures before it is installed under "+filepath.Join(wpmuHome(""), "libs")+".")
 }
 
 func describeOne(w io.Writer, m pkg.Missing) {
 	fmt.Fprintf(w, "  %s %s  %s  licence: %s\n      from %s\n", m.Need.ID, m.Release.Version, humanSize(m.Release.Size), m.Release.Licence, m.Release.URL)
 }
 
-// libSource resolves and installs libraries: the WaypointMU registry (*pkg.Libs), or a fake in tests.
+// libSource resolves and installs libraries: the configured repository (*pkg.Libs), or a fake in tests.
 type libSource interface {
 	Resolve(ctx context.Context, needs []pkg.Need) ([]pkg.Missing, error)
 	Install(ctx context.Context, m pkg.Missing) (pkg.Found, error)
@@ -412,14 +407,14 @@ func firstRunLibs(cfg Config, in io.Reader, out io.Writer) {
 	miss, err := l.Resolve(ctx, []pkg.Need{n})
 	switch {
 	case err != nil:
-		fmt.Fprintln(out, "wpmu: cannot reach the library registry:", err)
+		fmt.Fprintln(out, "wpmu: cannot reach the library repository:", err)
 		return
 	case len(miss) == 0:
 		return
 	}
 	fmt.Fprintln(out, "wpmu starts from its TF library, cairn-tf, which is not part of the program:")
 	describeOne(out, miss[0])
-	fmt.Fprintln(out, "It is checked against the WaypointMU registry signature and its sha256 before it is installed under "+filepath.Join(wpmuHome(""), "libs")+".")
+	fmt.Fprintln(out, "It is checked against the repository's signatures before it is installed under "+filepath.Join(wpmuHome(""), "libs")+".")
 	fmt.Fprintln(out, "It then offers tf-lib from inside wpmu; the other libraries are offered only when something first needs them.")
 	if !askYes(in, out, "Download now? [Y/n] ") {
 		_ = led.SetLib(boot.LibID, func(x *ledger.Lib) { x.Decision = ledger.Declined; x.LastOffered = time.Now().Unix() })
