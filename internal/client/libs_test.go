@@ -35,8 +35,19 @@ func TestPinnedLibsMatchReleases(t *testing.T) {
 	}
 }
 
+// pinnedManifest is the list of files of the release a testdata copy was taken from.
+type pinnedManifest struct {
+	ID      string `json:"id"`
+	Version string `json:"version"`
+	Kind    string `json:"kind"`
+	Files   []struct {
+		Path   string `json:"path"`
+		SHA256 string `json:"sha256"`
+	} `json:"files"`
+}
+
 func checkPinned(t *testing.T, id, ver string) {
-	var m pkg.WPKManifest
+	var m pinnedManifest
 	b, err := os.ReadFile("../../testdata/libs/" + id + "-" + ver + ".manifest.json")
 	if err != nil || json.Unmarshal(b, &m) != nil {
 		t.Fatal("manifest", err)

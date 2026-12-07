@@ -163,7 +163,7 @@ func TestFirstRunCairnOffline(t *testing.T) {
 	src.err = errors.New("network is unreachable")
 	var out bytes.Buffer
 	firstRunLibs(cfg, strings.NewReader(""), &out)
-	if !strings.Contains(out.String(), "cannot reach the library registry: network is unreachable") {
+	if !strings.Contains(out.String(), "cannot reach the library repository: network is unreachable") {
 		t.Fatalf("output:\n%s", out.String())
 	}
 	if ledger.Open(wpmuHome(cfg.HomeDir)).Exists() {

@@ -307,6 +307,9 @@ func (c *Client) cmdScripts(_ *gtfparser.Interp, args string) gtfparser.Value {
 				c.ls.worlds.CloseAll()
 			}
 			c.jsCloseAll()
+			if c.pkgs != nil {
+				c.pkgs.ScriptsStopped("")
+			}
 			c.echoLine("% Scripts off: every Lua state and JS runtime stopped.")
 		} else {
 			sc.off[world] = true
@@ -314,6 +317,9 @@ func (c *Client) cmdScripts(_ *gtfparser.Interp, args string) gtfparser.Value {
 				c.ls.worlds.Close(world)
 			}
 			c.jsClose(world)
+			if c.pkgs != nil {
+				c.pkgs.ScriptsStopped(world)
+			}
 			c.echoLine("% Scripts off for " + world + ".")
 		}
 	case "on":
@@ -321,9 +327,15 @@ func (c *Client) cmdScripts(_ *gtfparser.Interp, args string) gtfparser.Value {
 			sc.allOff = false
 			clear(sc.off)
 			c.echoLine("% Scripts on.")
+			for _, s := range c.order {
+				c.packagesConnect(s.scriptWorld())
+			}
 		} else {
 			delete(sc.off, world)
 			c.echoLine("% Scripts on for " + world + ".")
+			if c.sessions[world] != nil {
+				c.packagesConnect(world)
+			}
 		}
 	default:
 		c.echoLine("% usage: /scripts [on|off] [-w world]")

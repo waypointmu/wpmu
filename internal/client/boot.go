@@ -212,7 +212,8 @@ func (c *Client) bootStep(name string) {
 		}
 		c.startupArt(c.artAt)
 	case boot.StepActivate:
-		// no global extension layer yet: cmcp-0.2 and Lua start per world (docs/design/08)
+		// cmcp-0.2 and Lua start per world (docs/design/08); client-wide packages start here
+		c.startClientWide()
 	case boot.StepRestore:
 		c.restoreReady = true
 		if c.startCalled { // a late restore (after a start-up question): run it now
