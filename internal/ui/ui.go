@@ -73,6 +73,7 @@ type UI struct {
 	curX     int
 	curY     int
 	needFull bool
+	inputAt  int // Surface.InputAt of the last composed frame
 
 	// non-visual mode bookkeeping
 	nvPrinted int
@@ -90,6 +91,36 @@ type Surface struct {
 	// Over, when set (one flag per Grid cell), marks cells painted again after the scrollback: a
 	// layer over the game text (Mudlet's labels and miniconsoles, mudletui.go).
 	Over []bool
+	// InputAt, when positive, is the row of Grid before which the status line and the input
+	// window are shown, so that they stay with a text pane the screen continues below. The
+	// client keeps working in the usual coordinates (output window, status, input); only what is
+	// on the terminal moves (see UI.AtCell).
+	InputAt int
+}
+
+// row is where a row of the usual arrangement is shown on the terminal.
+func (u *UI) row(y int) int {
+	at, out := u.inputAt, u.OutRows()
+	switch {
+	case at <= 0 || y < at:
+		return y
+	case y >= out:
+		return at + y - out
+	}
+	return y + u.H - out
+}
+
+// AtCell turns a cell of the terminal (a mouse report) into the usual arrangement's.
+func (u *UI) AtCell(x, y int) (int, int) {
+	at, out := u.inputAt, u.OutRows()
+	block := u.H - out
+	if o := u.OverlayAt; at <= 0 || y < at || u.Overlay != nil && x >= o.X && x < o.X+o.W && y >= o.Y && y < o.Y+o.H {
+		return x, y
+	}
+	if y < at+block {
+		return x, out + y - at
+	}
+	return x, y - block
 }
 
 func (u *UI) surface() *Surface {
@@ -416,18 +447,31 @@ func (u *UI) compose() (*grid, int, int) {
 		}
 		g.putLine(0, top+i, u.W, r)
 	}
-	if ox, oy, ok := u.paintOverlay(g, top, cx); ok && u.Visual {
+	u.inputAt = 0
+	if sf := u.surface(); sf != nil && sf.InputAt >= sf.Text.Y+sf.Text.H && sf.InputAt < outRows {
+		u.inputAt = sf.InputAt
+	}
+	if u.Overlay == nil {
+		u.last = g
+		u.Sel.paint(g)
+	}
+	if u.inputAt > 0 {
+		moved := newGrid(u.W, u.H)
+		for y := range u.H {
+			copy(moved.cells[u.row(y)*u.W:][:u.W], g.cells[y*u.W:][:u.W])
+		}
+		g = moved
+	}
+	if ox, oy, ok := u.paintOverlay(g, u.row(top), cx); ok && u.Visual {
 		return g, ox, oy
 	}
-	u.last = g
-	u.Sel.paint(g)
 	if u.InputAway && u.Visual {
-		return g, u.Cursor[0], u.Cursor[1]
+		return g, u.Cursor[0], u.row(u.Cursor[1])
 	}
 	if u.PagerPrompt != "" && main.H > 1 {
 		return g, min(main.X+utf8.RuneCountInString(u.PagerPrompt), main.X+main.W-1), main.Y + textH
 	}
-	return g, cx, top + cy
+	return g, cx, u.row(top + cy)
 }
 
 // Frame returns the last computed panel frame.

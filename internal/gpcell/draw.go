@@ -3,8 +3,8 @@
 package gpcell
 
 // The whole area above the status line: the client's bar, the player's widgets, the screen, and
-// the room for the player's own text (SPEC.3 3.2.13). The input line is below the status line
-// and is never part of this area. Widgets are placed from the player's arrangement only; no
+// the room for the player's own text (SPEC.3 3.2.13). The input line is never part of this area:
+// it stays under the status line (Result.InputAt may move the two up to the text). Widgets are placed from the player's arrangement only; no
 // property of a package moves or sizes them. The text keeps the size the player chose
 // (textport_default, large unless set) whatever the screen, the widgets or the terminal's size:
 // everything else gives way, down to one line.
@@ -124,6 +124,9 @@ type Result struct {
 	Controls []Control // in the order Tab goes through them
 	// Collapsed: there was no room, the screen is reduced to a line.
 	Collapsed bool
+	// InputAt, when positive, is the row of Grid before which the client shows its status line
+	// and input window: directly under the text, where the screen placed a full-width textport.
+	InputAt int
 }
 
 type renderer struct {
@@ -132,6 +135,7 @@ type renderer struct {
 	m   *gplus.Model
 	// what the text keeps of the area: the player's chosen share, in cells
 	needH, needW int
+	honoured     bool // the text is where the screen placed its textport
 }
 
 func (r *renderer) focused(id string) bool { return r.o.Focused && r.o.State.Focus == id }
@@ -172,8 +176,8 @@ func Draw(m *gplus.Model, o Options) Result {
 		hint = &layout.Rect{Y: o.H - 1, W: o.W, H: 1}
 		area.H--
 	}
-	r.needH = max(int(float64(area.H)*r.share(0.25, 0.35, 0.5)), min(MinTextRows, area.H))
-	r.needW = min(area.W, max(MinTextCols, min(o.MaxCols, int(float64(area.W)*r.share(0.38, 0.5, 0.65)))))
+	r.needH = max(int(float64(area.H)*r.portion(0.25, 0.35, 0.5)), min(MinTextRows, area.H))
+	r.needW = min(area.W, max(MinTextCols, min(o.MaxCols, int(float64(area.W)*r.portion(0.38, 0.5, 0.65)))))
 
 	var floats []*gplus.PlacedWidget
 	docked := map[string][]*gplus.PlacedWidget{}
@@ -223,6 +227,9 @@ func Draw(m *gplus.Model, o Options) Result {
 	}
 	res.Over = make([]bool, o.W*o.H)
 	r.floats(out, area, res.Text, floats, res.Over)
+	if r.honoured && !res.Collapsed && len(floats) == 0 && res.Text.X == 0 && res.Text.W == o.W && res.Text.Y+res.Text.H < o.H {
+		res.InputAt = res.Text.Y + res.Text.H
+	}
 	if hint != nil {
 		r.hint(out, *hint)
 	}
@@ -888,7 +895,8 @@ func (r *renderer) panels(cv *canvas, area layout.Rect) layout.Rect {
 
 // ---- immersive ----
 
-// textMode is where the text goes beside a screen: "left", "right" or "stacked".
+// textMode is where the text goes beside a screen that does not place it, or whose place the
+// player overrides: "left", "right" or "stacked".
 func (r *renderer) textMode(w int) string {
 	if r.o.Raised {
 		return "stacked"
@@ -909,7 +917,7 @@ func (r *renderer) textMode(w int) string {
 	return "left"
 }
 
-func (r *renderer) share(compact, balanced, large float64) float64 {
+func (r *renderer) portion(compact, balanced, large float64) float64 {
 	switch r.o.Size {
 	case "compact":
 		return compact
@@ -951,6 +959,14 @@ func (r *renderer) immersive(cv *canvas, area layout.Rect) layout.Rect {
 	if text, ok := r.art(cv, area, screens[0]); ok {
 		return text
 	}
+	// the player's "auto": where the screen places its textport, with the screen around it
+	if m := r.o.Textport; m != "left" && m != "right" && m != "stacked" {
+		if text, ok := r.placed(cv, area); ok {
+			r.honoured = true
+			return text
+		}
+	}
+	// the player's own placement, or no textport to honour
 	mode := r.textMode(area.W)
 	if mode != "stacked" {
 		rest, text := r.sideColumn(cv, area, mode)
@@ -962,35 +978,12 @@ func (r *renderer) immersive(cv *canvas, area layout.Rect) layout.Rect {
 		th = max(th, area.H*raisedShare/100)
 	}
 	// what the screens ask for without the text; room they do not use is the text's
-	nat, least := 0, 0
+	nat := 0
 	for _, s := range screens {
-		n, l := r.screenHeight(s, area.W, r.screenCtx(s))
-		nat, least = nat+n, least+l
+		n, _ := r.screenHeight(s, area.W, r.screenCtx(s))
+		nat += n
 	}
-	room := area.H - th
-	if nat < room {
-		th = area.H - nat
-		room = nat
-	}
-	if len(screens) == 1 && least <= room && !r.o.Raised {
-		// the text where the package put it among the screen's parts
-		s := screens[0]
-		c := r.screenCtx(s)
-		var text layout.Rect
-		c.textH, c.text = th, &text
-		if _, l := r.screenHeight(s, area.W, c); l <= area.H {
-			r.viewport(cv, "screen", area, area.H, c.s.base, func(v *canvas) {
-				r.screen(v, s, layout.Rect{W: area.W, H: area.H}, c)
-			})
-			if text.H >= th && text.W >= min(r.needW, area.W) {
-				text.X, text.Y = text.X+area.X, text.Y+area.Y
-				return text
-			}
-			// it was not usable there (a narrow column): drawn again below
-			cv.fill(area, ' ', layout.Attr{})
-			cv.ctl = slices.DeleteFunc(cv.ctl, func(k Control) bool { return strings.HasPrefix(k.ID, "s:") })
-		}
-	}
+	th = max(th, area.H-nat)
 	top := layout.Rect{X: area.X, Y: area.Y, W: area.W, H: area.H - th}
 	r.flowScreens(cv, top)
 	return layout.Rect{X: area.X, Y: area.Y + top.H, W: area.W, H: th}

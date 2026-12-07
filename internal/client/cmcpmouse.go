@@ -43,10 +43,11 @@ func (c *Client) mouseEvents(s string) (string, bool) {
 		b, _ := strconv.Atoi(m[1])
 		x, _ := strconv.Atoi(m[2])
 		y, _ := strconv.Atoi(m[3])
+		x, y = c.ui.AtCell(x-1, y-1)
 		if m[4] == "M" {
-			c.mouseEvent(b, x-1, y-1)
+			c.mouseEvent(b, x, y)
 		} else if b&64 == 0 {
-			c.mouseRelease(x-1, y-1)
+			c.mouseRelease(x, y)
 		}
 	}
 }

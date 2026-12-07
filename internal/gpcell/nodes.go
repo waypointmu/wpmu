@@ -85,10 +85,13 @@ type ctx struct {
 	pkg    string
 	reason string // the unavailability already said around this node
 	scope  string // prefix of control ids
-	// textH, when positive, is the room a textport node takes in the flow; text receives it.
-	textH int
-	text  *layout.Rect
-	depth int
+	// textH, when positive, is the least a textport node takes in the flow, textW its least
+	// width; text receives where it went (place.go).
+	textH, textW int
+	text         *layout.Rect
+	scrolled     bool // inside a part that already scrolls
+	raised       bool // the text is raised: the other parts keep their floors
+	depth        int
 }
 
 func propText(n *gplus.Node, name string) string { return gplus.Text(n.Props[name]) }
@@ -244,9 +247,13 @@ func (r *renderer) measure(n *gplus.Node, w int, c ctx) (nat, least int) {
 		title = 1
 	}
 	fixed := cells(n, "size", 16)
+	n = r.boxed(n, w, c)
 	switch n.Widget {
 	case "textport":
-		return c.textH, c.textH
+		if c.textH <= 0 {
+			return 0, 0
+		}
+		return max(c.textH, fixed), c.textH
 	case "vbox", "slot":
 		kids := n.Children
 		if n.Slot != nil {
@@ -257,7 +264,7 @@ func (r *renderer) measure(n *gplus.Node, w int, c ctx) (nat, least int) {
 		if flow(n.Children) {
 			_, rows := flowRows(n.Children, w)
 			nat, least = rows, rows
-		} else if cols := columns(n, w); cols != nil {
+		} else if cols := r.boxColumns(n, w, c); cols != nil {
 			for i, k := range n.Children {
 				kn, kl := r.measure(k, cols[i], c)
 				nat, least = max(nat, kn), max(least, kl)
@@ -319,7 +326,7 @@ func (r *renderer) measure(n *gplus.Node, w int, c ctx) (nat, least int) {
 	default:
 		nat, least = 1, 1
 	}
-	if fixed >= 0 {
+	if fixed >= 0 && !(c.textH > 0 && holds(n, 0)) {
 		return fixed + title, fixed + title
 	}
 	return nat + title, least + title
@@ -391,13 +398,23 @@ func (r *renderer) heights(kids []*gplus.Node, w, h, gap int, c ctx) []int {
 }
 
 func (r *renderer) column(cv *canvas, kids []*gplus.Node, at layout.Rect, gap int, c ctx) {
-	h := r.heights(kids, at.W, at.H, gap, c)
+	var h []int
+	if c.textH > 0 && holdsAny(kids) {
+		if c.raised {
+			// the text's holder takes what the floors of the others leave
+			kids, h = r.raise(kids, at.W, at.H, gap, c)
+		} else {
+			kids, h = r.share(kids, at.W, at.H, gap, c)
+		}
+	} else {
+		h = r.heights(kids, at.W, at.H, gap, c)
+	}
 	y := at.Y
 	for i, k := range kids {
 		if h[i] <= 0 || y >= at.Y+at.H {
 			continue
 		}
-		r.node(cv, k, layout.Rect{X: at.X, Y: y, W: at.W, H: min(h[i], at.Y+at.H-y)}, c)
+		r.part(cv, k, layout.Rect{X: at.X, Y: y, W: at.W, H: min(h[i], at.Y+at.H-y)}, c)
 		y += h[i] + gap
 	}
 }
@@ -413,6 +430,7 @@ func (r *renderer) node(cv *canvas, n *gplus.Node, at layout.Rect, c ctx) {
 		return
 	}
 	c.depth++
+	n = r.boxed(n, at.W, c)
 	if t := propText(n, "title"); t != "" {
 		cv.text(at.X, at.Y, at.W, t, c.s.accent)
 		at.Y, at.H = at.Y+1, at.H-1
@@ -456,14 +474,14 @@ func (r *renderer) node(cv *canvas, n *gplus.Node, at layout.Rect, c ctx) {
 			}
 			return
 		}
-		cols := columns(n, at.W)
+		cols := r.boxColumns(n, at.W, c)
 		if cols == nil {
 			r.column(cv, n.Children, at, 0, c)
 			return
 		}
 		x, gap := at.X, max(cells(n, "gap", 8), 1)
 		for i, k := range n.Children {
-			r.node(cv, k, layout.Rect{X: x, Y: at.Y, W: min(cols[i], at.X+at.W-x), H: at.H}, c)
+			r.part(cv, k, layout.Rect{X: x, Y: at.Y, W: min(cols[i], at.X+at.W-x), H: at.H}, c)
 			x += cols[i] + gap
 		}
 	case "grid":

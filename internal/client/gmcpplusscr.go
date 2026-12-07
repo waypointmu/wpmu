@@ -4,8 +4,9 @@ package client
 
 // gmcpplusscr.go shows the foreground world's GMCP+ presentation (internal/gpcell) around the
 // game text and operates it: the keyboard (SPEC.3 3.2.7 and 3.2.13) and the mouse. The input line
-// keeps its place under the status line and always takes typing; the screen has the keyboard only
-// after the focus key, and gives it back on Esc or on any key that is not its own.
+// stays under the status line and always takes typing; where a screen places a full-width textport
+// both sit directly under the text, with the rest of the screen below. The screen has the keyboard
+// only after the focus key, and gives it back on Esc or on any key that is not its own.
 
 import (
 	"errors"
@@ -119,7 +120,7 @@ func (c *Client) gpSyncSurface() {
 		res = gpcell.Draw(m, o)
 	}
 	v.result = res
-	c.ui.Surf = &ui.Surface{Grid: res.Grid, Text: res.Text, Over: res.Over}
+	c.ui.Surf = &ui.Surface{Grid: res.Grid, Text: res.Text, Over: res.Over, InputAt: res.InputAt}
 	c.gp.active = true
 	c.mouseWant = true
 }
