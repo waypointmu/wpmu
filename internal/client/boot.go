@@ -248,6 +248,7 @@ type keyAsk struct {
 	answer  func(bool)
 	choices []keyChoice // more than yes and no (askChoice); answer is then unused
 	def     byte        // the choice Enter picks
+	idle    bool        // keys answer only while the input line is empty: never from mid-typing
 }
 
 // keyChoice is one answer of a question with choices: the key that picks it and what it does.
@@ -340,6 +341,9 @@ func (c *Client) answerKey(s string) (rest string) {
 // answerChoice answers a question with choices from the key at the start of s.
 func (c *Client) answerChoice(s string) (rest string) {
 	a := c.asks[0]
+	if a.idle && c.in.Input().Text() != "" {
+		return s
+	}
 	k := s[0]
 	switch {
 	case k == '\r' || k == '\n':
