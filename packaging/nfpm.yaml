@@ -5,6 +5,13 @@
 # A package-managed wpmu is owned by the system package manager: /update only reports new versions there
 # and tells the user to ask their system administrator (lib/wpmu/install.json says scope "package").
 name: wpmu
+# gtf was this program's name: installing wpmu takes the old package's place (and its /usr/bin/gtf)
+replaces:
+  - gtf
+conflicts:
+  - gtf
+provides:
+  - gtf
 arch: ${WPMU_ARCH}
 platform: linux
 version: ${WPMU_VERSION}
