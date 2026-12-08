@@ -18,6 +18,7 @@ package client
 //	gmcpplus_key_screen    F4 (hide or show the screen or widgets), gmcpplus_key_focus Tab
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -47,6 +48,7 @@ type gpState struct {
 	active bool // the screen drawn this frame is ours
 	picker *gpPicker
 	keys   *bool // whether titles show the widgets' keys, as last read (widgetkeys.go)
+	cols   int   // the width the screen was last laid out for (0: the terminal's)
 	// whether each world's screen or widgets are hidden, kept across its connections (3.2.13, rule 8)
 	kept map[string]bool
 }
@@ -104,7 +106,7 @@ func (c *Client) gpCaps() gplus.Caps {
 		features = slices.DeleteFunc(features, func(f string) bool { return f == "widgetdefs" })
 	}
 	return gplus.Caps{Client: WireName, Surface: gplus.Terminal, Classes: []string{"cell", "text"}, Colour: colour,
-		Cols: c.ui.W, Features: features, ReducedMotion: !c.gpMotion()}
+		Cols: cmp.Or(c.gp.cols, c.ui.W), Features: features, ReducedMotion: !c.gpMotion()}
 }
 
 func (c *Client) gpVar(name string) string { return strings.ToLower(strings.TrimSpace(c.in.Var(name))) }

@@ -58,6 +58,46 @@ func (c *Client) gpModel(v *gpView) *gplus.Model {
 	return v.model
 }
 
+// gpArea is what the docked panels (DevTools, /panel) and the hint bar leave of the output window:
+// the screen is laid out in it. beside says that panels take part of the window.
+func (c *Client) gpArea() (area layout.Rect, beside bool) {
+	area = layout.Rect{W: c.ui.W, H: c.ui.OutRows()}
+	if area.W < 20 || area.H < 5 {
+		return area, false // the host layer draws nothing here
+	}
+	hl := c.hostLayout()
+	if len(hl.panels) == 0 && !hl.bar {
+		return area, false
+	}
+	return rectOf(hl.res.Centre), len(hl.panels) > 0
+}
+
+// gpShift puts a screen drawn for area where area is on a w x h output window, controls and all.
+func gpShift(res *gpcell.Result, area layout.Rect, w, h int, beside bool) {
+	g, over := layout.NewGrid(w, h), make([]bool, w*h)
+	for y := 0; y < res.Grid.H && area.Y+y < h; y++ {
+		for x := 0; x < res.Grid.W && area.X+x < w; x++ {
+			g.Set(area.X+x, area.Y+y, res.Grid.At(x, y))
+			if len(res.Over) == res.Grid.W*res.Grid.H {
+				over[(area.Y+y)*w+area.X+x] = res.Over[y*res.Grid.W+x]
+			}
+		}
+	}
+	res.Grid, res.Over = g, over
+	res.Text.X, res.Text.Y = res.Text.X+area.X, res.Text.Y+area.Y
+	for _, list := range [][]gpcell.Control{res.Controls, res.Close} {
+		for i := range list {
+			if r := &list[i].Rect; r.W > 0 && r.H > 0 {
+				r.X, r.Y = r.X+area.X, r.Y+area.Y
+			}
+		}
+	}
+	// the input line moves up under the text only where nothing is beside the screen
+	if beside || area.X != 0 || area.Y != 0 || area.W != w {
+		res.InputAt = 0
+	}
+}
+
 // gpSyncSurface draws the presentation (from syncUI, after a CMCP screen would have).
 func (c *Client) gpSyncSurface() {
 	c.gp.active = false
@@ -74,8 +114,13 @@ func (c *Client) gpSyncSurface() {
 	if c.ui.Surf != nil || !c.ui.Visual {
 		return
 	}
+	area, beside := c.gpArea()
+	if area.W != c.gp.cols {
+		c.gp.cols = area.W // a layout that asks for a width is chosen for the room there is
+		c.gpSettings()
+	}
 	m := c.gpModel(v)
-	if !gpShows(m) || c.ui.OutRows() < 4 {
+	if !gpShows(m) || area.H < 4 || area.W < 10 {
 		v.focus = false
 		return
 	}
@@ -102,7 +147,11 @@ func (c *Client) gpSyncSurface() {
 		}
 	}
 	cols, _ := strconv.Atoi(c.gpVar("gmcpplus_textport_cols"))
-	o := gpcell.Options{W: c.ui.W, H: c.ui.OutRows(), Depth: c.ui.Depth, ASCII: c.cmcpASCII(),
+	noRoom := ""
+	if beside {
+		noRoom = "No room for the screen beside the open panels: close or shrink them."
+	}
+	o := gpcell.Options{W: area.W, H: area.H, NoRoom: noRoom, Depth: c.ui.Depth, ASCII: c.cmcpASCII(),
 		Textport: c.gpVar("gmcpplus_textport"), Size: c.gpVar("gmcpplus_textport_size"), MaxCols: cols,
 		Hidden: v.off && m.Presentation != gplus.TextOnly, Raised: m.Textport.Expanded && !v.off, Step: step, Focused: v.focus, Developer: c.gpDeveloper(),
 		Widgets: len(v.world.Catalogue()) > 0,
@@ -122,6 +171,9 @@ func (c *Client) gpSyncSurface() {
 		o.Focused = v.focus
 		res = gpcell.Draw(m, o)
 	}
+	if area != (layout.Rect{W: c.ui.W, H: c.ui.OutRows()}) {
+		gpShift(&res, area, c.ui.W, c.ui.OutRows(), beside)
+	}
 	v.result = res
 	c.ui.Surf = &ui.Surface{Grid: res.Grid, Text: res.Text, Over: res.Over, InputAt: res.InputAt}
 	c.gp.active = true
@@ -135,10 +187,13 @@ func gpIndex(list []gpcell.Control, id string) int {
 // gpMouseRegions makes the drawn controls clickable (after the host layer, which owns the mouse
 // regions of a frame).
 func (c *Client) gpMouseRegions() {
-	if !c.gp.active || c.surfOwn || c.fg == nil || c.fg.gpv == nil || c.gp.picker != nil {
+	if !c.gp.active || c.dtv != nil && c.dtv.zoom || c.fg == nil || c.fg.gpv == nil || c.gp.picker != nil {
 		return
 	}
 	s, v := c.fg, c.fg.gpv
+	// below the host layer's regions: a panel floating over the screen takes its own clicks
+	n := len(c.hits)
+	defer func() { c.hits = append(slices.Clone(c.hits[n:]), c.hits[:n]...) }()
 	for _, k := range v.result.Close {
 		if k.Rect.W > 0 && k.Rect.H > 0 {
 			c.hits = append(c.hits, hitRegion{r: k.Rect, click: func() { c.gpActivate(s, k) }})

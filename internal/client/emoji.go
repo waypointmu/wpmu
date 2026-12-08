@@ -163,6 +163,31 @@ func (c *Client) cmdEmoji(in *gtfparser.Interp, args string) gtfparser.Value {
 	return gtfparser.Int(int64(len(es)))
 }
 
+// /emojitype [on|off] sets or shows the emojitype variable. A /worldset value still wins in its world.
+func (c *Client) cmdEmojitype(in *gtfparser.Interp, args string) gtfparser.Value {
+	switch v := strings.ToLower(strings.TrimSpace(args)); v {
+	case "":
+	case "on", "off":
+		in.SetVar(emojitypeVar, v)
+	default:
+		c.echoLine("% usage: /emojitype [on|off]")
+		return gtfparser.Int(0)
+	}
+	state := "off"
+	if c.emojitypeOn() {
+		state = "on"
+	}
+	note := ""
+	if v := strings.TrimSpace(c.in.Var(emojitypeVar)); isOn(v) != c.emojitypeOn() {
+		note = " (set for this world with /worldset)"
+	}
+	c.echoLine("% emojitype is " + state + note + ".")
+	if ok, why := c.emojiWorld(); !ok && state == "on" {
+		c.echoLine("% Nothing is converted here: " + why + ".")
+	}
+	return b2i(state == "on")
+}
+
 // emojitypeOn reports whether typed emoticons are converted in the foreground world.
 func (c *Client) emojitypeOn() bool {
 	on := isOn(c.in.Var(emojitypeVar))

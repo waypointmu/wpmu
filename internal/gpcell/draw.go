@@ -48,6 +48,8 @@ type Options struct {
 	OffKey    string
 	// Keys are the widgets' short keys, shown in their titles; nil: not shown.
 	Keys map[string]string
+	// NoRoom, when set, is said in place of the names where there is no room for the screen.
+	NoRoom string
 	// Art reads a drawing of a package; nil or a nil result: no art.
 	Art   func(pkg, name string) *mudart.Doc
 	State *State
@@ -411,7 +413,11 @@ func (r *renderer) summary(cv *canvas, area layout.Rect) layout.Rect {
 	if len(names) == 0 || area.H < 2 {
 		return area
 	}
-	cv.text(area.X, area.Y, area.W, strings.Join(names, " | "), layout.Attr{Dim: true})
+	line := strings.Join(names, " | ")
+	if r.o.NoRoom != "" {
+		line = r.o.NoRoom
+	}
+	cv.text(area.X, area.Y, area.W, line, layout.Attr{Dim: true})
 	area.Y, area.H = area.Y+1, area.H-1
 	return area
 }
