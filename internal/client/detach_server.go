@@ -17,6 +17,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -67,6 +68,9 @@ type attachment struct {
 }
 
 func newDoorServer(dir string) *doorServer {
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs // /lcd moves the working folder
+	}
 	s := &doorServer{dir: dir, pid: os.Getpid(), resized: make(chan struct{}, 1), w: 80, h: 24, state: detach.Detached, since: time.Now()}
 	s.cond = sync.NewCond(&s.mu)
 	return s
