@@ -54,6 +54,8 @@ type Pixels struct {
 	Tier cellpix.Tier
 	// CellAspect is a cell's height over its width; 0: 2.
 	CellAspect float64
+	// FontInk: block characters come from a font that does not fill the cell with them.
+	FontInk bool
 	// Convert decides each cell; nil: cellpix.Convert.
 	Convert cellpix.Converter
 	// Load gives a layer's art; nil, or a nil result: its SVG is read.
@@ -81,6 +83,7 @@ type pixKey struct {
 	bg      svgpix.RGB
 	tier    cellpix.Tier
 	indexed bool
+	fontInk bool
 }
 
 type pixFrame struct {
@@ -653,7 +656,7 @@ func (c *composer) button(n *gplus.Node, room frect, cx ctx) {
 func (c *composer) render(bg svgpix.RGB, indexed bool) {
 	p := c.p
 	w, h := c.area.W, c.area.H
-	key := pixKey{w, h, bg, p.Tier, indexed}
+	key := pixKey{w, h, bg, p.Tier, indexed, p.FontInk}
 	now := make(map[itemKey]int, len(c.items))
 	for _, it := range c.items {
 		now[it.itemKey]++
@@ -695,7 +698,7 @@ func (c *composer) render(bg svgpix.RGB, indexed bool) {
 	if convert == nil {
 		convert = cellpix.Convert
 	}
-	o := cellpix.Options{Tier: p.Tier, Indexed: indexed}
+	o := cellpix.Options{Tier: p.Tier, Indexed: indexed, FontInk: p.FontInk}
 	var block cellpix.Block
 	for y := cy0; y < cy1; y++ {
 		for x := cx0; x < cx1; x++ {
