@@ -6,6 +6,7 @@ package client
 import (
 	"fmt"
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
+	"github.com/waypointmu/waypointmu/remotecontrol"
 	"os"
 	"strings"
 
@@ -19,6 +20,7 @@ const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--s
   -L<dir>   use <dir> as the tf library directory (default: $TFLIBDIR, the installed library,
             or tf-lib in the data folder's libs/; see wpmu --fetch-libs)
 ` + bootUsage + `
+` + remotecontrol.Usage + ` (default 47701)
   -f        do not load the personal config file (.tfrc)
   -f<file>  load <file> instead of the personal config
   -c<cmd>   execute <cmd> at startup (repeatable)
@@ -40,6 +42,12 @@ func Main(args []string) int {
 	headless := false
 	var flags boot.Mode
 	var rest []string
+	remoteOpts, args, rerr := remotecontrol.ParseArgs(args)
+	if rerr != nil {
+		fmt.Fprintln(os.Stderr, "wpmu:", rerr)
+		return 2
+	}
+	cfg.Remote = remoteOpts
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		next := ""
@@ -146,6 +154,9 @@ func Main(args []string) int {
 		}
 	}
 	if headless {
+		if cfg.Remote.On() {
+			fmt.Fprintln(os.Stderr, "wpmu: remote control needs a terminal; it stays off with --headless")
+		}
 		if restoration == nil && findTFLib(cfg) == "" && !cfg.Mode.Safe { // headless never prompts (libs.go)
 			fmt.Fprintln(os.Stderr, "wpmu: the TinyFugue library (tf-lib) is not installed; run `wpmu --fetch-libs --yes` first, or pass -L<dir>")
 			return 1

@@ -30,6 +30,7 @@ func (c *Client) install() {
 		in.RegisterCommand(n, f)
 	}
 	in.RegisterCommand("bugreport", c.cmdBugreport) // bugreport.go
+	in.RegisterCommand("remote", c.cmdRemote)       // remotectl.go
 	c.installPackageCommands()                      // relayworld.go: /package names attached worlds by relay identity
 	c.installGameType()                             // gametype.go: /gametype, gametype(), gametype_info()
 	c.installAddworld()                             // addworld.go: /addworld with per-world settings

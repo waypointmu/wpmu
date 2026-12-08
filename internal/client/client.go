@@ -39,6 +39,7 @@ import (
 	"github.com/waypointmu/waypointmu/paths"
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/remotecontrol"
 	"github.com/waypointmu/waypointmu/speech"
 	"github.com/waypointmu/waypointmu/world"
 	"github.com/waypointmu/wpmu/internal/layout"
@@ -98,6 +99,8 @@ type Config struct {
 	MigrateNote string
 	// DiagLog is the diagnostics log (diaglog.go; Main opens it with OpenDiagLog). nil: none.
 	DiagLog *diaglog.Log
+	// Remote are the --remote-inspect, --remote-act and --remote-port options (remotectl.go).
+	Remote remotecontrol.Options
 }
 
 // Client is the application.
@@ -235,6 +238,7 @@ type Client struct {
 	// restart state (restart*.go)
 	restarting   bool
 	restored     *Restoration
+	rc           rcState        // remote control (remotectl.go)
 	reconnect    []reconnectRec // sessions the old process could not carry: connect again at Start
 	pendingAlert time.Duration  // an alert carried over: its remaining time
 }
@@ -349,6 +353,7 @@ func (c *Client) Done() <-chan struct{} { return c.done }
 func (c *Client) Close() {
 	c.doneOnce.Do(func() { close(c.done) })
 	if c.closed.CompareAndSwap(false, true) {
+		c.rcClose()      // before the loop stops: requests wait for it
 		c.closeMu.Lock() // a dial result being posted right now is queued before what follows
 		c.closeMu.Unlock()
 		ran := false
@@ -544,6 +549,7 @@ func writeStarter(path, kind string) bool {
 // Start begins event processing (keys, resizes, startup connection and
 // commands). It returns immediately; wait on Done.
 func (c *Client) Start() {
+	c.rcStart() // remotectl.go: before any connection
 	if c.restored != nil {
 		c.startRestored()
 		c.Post(func(*gtfparser.Interp) {
@@ -809,7 +815,7 @@ func (c *Client) syncUI() {
 	c.focusStatus(cells)
 	c.windowModeStatusRow(cells)
 	c.focusCursor(u)
-	u.SetStatus(cells)
+	u.SetStatus(c.rcMarker(u, cells))
 	u.Layout = c.panels.current(c)
 	u.Resolver = c.panels
 	c.feedMoreState()
