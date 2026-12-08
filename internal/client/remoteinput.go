@@ -179,7 +179,7 @@ var rcNavKeys = []string{"\t", "\x1b[Z", "\x1b", "\x1b[A", "\x1b[B", "\x1b[C", "
 var rcEditKeys = []string{"\x7f", "\b", "\x1b[3~", "\x15", "\x17", "\x0b", "\x01", "\x05", "\x1b[C", "\x1b[D", "\x1b[H", "\x1b[F"}
 
 // rcRefusedInBinding are what a key's binding may not run for the server.
-var rcRefusedInBinding = []string{"/quit", "/sh", "/sys", "/suspend", "/restart", "/load", "/unworld", "/purge",
+var rcRefusedInBinding = []string{"/quit", "/sh", "/sys", "/suspend", "/restart", "/reboot", "/load", "/unworld", "/purge",
 	"/undef", "/save", "/log", "/package", "/remote", "/quote", "/lua", "/js", "/eval", "/update"}
 
 // rcKeyRefusal is why the server may not press k (typed text: text true) now.

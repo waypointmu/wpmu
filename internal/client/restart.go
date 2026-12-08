@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -236,11 +237,21 @@ func (c *Client) Restart(force bool) (err error) {
 		if err = s.flushWrites(2 * time.Second); err != nil { // queued writes reach the game first
 			return fmt.Errorf("%s: %v", s.World.Name, err)
 		}
-		if err = s.conn.Pause(); err != nil {
+		sess := s
+		// resumed only while it is still open: a connection that ended has no reader to start again
+		resume := func() {
+			if sess.open() && sess.conn != nil {
+				sess.conn.Resume()
+			}
+		}
+		if err = c.pause(s); err != nil {
+			if !s.open() {
+				err = nil
+				continue // it ended while we were stopping it: the screen says so, and it is carried as closed
+			}
 			return fmt.Errorf("%s: %v", s.World.Name, err)
 		}
-		sess := s
-		rb.add(func() { sess.conn.Resume() })
+		rb.add(resume)
 		if err = c.waitPaused(s, 3*time.Second); err != nil {
 			return err
 		}
@@ -264,6 +275,16 @@ func (c *Client) Restart(force bool) (err error) {
 		}
 		cr := cr
 		rb.add(func() { cr.RestartRollback(c) })
+	}
+
+	// processing what was in flight can send (a trigger's answer, a protocol reply): that goes out
+	// from this process, the new one does not have its queue
+	for _, s := range c.order {
+		if s.conn != nil && s.open() && s.carried(plan) {
+			if err = s.flushWrites(2 * time.Second); err != nil {
+				return fmt.Errorf("%s: %v", s.World.Name, err)
+			}
+		}
 	}
 
 	// 2. save
@@ -322,9 +343,15 @@ func (c *Client) Restart(force bool) (err error) {
 		execFn = execBinary
 	}
 	env := restartEnv(os.Environ(), statePath, files)
+	if t, ok := c.cfg.Term.(interface{ State() []byte }); ok {
+		// also outside the state file: a new process that cannot use the file must still put the
+		// terminal back as the shell left it
+		env = withTermios(env, t.State())
+	}
 	if err = prepareHandoverFiles(files); err != nil {
 		return err
 	}
+	c.releaseMouse() // the new process does not know what this one switched on; it asks again itself
 	err = execFn(exe, argv, env)
 	if errors.Is(err, ErrExecDone) {
 		// only a test hook says this: the "new process" has taken over. A real exec closes the old
@@ -337,15 +364,57 @@ func (c *Client) Restart(force bool) (err error) {
 	}
 	// exec returns only when it failed
 	undoHandoverFiles(files)
+	var lost []string
 	for _, s := range c.order {
 		if s.conn != nil && s.open() && !s.carried(plan) {
 			c.zombie(s) // it was closed above
+			lost = append(lost, s.World.Name)
 		}
 	}
 	if err == nil {
 		err = errors.New("exec returned without error")
 	}
+	if len(lost) > 0 {
+		return fmt.Errorf("exec %s: %v (already closed for the restart: %s; /connect them again)", exe, err, strings.Join(lost, ", "))
+	}
 	return fmt.Errorf("exec %s: %v", exe, err)
+}
+
+// releaseMouse gives the mouse and the pointer back to the terminal (before the exec). The next
+// repaint takes them again if the restart does not happen.
+func (c *Client) releaseMouse() {
+	c.setMotion(false)
+	if !c.mouseOn || c.cfg.Term == nil {
+		return
+	}
+	c.mouseOn = false
+	if m, ok := c.cfg.Term.(interface{ SetMouse(bool) }); ok {
+		m.SetMouse(false)
+		return
+	}
+	fmt.Fprint(c.cfg.Term, "\x1b[?1006l\x1b[?1002l\x1b[?1000l")
+}
+
+// pause stops s's reader. conn.Pause returns only once the reader has stopped, and a reader held
+// back by a full inbox gets there only when the loop takes its events: so Pause runs beside the
+// loop, which goes on taking them. (Calling it on the loop made /restart fail under a flood.)
+func (c *Client) pause(s *Session) error {
+	select {
+	case <-s.paused(): // left over from an abandoned restart: it must not stand for this one
+	default:
+	}
+	conn, done := s.conn, make(chan error, 1)
+	go func() { done <- conn.Pause() }()
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case err := <-done:
+			return err
+		case <-tick.C:
+			c.drain(s)
+		}
+	}
 }
 
 // carried reports whether the session is carried by the plan p (not in p.Ends).
@@ -365,7 +434,7 @@ func (s *Session) rearmPartial() {
 		return
 	}
 	c := s.c
-	s.pendTimer = time.AfterFunc(250*time.Millisecond, func() {
+	s.pendTimer = time.AfterFunc(c.in.PromptWait(), func() { // %prompt_wait, as when the text arrived
 		c.Post(func(*gtfparser.Interp) {
 			if s.pend != "" {
 				s.promptEnd()
@@ -408,11 +477,21 @@ func (c *Client) cmdRestart(in *gtfparser.Interp, args string) gtfparser.Value {
 		}
 	}
 	plan := c.RestartPlan()
+	note := ""
+	if exe, _, err := c.restartExe(); err == nil && builtByGoRun(exe) {
+		note = "% /restart: wpmu was started with `go run`: /restart runs that same build again, changes to the source are not compiled. To get them, /quit and start it again."
+	}
 	if planOnly {
 		for ln := range strings.SplitSeq(plan.String(), "\n") {
 			in.Host.Echo("% /restart: " + ln)
 		}
+		if note != "" {
+			in.Host.Echo(note)
+		}
 		return gtfparser.Int(1)
+	}
+	if note != "" {
+		in.Host.Echo(note) // the screen is carried over, so it is still there afterwards
 	}
 	if err := c.Restart(force); err != nil {
 		if ref, ok := errors.AsType[*RestartRefused](err); ok {
@@ -426,6 +505,19 @@ func (c *Client) cmdRestart(in *gtfparser.Interp, args string) gtfparser.Value {
 		return gtfparser.Int(0)
 	}
 	return gtfparser.Int(1)
+}
+
+// goRunPath matches where `go run` puts what it runs: a temporary build folder, or (Go 1.24 and
+// later, when the build is cached) the build cache.
+var goRunPath = regexp.MustCompile(`/go-build[0-9]*/b[0-9]+/exe/[^/]+$|/[0-9a-f]{2}/[0-9a-f]{64}-d/[^/]+$`)
+
+func builtByGoRun(exe string) bool { return goRunPath.MatchString(filepath.ToSlash(exe)) }
+
+// cmdReboot is /reboot, TinyFugue's name for it: the same as /restart. TinyFugue's -y (do not ask)
+// has nothing to skip here.
+func (c *Client) cmdReboot(in *gtfparser.Interp, args string) gtfparser.Value {
+	f := slices.DeleteFunc(strings.Fields(args), func(a string) bool { return a == "-y" })
+	return c.cmdRestart(in, strings.Join(f, " "))
 }
 
 // ErrExecDone is what a Config.RestartExec hook returns to say "the new
@@ -445,6 +537,9 @@ func (c *Client) waitPaused(s *Session, limit time.Duration) error {
 			return nil
 		case <-tick.C:
 			c.drain(s)
+			if !s.open() {
+				return nil // it ended instead
+			}
 		case <-deadline.C:
 			return fmt.Errorf("%s: the connection did not stop in time", s.World.Name)
 		}

@@ -445,6 +445,15 @@ func (c *Client) cmdLoadJS(_ *gtfparser.Interp, args string) gtfparser.Value {
 	if c.scriptsDisabled(w) {
 		return c.jsOffNote(w)
 	}
+	if !c.loadJSFile(w, name) {
+		return gtfparser.Int(0)
+	}
+	c.keepScript(userScript{World: w, Lang: "js", Name: name})
+	return gtfparser.Int(1)
+}
+
+// loadJSFile loads the player's script name into world w.
+func (c *Client) loadJSFile(w, name string) bool {
 	path := name
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(c.jsDir(), filepath.FromSlash(name))
@@ -452,17 +461,17 @@ func (c *Client) cmdLoadJS(_ *gtfparser.Interp, args string) gtfparser.Value {
 	src, err := os.ReadFile(path)
 	if err != nil {
 		c.echoLine("% /loadjs: " + err.Error())
-		return gtfparser.Int(0)
+		return false
 	}
 	st, err := c.jsStageGet()
 	if err != nil {
 		c.echoLine("% /loadjs: " + err.Error())
-		return gtfparser.Int(0)
+		return false
 	}
 	base := filepath.Base(path)
 	owner := perm.Principal{Kind: perm.User, ID: "loadjs:" + base, World: w}
 	c.loadJSRealm(st, w, owner, base, name, path, src) // wpmu-ui is not offered here (25 4.5): a script that needs it is told how to install it
-	return gtfparser.Int(1)
+	return true
 }
 
 func (c *Client) loadJSRealm(st *jsStage, w string, owner perm.Principal, base, name, path string, src []byte) {

@@ -16,6 +16,7 @@ const (
 	envState = "WPMU_RESTART_STATE"
 	envFDs   = "WPMU_RESTART_FDS"
 	envReady = "WPMU_RESTART_READY"
+	envTerm  = "WPMU_RESTART_TERM"
 )
 
 func restartSupported() (bool, string) {
@@ -28,6 +29,7 @@ func restartSupported() (bool, string) {
 func restartEnv(env []string, _ string, _ []*os.File) []string { return env }
 func prepareHandoverFiles([]*os.File) error                    { return errors.New("not supported on this platform") }
 func undoHandoverFiles([]*os.File)                             {}
+func closeOnExec(int)                                          {}
 func execBinary(string, []string, []string) error {
 	return errors.New("not supported on this platform")
 }

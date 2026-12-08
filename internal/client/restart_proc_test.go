@@ -6,6 +6,7 @@
 package client
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"net"
@@ -57,7 +58,7 @@ func (pipeTerm) Write(p []byte) (int, error) { return os.Stdout.Write(p) }
 func (pipeTerm) Size() (int, int)            { return 80, 24 }
 
 func helperClient() int {
-	spec, err := RestoreSpecFromEnv(os.Environ())
+	spec, err := TakeRestoreSpec()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -70,6 +71,12 @@ func helperClient() int {
 			return 3
 		case "hang":
 			time.Sleep(time.Hour)
+		case "grandchild": // a wrapper script whose own child keeps the output open
+			kid := osexec.Command("sleep", "60")
+			kid.Stdout = os.Stdout
+			if kid.Start() == nil {
+				time.Sleep(time.Hour)
+			}
 		case "silent":
 			return 0 // exits cleanly without reporting
 		}
@@ -78,11 +85,14 @@ func helperClient() int {
 	cfg := base
 	cfg.Term, cfg.Keys = pipeTerm{}, os.Stdin
 	cfg.Commands = strings.Split(os.Getenv("GTF_TEST_CMDS"), "\n")
-	if os.Getenv("GTF_TEST_FAULT") == "corrupt" {
+	if fault := os.Getenv("GTF_TEST_FAULT"); fault != "" {
 		cfg.RestartProbe = func(req ProbeRequest) error {
 			data, _ := os.ReadFile(req.StatePath)
-			if len(data) > 100 {
-				data[len(data)/2] ^= 0xff // bit rot
+			switch fault { // bit rot
+			case "corrupt-value":
+				data[bytes.Index(data, []byte(`"state":"`))+20] ^= 0x01 // still JSON: the checksum says so
+			case "corrupt-syntax":
+				data[bytes.Index(data, []byte(`,"engine":`))+1] ^= 0xff // not JSON: a longer message
 			}
 			os.WriteFile(req.StatePath, data, 0o600)
 			return spawnProbe(req)
@@ -207,6 +217,24 @@ func (p *proc) waitFor(want string) {
 	p.t.Fatalf("screen never showed %q:\n%s", want, p.text())
 }
 
+// waitSaid waits for a message wherever the terminal wrapped it: the words are compared, not the
+// rows. (A message whose length varies, such as one quoting a parse error, wraps in different
+// places from one run to the next.)
+func (p *proc) waitSaid(want string) {
+	p.t.Helper()
+	deadline := time.Now().Add(8 * time.Second)
+	for time.Now().Before(deadline) {
+		p.mu.Lock()
+		ok := strings.Contains(strings.Join(strings.Fields(p.scr.Text()), " "), want)
+		p.mu.Unlock()
+		if ok {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	p.t.Fatalf("never said %q:\n%s", want, p.text())
+}
+
 func (p *proc) keys(s string) { io.WriteString(p.in, s) }
 
 func game(t *testing.T) (net.Listener, string) {
@@ -245,7 +273,8 @@ func readLine(t *testing.T, c net.Conn, want string) {
 // The real thing: exec in place, same process, same TCP connection to the game.
 func TestRestartRealExec(t *testing.T) {
 	ln, port := game(t)
-	p := startProc(t, "GTF_TEST_CMDS=/addworld w localhost "+port+"\n/connect w")
+	// %prompt_wait: a half-received line must not become a prompt because this machine is slow
+	p := startProc(t, "GTF_TEST_CMDS=/set prompt_wait=60\n/addworld w localhost "+port+"\n/connect w")
 	g := acceptConn(t, ln)
 	g.Write([]byte("hello from the game\r\npart"))
 	p.waitFor("hello from the game")
@@ -254,17 +283,16 @@ func TestRestartRealExec(t *testing.T) {
 	time.Sleep(30 * time.Millisecond)
 	p.keys("\r")
 	readLine(t, g, "typed\r\n")
-	g.Write([]byte("ial\r\n")) // completes the partial line in the middle of the restart
-	time.Sleep(20 * time.Millisecond)
-	p.keys("half\x01X") // an unfinished input line with the cursor after X
+	g.Write([]byte("ial\r\ncarried ")) // completes the partial line and starts one the restart must carry
+	p.keys("half\x01X")                // an unfinished input line with the cursor after X
 	p.waitFor("Xhalf")
 	pid := p.cmd.Process.Pid
 	p.mu.Lock()
 	before := snap(p.scr)
 	p.mu.Unlock()
 	// the line typed above is only on screen; restart
-	p.keys("\x15/restart\r") // ^U clears the line first
-	time.Sleep(1500 * time.Millisecond)
+	p.keys("\x05\x15/restart\r") // ^E ^U clears the whole line first
+	p.waitGeneration(1)          // keys typed before the new process is up are the old one's to lose
 	select {
 	case err := <-p.done:
 		t.Fatalf("the process ended: %v\n%s", err, p.text())
@@ -274,8 +302,9 @@ func TestRestartRealExec(t *testing.T) {
 		t.Fatal("pid changed")
 	}
 	// the game connection is the same one: it continues
-	g.Write([]byte("after the exec\r\n"))
+	g.Write([]byte("over\r\nafter the exec\r\n"))
 	p.waitFor("after the exec")
+	p.waitFor("carried over")
 	p.mu.Lock()
 	after := p.scr.Text()
 	p.mu.Unlock()
@@ -286,7 +315,7 @@ func TestRestartRealExec(t *testing.T) {
 	readLine(t, g, "look\r\n")
 	// and it can be restarted again, and quits cleanly
 	p.keys("/restart\r")
-	time.Sleep(1500 * time.Millisecond)
+	p.waitGeneration(2)
 	g.Write([]byte("second generation\r\n"))
 	p.waitFor("second generation")
 	p.keys("/quit\r")
@@ -303,12 +332,12 @@ func TestRestartRealExec(t *testing.T) {
 // A new binary that exits, hangs, exits silently or refuses a corrupt file
 // costs nothing: the old process keeps the connection and says why.
 func TestRestartRealRollback(t *testing.T) {
-	for _, mode := range []string{"exit", "hang", "silent", "corrupt"} {
+	for _, mode := range []string{"exit", "hang", "grandchild", "silent", "corrupt-value", "corrupt-syntax"} {
 		t.Run(mode, func(t *testing.T) {
 			ln, port := game(t)
 			env := []string{"GTF_TEST_CMDS=/addworld w localhost " + port + "\n/connect w", "GTF_RESTART_TIMEOUT=1.5s"}
-			if mode == "corrupt" {
-				env = append(env, "GTF_TEST_FAULT=corrupt")
+			if strings.HasPrefix(mode, "corrupt") {
+				env = append(env, "GTF_TEST_FAULT="+mode)
 			} else {
 				env = append(env, "GTF_TEST_PROBE_MODE="+mode)
 			}
@@ -317,7 +346,7 @@ func TestRestartRealRollback(t *testing.T) {
 			g.Write([]byte("before\r\n"))
 			p.waitFor("before")
 			p.keys("/restart\r")
-			p.waitFor("wpmu keeps running")
+			p.waitSaid("wpmu keeps running")
 			g.Write([]byte("the connection survived\r\n"))
 			p.waitFor("the connection survived")
 			p.keys("ping\r")

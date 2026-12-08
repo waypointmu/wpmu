@@ -34,6 +34,9 @@ type rcState struct {
 	// on the client's goroutine
 	on, act bool
 	ask     string // /remote inspect|act waiting for the player's y
+	// chosen is what the player last switched to with /remote (nil: nothing yet): /restart keeps
+	// no more than that
+	chosen *remoteRec
 	// injecting marks the server's own input being handled; blocked that it tried to answer
 	injecting, blocked bool
 }
@@ -107,6 +110,7 @@ func (c *Client) cmdRemote(_ *gtfparser.Interp, args string) gtfparser.Value {
 // rcSwitch changes the server away from the client's goroutine: closing it waits for requests in
 // progress, which may be waiting for that goroutine.
 func (c *Client) rcSwitch(ctl *remotecontrol.Control, inspect, act bool) {
+	c.rc.chosen = &remoteRec{Inspect: inspect || act, Act: act}
 	if !inspect {
 		c.rc.on, c.rc.act = false, false
 	}

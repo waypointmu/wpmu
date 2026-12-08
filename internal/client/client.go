@@ -83,6 +83,8 @@ type Config struct {
 	// (see LoadRestoration): no library, no rc file, no startup commands or
 	// connection; the interpreter, screens and sockets come from the state.
 	Restore *Restoration
+	// RestartLost is said on the screen of a start that could not use a /restart's state (Main).
+	RestartLost string
 	// ExePath and Args are what /restart starts again (default: os.Executable
 	// and just the path; Main passes os.Args).
 	ExePath string
@@ -240,6 +242,7 @@ type Client struct {
 	restored     *Restoration
 	rc           rcState        // remote control (remotectl.go)
 	reconnect    []reconnectRec // sessions the old process could not carry: connect again at Start
+	userScripts  []userScript   // what /loadlua and /loadjs loaded, for /restart to load again
 	pendingAlert time.Duration  // an alert carried over: its remaining time
 }
 
@@ -567,6 +570,9 @@ func (c *Client) Start() {
 			// the -c commands and the world named on the command line belong to the boot's restore
 			// step (boot.go): they run here when start-up has reached it, else when it does
 			c.startCalled = true
+			if c.cfg.RestartLost != "" {
+				c.echoLine("% " + c.cfg.RestartLost)
+			}
 			if c.restoreReady {
 				c.runStartCommands(in)
 			}
