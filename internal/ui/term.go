@@ -9,6 +9,7 @@
 package ui
 
 import (
+	"errors"
 	"io"
 	"os"
 
@@ -20,6 +21,9 @@ type Terminal interface {
 	io.Writer
 	Size() (cols, rows int)
 }
+
+// ErrInputStopped is what a key reader returns once its terminal was let go (term_door.go).
+var ErrInputStopped = errors.New("the terminal was let go")
 
 // IsTerminal reports whether stdin and stdout are terminals.
 func IsTerminal() bool {

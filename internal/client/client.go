@@ -103,6 +103,10 @@ type Config struct {
 	DiagLog *diaglog.Log
 	// Remote are the --remote-inspect, --remote-act and --remote-port options (remotectl.go).
 	Remote remotecontrol.Options
+	// Door is set when this client runs in the background and is shown through a doorway, so
+	// /detach can let the terminal go (detach.go). SingleWhy says why not.
+	Door      Doorway
+	SingleWhy string
 }
 
 // Client is the application.

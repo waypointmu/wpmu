@@ -4,6 +4,7 @@
 line (the hint row above the world line) after each key. Skipped (exit 0) when the game is down.
 usage: pty_focus.py /path/to/wpmu /path/to/vtdump"""
 import fcntl, os, pty, select, socket, struct, subprocess, sys, tempfile, termios, time
+os.environ["WPMU_SINGLE"] = "1"  # one process: nothing left in the background when the test ends
 
 wpmu, vtdump = sys.argv[1], sys.argv[2]
 try:

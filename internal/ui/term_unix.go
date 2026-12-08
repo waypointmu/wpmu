@@ -27,6 +27,7 @@ const CanSuspend = true
 // reports window-size changes.
 type TTY struct {
 	in, out *os.File
+	w       io.Writer     // what is written to the terminal goes through it (out, or term_door.go's)
 	orig    *unix.Termios // the settings to restore (not the raw ones)
 	keys    *keyReader
 	mouse   bool
@@ -51,7 +52,12 @@ func OpenTTYFrom(orig []byte) (*TTY, error) {
 }
 
 func openTTY(orig *unix.Termios) (*TTY, error) {
-	t := &TTY{in: os.Stdin, out: os.Stdout, Resized: make(chan struct{}, 1)}
+	t := &TTY{in: os.Stdin, out: os.Stdout, w: os.Stdout, Resized: make(chan struct{}, 1)}
+	return t.setup(orig)
+}
+
+// setup puts t.in in raw mode and starts reading it.
+func (t *TTY) setup(orig *unix.Termios) (*TTY, error) {
 	fd := int(t.in.Fd())
 	if orig == nil {
 		cur, err := unix.IoctlGetTermios(fd, ioctlReadTermios)
@@ -89,7 +95,7 @@ func (t *TTY) State() []byte {
 }
 
 // Write implements io.Writer.
-func (t *TTY) Write(p []byte) (int, error) { return t.out.Write(p) }
+func (t *TTY) Write(p []byte) (int, error) { return t.w.Write(p) }
 
 // Size returns the current window size (80x24 if unknown).
 func (t *TTY) Size() (int, int) {
@@ -108,15 +114,15 @@ func (t *TTY) Input() io.Reader { return t.keys }
 // Suspend restores the terminal, stops the process (SIGTSTP) and re-enters
 // raw mode when it continues.
 func (t *TTY) Suspend() {
-	t.out.Write([]byte(mouseOff + reportsOff)) // never leave the shell in mouse or report mode
+	t.w.Write([]byte(mouseOff + reportsOff)) // never leave the shell in mouse or report mode
 	unix.IoctlSetTermios(int(t.in.Fd()), ioctlWriteTermios, t.orig)
 	syscall.Kill(syscall.Getpid(), syscall.SIGSTOP)
 	term.MakeRaw(int(t.in.Fd()))
 	if t.mouse {
-		t.out.Write([]byte(mouseOn))
+		t.w.Write([]byte(mouseOn))
 	}
 	if t.reports != "" {
-		t.out.Write([]byte(t.reports))
+		t.w.Write([]byte(t.reports))
 	}
 }
 
@@ -134,9 +140,9 @@ func (t *TTY) SetMouse(on bool) {
 	}
 	t.mouse = on
 	if on {
-		t.out.Write([]byte(mouseOn))
+		t.w.Write([]byte(mouseOn))
 	} else {
-		t.out.Write([]byte(mouseOff))
+		t.w.Write([]byte(mouseOff))
 	}
 }
 
@@ -157,12 +163,12 @@ func (t *TTY) SetReports(focus, theme bool) {
 		off.WriteString("\x1b[?2031l")
 	}
 	t.reports = on.String()
-	t.out.Write([]byte(off.String() + on.String()))
+	t.w.Write([]byte(off.String() + on.String()))
 }
 
 // Close restores the terminal.
 func (t *TTY) Close() error {
-	t.out.Write([]byte(mouseOff + reportsOff)) // whatever happened, the terminal is left out of mouse and report modes
+	t.w.Write([]byte(mouseOff + reportsOff)) // whatever happened, the terminal is left out of mouse and report modes
 	signal.Stop(t.winch)
 	return unix.IoctlSetTermios(int(t.in.Fd()), ioctlWriteTermios, t.orig)
 }
@@ -176,6 +182,7 @@ type keyReader struct {
 	cond         *sync.Cond
 	paused       bool
 	parked       bool
+	stopped      bool // the terminal was let go: Read returns ErrInputStopped
 }
 
 func newKeyReader(fd int) (*keyReader, error) {
@@ -196,12 +203,17 @@ func newKeyReader(fd int) (*keyReader, error) {
 func (r *keyReader) Read(b []byte) (int, error) {
 	for {
 		r.mu.Lock()
-		for r.paused {
+		for r.paused && !r.stopped {
 			r.parked = true
 			r.cond.Broadcast()
 			r.cond.Wait()
 		}
-		r.parked = false
+		r.parked = r.stopped
+		if r.stopped {
+			r.cond.Broadcast()
+			r.mu.Unlock()
+			return 0, ErrInputStopped
+		}
 		r.mu.Unlock()
 		if r.fd >= unix.FD_SETSIZE || r.wakeR >= unix.FD_SETSIZE {
 			return unix.Read(r.fd, b) // cannot select: plain blocking read, not pausable

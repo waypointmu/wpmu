@@ -7,6 +7,7 @@ input reaches the game, and that panels vanish on a narrow terminal.
 Skipped (exit 0) when the game is not listening.   Usage: python3 scripts/e2e_evennia.py
 """
 import fcntl, os, pty, select, socket, struct, subprocess, sys, tempfile, termios, time
+os.environ["WPMU_SINGLE"] = "1"  # one process: nothing left in the background when the test ends
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOST, PORT = "localhost", 4392

@@ -9,6 +9,7 @@ Exit status 1 if any scenario differs.  The startup banner differs on purpose,
 so every scenario first scrolls it away with a /for loop of /echo lines.
 """
 import fcntl, os, pty, re, select, socket, struct, subprocess, sys, tempfile, termios, threading, time
+os.environ["WPMU_SINGLE"] = "1"  # one process: nothing left in the background when the test ends
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FLUSH = "/for i 1 30 /echo scrolled %i\r"
