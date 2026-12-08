@@ -39,6 +39,9 @@ func (c *Client) UsedKeyboardLine() { c.kbLine = "" }
 
 // keyboardKeys takes what was read from the terminal, one key (or run of text) at a time.
 func (c *Client) keyboardKeys(s string) {
+	if c.rcAnswer(s) { // /remote's question is answered from here and nowhere else (remotectl.go)
+		return
+	}
 	if strings.Contains(s, "\x1b[200~") { // a bracketed paste is taken whole
 		c.playerKeys(s, func() { c.onKeys(s) })
 		return
