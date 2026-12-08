@@ -34,6 +34,9 @@ func (g gmcpSender) SendGMCP(world string, payload []byte) error {
 		return errors.New("gmcp: no connection to " + world)
 	}
 	name, data := gmcp.Split(payload)
+	if name == "GNext.Package.State" {
+		g.c.gpNotInstalled(s, data)
+	}
 	if s.remote != nil {
 		if a := g.c.att; a != nil && a.local != nil { // its GMCP+ goes through the relay's mux
 			if handled, err := a.local.GPlusSend(s.scriptWorld(), name, string(data)); handled {

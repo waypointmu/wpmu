@@ -221,6 +221,9 @@ func (c *Client) installPackageCommands() {
 			c.echoLine(mpkg.NotTyped)
 			return gtfparser.Int(0)
 		}
+		if c.answerByCommand(args) { // a game's question waiting above the input line
+			return gtfparser.Int(1)
+		}
 		c.Packages().Package(c.packageCmdWorld(in), c.relayArgs(args))
 		return gtfparser.Int(1)
 	}
