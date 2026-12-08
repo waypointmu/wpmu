@@ -27,14 +27,18 @@ install is left alone. `--uninstall` removes the program and library (never `~/.
 A release tarball unpacks to `wpmu-VERSION-os-arch/` with `bin/wpmu`, `bin/gtf` (a symlink to `wpmu`, the
 program's name from before the rename), `lib/wpmu/`, `install.sh`, `README.md`, `LICENSE`.
 The demos (`/layoutdemo`, `/lcars`) are part of the library and load themselves when you type their names.
-Libraries are never compiled into the binary (waypointmu ruling R6). The release archive bundles them in `lib/wpmu/`
-(`tf/` is the TinyFugue library, `wpmu/` wpmu's own scripts, `cmcp-0.2/` the CMCP 0.2 presentation, `wpmu-ui/` the UI
-API, `mudlet-lua/` Mudlet's Lua library), so an offline install works. Running the bare binary without them, wpmu offers on
-first start to download the ones it cannot find (`tf-lib`, `cmcp-0.2`, `wpmu-ui`, `mudlet-lua`: signed releases of
-waypointmu-libs listed in the WaypointMU registry; it lists each version, size, licence and source and asks first);
-`wpmu --fetch-libs [--yes]` does the same from the command line, and `wpmu --headless` refuses to start without `tf-lib`
-rather than ask. Without `tf-lib`, wpmu runs with limited TF compatibility and says so; without `cmcp-0.2`, CMCP uses the
-built-in screens and says so; without `mudlet-lua`, `lua_mode=mudlet` stays off and says so.
+Libraries are never compiled into the binary (waypointmu ruling R6). The TinyFugue library, wpmu's TF library, the help
+and the optional script libraries come from the signed WaypointMU package repository
+([waypointmu-packages](https://github.com/waypointmu/waypointmu-packages)) into `~/.wpmu/libs`. The installer offers to
+download them (`--no-fetch-libs` skips that); otherwise wpmu offers at its first start. `wpmu --fetch-libs [--yes]` does
+the same from the command line, and `wpmu --headless` refuses to start without `tf-lib`.
+
+### Upgrading from gtf
+
+gtf was wpmu's name before. Run the installer: once wpmu is in place it removes the old `gtf` program and
+`PREFIX/lib/gtf` (carrying your `local.tf` over), and `gtf` stays as a name for wpmu. It never touches your own files:
+`~/.gtfrc` is still read, `~/.gtf` is moved or copied to `~/.wpmu` when wpmu first runs and is left for you to delete,
+and TinyFugue's files (`~/.tfrc`, `~/tiny.world`) are as they were.
 
 ### Where wpmu finds its library
 

@@ -19,12 +19,20 @@
 #   --channel stable|prerelease   which releases to follow                       (default: newest, pre-releases included)
 #   --version 0.0.2            install this release instead of the newest
 #   --tf  | --no-tf            also install it as tf; an existing tf is never replaced   (default: no)
+#   --no-fetch-libs            do not download the standard libraries now        (default: download them)
 #   --yes                      do not ask, use the defaults for anything not given as a switch
 #   --uninstall                remove what this installer put there (your ~/.wpmu is never touched)
 #
 # After installing, wpmu updates itself: /update says what is available, /update -y installs it, and
 # /restart (or /update -y -r) swaps to the new version without dropping your connections.
 # Re-running this script also upgrades (an up-to-date install is left alone).
+#
+# The libraries (the TinyFugue library, the help, wpmu's TF library) come from the signed WaypointMU
+# package repository into ~/.wpmu/libs: this script offers to fetch them, and wpmu offers at first start.
+#
+# Upgrading from gtf, the name before wpmu: its program and its library (PREFIX/lib/gtf) are removed once
+# wpmu is installed, and gtf stays as a name for wpmu. Your own files are never touched: ~/.gtfrc, ~/.gtf,
+# ~/.tfrc, ~/tiny.world and other TinyFugue files.
 #
 # Testing: WPMU_REPO, WPMU_API_BASE (releases API base), WPMU_WEB_BASE (release feed base) and WPMU_RELEASE_BASE
 # (download base URL) override GitHub.
@@ -35,7 +43,7 @@ API_BASE="${WPMU_API_BASE:-${GTF_API_BASE:-https://api.github.com}}"
 DL_BASE="${WPMU_RELEASE_BASE:-${GTF_RELEASE_BASE:-https://github.com/$REPO/releases/download}}"
 WEB_BASE="${WPMU_WEB_BASE:-${GTF_WEB_BASE:-https://github.com}}"
 
-scope="" prefix="" bindir="" libdir="" version="" channel="" want_check="" want_tf="" yes=n uninstall=n
+scope="" prefix="" bindir="" libdir="" version="" channel="" want_check="" want_tf="" want_libs="" yes=n uninstall=n
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -54,6 +62,7 @@ while [ $# -gt 0 ]; do
     --version) [ $# -ge 2 ] || die "--version needs a value"; version="$2"; shift ;;
     --tf) want_tf=y ;;
     --no-tf) want_tf=n ;;
+    --no-fetch-libs) want_libs=n ;;
     --yes|-y) yes=y ;;
     --uninstall) uninstall=y ;;
     -h|--help) usage; exit 0 ;;
@@ -163,6 +172,25 @@ choose_tf() {
 
 record="$libdir/install.json"
 
+# --- an install from before the rename (gtf) ------------------------------------------------------------
+oldlib="$(dirname "$libdir")/gtf"
+# old_gtf: the old library is there, written by the old installer, and is not the folder in use
+old_gtf() { [ "$oldlib" != "$libdir" ] && [ -f "$oldlib/install.json" ]; }
+# drop_old_gtf: remove what the old installer put there; the new library keeps its local.tf
+drop_old_gtf() {
+  old_gtf || return 0
+  for f in local.tf tf/local.tf; do
+    if [ -f "$oldlib/$f" ] && [ -d "$libdir/$(dirname "$f")" ] && [ ! -f "$libdir/$f" ]; then run cp "$oldlib/$f" "$libdir/$f"; fi
+  done
+  # the program, only when the record says it was installed into this folder
+  if grep -q "\"bindir\": *\"$bindir\"" "$oldlib/install.json"; then
+    [ ! -f "$bindir/gtf" ] || [ -L "$bindir/gtf" ] || run rm -f "$bindir/gtf"
+    run rm -f "$bindir/gtf.old" "$bindir/gtf.new"
+  fi
+  for d in "$oldlib" "$oldlib.old" "$oldlib.new"; do [ ! -d "$d" ] || run rm -r "$d"; done
+  say "Removed the old gtf program and library ($oldlib). Your ~/.gtfrc, ~/.gtf and TinyFugue files are as they were."
+}
+
 # --- uninstall ----------------------------------------------------------------------------------------
 if [ "$uninstall" = y ]; then
   [ -f "$record" ] || die "no wpmu installation found (missing $record); pass --global/--prefix/--libdir as when installing"
@@ -174,6 +202,7 @@ if [ "$uninstall" = y ]; then
   ! ours "$bindir/gtf" || run rm -f "$bindir/gtf"
   ! ours "$bindir/tf" || run rm -f "$bindir/tf"
   run rm -f "$bindir/gtf.old"
+  drop_old_gtf
   run rm -r "$libdir" 2>/dev/null || true
   [ ! -d "$libdir.old" ] || run rm -r "$libdir.old"
   say "wpmu removed."
@@ -237,6 +266,7 @@ if [ "$want_tf" = y ]; then tf_json=true; else tf_json=false; fi
 if [ -x "$bindir/wpmu" ] && [ -f "$record" ]; then
   have=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$record" | head -n1) || have=""
   if [ "$have" = "$num" ]; then
+    drop_old_gtf
     link_gtf
     link_tf
     say "wpmu $num is already installed in $bindir (up to date)."
@@ -290,6 +320,7 @@ run cp "$src/bin/wpmu" "$bindir/wpmu.new"
 run chmod 755 "$bindir/wpmu.new"
 [ ! -f "$bindir/wpmu" ] || run cp -p "$bindir/wpmu" "$bindir/wpmu.old"
 run mv "$bindir/wpmu.new" "$bindir/wpmu"
+drop_old_gtf
 link_gtf
 link_tf
 
@@ -311,4 +342,16 @@ case ":$PATH:" in
   *":$bindir:"*) say ""; say "Start it with:  wpmu" ;;
   *) say ""; say "$bindir is not in your PATH. Add it (for example to ~/.profile):"; say "  export PATH=\"$bindir:\$PATH\""; say "or start it with:  $bindir/wpmu" ;;
 esac
+# --- the standard libraries (for the user installing; others are offered them at their first start) ---------
+if [ "$scope" = user ] && "$bindir/wpmu" --help 2>&1 | grep -q -- '--fetch-libs'; then
+  if [ -z "$want_libs" ]; then yesno "Download the standard libraries now (TinyFugue library, help, wpmu's TF library)?" y; want_libs="$ANS"; fi
+  if [ "$want_libs" = y ]; then
+    "$bindir/wpmu" --fetch-libs --yes || say "The libraries could not be downloaded now; wpmu offers them again when it starts."
+  fi
+fi
+for g in /usr/local/lib/gtf "$HOME/lib/gtf"; do
+  if [ "$g" != "$oldlib" ] && [ -f "$g/install.json" ]; then
+    say "An older gtf install is still in $g; to remove it, run this script again for that location (--user or --global)."
+  fi
+done
 say "Keep it current with /update (says what is new) and /update -y (installs). Your own files live in ~/.wpmu."
