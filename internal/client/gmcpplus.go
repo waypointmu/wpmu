@@ -63,6 +63,7 @@ type gpView struct {
 	raised   bool // as the screen last had it
 	art      map[string]*mudart.Doc
 	versions map[string]string // package -> the release presented
+	removed  *gpRemoved        // for /widget undo
 }
 
 // gnextClient is the GNext protocol on the client's GMCP layer, made before any script runtime.

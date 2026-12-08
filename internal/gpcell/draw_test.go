@@ -138,7 +138,7 @@ func TestFloatsAndTabs(t *testing.T) {
 	st := NewState()
 	res := Draw(m, Options{W: 100, H: 30, State: st})
 	s := text(res.Grid)
-	if !strings.Contains(s, "alpha   beta") || !strings.Contains(s, "a button 0") || strings.Contains(s, "b button 0") || !strings.Contains(s, "on top") {
+	if !strings.Contains(s, "alpha [x]  beta [x]") || !strings.Contains(s, "a button 0") || strings.Contains(s, "b button 0") || !strings.Contains(s, "on top") {
 		t.Fatalf("tabs:\n%s", s)
 	}
 	over := 0
@@ -153,6 +153,38 @@ func TestFloatsAndTabs(t *testing.T) {
 	st.Tab["left:g"] = "beta"
 	if s := text(Draw(m, Options{W: 100, H: 30, State: st}).Grid); !strings.Contains(s, "b button 0") {
 		t.Fatalf("the second tab:\n%s", s)
+	}
+}
+
+// Every title has the client's [x], for the mouse: it is not among the Tab stops, does not lie
+// over the title, and a locked widget's is disabled.
+func TestCloseBoxes(t *testing.T) {
+	m := &gplus.Model{Presentation: gplus.Widgets, Available: []string{"widgets", "text"}}
+	a, b := widget("alpha", "left", tall("a", 1)), widget("beta", "right", tall("b", 1))
+	b.Locked = true
+	m.Widgets = []*gplus.PlacedWidget{a, b}
+	res := Draw(m, Options{W: 100, H: 30, State: NewState()})
+	if len(res.Close) != 2 || res.Close[0].Action != "remove:alpha" || res.Close[0].Disabled || !res.Close[1].Disabled || res.Close[1].Why == "" {
+		t.Fatalf("close: %+v", res.Close)
+	}
+	for _, k := range res.Controls {
+		if k.Kind == "close" {
+			t.Fatalf("a Tab stop: %+v", k)
+		}
+		for _, x := range res.Close {
+			if k.Rect.Y == x.Rect.Y && k.Rect.X < x.Rect.X+x.Rect.W && x.Rect.X < k.Rect.X+k.Rect.W {
+				t.Fatalf("%s lies over %s", k.ID, x.ID)
+			}
+		}
+	}
+	for _, x := range res.Close {
+		got := ""
+		for i := range x.Rect.W {
+			got += string(res.Grid.At(x.Rect.X+i, x.Rect.Y).R)
+		}
+		if got != "[x]" {
+			t.Fatalf("at %+v: %q\n%s", x.Rect, got, text(res.Grid))
+		}
 	}
 }
 

@@ -106,7 +106,7 @@ type Control struct {
 	Event gplus.Event
 	// Action is something of the client's own: "log", "screen", "picker", "view:<v>",
 	// "show:<package>:<view>", "add:<widget>", "later:<widget>", "never:<widget>",
-	// "title:<widget>", "tab:<group>:<widget>".
+	// "title:<widget>", "tab:<group>:<widget>", "remove:<widget>" (the [x]).
 	Action                string
 	Rows                  []Row
 	Cursor, Off           int
@@ -122,6 +122,9 @@ type Result struct {
 	// Over marks cells that stay on top of the text: widgets the player floated.
 	Over     []bool
 	Controls []Control // in the order Tab goes through them
+	// Close are the [x] of the widgets' titles: for the mouse only (the keyboard has x on a
+	// title). A locked widget's is Disabled.
+	Close []Control
 	// Collapsed: there was no room, the screen is reduced to a line.
 	Collapsed bool
 	// InputAt, when positive, is the row of Grid before which the client shows its status line
@@ -233,7 +236,14 @@ func Draw(m *gplus.Model, o Options) Result {
 	if hint != nil {
 		r.hint(out, *hint)
 	}
-	res.Grid, res.Controls = out.g, out.ctl
+	res.Grid = out.g
+	for _, k := range out.ctl {
+		if k.Kind == "close" {
+			res.Close = append(res.Close, k)
+		} else {
+			res.Controls = append(res.Controls, k)
+		}
+	}
 	return res
 }
 
@@ -535,6 +545,23 @@ func (r *renderer) boxHeight(b box, w int) int {
 	return head + body
 }
 
+// closeWidth is the cells of a title's [x].
+const closeWidth = 3
+
+// closeBox draws the client's [x] of a widget's title; no package draws or moves it.
+func closeBox(cv *canvas, p *gplus.PlacedWidget, x, y int) {
+	a := layout.Attr{Bold: true}
+	why := ""
+	if p.Locked {
+		a = layout.Attr{Dim: true}
+		why = p.Name + " is locked: /widget unlock " + p.ID + " first."
+	}
+	cv.text(x, y, closeWidth, "[x]", a)
+	id := "remove:" + p.ID
+	cv.ctl = append(cv.ctl, Control{ID: id, Kind: "close", Action: id, Label: p.Name, Disabled: p.Locked, Why: why,
+		Rect: layout.Rect{X: x, Y: y, W: closeWidth, H: 1}})
+}
+
 // widget draws a box into at.
 func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 	p := r.shown(b)
@@ -568,6 +595,10 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 				k.Rect = layout.Rect{X: x, Y: at.Y, W: n, H: 1}
 			}
 			cv.ctl = append(cv.ctl, k)
+			if n > 0 && x+n+closeWidth <= at.X+at.W {
+				closeBox(cv, t, x+n, at.Y)
+				n += closeWidth
+			}
 			x += n + 1
 		}
 		at.Y, at.H = at.Y+1, at.H-1
@@ -582,8 +613,15 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 			name += " [+]"
 		}
 		cv.fill(layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}, ' ', s)
-		cv.text(at.X, at.Y, at.W, name, s)
-		cv.ctl = append(cv.ctl, Control{ID: id, Kind: "title", Action: id, Label: p.Name, Rect: layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}})
+		w := at.W // what is left for the name beside the [x]
+		if w > closeWidth+2 {
+			w -= closeWidth
+		}
+		cv.text(at.X, at.Y, w, name, s)
+		cv.ctl = append(cv.ctl, Control{ID: id, Kind: "title", Action: id, Label: p.Name, Rect: layout.Rect{X: at.X, Y: at.Y, W: w, H: 1}})
+		if w < at.W {
+			closeBox(cv, p, at.X+w, at.Y)
+		}
 		at.Y, at.H = at.Y+1, at.H-1
 	}
 	if p.Collapsed || at.H <= 0 {

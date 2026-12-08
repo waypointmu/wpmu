@@ -25,7 +25,7 @@ const widgetUsage = `% /widget                         the picker (arrows, space
 % /widget size NAME COLS [ROWS]    0: wpmu chooses
 % /widget style NAME STYLE
 % /widget pin|unpin NAME           shown at every place
-% /widget remove NAME
+% /widget remove NAME, undo       undo: put back the last one removed
 % /widget fold|unfold|lock|unlock NAME, title NAME on|off, tab NAME [GROUP]
 % /widget never|offer NAME         whether to suggest it
 % /widget view immersive|widgets|text
@@ -140,6 +140,96 @@ func (c *Client) gpAdded(s *Session, id string) {
 	c.gpSay(s.World.Name, "% Added "+id+". It shows in the widgets view (/widget view widgets), or everywhere with /widget pin "+id+".")
 }
 
+// gpRemoved is the widget the player removed last, as it was, for /widget undo.
+type gpRemoved struct {
+	w     gplus.PlacedWidget
+	whole bool // it was on the screen: w says how it looked
+	index int  // among the widgets of its zone
+	place string
+}
+
+func gpPlace(m *gplus.Model) string { return m.Place.Kind + "\n" + m.Place.ID }
+
+// gpRemove takes a widget away here (the [x], x on its title, /widget remove, the picker) and
+// remembers it. say tells how to get it back.
+func (c *Client) gpRemove(s *Session, id string, say bool) error {
+	v := s.gpv
+	v.dirty = true
+	m := c.gpModel(v)
+	r := &gpRemoved{index: -1, place: gpPlace(m)}
+	zones := map[string]int{}
+	for _, p := range m.Widgets {
+		if p.ID == id {
+			r.w, r.whole, r.index = *p, true, zones[p.Zone]
+			break
+		}
+		zones[p.Zone]++
+	}
+	if !r.whole {
+		for _, x := range v.world.Catalogue() {
+			if x.ID == id && (x.Chosen || x.Pinned) {
+				r.w = gplus.PlacedWidget{ID: x.ID, Name: x.Name, Zone: x.Zone, Pinned: x.Pinned}
+			}
+		}
+	}
+	if err := v.world.Remove(id); err != nil {
+		return err
+	}
+	v.dirty = true
+	if r.w.ID == "" { // it was not there
+		return nil
+	}
+	v.removed = r
+	if say {
+		unpinned := ""
+		if r.w.Pinned {
+			unpinned = " and unpinned it"
+		}
+		c.gpSay(s.World.Name, "% Removed "+r.w.Name+unpinned+". /widget undo puts it back.")
+	}
+	return nil
+}
+
+// gpUndo puts the removed widget back as it was.
+func (c *Client) gpUndo(s *Session) error {
+	v := s.gpv
+	r := v.removed
+	if r == nil {
+		return fmt.Errorf("nothing to put back")
+	}
+	v.dirty = true
+	if m := c.gpModel(v); gpPlace(m) != r.place {
+		return fmt.Errorf("%s was removed at another place; go back there, or /widget add %s", r.w.Name, r.w.ID)
+	}
+	w, p := v.world, r.w
+	v.dirty = true
+	// Move adds it, also one that was pinned here from another place
+	if err := w.Move(p.ID, p.Zone, p.X, p.Y, r.index); err != nil {
+		return err
+	}
+	v.removed = nil
+	if r.whole {
+		if p.W > 0 || p.H > 0 {
+			if err := w.Resize(p.ID, p.W, p.H); err != nil {
+				return err
+			}
+		}
+		if len(p.Styles) > 1 {
+			if err := w.SetStyle(p.ID, p.Style); err != nil {
+				return err
+			}
+		}
+		if err := w.SetOptions(p.ID, gplus.WidgetOptions{Collapsed: &p.Collapsed, TitleBar: &p.TitleBar, Locked: &p.Locked,
+			Window: &p.Window, TextSize: &p.TextSize, Opacity: &p.Opacity, Tab: &p.Tab}); err != nil {
+			return err
+		}
+	}
+	if p.Pinned {
+		return w.Pin(p.ID, true)
+	}
+	return nil
+}
+
 func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 	fail := func(format string, a ...any) gtfparser.Value {
 		c.out(gpcell.Clean("% /widget: " + fmt.Sprintf(format, a...)))
@@ -226,6 +316,12 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 			names = append(names, n.Name)
 		}
 		return fail("views here: %s", strings.Join(names, " "))
+	case "undo":
+		if err := c.gpUndo(s); err != nil {
+			return fail("%s", strings.TrimPrefix(err.Error(), "gplus: "))
+		}
+		v.dirty = true
+		return ok()
 	case "log":
 		c.gpLogToggle(s)
 		return ok()
@@ -296,7 +392,7 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 			c.gpAdded(s, x.ID)
 		}
 	case "remove":
-		err = w.Remove(x.ID)
+		err = c.gpRemove(s, x.ID, true)
 	case "move":
 		if len(rest) < 1 || len(rest) > 2 {
 			return fail("move NAME ZONE [POSITION]")
@@ -516,7 +612,7 @@ func (c *Client) gpPickerKeys(raw string) bool {
 		p.sel = min(p.sel+1, len(list)-1)
 	case name == "space":
 		if x.Chosen {
-			err = w.Remove(x.ID)
+			err = c.gpRemove(s, x.ID, false)
 		} else {
 			err = w.Choose(x.ID)
 		}
