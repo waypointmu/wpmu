@@ -243,6 +243,9 @@ func (c *Client) ScrollMore(n int) int {
 	before := scr.Vis()
 	scr.Scroll(n, c.ui.Winlines())
 	d := scr.Vis() - before
+	// A scroll that was asked for stays, also with `more` off: /dokey pageback, TF's page keys,
+	// morescroll() and the wheel all come here.
+	c.wheelHold = scr.Paused
 	if d < 0 {
 		d = -d
 	}

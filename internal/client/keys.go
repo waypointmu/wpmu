@@ -79,9 +79,6 @@ func (c *Client) onKeys(s string) {
 		c.afterTask()
 		return
 	}
-	if c.cmcpPageKeys(s) {
-		return
-	}
 	if c.wheelHold {
 		c.wheelHold = false // typing returns to the live bottom, as it does today
 	}
@@ -99,6 +96,9 @@ func (c *Client) onKeys(s string) {
 		return
 	}
 	if c.panelKey(s) {
+		return
+	}
+	if c.pageKeys(s) {
 		return
 	}
 	if c.suggestKeys(s) { // the shortcode list above the input line, while shown (emojisuggest.go)
