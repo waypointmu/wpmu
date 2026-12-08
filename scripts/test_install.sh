@@ -57,20 +57,21 @@ grep -q '"version": "0.0.2-alpha1"' "$P/lib/wpmu/install.json" || fail "install.
 grep -q '"update_check": false' "$HOME/.wpmu/config.json" || fail "update_check setting not written"
 ok "install (binary, library, examples, record, setting)"
 
-# 1b. the other names: chosen at install, kept on a rerun, an existing tf never replaced, removed with wpmu
+# 1b. tf only when asked for, kept on a rerun, an existing one never replaced, removed with wpmu
+[ ! -e "$P/bin/tf" ] || fail "tf installed without being asked for"
 A="$T/alias"
-sh install.sh --yes --prefix "$A" --version 0.0.2-alpha1 --no-gtf --tf >"$T/outa" 2>&1 || { cat "$T/outa"; fail "install with --tf"; }
-[ ! -e "$A/bin/gtf" ] || fail "gtf installed despite --no-gtf"
+sh install.sh --yes --prefix "$A" --version 0.0.2-alpha1 --tf >"$T/outa" 2>&1 || { cat "$T/outa"; fail "install with --tf"; }
 if command -v tf >/dev/null 2>&1; then [ ! -e "$A/bin/tf" ] || fail "tf added beside another tf"
 else [ "$(readlink "$A/bin/tf")" = wpmu ] || fail "tf alias not installed"; fi
+rm -f "$A/bin/tf"
 sh install.sh --yes --prefix "$A" --version 0.0.3-alpha1 >"$T/outa" 2>&1 || { cat "$T/outa"; fail "rerun"; }
-[ ! -e "$A/bin/gtf" ] || fail "a rerun forgot --no-gtf"
+command -v tf >/dev/null 2>&1 || [ "$(readlink "$A/bin/tf")" = wpmu ] || fail "a rerun forgot --tf"
 sh install.sh --yes --prefix "$A" --uninstall >"$T/outa" 2>&1 || { cat "$T/outa"; fail "uninstall aliases"; }
-[ ! -L "$A/bin/tf" ] || fail "uninstall left the tf alias"
+[ ! -L "$A/bin/tf" ] && [ ! -L "$A/bin/gtf" ] || fail "uninstall left an alias"
 mkdir -p "$A/bin"; echo "TinyFugue" > "$A/bin/tf"
 sh install.sh --yes --prefix "$A" --version 0.0.2-alpha1 --tf >"$T/outa" 2>&1 || { cat "$T/outa"; fail "install beside tf"; }
 [ "$(cat "$A/bin/tf")" = TinyFugue ] || fail "an existing tf was replaced"
-ok "other names (gtf, tf)"
+ok "tf alias"
 
 # 2. the user's own local.tf survives an update
 echo '/echo mine' > "$P/lib/wpmu/local.tf"
