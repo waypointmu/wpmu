@@ -260,3 +260,12 @@ state file.
   connections layer failing back to state; `TestRestartRealExecKeepsSquatterClientConnected` with real processes: a real exec and
   rehearsal child, twice in a row.
 * Engine side: see the engine's `docs/state-export.md` and its `state*_test.go`.
+
+## A background client (detach)
+
+A wpmu that can `/detach` (internal/detach) execs in place as any other, so its process number and the socket's
+name stay. The `door` section carries the listening socket, the connection to the doorway, the name and the window
+size. The terminal's descriptors are not carried: the new process asks the doorway to send them again (after `fg`
+if the doorway is stopped). The section is required, so a binary without it refuses the state and the old process
+keeps running. If the new process cannot use the state at all, it listens on a new socket and the doorway connects
+again.

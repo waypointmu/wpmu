@@ -29,6 +29,8 @@ const (
 	// EnvServer tells a new process that it is the background client and which descriptor its
 	// doorway is on. It is removed at once.
 	EnvServer = "WPMU_DOOR"
+	// EnvRunning names the process that is a background client; it stays through /restart's exec.
+	EnvRunning = "WPMU_DOOR_PID"
 	// EnvChild is set by a running client for everything it starts, so that a program started by
 	// a script is recognised as one (guard_unix.go).
 	EnvChild = "WPMU_CHILD_OF"

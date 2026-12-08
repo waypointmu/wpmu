@@ -51,6 +51,10 @@ func TestMain(m *testing.M) {
 	}
 	if os.Getenv("GTF_TEST_HELPER") == "main" { // detach_proc_test.go: the real wpmu, split in two
 		underTest = func() bool { return false }
+		// the process /restart execs (not its rehearsal) finds the state spoilt
+		if p := os.Getenv(envState); p != "" && os.Getenv(envReady) == "" && os.Getenv("GTF_TEST_BREAK_STATE") != "" {
+			os.WriteFile(p, []byte("spoilt"), 0o600)
+		}
 		os.Exit(Main(os.Args[1:]))
 	}
 	os.Exit(m.Run())
