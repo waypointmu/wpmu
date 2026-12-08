@@ -134,7 +134,13 @@ func exePath() string {
 	if err != nil {
 		p = os.Args[0]
 	}
-	return strings.TrimSuffix(p, " (deleted)")
+	p = strings.TrimSuffix(p, " (deleted)")
+	// wpmu and gtf are one program under two names (gtf is a symlink): act on the real binary, so an
+	// update replaces it rather than the link.
+	if real, err := filepath.EvalSymlinks(p); err == nil {
+		p = real
+	}
+	return p
 }
 
 // installedLib is the library directory an installer put next to this binary, but only when it
@@ -151,7 +157,7 @@ func installedLib(home string) (dir string, rec update.Record, ok bool) {
 	return d, rec, true
 }
 
-// updateArgs are the parsed options of /update and gtf --update.
+// updateArgs are the parsed options of /update and wpmu --update.
 type updateArgs struct {
 	install, restart bool
 	channel          string // "" = use the setting

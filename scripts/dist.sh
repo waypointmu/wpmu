@@ -6,6 +6,7 @@
 #
 # The tarball unpacks to wpmu-VERSION-<label>/ with
 #   bin/wpmu             the static client binary
+#   bin/gtf              the same program under its name from before the rename (a symlink; gtf.exe on Windows)
 #   lib/wpmu/{tf,wpmu,gtf,docs}   (the demos are in wpmu/examples)   the library directory (what install.sh puts in <prefix>/lib/wpmu)
 #                                 gtf/ is a copy of wpmu/ for scripts that /load %{GTFLIBDIR}/gtf/... from before the rename
 # Transition: it also writes dist/gtf-VERSION-<label>.tar.gz in the old layout (bin/gtf, lib/gtf), so gtf
@@ -51,6 +52,14 @@ CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" GOARM="$arm" go build -trimpath \
   -ldflags "-s -w $vflag" \
   -o "$stage/$d/bin/$exe" ./cmd/wpmu
 
+# gtf is the program's name from before the rename: ship it beside wpmu so both work (a symlink
+# where the filesystem has them, a copy of the .exe on Windows).
+if [ "$os" = windows ]; then
+  cp "$stage/$d/bin/$exe" "$stage/$d/bin/gtf.exe"
+else
+  ln -s wpmu "$stage/$d/bin/gtf"
+fi
+
 # Libraries are never compiled into the binary (waypointmu ruling R6); the archive bundles them so an
 # offline install works: tf-lib is the pinned copy of the signed tf-lib release (testdata/libs, checked
 # by TestPinnedLibsMatchReleases), wpmu-lib is wpmu's own scripts.
@@ -84,6 +93,7 @@ echo "dist/$d.tar.gz"
 # the same release in the layout gtf binaries from before the rename expect
 old="gtf-$ver-$label"
 mv "$stage/$d" "$stage/$old"
+rm -f "$stage/$old/bin/gtf"
 mv "$stage/$old/bin/wpmu" "$stage/$old/bin/gtf"
 mv "$stage/$old/lib/wpmu" "$stage/$old/lib/gtf"
 tar -C "$stage" -czf "dist/$old.tar.gz" "$old"

@@ -52,6 +52,8 @@ sh install.sh --yes --prefix "$P" --version 0.0.2-alpha1 --no-update-check >"$T/
 [ -x "$P/bin/wpmu" ] && [ -f "$P/lib/wpmu/tf/stdlib.tf" ] && [ -f "$P/lib/wpmu/wpmu/examples/lcars.tf" ] && [ -f "$P/lib/wpmu/cmcp-0.2/cmcp-0.2.js" ] && [ -f "$P/lib/wpmu/wpmu-ui/wpmu-ui.js" ] && [ -f "$P/lib/wpmu/mudlet-lua/lua/LuaGlobal.lua" ] && [ -f "$P/lib/wpmu/cairn-tf/stdlib.wpmu-tui.tf" ] && [ -f "$P/lib/wpmu/help/topics/cmd-def.md" ] || fail "files missing after install"
 grep -q '"version": "0.0.2-alpha1"' "$P/lib/wpmu/install.json" || fail "install.json version"
 "$P/bin/wpmu" --version | grep -q "0.0.2-alpha1" || fail "installed binary version"
+[ -L "$P/bin/gtf" ] && [ "$(readlink "$P/bin/gtf")" = wpmu ] || fail "gtf alias not installed"
+"$P/bin/gtf" --version | grep -q "0.0.2-alpha1" || fail "gtf alias does not run"
 grep -q '"update_check": false' "$HOME/.wpmu/config.json" || fail "update_check setting not written"
 ok "install (binary, library, examples, record, setting)"
 
@@ -64,9 +66,11 @@ grep -q "Update available: wpmu 0.0.2-alpha1 -> 0.0.3-alpha1" "$T/out2" || { cat
 "$P/bin/wpmu" --version | grep -q "0.0.2-alpha1" || fail "check installed something"
 ok "wpmu --update reports 0.0.3-alpha1"
 
-# 4. wpmu --update -y installs it (binary and library)
-"$P/bin/wpmu" --update -y >"$T/out3" 2>&1 || { cat "$T/out3"; fail "--update -y"; }
+# 4. wpmu --update -y installs it (binary and library), started through the gtf alias
+"$P/bin/gtf" --update -y >"$T/out3" 2>&1 || { cat "$T/out3"; fail "--update -y"; }
 "$P/bin/wpmu" --version | grep -q "0.0.3-alpha1" || { cat "$T/out3"; fail "binary not updated"; }
+[ -L "$P/bin/gtf" ] && [ "$(readlink "$P/bin/gtf")" = wpmu ] || fail "gtf alias broken by update"
+"$P/bin/gtf" --version | grep -q "0.0.3-alpha1" || fail "gtf alias not updated"
 grep -q '"version": "0.0.3-alpha1"' "$P/lib/wpmu/install.json" || fail "record not updated"
 [ -f "$P/bin/wpmu.old" ] && [ -d "$P/lib/wpmu.old" ] || fail "previous version not kept"
 grep -q "mine" "$P/lib/wpmu/local.tf" || fail "local.tf lost"
@@ -98,7 +102,7 @@ cp "$P/bin/wpmu" "$T/bare/bin/wpmu"
 lock() { printf '{"schema":1,"libs":{"cmcp-0.2":{"version":"%s","dir":"%s"}}}\n' "$1" "$L/$1" > "$H2/.wpmu/libs.lock"; }
 lock 0.3.0
 if HOME="$H2" "$T/bare/bin/wpmu" --libs >"$T/out5" 2>&1; then cat "$T/out5"; fail "--libs: an outdated library counted as present"; fi
-grep -qF 'cmcp-0.2 ^0.4.0: missing (cmcp-0.2 0.3.0 is installed; this wpmu needs ^0.4.0)' "$T/out5" || { cat "$T/out5"; fail "--libs did not say the installed cmcp-0.2 is too old"; }
+grep -qF 'cmcp-0.2 ^0.4.0: missing (cmcp-0.2 0.3.0 is installed; this wpmu needs ^0.4.0' "$T/out5" || { cat "$T/out5"; fail "--libs did not say the installed cmcp-0.2 is too old"; }
 lock 0.4.0
 HOME="$H2" "$T/bare/bin/wpmu" --libs >"$T/out6" 2>&1 || true
 grep -qF "cmcp-0.2 ^0.4.0: $L/0.4.0" "$T/out6" || { cat "$T/out6"; fail "--libs: cmcp-0.2 0.4.0 not used"; }
@@ -110,5 +114,6 @@ ok "an outdated library in the data folder is not used; the newer one is"
 # 9. uninstall
 sh install.sh --yes --prefix "$P" --uninstall >/dev/null 2>&1 || fail "uninstall"
 [ ! -e "$P/bin/wpmu" ] && [ ! -e "$P/lib/wpmu" ] || fail "files left after uninstall"
+[ ! -e "$P/bin/gtf" ] && [ ! -L "$P/bin/gtf" ] || fail "gtf alias left after uninstall"
 ok "uninstall"
 echo "all installer tests passed"

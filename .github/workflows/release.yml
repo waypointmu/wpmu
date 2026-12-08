@@ -65,10 +65,10 @@ jobs:
       # the Homebrew formula for this release (copy it into the tap's Formula/ directory)
       - name: Homebrew formula
         if: vars.PUBLISH_PACKAGES == 'true' && startsWith(github.ref, 'refs/tags/v')
-        run: ./scripts/homebrew_formula.sh "$GITHUB_REF_NAME" > dist/gtf.rb
+        run: ./scripts/homebrew_formula.sh "$GITHUB_REF_NAME" > dist/wpmu.rb
       - uses: actions/upload-artifact@v4
         with:
-          name: gtf
+          name: wpmu
           path: dist/*
           if-no-files-found: error
 
@@ -81,7 +81,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: gtf
+          name: wpmu
           path: dist
       - uses: softprops/action-gh-release@v2
         with:

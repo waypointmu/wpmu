@@ -13,10 +13,10 @@ import (
 // RecordFile is written by install.sh (and kept by /update) in the library directory.
 const RecordFile = "install.json"
 
-// Record says how this copy of gtf was installed.
+// Record says how this copy of wpmu was installed.
 type Record struct {
 	Scope   string `json:"scope"`   // "user", "global", or "package" (installed by a deb/rpm)
-	BinDir  string `json:"bindir"`  // where the gtf binary lives
+	BinDir  string `json:"bindir"`  // where the wpmu binary lives (gtf is a symlink to it)
 	LibDir  string `json:"libdir"`  // the library directory (contains tf/, gtf/, examples/)
 	Version string `json:"version"` // the version installed
 	Repo    string `json:"repo,omitempty"`
@@ -28,7 +28,7 @@ type Record struct {
 // IsManaged reports whether the system package manager owns this installation.
 func (r Record) IsManaged() bool { return r.Scope == "package" || r.ManagedBy != "" }
 
-// IsBrewPath reports whether exe lives in a Homebrew Cellar (the resolved path of a brew-installed gtf).
+// IsBrewPath reports whether exe lives in a Homebrew Cellar (the resolved path of a brew-installed wpmu).
 func IsBrewPath(exe string) bool {
 	if real, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = real

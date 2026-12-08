@@ -122,6 +122,18 @@ if need_root "$bindir" || need_root "$libdir"; then
 fi
 run() { if [ -n "$SUDO" ]; then $SUDO "$@"; else "$@"; fi; }
 
+# gtf is the program's name from before the rename: keep it as an alias for wpmu so both names
+# work. A real gtf found there (an install from before the rename) is kept as gtf.old first.
+link_gtf() {
+  g="$bindir/gtf"
+  if [ -e "$g" ] && [ ! -L "$g" ]; then
+    run rm -f "$g.old"
+    run mv "$g" "$g.old"
+  fi
+  run rm -f "$g"
+  run ln -s wpmu "$g"
+}
+
 record="$libdir/install.json"
 
 # --- uninstall ----------------------------------------------------------------------------------------
@@ -132,6 +144,8 @@ if [ "$uninstall" = y ]; then
     [ "$ANS" = y ] || { say "Nothing removed."; exit 0; }
   fi
   run rm -f "$bindir/wpmu" "$bindir/wpmu.old" "$bindir/wpmu.new"
+  if [ -L "$bindir/gtf" ] && [ "$(readlink "$bindir/gtf")" = wpmu ]; then run rm -f "$bindir/gtf"; fi
+  run rm -f "$bindir/gtf.old"
   run rm -r "$libdir" 2>/dev/null || true
   [ ! -d "$libdir.old" ] || run rm -r "$libdir.old"
   say "wpmu removed."
@@ -192,6 +206,7 @@ file="wpmu-$num-$label.tar.gz"
 if [ -x "$bindir/wpmu" ] && [ -f "$record" ]; then
   have=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$record" | head -n1) || have=""
   if [ "$have" = "$num" ]; then
+    link_gtf
     say "wpmu $num is already installed in $bindir (up to date)."
     exit 0
   fi
@@ -243,6 +258,7 @@ run cp "$src/bin/wpmu" "$bindir/wpmu.new"
 run chmod 755 "$bindir/wpmu.new"
 [ ! -f "$bindir/wpmu" ] || run cp -p "$bindir/wpmu" "$bindir/wpmu.old"
 run mv "$bindir/wpmu.new" "$bindir/wpmu"
+link_gtf
 
 # the update-check setting belongs to the user, not to the machine
 if [ "$want_check" = n ]; then
@@ -254,7 +270,7 @@ fi
 
 say ""
 say "Installed wpmu $num:"
-say "  program  $bindir/wpmu"
+say "  program  $bindir/wpmu (also $bindir/gtf)"
 say "  library  $libdir"
 case ":$PATH:" in
   *":$bindir:"*) say ""; say "Start it with:  wpmu" ;;

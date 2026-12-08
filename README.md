@@ -34,6 +34,9 @@ two GUI heads, CMCP screen, suspend and resume): `GTF_LIVE=127.0.0.1:4101 GOWORK
     curl -fsSL https://raw.githubusercontent.com/waypointmu/wpmu/main/install.sh | sh              # just you (~/bin)
     curl -fsSL https://raw.githubusercontent.com/waypointmu/wpmu/main/install.sh | sh -s -- --global   # everyone (/usr/local)
 
+The installer puts `wpmu` there and a `gtf` symlink beside it (the program's name before the rename), so both
+commands work.
+
 Then `/update` checks for a newer version and `/update -y` installs it. See `docs/INSTALL.md`.
 
 ## Building

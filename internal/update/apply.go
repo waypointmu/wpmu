@@ -104,12 +104,12 @@ func swapDir(dir, next string) (rollback func(), err error) {
 	}, nil
 }
 
-// Updater checks for and installs new versions of gtf.
+// Updater checks for and installs new versions of wpmu.
 type Updater struct {
 	Client  *Client
 	Version string // the running version; one that is not semver (a development build) is never updated
 	ExePath string // the running binary's path
-	LibDir  string // the installed library directory, or "" when gtf runs from its embedded library
+	LibDir  string // the installed library directory, or "" when wpmu runs from its embedded library
 	Rec     Record // how it was installed (scope, directories); written back after an update
 	GOOS    string
 	GOARCH  string
@@ -236,6 +236,7 @@ func (u *Updater) Update(ctx context.Context, rel Release) (Result, error) {
 		}
 		return res, err
 	}
+	_ = EnsureAlias(u.ExePath) // both names keep working after the update
 	res.Applied, res.Kept = true, kept
 	return res, nil
 }

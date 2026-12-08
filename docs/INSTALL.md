@@ -9,7 +9,7 @@ curl -fsSL https://raw.githubusercontent.com/waypointmu/wpmu/main/install.sh | s
 
 | | user (default) | `--global` |
 |---|---|---|
-| program | `~/bin/wpmu` | `/usr/local/bin/wpmu` |
+| program | `~/bin/wpmu` (and `~/bin/gtf`, a symlink to it) | `/usr/local/bin/wpmu` (and `/usr/local/bin/gtf`) |
 | library | `~/lib/wpmu` (`tf/`, `wpmu/` (and a `gtf/` copy for old scripts) with the demos in `wpmu/examples/`, `docs/`) | `/usr/local/lib/wpmu` |
 | privileges | none | uses `sudo` when needed |
 | your files | `~/.wpmu` (settings, update state, layouts) | `~/.wpmu` per user |
@@ -24,7 +24,8 @@ its SHA-256 against the release's `SHA256SUMS` (it refuses to install anything i
 program atomically, so it is safe to run while an old wpmu is running. Re-running it upgrades; an up-to-date
 install is left alone. `--uninstall` removes the program and library (never `~/.wpmu`).
 
-A release tarball unpacks to `wpmu-VERSION-os-arch/` with `bin/wpmu`, `lib/wpmu/`, `install.sh`, `README.md`, `LICENSE`.
+A release tarball unpacks to `wpmu-VERSION-os-arch/` with `bin/wpmu`, `bin/gtf` (a symlink to `wpmu`, the
+program's name from before the rename), `lib/wpmu/`, `install.sh`, `README.md`, `LICENSE`.
 The demos (`/layoutdemo`, `/lcars`) are part of the library and load themselves when you type their names.
 Libraries are never compiled into the binary (waypointmu ruling R6). The release archive bundles them in `lib/wpmu/`
 (`tf/` is the TinyFugue library, `wpmu/` wpmu's own scripts, `cmcp-0.2/` the CMCP 0.2 presentation, `wpmu-ui/` the UI
@@ -52,11 +53,11 @@ reinstalls; a `local.tf` at the top of `<libdir>` is kept too).
 Each release also publishes `wpmu_VERSION_ARCH.deb` and `wpmu-VERSION-1.ARCH.rpm` (amd64, arm64, 386, armv7; a pre-release such as `0.0.2-alpha1` is packaged as `0.0.2~alpha1`, which sorts before `0.0.2`):
 
 ```
-sudo apt install ./gtf_0.0.2_amd64.deb          # or: sudo dpkg -i ...
+sudo apt install ./wpmu_0.0.2_amd64.deb          # or: sudo dpkg -i ...
 sudo dnf install ./wpmu-0.0.2-1.x86_64.rpm        # or: sudo rpm -i ...
 ```
 
-They install `/usr/bin/wpmu` and `/usr/lib/wpmu`, and `lib/wpmu/install.json` marks them as owned by the package
+They install `/usr/bin/wpmu` (and `/usr/bin/gtf`, a symlink to it) and `/usr/lib/wpmu`, and `lib/wpmu/install.json` marks them as owned by the package
 manager. The package build is compiled with `-tags pkgbuild`: it contains **no code to fetch or install anything
 from GitHub** (the binary is about 1.6 MB smaller). `/update` there only compares the running wpmu with the one the
 package manager has installed on disk:
@@ -78,17 +79,17 @@ brew install itsnotyoutoday/tap/wpmu          # the tap is github.com/itsnotyout
 brew upgrade wpmu
 ```
 
-Brew installs the release binary and library under its Cellar and records `managed_by: brew` in `lib/wpmu/install.json`.
+Brew installs the release binary and library under its Cellar (with `gtf` a symlink to `wpmu`) and records `managed_by: brew` in `lib/wpmu/install.json`.
 Like the deb/rpm packages, brew owns those files: `/update` only reports a newer version and says `brew upgrade wpmu`.
-Each release publishes the formula as `gtf.rb` (rendered by `scripts/homebrew_formula.sh`); copying it to the tap's
-`Formula/gtf.rb` is the one manual step of a release (it can be automated with a token for the tap repository).
+Each release publishes the formula as `wpmu.rb` (rendered by `scripts/homebrew_formula.sh`); copying it to the tap's
+`Formula/wpmu.rb` is the one manual step of a release (it can be automated with a token for the tap repository).
 
 ## Update
 
 | | |
 |---|---|
 | `/update` | look on GitHub and say whether a newer version exists |
-| `/update -y` | install it: the program and the library directory are replaced together; the old ones are kept as `gtf.old` and `lib/wpmu.old`; your `local.tf` is carried over. The running wpmu keeps going |
+| `/update -y` | install it: the program and the library directory are replaced together; the old ones are kept as `wpmu.old` and `lib/wpmu.old`; your `local.tf` is carried over. The running wpmu keeps going |
 | `/update -y -r` | install and restart into the new version without dropping connections (see RESTART.md; where in-place restart is not available it tells you to restart by hand) |
 | `/update -channel=stable` | follow only final releases (`prerelease`, the default, also takes alpha/beta) |
 | `/update -check=off` | stop the once-a-day check at startup |

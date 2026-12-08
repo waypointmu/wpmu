@@ -23,6 +23,9 @@ contents:
     dst: /usr/bin/wpmu
     file_info:
       mode: 0755
+  - src: /usr/bin/wpmu
+    dst: /usr/bin/gtf
+    type: symlink
   - src: dist/.pkg-root/lib/wpmu
     dst: /usr/lib/wpmu
     type: tree
