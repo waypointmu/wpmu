@@ -150,12 +150,7 @@ func plainText(text string) string {
 // mudletPush is a world's setting for packages a game offers (Client.GUI): /worldset
 // mudlet_push, else /set mudlet_push, else never.
 func (c *Client) mudletPush(world string) perm.PushPolicy {
-	if v, ok := c.ws.book.Setting(world, "mudlet_push"); ok && strings.TrimSpace(v) != "" {
-		if p, err := perm.ParsePushPolicy(v); err == nil {
-			return p
-		}
-	}
-	if p, err := perm.ParsePushPolicy(c.in.Var("mudlet_push")); err == nil {
+	if p, err := perm.ParsePushPolicy(c.guardedSetting(world, "mudlet_push")); err == nil {
 		return p
 	}
 	return perm.PushNever
@@ -164,6 +159,7 @@ func (c *Client) mudletPush(world string) perm.PushPolicy {
 // packagesConnect starts what a connecting world's packages run in: its Lua state, and its
 // JavaScript realms for the JavaScript ones.
 func (c *Client) packagesConnect(world string) {
+	c.armChoices() // what runs from here on is not the player's own start-up
 	if c.scriptsDisabled(world) {
 		return
 	}

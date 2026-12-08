@@ -188,6 +188,7 @@ func (c *Client) bootStep(name string) {
 		if c.boot.Cairn() && c.libDir == "" {
 			c.echoLine(libsMissingNote)
 		}
+		c.ownStartup = true
 		switch {
 		case mode.NoRC:
 		case c.cfg.RCFile != "":
@@ -205,9 +206,11 @@ func (c *Client) bootStep(name string) {
 				c.runStartupMacro()
 			}
 		}
+		c.ownStartup = false
 		c.startupArt(c.artAt)
 	case boot.StepActivate:
 		// cmcp-0.2 and Lua start per world (docs/design/08); client-wide packages start here
+		c.armChoices() // what runs from here on is not the player's own start-up
 		c.startClientWide()
 	case boot.StepRestore:
 		c.restoreReady = true
@@ -218,6 +221,16 @@ func (c *Client) bootStep(name string) {
 	}
 }
 
+// runStartCommands runs the -c commands, which are the player's own.
+func (c *Client) runStartCommands(in *gtfparser.Interp) {
+	c.ownStartup = true
+	defer func() { c.ownStartup = false }()
+	for _, cmd := range c.cfg.Commands {
+		c.choices.Typed(cmd)
+		in.Exec(cmd)
+	}
+}
+
 // runRestore runs the restore step's work once: the -c commands and the world named on the
 // command line (unless -n). It waits for Start, as these always ran after the screen started.
 func (c *Client) runRestore() {
@@ -225,9 +238,7 @@ func (c *Client) runRestore() {
 		return
 	}
 	c.restoreRan = true
-	for _, cmd := range c.cfg.Commands {
-		c.in.Exec(cmd)
-	}
+	c.runStartCommands(c.in)
 	if w := c.cfg.World; w != "" && !c.cfg.NoAuto {
 		c.in.Exec("/connect " + w)
 	}

@@ -98,7 +98,7 @@ func (c *Client) onKeysTF(s string) {
 			c.keyTimer.Stop()
 		}
 		c.keyTimer = time.AfterFunc(250*time.Millisecond, func() {
-			c.run.Post(func(*gtfparser.Interp) { c.in.FlushKeys(); c.afterTask() })
+			c.run.Post(func(*gtfparser.Interp) { c.flushKeys() })
 		})
 	}
 }

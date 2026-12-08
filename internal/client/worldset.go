@@ -12,6 +12,8 @@ import (
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/lang/tf"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/swp/wire"
 	"github.com/waypointmu/waypointmu/world"
 )
@@ -71,6 +73,13 @@ func (c *Client) cmdWorldset(_ *gtfparser.Interp, args string) gtfparser.Value {
 		return gtfparser.Int(0)
 	}
 	b := c.ws.book
+	// loosening what a game or package may do is the player's alone, once start-up is over
+	if !c.ws.loading && !c.ownStartup && c.choices.Armed() && !tf.PlayerTyped(c, args, "worldset") {
+		if n := c.worldsetLoosens(a.World, a.Names, a.Pairs); n != "" {
+			c.echoLine(mpkg.NotTyped)
+			return gtfparser.Int(0)
+		}
+	}
 	switch {
 	case a.World == "":
 		ws := b.SettingWorlds()

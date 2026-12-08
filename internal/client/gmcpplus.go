@@ -184,7 +184,7 @@ func (c *Client) gpSay(session, text string) {
 }
 
 func (c *Client) gpPolicy(world string) perm.PushPolicy {
-	if p, err := perm.ParsePushPolicy(c.gpWorldVar(world, "gmcpplus_packages")); err == nil {
+	if p, err := perm.ParsePushPolicy(c.guardedSetting(world, "gmcpplus_packages")); err == nil {
 		return p
 	}
 	return perm.PushAsk

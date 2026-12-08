@@ -128,7 +128,10 @@ type Client struct {
 	sel          selState    // wpmu's own text selection (selection.go)
 	wmode        *windowMode // window mode, while it is on (wmode.go)
 	wmState                  // window management (wmhost.go; 19-window-management.md)
-	kbLine       string // the line the player is submitting at the keyboard (kbline.go)
+	kbLine       string      // the line the player is submitting at the keyboard (kbline.go)
+	guard        inputGuard
+	choices      tf.Choices      // what the player let games and packages do (kbline.go)
+	heldSaid     map[string]bool // looser values already explained
 	cfg          Config
 	// experimental vector sprites (/sprite): rendered-cell cache
 	spriteCache *raster.Cache
@@ -226,6 +229,7 @@ type Client struct {
 	startCalled  bool     // Start ran: the restore step's work may run
 	restoreReady bool     // the boot reached its restore step
 	restoreRan   bool
+	ownStartup   bool // the player's startup files or -c commands are running
 
 	// restart state (restart*.go)
 	restarting   bool
@@ -557,9 +561,7 @@ func (c *Client) Start() {
 			// step (boot.go): they run here when start-up has reached it, else when it does
 			c.startCalled = true
 			if c.restoreReady {
-				for _, cmd := range c.cfg.Commands {
-					in.Exec(cmd)
-				}
+				c.runStartCommands(in)
 			}
 			c.squatCheck() // the rc file and -c commands have set the squatter variables by now
 			c.scriptLimitsCheck()

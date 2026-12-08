@@ -208,6 +208,45 @@ func TestAttachCommand(t *testing.T) {
 		}
 	})
 
+	// typed here, /package acts on this computer, never on the relay (25 5.3): install, the answer,
+	// a grant and developer mode
+	typed := func(l string) { hc.Do(func(*gtfparser.Interp) { hc.keyboardKeys(l + "\r"); hc.afterTask() }) }
+	pkgFile := filepath.Join(t.TempDir(), "geyserpkg.mpackage")
+	if err := os.WriteFile(pkgFile, geyserPackage(t), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	typed("/package developer on")
+	typed("/package yes")
+	typed("/package install " + pkgFile)
+	answered := 0
+	eventually(t, "installed on the display", func() bool {
+		var mine int
+		var asking bool
+		hc.Do(func(*gtfparser.Interp) {
+			mine = len(hc.pkgManager().List(key))
+			_, asking = hc.Packages().Pending(key)
+		})
+		if asking && answered < 4 {
+			answered++
+			typed("/package yes")
+		}
+		return mine > 0 && !asking
+	})
+	typed("/package grant geyserpkg fs:read:/profile/x")
+	hc.Do(func(*gtfparser.Interp) {
+		if !hc.pkgManager().Developer() {
+			t.Errorf("developer mode:\n%s", hscr.Dump())
+		}
+	})
+	if strings.Contains(hscr.Text(), "Refused: only a line you type") {
+		t.Fatalf("a typed command was refused:\n%s", hscr.Dump())
+	}
+	eng.Do(func(*gtfparser.Interp) {
+		if eng.pkgManager().Developer() || len(eng.pkgManager().List("w")) != 0 {
+			t.Error("the relay's packages changed")
+		}
+	})
+
 	hc.Do(func(in *gtfparser.Interp) { in.Exec("/attach suspend") })
 	waitScreen(t, hc, hscr, "suspended")
 	srv.Send([]byte("Something happened while you were away\r\n"))
