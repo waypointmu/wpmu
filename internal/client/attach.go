@@ -73,7 +73,11 @@ func (c *Client) cmdAttach(_ *gtfparser.Interp, args string) gtfparser.Value {
 	case "resume":
 		return c.attachResume()
 	case "detach":
-		return c.cmdDetach(nil, "")
+		if c.att == nil {
+			c.out("% /attach detach: not attached")
+			return gtfparser.Int(0)
+		}
+		return c.attachDetach()
 	}
 	insecure := false
 	if f[0] == "-l" {
@@ -143,13 +147,10 @@ func (c *Client) cmdAttach(_ *gtfparser.Interp, args string) gtfparser.Value {
 	return gtfparser.Int(1)
 }
 
-// cmdDetach is /detach: the link closes, the engine keeps every session running.
-func (c *Client) cmdDetach(_ *gtfparser.Interp, _ string) gtfparser.Value {
+// attachDetach is /detach while attached to an engine (detach.go has the other meaning): the link
+// closes, the engine keeps every session running.
+func (c *Client) attachDetach() gtfparser.Value {
 	st := c.att
-	if st == nil {
-		c.out("% /detach: not attached")
-		return gtfparser.Int(0)
-	}
 	c.att = nil
 	go st.link.Close()
 	for _, s := range st.byID {

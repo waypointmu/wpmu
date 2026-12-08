@@ -49,6 +49,10 @@ func TestMain(m *testing.M) {
 	if os.Getenv("GTF_TEST_HELPER") == "headless" { // headless_test.go: the real `wpmu --headless`
 		os.Exit(Main(strings.Fields(os.Getenv("GTF_TEST_ARGS"))))
 	}
+	if os.Getenv("GTF_TEST_HELPER") == "main" { // detach_proc_test.go: the real wpmu, split in two
+		underTest = func() bool { return false }
+		os.Exit(Main(os.Args[1:]))
+	}
 	os.Exit(m.Run())
 }
 

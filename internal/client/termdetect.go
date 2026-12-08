@@ -50,6 +50,18 @@ func (c *Client) termInit() {
 	c.termResolve()
 }
 
+// termReset forgets what was found about the terminal and detects again: the client was attached to
+// another terminal, or got this one back (detach.go).
+func (c *Client) termReset() {
+	if !c.term.on {
+		return
+	}
+	c.term = termState{warned: c.term.warned}
+	layout.SetPalette16(nil)
+	c.termInit()
+	c.termCheck() // the /set overrides again, and the probe
+}
+
 // termEnv is the environment layer 1 reads. A Windows console sets none of TERM, COLORTERM or
 // LANG, yet wpmu only runs there with virtual terminal processing on (internal/ui term_windows.go),
 // and every console that has it (Windows Terminal, conhost and ConPTY on Windows 10 1703 and later)

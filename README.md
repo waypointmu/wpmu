@@ -12,6 +12,8 @@ the TinyFugue authors. It is built on the shared scripting engine
   serves displays over SWP's `ext.head`: the WaypointMU Client's window, or another wpmu with
   `/attach host[:port] [code]`, `/attach suspend`, `/attach resume`, `/detach`. Displays come and go; the
   connections stay. TLS with a pinned certificate, device keys and one-time pairing codes (`/help attach`).
+- `/detach` puts the whole client in the background and gives you the shell back; `wpmu -r` brings it back, on
+  this terminal or another (see "Detach and come back" below).
 - Game text is kept readable: a colour that would not show on your terminal's background (black or navy on a
   dark one) is painted lighter, with its hue, until it reaches `/set min_contrast` (a WCAG contrast ratio,
   4.5 unless set; `3` lifts less, `7` more, `off` paints the game's colours as sent). Only the screen changes:
@@ -40,6 +42,45 @@ Tests: `GOWORK=off go test ./...`. Against real tf: `python3 scripts/compare_tf.
 servers the harness starts; `TF_CACHE=dir` reuses real-tf screens between runs). Against the local Evennia test game:
 `python3 scripts/e2e_evennia.py` (skipped when it is not running); remote attach end to end (a headless engine,
 two GUI heads, CMCP screen, suspend and resume): `GTF_LIVE=127.0.0.1:4101 GOWORK=off go test ./internal/client -run TestHeadlessAttachLive`.
+
+## Detach and come back
+
+On macOS, Linux and FreeBSD the client runs in the background in its own session, and the `wpmu` you started is a
+thin doorway that hands it your terminal (as tmux does). Nothing is saved and loaded again: connections,
+scrollback, the input line, widgets, scripts and timers are simply still there.
+
+```
+/detach [name]            (typed in wpmu) every world goes to the background; the shell prompt returns
+wpmu -r [pid|name]        come back; with several in the background it lists them (pid, name, worlds, since)
+wpmu -r -d [pid|name]     take it over from the terminal that has it
+```
+
+- Closing the window or losing an SSH connection detaches; it does not quit. `/quit` quits.
+- `/detach` is the player's own: only a line typed at the keyboard, never a script or remote control. While
+  `/attach`ed to an engine it keeps its other meaning and leaves that engine.
+- Window size, `Ctrl-Z`/`fg` (`/suspend`; bind it with `/def -b"^Z" = /suspend`), `kill` of the foreground command
+  and the exit status behave as with one process. The client carries on while the doorway is stopped.
+- Each instance has a socket in `~/.wpmu/run` (the folder is readable by you only, and the other end's user is
+  checked). `/restart` keeps the process number, the socket and the terminal.
+- One process, as before, with no detaching: `--single` or `WPMU_SINGLE=1`, and by itself with `--headless`, with
+  `-c` (`--detachable` overrides), on Windows, or where the data folder's path is too long for a socket.
+- Started with `go run`: it detaches and keeps running, but `go run` deletes its program, so that instance cannot
+  `/restart`.
+
+### Remote control of a running wpmu
+
+```
+wpmu --remote-inspect instance=<pid|name>     let a tool on this computer (Claude Code) look into it
+wpmu --remote-act     instance=<pid|name>     ... and act in it
+wpmu --remote-off     instance=<pid|name>
+```
+
+`--remote-port N` chooses the port; without it the first free one from 47701 is taken. It prints the URL, the token
+file and the `claude mcp add` line, and works while the instance is detached (the screen keeps the last window
+size). You confirm it by typing `yes` at that terminal. Requests from anything a wpmu started (`/sh`, `/quote !`,
+a pipe, a script) are refused. wpmu shows `REMOTE` on its status line, and says so when you come back. This does
+not protect against a program of your own user that sets out to hide where it came from: that program can already
+read your files.
 
 ## Install
 

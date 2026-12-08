@@ -49,14 +49,18 @@ func (c *Client) rcStart() {
 	}
 	c.Post(func(*gtfparser.Interp) {
 		c.rc.hub = c.devtoolsHub()
-		ctl := remotecontrol.NewControl(remotecontrol.Config{Options: c.cfg.Remote, App: "wpmu", Version: Version,
-			Dir: wpmuHome(c.cfg.HomeDir), DefaultPort: remotePort, Host: rcHost{c},
-			Changed: func() { c.Post(func(*gtfparser.Interp) { c.scheduleRender() }) }})
+		ctl := remotecontrol.NewControl(c.rcConfig(c.cfg.Remote))
 		c.rc.ctl.Store(ctl)
 		if c.cfg.Remote.On() {
 			c.rcShow(ctl.State())
 		}
 	})
+}
+
+func (c *Client) rcConfig(o remotecontrol.Options) remotecontrol.Config {
+	return remotecontrol.Config{Options: o, App: "wpmu", Version: Version,
+		Dir: wpmuHome(c.cfg.HomeDir), DefaultPort: remotePort, Host: rcHost{c},
+		Changed: func() { c.Post(func(*gtfparser.Interp) { c.scheduleRender() }) }}
 }
 
 func (c *Client) rcClose() { c.rc.ctl.Load().Close() }

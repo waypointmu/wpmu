@@ -90,6 +90,11 @@ const helpSearchLimit = 20
 // ones (each fits a 24-line terminal), "topics", "commands" and "entries" are indexes, "copyright" adds the copyright notices, and
 // anything else is searched for in all the topics.
 func (c *Client) showHelp(topic string) {
+	// ahead of the help library, whose page knows /detach only for /attach
+	if k := strings.ToLower(strings.TrimSpace(topic)); k == "detach" || k == "/detach" {
+		c.pageLines(detachHelp)
+		return
+	}
 	h := c.loadHelp()
 	if h.ix == nil {
 		if errors.Is(h.err, errHelpMissing) {

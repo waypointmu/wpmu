@@ -8,14 +8,60 @@ import (
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
 	"github.com/waypointmu/waypointmu/remotecontrol"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
+	"testing"
 
+	"github.com/waypointmu/wpmu/internal/detach"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
+
+// underTest keeps tests from leaving clients in the background (detach_proc_test.go turns it off).
+var underTest = testing.Testing
+
+// splitWhy says why this start runs as one process, "" when it can go behind a doorway.
+func splitWhy(cfg Config, single, detachable bool) string {
+	switch {
+	case !detach.Supported:
+		return "detaching is not available on this system"
+	case underTest():
+		return "it is a test"
+	case single:
+		return "it was started with --single"
+	case envOr("WPMU_SINGLE", "") != "" && envOr("WPMU_SINGLE", "") != "0":
+		return "WPMU_SINGLE is set"
+	case len(cfg.Commands) > 0 && !detachable:
+		return "it was started with -c (add --detachable to detach all the same)"
+	}
+	return ""
+}
+
+// reattaching and instanceRemote tell the two command lines that talk to a running wpmu.
+func reattaching(args []string) bool {
+	for i, a := range args {
+		switch a {
+		case "-r", "--reattach", "-rd", "-dr":
+			return true
+		case "-d", "--take":
+			if i == 0 {
+				continue
+			}
+		}
+		return false
+	}
+	return false
+}
+
+func instanceRemote(args []string) bool {
+	return slices.ContainsFunc(args, func(a string) bool { return a == "--remote-off" || strings.HasPrefix(a, "instance=") })
+}
 
 const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--stdlib=<path>] [-L<dir>] [-f[file]] [-c<cmd>] [-nlq] [-v] [<world> | <host> <port>]
   --headless  run with no terminal: the rc (or -f<file>) script, squatter as configured, output
               logged under the data folder's logs/; stops on SIGINT or SIGTERM (or /quit)
+  --single  run as one process, which cannot /detach (so do --headless and -c; --detachable
+            overrides -c)
   --no-buffer  keep no scrollback on disk (the buffer under the data folder's buffer/; /scrollback)
   -L<dir>   use <dir> as the tf library directory (default: $TFLIBDIR, the installed library,
             or tf-lib in the data folder's libs/; see wpmu --fetch-libs)
@@ -33,6 +79,10 @@ const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--s
        wpmu --libs                 list the libraries wpmu needs and where each is found, or why not
        wpmu --pair [role]          a one-time pairing code for the squatter of the wpmu running here
                                    (wpmu --headless has no screen for /pair; see wpmu --pair --help)
+       wpmu -r [-d] [pid|name]     come back to a wpmu in the background (/detach, or its window was
+                                   closed); -d takes it over from the terminal that has it
+       wpmu --remote-inspect|--remote-act|--remote-off [--remote-port N] instance=<pid|name>
+                                   switch remote control in a running wpmu; you confirm it
 The data folder is ~/.wpmu (Windows: %APPDATA%\WaypointMU); $WPMU_HOME overrides it.`
 
 // Main is the program entry point (cmd/wpmu is only a call to it). It returns
@@ -42,6 +92,13 @@ func Main(args []string) int {
 	headless := false
 	var flags boot.Mode
 	var rest []string
+	single, detachable := false, false
+	if reattaching(args) {
+		return reattachMain(args)
+	}
+	if instanceRemote(args) {
+		return remoteMain(args)
+	}
 	remoteOpts, args, rerr := remotecontrol.ParseArgs(args)
 	if rerr != nil {
 		fmt.Fprintln(os.Stderr, "wpmu:", rerr)
@@ -93,6 +150,10 @@ func Main(args []string) int {
 			cfg.Commands = append(cfg.Commands, v)
 		case a == "--headless":
 			headless = true
+		case a == "--single":
+			single = true
+		case a == "--detachable":
+			detachable = true
 		case a == "--no-buffer":
 			cfg.Buffer = false
 		case strings.HasPrefix(a, "-f"):
@@ -134,6 +195,22 @@ func Main(args []string) int {
 		home, _ = os.UserHomeDir()
 	}
 	cfg.MigrateNote = migrateDataDir(home)
+	libsAsked := false
+	// the ordinary start is split in two (internal/detach): the client in the background, and this
+	// command as the doorway that shows it here
+	if spec == nil && !headless && os.Getenv(detach.EnvServer) == "" && ui.IsTerminal() {
+		why := splitWhy(cfg, single, detachable)
+		if why == "" {
+			firstRunLibs(cfg, os.Stdin, os.Stdout) // asks, so before anything takes the terminal
+			libsAsked = true
+			status, err := launchSplit(cfg)
+			if err == nil {
+				return status
+			}
+			why = err.Error()
+		}
+		cfg.SingleWhy = why
+	}
 	// the diagnostics log (diaglog.go): an earlier crash goes in, this run's is caught
 	cfg.DiagLog = OpenDiagLog(cfg.HomeDir)
 	defer func() {
@@ -154,7 +231,11 @@ func Main(args []string) int {
 			restoration = nil
 		}
 	}
+	// what this client starts (/sh, system(), ...) is marked, and cannot switch remote control in a
+	// running wpmu (internal/detach)
+	os.Setenv(detach.EnvChild, strconv.Itoa(os.Getpid()))
 	if headless {
+		cfg.SingleWhy = "it runs with --headless"
 		if cfg.Remote.On() {
 			fmt.Fprintln(os.Stderr, "wpmu: remote control needs a terminal; it stays off with --headless")
 		}
@@ -164,11 +245,14 @@ func Main(args []string) int {
 		}
 		return runHeadless(cfg, restoration)
 	}
+	if serverMode(restoration) {
+		return runServer(cfg, restoration)
+	}
 	if !ui.IsTerminal() {
 		fmt.Fprintln(os.Stderr, "wpmu: standard input and output must be a terminal")
 		return 1
 	}
-	if restoration == nil {
+	if restoration == nil && !libsAsked {
 		firstRunLibs(cfg, os.Stdin, os.Stdout) // before the terminal is put in raw mode
 	}
 	var tty *ui.TTY
