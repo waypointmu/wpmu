@@ -38,7 +38,7 @@ func (c *Client) gpMove(v *gpView, d time.Duration) {
 
 // gpShows reports whether a model has anything of its own to draw.
 func gpShows(m *gplus.Model) bool {
-	if len(m.Screens)+len(m.Widgets)+len(m.Extra)+len(m.Notices) > 0 || m.Presentation == gplus.Widgets {
+	if len(m.Screens)+len(m.Widgets)+len(m.Notices) > 0 || m.Presentation == gplus.Widgets {
 		return true
 	}
 	if m.Presentation != gplus.TextOnly {
@@ -75,7 +75,7 @@ func (c *Client) gpSyncSurface() {
 		return
 	}
 	m := c.gpModel(v)
-	if !gpShows(m) || v.off || c.ui.OutRows() < 4 {
+	if !gpShows(m) || c.ui.OutRows() < 4 {
 		v.focus = false
 		return
 	}
@@ -104,9 +104,9 @@ func (c *Client) gpSyncSurface() {
 	cols, _ := strconv.Atoi(c.gpVar("gmcpplus_textport_cols"))
 	o := gpcell.Options{W: c.ui.W, H: c.ui.OutRows(), Depth: c.ui.Depth, ASCII: c.cmcpASCII(),
 		Textport: c.gpVar("gmcpplus_textport"), Size: c.gpVar("gmcpplus_textport_size"), MaxCols: cols,
-		Expanded: v.expanded, Raised: m.Textport.Expanded && !v.expanded, Step: step, Focused: v.focus, Developer: c.gpDeveloper(),
-		Widgets: len(v.world.Catalogue()) > 0, LogKey: c.gpKeySetting("gmcpplus_key_log", "F3"),
-		OffKey: c.gpKeySetting("gmcpplus_key_screen", "F4"), Art: v.drawing, State: v.state}
+		Hidden: v.off && m.Presentation != gplus.TextOnly, Raised: m.Textport.Expanded && !v.off, Step: step, Focused: v.focus, Developer: c.gpDeveloper(),
+		Widgets: len(v.world.Catalogue()) > 0,
+		OffKey:  c.gpKeySetting("gmcpplus_key_screen", "F4"), Art: v.drawing, State: v.state}
 	res := gpcell.Draw(m, o)
 	if v.focus && gpIndex(res.Controls, v.state.Focus) < 0 {
 		// what had the keyboard is gone: the control now in its place takes it
@@ -236,15 +236,11 @@ func (c *Client) gpKey(raw string) bool {
 		return false
 	}
 	v := s.gpv
-	if gpKeyIs(raw, c.gpKeySetting("gmcpplus_key_screen", "F4")) && (c.gp.active || v.off) {
-		c.gpScreenToggle(s)
-		return true
-	}
 	if !c.gp.active {
 		return false
 	}
-	if gpKeyIs(raw, c.gpKeySetting("gmcpplus_key_log", "F3")) {
-		c.gpLogToggle(s)
+	if gpKeyIs(raw, c.gpKeySetting("gmcpplus_key_screen", "F4")) && c.gpModel(v).Presentation != gplus.TextOnly {
+		c.gpScreenToggle(s)
 		return true
 	}
 	if !v.focus {
@@ -339,30 +335,10 @@ func (c *Client) gpEnterFocus(s *Session) {
 	c.scheduleRender()
 }
 
+// gpScreenToggle hides the screen or the widgets, or shows them again as they were.
 func (c *Client) gpScreenToggle(s *Session) {
 	v := s.gpv
 	v.off, v.focus = !v.off, false
-	if v.off {
-		c.gpSay(s.World.Name, "% GMCP+ screen off. "+c.gpKeySetting("gmcpplus_key_screen", "F4")+" or /widget screen brings it back.")
-	}
-	c.scheduleRender()
-}
-
-// gpLogToggle is the player's own expand. When a screen raised the text, it lowers it: the
-// player's word wins.
-func (c *Client) gpLogToggle(s *Session) {
-	v := s.gpv
-	if v.world.Raised() && !v.expanded {
-		v.world.RaiseTextport(false)
-		v.dirty = true
-	} else {
-		v.expanded = !v.expanded
-		if !v.expanded {
-			v.world.RaiseTextport(false)
-			v.raised = false
-		}
-		c.gpMove(v, transitionTime)
-	}
 	c.scheduleRender()
 }
 
@@ -419,8 +395,6 @@ func (c *Client) gpAction(s *Session, action string) {
 	v := s.gpv
 	verb, arg, _ := strings.Cut(action, ":")
 	switch verb {
-	case "log":
-		c.gpLogToggle(s)
 	case "screen":
 		c.gpScreenToggle(s)
 	case "picker":

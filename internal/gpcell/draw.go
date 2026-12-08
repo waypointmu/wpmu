@@ -36,7 +36,7 @@ type Options struct {
 	// textport_default ("compact", "balanced", "large"), MaxCols textport_max_cols.
 	Textport, Size string
 	MaxCols        int
-	Expanded       bool // the player's LOG control is on: the screen is one line
+	Hidden         bool // the player hid the screen or widgets: one line offers them back
 	// Raised: the screen's script raised the text. The text takes most of the screen's room and
 	// the screen stays above it, with its controls; the player's widgets are not touched.
 	Raised bool
@@ -45,7 +45,6 @@ type Options struct {
 	Focused   bool
 	Developer bool // developer mode of the packages is on
 	Widgets   bool // there are widgets to choose here
-	LogKey    string
 	OffKey    string
 	// Art reads a drawing of a package; nil or a nil result: no art.
 	Art   func(pkg, name string) *mudart.Doc
@@ -104,7 +103,7 @@ type Control struct {
 	Rect   layout.Rect // empty: scrolled out of sight (focusing it brings it in)
 	// Event is what the engine is told (Activate); zero Target: nothing of the game.
 	Event gplus.Event
-	// Action is something of the client's own: "log", "screen", "picker", "view:<v>",
+	// Action is something of the client's own: "screen", "picker", "view:<v>",
 	// "show:<package>:<view>", "add:<widget>", "later:<widget>", "never:<widget>",
 	// "title:<widget>", "tab:<group>:<widget>", "remove:<widget>" (the [x]).
 	Action                string
@@ -158,8 +157,8 @@ func Draw(m *gplus.Model, o Options) Result {
 
 	// the client's own lines: never more than leaves the text its room
 	res := Result{}
-	if o.Expanded {
-		// LOG: everything else is one line (3.2.13, rule 4)
+	if o.Hidden {
+		// the client's hide toggle: the text has all but its own line (3.2.13, rule 6)
 		strip := r.strip(o.W)
 		out.blit(strip, layout.Rect{W: o.W, H: 1}, 0)
 		area.Y, area.H = 1, area.H-1
@@ -193,7 +192,7 @@ func Draw(m *gplus.Model, o Options) Result {
 	}
 	small := o.W < MinTextCols || area.H < MinTextRows+2
 	switch {
-	case o.Expanded:
+	case o.Hidden:
 		res.Text, res.Collapsed, floats = area, true, nil
 	case small:
 		res.Text, res.Collapsed, floats = r.summary(out, area), true, nil
@@ -203,7 +202,7 @@ func Draw(m *gplus.Model, o Options) Result {
 		case gplus.Immersive:
 			res.Text = r.immersive(out, inner)
 		case gplus.Widgets:
-			res.Text = r.extra(out, inner)
+			res.Text = inner
 		default:
 			res.Text = r.panels(out, inner)
 		}
@@ -216,7 +215,7 @@ func Draw(m *gplus.Model, o Options) Result {
 	}
 	// a transition: the text moves to its new room in whole steps
 	if o.Step > 0 && o.Step < 1 {
-		if o.Expanded || o.Raised {
+		if o.Raised {
 			keep := int(float64(area.H) * (1 - o.Step) * 0.6)
 			res.Text.Y, res.Text.H = res.Text.Y+keep, res.Text.H-keep
 		} else {
@@ -300,12 +299,9 @@ func (r *renderer) bar2(w, rows int) *canvas {
 	if o.Developer {
 		items = append(items, item{text: "DEVELOPER MODE", on: true})
 	}
-	logText := "[LOG " + o.LogKey + "]"
-	if o.Expanded || o.Raised {
-		logText = "[LOG* " + o.LogKey + "]"
+	if m.Presentation != gplus.TextOnly {
+		items = append(items, r.toggle("Hide"))
 	}
-	items = append(items, item{text: logText, action: "log", label: "expand the text", on: o.Expanded},
-		item{text: "[OFF " + o.OffKey + "]", action: "screen", label: "screen off"})
 	for _, v := range m.Available {
 		items = append(items, item{text: v, action: "view:" + v, label: "show " + v, on: v == m.Presentation})
 	}
@@ -341,24 +337,22 @@ func (r *renderer) bar2(w, rows int) *canvas {
 	return r.flowItems(w, rows, items, layout.Attr{Dim: false})
 }
 
-// strip is the one line left of a screen while the text is expanded.
+// toggle is the client's one control that hides and shows the screen or the widgets.
+func (r *renderer) toggle(verb string) item {
+	what := "screen"
+	if r.m.Presentation == gplus.Widgets {
+		what = "widgets"
+	}
+	return item{text: "[" + verb + " " + what + " " + r.o.OffKey + "]", action: "screen", label: strings.ToLower(verb) + " " + what}
+}
+
+// strip is the one line left while they are hidden.
 func (r *renderer) strip(w int) *canvas {
-	items := []item{{text: "[LOG* " + r.o.LogKey + "]", action: "log", label: "back to the screen", on: true},
-		{text: "[OFF " + r.o.OffKey + "]", action: "screen", label: "screen off"}}
+	items := []item{r.toggle("Show")}
 	if r.o.Developer {
 		items = append(items, item{text: "DEVELOPER MODE", on: true})
 	}
-	items = append(items, item{text: strings.Join(r.names(), " | ")})
-	cv := r.flowItems(max(w, 1), 2, items, layout.Attr{})
-	if cv.g.H > 1 { // the names do not fit after the controls: they are cut, not wrapped
-		cv = r.flowItems(w, 1, items[:len(items)-1], layout.Attr{})
-		used := 0
-		for _, c := range cv.ctl {
-			used = max(used, c.Rect.X+c.Rect.W+1)
-		}
-		cv.text(used, 0, w-used, items[len(items)-1].text, layout.Attr{Dim: true})
-	}
-	return cv
+	return r.flowItems(max(w, 1), 1, items, layout.Attr{})
 }
 
 func (r *renderer) notice(w int) *canvas {
@@ -850,26 +844,7 @@ func frame(cv *canvas, at layout.Rect, ascii bool) {
 	cv.put(x1, y1, x1+1, g[3], a)
 }
 
-// ---- the widgets and text presentations ----
-
-// extra is the widgets presentation's own part: the fixed nodes of the widget-set layouts above
-// the text.
-func (r *renderer) extra(cv *canvas, area layout.Rect) layout.Rect {
-	if len(r.m.Extra) == 0 {
-		return area
-	}
-	c := ctx{s: r.style(nil), scope: "x:"}
-	nat, _ := r.measureColumn(r.m.Extra, area.W, 0, c)
-	h := min(nat, area.H/3, area.H-r.needH)
-	if h <= 0 {
-		return area
-	}
-	r.viewport(cv, "extra", layout.Rect{X: area.X, Y: area.Y, W: area.W, H: h}, nat, layout.Attr{}, func(v *canvas) {
-		r.column(v, r.m.Extra, layout.Rect{W: area.W, H: v.g.H}, 0, c)
-	})
-	area.Y, area.H = area.Y+h, area.H-h
-	return area
-}
+// ---- the text presentation ----
 
 func panelLines(p gplus.PanelView) []string {
 	if p.Unavailable != "" {
