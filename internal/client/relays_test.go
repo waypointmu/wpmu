@@ -15,6 +15,7 @@ import (
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/swp/auth"
 	"github.com/waypointmu/waypointmu/swp/proto"
 )
@@ -33,15 +34,27 @@ func attached(t *testing.T, eng *Client) (*Client, func() string) {
 	return hc, func() string { hc.Flush(); return hscr.Text() }
 }
 
-// /connect -r opens the world on the relay (the engine wpmu is attached to); -L and a plain
-// /connect stay here, as TinyFugue's /connect.
+// dialed waits for d to be asked for a game: a connect that went elsewhere fails the test, not hangs it.
+func dialed(t *testing.T, d *fakeDialer, what string) *nettest.Server {
+	t.Helper()
+	select {
+	case srv := <-d.srv:
+		return srv
+	case <-time.After(5 * time.Second):
+		t.Fatalf("timed out waiting for %s", what)
+		return nil
+	}
+}
+
+// /connect -r opens the world on the relay (the engine wpmu is attached to), and so does a plain
+// /connect with %connect_via, except for an address of this computer; -L stays here.
 func TestConnectOnTheRelay(t *testing.T) {
 	eng, _, d := squatClient(t)
 	hc, text := attached(t, eng)
 
 	// the relay is named by the host /attach was given: 127.0.0.1
 	hc.Do(func(in *gtfparser.Interp) { in.Exec("/connect -r 127.0.0.1 localhost 4000") })
-	<-d.srv // the engine dialed the game
+	dialed(t, d, "the engine to dial the game")
 	world := "(unnamed1)@127.0.0.1"
 	eventually(t, "the relay's world here", func() bool {
 		ok := false
@@ -54,26 +67,36 @@ func TestConnectOnTheRelay(t *testing.T) {
 
 	// -r without a relay name: the only (and last) relay
 	hc.Do(func(in *gtfparser.Interp) { in.Exec("/connect -r localhost 4001") })
-	<-d.srv
+	dialed(t, d, "-r without a relay name")
 
-	// %connect_via: a plain /connect opens on the relay; -L stays here
+	// %connect_via: a plain /connect opens on the relay
 	hc.Do(func(in *gtfparser.Interp) {
 		in.Exec("/set connect_via=127.0.0.1")
-		in.Exec("/connect localhost 4002")
+		in.Exec("/connect mud.example 4002")
 	})
-	<-d.srv
-	hc.Do(func(in *gtfparser.Interp) { in.Exec("/connect -L localhost 4003") })
-	eventually(t, "a local world for -L", func() bool {
-		ok := false
-		hc.Do(func(*gtfparser.Interp) {
-			for _, s := range hc.sessions {
-				if s.remote == nil && s.World.Port == "4003" {
-					ok = true
+	dialed(t, d, "the default relay to dial")
+
+	// -L stays here, and so does this computer's own address: the default relay does not take it
+	local := func(port string) {
+		t.Helper()
+		eventually(t, "a local world on port "+port, func() bool {
+			ok := false
+			hc.Do(func(*gtfparser.Interp) {
+				for _, s := range hc.sessions {
+					if s.remote == nil && s.World.Port == port {
+						ok = true
+					}
 				}
-			}
+			})
+			return ok
 		})
-		return ok
-	})
+	}
+	hc.Do(func(in *gtfparser.Interp) { in.Exec("/connect -L mud.example 4003") })
+	local("4003")
+	hc.Do(func(in *gtfparser.Interp) { in.Exec("/connect localhost 4005") })
+	local("4005")
+	hc.Do(func(in *gtfparser.Interp) { in.Exec("/connect 127.0.0.1 4006") })
+	local("4006")
 	n := 0
 	eng.Do(func(*gtfparser.Interp) { n = len(eng.sessions) })
 	if n != 3 {
