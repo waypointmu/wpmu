@@ -37,18 +37,19 @@ import (
 
 // gpState is the client's GMCP+ side.
 type gpState struct {
-	gnext  *gnext.Client
-	client *gplus.Client // nil until a game turns GMCP on
-	relay  *mux.Mux      // this wpmu's connections as shared with displays (gmcpplusrelay.go)
-	ticks  bool
-	dev    *bool // developer mode, as last read
-	caps   string
-	mode   string
-	look   string
-	active bool // the screen drawn this frame is ours
-	picker *gpPicker
-	keys   *bool // whether titles show the widgets' keys, as last read (widgetkeys.go)
-	cols   int   // the width the screen was last laid out for (0: the terminal's)
+	gnext      *gnext.Client
+	client     *gplus.Client // nil until a game turns GMCP on
+	relay      *mux.Mux      // this wpmu's connections as shared with displays (gmcpplusrelay.go)
+	relayTicks bool          // its Tick is on the loop
+	ticks      bool
+	dev        *bool // developer mode, as last read
+	caps       string
+	mode       string
+	look       string
+	active     bool // the screen drawn this frame is ours
+	picker     *gpPicker
+	keys       *bool // whether titles show the widgets' keys, as last read (widgetkeys.go)
+	cols       int   // the width the screen was last laid out for (0: the terminal's)
 	// whether each world's screen or widgets are hidden, kept across its connections (3.2.13, rule 8)
 	kept map[string]bool
 }
