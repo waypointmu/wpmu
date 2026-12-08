@@ -158,7 +158,7 @@ func (c *Client) gpSyncSurface() {
 		Textport: c.gpVar("gmcpplus_textport"), Size: c.gpVar("gmcpplus_textport_size"), MaxCols: cols,
 		Hidden: v.off && m.Presentation != gplus.TextOnly, Raised: m.Textport.Expanded && !v.off, Step: step, Focused: v.focus, Developer: c.gpDeveloper(),
 		Widgets: len(v.world.Catalogue()) > 0,
-		OffKey:  c.gpKeySetting("gmcpplus_key_screen", "F4"), Art: v.drawing, State: v.state,
+		OffKey:  c.gpKeySetting("gmcpplus_key_screen", "F4"), Art: v.drawing, State: v.state, Pixels: c.gpPixels(v),
 		Motion: c.gpMotion(), Clock: c.cfg.Now().UnixMilli()}
 	if c.gpKeysShown() {
 		o.Keys = c.gpWidgetKeys(s)

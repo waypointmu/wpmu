@@ -60,6 +60,7 @@ type gpView struct {
 	model    *gplus.Model
 	dirty    bool
 	state    *gpcell.State
+	pix      *gpcell.Pixels // gmcpplus_pix.go
 	result   gpcell.Result
 	focus    bool // the keyboard is on the screen
 	off      bool // the player hid the screen or widgets
