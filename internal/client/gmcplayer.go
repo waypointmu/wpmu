@@ -82,7 +82,8 @@ func (c *Client) gmcpOption(s *Session, on bool) {
 }
 
 // gmcpResume marks the GMCP of a connection carried across /restart as on: it was negotiated by the
-// old process, and nothing is re-sent here (cmcpAfterRestore re-declares CMCP itself).
+// old process. The new one has no GNext session, so it asks the game for one; cmcpAfterRestore
+// re-declares CMCP itself.
 func (c *Client) gmcpResume(s *Session) {
 	if s.conn == nil || !s.conn.Enabled(telnet.OptGMCP, telnet.Them) {
 		return
@@ -92,7 +93,13 @@ func (c *Client) gmcpResume(s *Session) {
 	}
 	c.gm.Resume(s.World.Name)
 	c.gpRelayOption(s, true, true)
-	c.gpOption(s, true) // announced again: the game welcomes the new process
+	c.gpOption(s, true)
+	if s.gpv != nil {
+		// the game still holds the old process's session and welcomes only a new one
+		if err := c.gnextClient().Renew(s.World.Name); err != nil {
+			c.gpSay(s.World.Name, "% GMCP+: "+err.Error())
+		}
+	}
 }
 
 // gmcpFeed merges one received message into the world's tree.

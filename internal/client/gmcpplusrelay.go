@@ -8,6 +8,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/gmcp/gnext"
@@ -90,6 +91,10 @@ func (c *Client) gpRelayOption(s *Session, on, resumed bool) {
 	host, port, ok := gpAddr(s)
 	if !ok || !c.gpEnabled(name) {
 		return
+	}
+	if !c.gp.relayTicks { // here, not where the mux is made: there is no loop yet then
+		c.gp.relayTicks = true
+		c.run.loop.Every(250*time.Millisecond, c.gpRelayMux().Tick)
 	}
 	if resumed {
 		c.gpRelayMux().Resume(name, host, port)
