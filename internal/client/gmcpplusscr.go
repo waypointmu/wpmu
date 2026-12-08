@@ -136,6 +136,11 @@ func (c *Client) gpMouseRegions() {
 		return
 	}
 	s, v := c.fg, c.fg.gpv
+	for _, k := range v.result.Close {
+		if k.Rect.W > 0 && k.Rect.H > 0 {
+			c.hits = append(c.hits, hitRegion{r: k.Rect, click: func() { c.gpActivate(s, k) }})
+		}
+	}
 	for _, k := range v.result.Controls {
 		if k.Rect.W <= 0 || k.Rect.H <= 0 {
 			continue
@@ -380,7 +385,7 @@ func (c *Client) gpActivate(s *Session, k gpcell.Control) {
 		return
 	}
 	defer c.scheduleRender()
-	if k.Action != "" {
+	if k.Action != "" && !(k.Kind == "close" && k.Disabled) {
 		c.gpAction(s, k.Action)
 		return
 	}
@@ -436,6 +441,8 @@ func (c *Client) gpAction(s *Session, action string) {
 		v.world.Dismiss(arg)
 	case "never":
 		c.gpError(s, v.world.NeverOffer(arg, true))
+	case "remove":
+		c.gpError(s, c.gpRemove(s, arg, true))
 	case "title":
 		for _, p := range c.gpModel(v).Widgets {
 			if p.ID == arg {
@@ -490,7 +497,11 @@ func (c *Client) gpTitleKey(s *Session, k gpcell.Control, r rune) bool {
 	case 'c':
 		c.gpAction(s, "title:"+id)
 	case 'x':
-		err = v.world.Remove(id)
+		if p.Locked {
+			c.gpSay(s.World.Name, "% "+p.Name+" is locked: /widget unlock "+p.ID+" first.")
+			return true
+		}
+		err = c.gpRemove(s, id, true)
 	case '+', '=', '-':
 		d := 2.0
 		if r == '-' {
