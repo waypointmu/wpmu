@@ -25,9 +25,9 @@ func TestRestartAsksForANewGNextSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.sent = nil
-	g.wait(`Core.Supports.Remove ["GNext.Core"]`)
+	g.wait(`Core.Supports.Remove ["GNext"]`)
 	g.wait(`Core.Supports.Set [`)
-	g.wait(`"GNext.Core 1"`)
+	g.wait(`"GNext 1"`)
 	g.send("GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{}})
 	g.wait(`Player.Place`)
 }

@@ -44,7 +44,7 @@ func TestGMCPPlusRelayWithItsOwnScreen(t *testing.T) {
 	}
 	waitFor(t, "the session", 5*time.Second, func() bool { p.mu.Lock(); defer p.mu.Unlock(); return p.session != "" })
 	link.GPlusJoin(p.session, mux.Caps{Classes: []string{"graphical"},
-		Features: []string{"GNext.Core 1", "GNext.Cmd 1", "GNext.Subscribe 1", "GNext.Package 1"}})
+		Features: []string{"GNext 1", "GNext.Cmd 1", "GNext.Subscribe 1", "GNext.Package 1"}})
 	g.wait(`GNext.Core.Client {"classes":["graphical","cell","text"]}`)
 	g.wait(`Core.Supports.Add ["GNext.Package 1"]`)
 	waitFor(t, "the welcome at the display", 5*time.Second, func() bool { _, n := p.find("GNext.Core.Welcome"); return n > 0 })
@@ -54,6 +54,16 @@ func TestGMCPPlusRelayWithItsOwnScreen(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.wait(`"game/gui"`)
+	// what the display's packages listen for is asked of the game by the relay
+	for _, say := range []struct{ names, want string }{
+		{`["Space.Event.*"]`, `Core.Supports.Add ["Space.Event 1"]`},
+		{`[]`, `Core.Supports.Remove ["Space.Event"]`},
+	} {
+		if err := link.GPlusSend(p.session, "GNext.Relay.Listen", []byte(`{"names":`+say.names+`}`)); err != nil {
+			t.Fatal(err)
+		}
+		g.wait(say.want)
+	}
 	// the display's command is a message to the game, not a line typed here
 	if err := link.GPlusSend(p.session, "GNext.Cmd", []byte(`{"id":7,"cmd":"ship.jump","args":{}}`)); err != nil {
 		t.Fatal(err)
@@ -77,7 +87,7 @@ func TestGMCPPlusRelayWithItsOwnScreen(t *testing.T) {
 	waitFor(t, "the new session", 5*time.Second, func() bool { p.mu.Lock(); defer p.mu.Unlock(); return p.session != old })
 	_, opened := p.find("open")
 	link.GPlusJoin(p.session, mux.Caps{Classes: []string{"graphical"},
-		Features: []string{"GNext.Core 1", "GNext.Subscribe 1", "GNext.Package 1"}})
+		Features: []string{"GNext 1", "GNext.Subscribe 1", "GNext.Package 1"}})
 	g.srv.Send(nettest.IAC(telnet.WILL, telnet.OptGMCP))
 	g.wait(`"GNext.Package 1"`)
 	g.send("GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{}})

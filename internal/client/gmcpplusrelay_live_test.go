@@ -156,7 +156,7 @@ func TestGMCPPlusThroughALiveRelay(t *testing.T) {
 		t.Fatal("the relay does not offer gplus")
 	}
 	caps := mux.Caps{Classes: []string{"graphical"}, Widgets: []string{"radar"},
-		Features: []string{"GNext.Core 1", "GNext.Cmd 1", "GNext.Subscribe 1", "GNext.Layout 1", "GNext.Package 1"}}
+		Features: []string{"GNext 1", "GNext.Cmd 1", "GNext.Subscribe 1", "GNext.Layout 1", "GNext.Package 1"}}
 	link.GPlusJoin(p.session, caps)
 	wait("the late display's welcome", func() bool { _, n := p.find("GNext.Core.Welcome"); return n > 0 })
 	if err := link.GPlusSend(p.session, "GNext.Subscribe", []byte(`{"subs":[{"pkg":"Player.Place"}]}`)); err != nil {
