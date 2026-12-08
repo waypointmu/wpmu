@@ -6,6 +6,8 @@ package client
 // sample documents, so it runs only when asked:
 //
 //	WPMU_PACK_DIR=dir-of-mudcpk WPMU_SAMPLES=dir/samples go test -run TestPackFrameTimes -v ./internal/client
+//
+// WPMU_SHOTS=dir also writes a picture of every painted frame there.
 
 import (
 	"encoding/json"
@@ -22,6 +24,7 @@ import (
 
 	"github.com/waypointmu/gmcpkg"
 	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/gplus"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
@@ -231,6 +234,15 @@ func TestPackFrameTimes(t *testing.T) {
 							}
 						}
 						worst = max(worst, first, slow)
+						if dir := os.Getenv("WPMU_SHOTS"); dir != "" && pixels {
+							res := gpcell.Draw(m, o)
+							b, err := rcPNG(res.Grid.Cells, res.Grid.W, res.Grid.H, -1, -1, rcColours{depth: layout.DepthTrue,
+								fg: display.RGB{R: 208, G: 208, B: 208}, bg: display.RGB{R: 16, G: 18, B: 22}})
+							if err != nil {
+								t.Error(err)
+							}
+							os.WriteFile(filepath.Join(dir, fmt.Sprintf("%s-%s-%dx%d.png", theme, view, size[0], size[1])), b, 0o644)
+						}
 						slot := ""
 						var find func(list []*gplus.Node)
 						find = func(list []*gplus.Node) {
