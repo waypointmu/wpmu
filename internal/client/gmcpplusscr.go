@@ -28,6 +28,9 @@ import (
 // otherwise for its own (<transition ref="textport">). Typing and output go on meanwhile.
 const transitionTime = 200 * time.Millisecond
 
+// frameTime is between two frames of a moving drawing: about six a second.
+const frameTime = 160 * time.Millisecond
+
 // gpMove starts a transition.
 func (c *Client) gpMove(v *gpView, d time.Duration) {
 	v.anim, v.animFor = time.Time{}, 0
@@ -155,7 +158,8 @@ func (c *Client) gpSyncSurface() {
 		Textport: c.gpVar("gmcpplus_textport"), Size: c.gpVar("gmcpplus_textport_size"), MaxCols: cols,
 		Hidden: v.off && m.Presentation != gplus.TextOnly, Raised: m.Textport.Expanded && !v.off, Step: step, Focused: v.focus, Developer: c.gpDeveloper(),
 		Widgets: len(v.world.Catalogue()) > 0,
-		OffKey:  c.gpKeySetting("gmcpplus_key_screen", "F4"), Art: v.drawing, State: v.state}
+		OffKey:  c.gpKeySetting("gmcpplus_key_screen", "F4"), Art: v.drawing, State: v.state,
+		Motion: c.gpMotion(), Clock: c.cfg.Now().UnixMilli()}
 	if c.gpKeysShown() {
 		o.Keys = c.gpWidgetKeys(s)
 	}
@@ -175,6 +179,12 @@ func (c *Client) gpSyncSurface() {
 		gpShift(&res, area, c.ui.W, c.ui.OutRows(), beside)
 	}
 	v.result = res
+	// moving drawings: one frame at a time, only while what is drawn here moves. The terminal
+	// writes only the cells that changed; the input line is not redrawn for it.
+	if now := c.cfg.Now(); res.Animating && !now.Before(v.next) {
+		v.next = now.Add(frameTime)
+		time.AfterFunc(frameTime, c.scheduleRender)
+	}
 	c.ui.Surf = &ui.Surface{Grid: res.Grid, Text: res.Text, Over: res.Over, InputAt: res.InputAt}
 	c.gp.active = true
 	c.mouseWant = true

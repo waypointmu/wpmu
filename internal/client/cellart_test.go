@@ -79,9 +79,13 @@ func TestPackageCharacterArt(t *testing.T) {
 	say("rename")
 	waitScreen(t, c, scr, "]0;pwned[2JEVILm") // the controls are gone, what is left is text
 	waitScreen(t, c, scr, "LARGE")           // nothing cleared the screen
+	// a turned part keeps its drawing: no fallback widget takes its place
 	say("turn")
-	waitScreen(t, c, scr, "fallback widget")
-	gone("<=>")
+	say("alert")
+	waitScreen(t, c, scr, "RED ALERT")
+	if s := scr.Text(); strings.Contains(s, "fallback widget") || !strings.Contains(s, "LARGE") {
+		t.Fatal(scr.Dump())
+	}
 	say("straight")
 	waitScreen(t, c, scr, "<=>")
 }

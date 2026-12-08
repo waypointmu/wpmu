@@ -2,111 +2,130 @@
 
 package gpcell
 
-// Character art (gmcpkg document 14, section 7): the grids a .mudart file carries, the largest
-// that fits. Nothing is rasterised. It needs UTF-8 and at least 256 colours.
+// Character art (gmcpkg document 14, section 7): the grids a .mudart file carries, shown at the
+// size of their room (picture.go). It needs UTF-8 and at least 256 colours.
 
 import (
 	"math"
 	"slices"
-	"strings"
 
 	"github.com/waypointmu/waypointmu/gplus"
 	"github.com/waypointmu/waypointmu/ui/mudart"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
 
+// maxDrawnRows is the height a package's own widget asks for at most.
+const maxDrawnRows = 18
+
+type artFrame struct {
+	mudart.Frame
+	round  bool
+	ghosts int // the fading copies behind a turning line
+}
+
 // frame resolves a drawing with its changes; ok is false when it has no character art to show.
-func (r *renderer) frame(d *gplus.Drawing) (mudart.Frame, bool) {
+// With motion, a repeating animation is sampled at the clock, and the result says that the
+// screen has to be drawn again.
+func (r *renderer) frame(d *gplus.Drawing) (artFrame, bool) {
 	if d == nil || r.o.Art == nil || r.o.ASCII || r.o.Depth < layout.Depth256 {
-		return mudart.Frame{}, false
+		return artFrame{}, false
 	}
 	doc := r.o.Art(d.Package, d.Art)
 	if doc == nil {
-		return mudart.Frame{}, false
+		return artFrame{}, false
 	}
 	st := d.State
 	st.Cells = true
+	st.Draws = "pictures" // no SVG is composed for a terminal
+	out := artFrame{round: doc.Round()}
+	if r.o.Motion {
+		var moving bool
+		if st.Animations, moving = sampled(doc, st.Animations, r.o.Clock); moving {
+			r.animating = true
+			out.ghosts = 3
+		}
+	}
 	f, err := doc.Frame(st)
+	out.Frame = f
 	if err != nil || len(f.Cells) == 0 || len(f.ViewBox) != 4 || !(f.ViewBox[2] > 0) || !(f.ViewBox[3] > 0) {
-		return f, false
+		return out, false
 	}
-	return f, true
+	return out, true
 }
 
-// grids are the sizes that fit in w by h, the largest first.
-func grids(f mudart.Frame, w, h int) []mudart.CellGrid {
-	var out []mudart.CellGrid
-	for _, g := range f.Cells {
-		if g.Cols <= w && g.Rows <= h {
-			out = append(out, g)
-		}
-	}
-	slices.SortStableFunc(out, func(a, b mudart.CellGrid) int { return b.Cols*b.Rows - a.Cols*a.Rows })
-	return out
-}
-
-// partRect is the cells a box of the drawing covers in a grid.
-func partRect(box, view []float64, g mudart.CellGrid) layout.Rect {
-	if len(box) != 4 {
-		return layout.Rect{}
-	}
-	sx, sy := float64(g.Cols)/view[2], float64(g.Rows)/view[3]
-	clamp := func(v float64, n int) int {
-		if !(v >= 0) {
-			return 0
-		}
-		return int(math.Min(math.Round(v), float64(n)))
-	}
-	x0, y0 := clamp((box[0]-view[0])*sx, g.Cols), clamp((box[1]-view[1])*sy, g.Rows)
-	x1, y1 := clamp((box[0]+box[2]-view[0])*sx, g.Cols), clamp((box[1]+box[3]-view[1])*sy, g.Rows)
-	return layout.Rect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}
-}
-
-// paint draws a grid with its top left corner at x0, y0.
-func paint(cv *canvas, x0, y0 int, g mudart.CellGrid) {
-	for _, p := range g.Parts {
-		for i, line := range p.Lines {
-			x, y := p.X, p.Y+i
-			for _, v := range line {
-				if n, ok := v.(int); ok {
-					x += n
-					continue
-				}
-				run, ok := v.([]any)
-				if !ok || len(run) != 4 {
-					continue
-				}
-				s, _ := run[0].(string)
-				var a layout.Attr
-				if c, ok := colour(run[1]); ok {
-					a.FG = c
-				}
-				if c, ok := colour(run[2]); ok {
-					a.BG = c
-				}
-				width, _ := run[3].(int)
-				if width > 0 {
-					if n := len([]rune(s)); n < width {
-						s += strings.Repeat(" ", width-n)
-					}
-				} else {
-					width = textWidth(s)
-				}
-				end := x + width
-				for _, ch := range s {
-					if x >= end {
-						break
-					}
-					n := 1
-					if y >= 0 && y < g.Rows && x >= 0 && x < g.Cols {
-						n = cv.put(x0+x, y0+y, x0+min(end, g.Cols), ch, a)
-					}
-					x += n
-				}
-				x = end
+// sampled gives the running repeating animations the time to show: those that start with the
+// drawing, and those the screen plays.
+func sampled(doc *mudart.Doc, runs any, clock int64) (any, bool) {
+	all := doc.Info().Animations
+	repeats := map[string]bool{}
+	var load []string
+	for _, a := range all {
+		if a.Repeat && a.Duration > 0 {
+			repeats[a.ID] = true
+			if a.Start == "load" {
+				load = append(load, a.ID)
 			}
 		}
 	}
+	if len(repeats) == 0 {
+		return runs, false
+	}
+	at := float64(clock % 3600000)
+	list, _ := runs.([]any)
+	out := slices.Clone(list)
+	listed := map[string]bool{}
+	moving := false
+	for i, v := range out {
+		m, _ := v.(map[string]any)
+		id, _ := m["id"].(string)
+		listed[id] = true
+		if repeats[id] && m["stop"] != true && m["play"] != nil && m["play"] != false {
+			out[i], moving = map[string]any{"id": id, "at": at}, true
+		}
+	}
+	for _, id := range load {
+		if !listed[id] {
+			out, moving = append(out, map[string]any{"id": id, "at": at}), true
+		}
+	}
+	return out, moving
+}
+
+// natural is the rows a drawing takes at w columns: its proportions, a cell twice as high as wide.
+func (f artFrame) natural(w int) int {
+	most := 0
+	for _, g := range f.Cells {
+		most = max(most, g.Rows)
+	}
+	rows := int(math.Round(float64(w) * f.ViewBox[3] / (2 * f.ViewBox[2])))
+	return max(min(rows, most, maxDrawnRows), 1)
+}
+
+// sized chooses the grid to show in a room of w by h and the size to show it at. A round drawing
+// keeps its proportions; any other fills the room. ok is false when the room is too small for
+// every grid.
+func (f artFrame) sized(w, h int) (g mudart.CellGrid, cols, rows int, ok bool) {
+	if w <= 0 || h <= 0 {
+		return g, 0, 0, false
+	}
+	cols, rows = w, h
+	if f.round {
+		ratio := 2 * f.ViewBox[2] / f.ViewBox[3] // columns to a row
+		cols = min(w, int(math.Round(float64(h)*ratio)))
+		rows = max(min(int(math.Round(float64(cols)/ratio)), h), 1)
+	}
+	best := math.Inf(1)
+	for _, c := range f.Cells {
+		d := math.Abs(math.Log(float64(c.Cols)/float64(cols))) + math.Abs(math.Log(float64(c.Rows)/float64(rows)))
+		if c.Cols > cols {
+			d *= 1.5 // leaving columns out loses more than repeating them
+		}
+		if d < best {
+			g, best = c, d
+		}
+	}
+	ok = g.Cols > 0 && cols*5 >= g.Cols*2 && (!f.round || cols >= 10 && rows >= 5)
+	return g, cols, rows, ok
 }
 
 // hits makes controls of a drawing's clickable parts; rect gives where each is shown.
@@ -147,8 +166,8 @@ func hits(cv *canvas, scope string, d *gplus.Drawing, f mudart.Frame, rect func(
 // drawingHeight is what a package's own widget asks for.
 func (r *renderer) drawingHeight(n *gplus.Node, w int, c ctx) int {
 	if f, ok := r.frame(n.Drawing); ok {
-		if g := grids(f, w, 1000); len(g) > 0 {
-			return g[0].Rows
+		if _, _, rows, ok := f.sized(w, f.natural(w)); ok {
+			return rows
 		}
 	}
 	rows := 0
@@ -162,20 +181,27 @@ func (r *renderer) drawingHeight(n *gplus.Node, w int, c ctx) int {
 }
 
 // drawing draws a package's own widget: its character art, else its name and its controls.
-func (r *renderer) drawing(cv *canvas, n *gplus.Node, at layout.Rect, c ctx) {
+func (r *renderer) drawing(cv *canvas, n *gplus.Node, area layout.Rect, c ctx) {
 	d := n.Drawing
 	if d == nil {
 		return
 	}
-	f, ok := r.frame(d)
-	if ok {
-		if g := grids(f, at.W, at.H); len(g) > 0 {
-			paint(cv, at.X, at.Y, g[0])
-			hits(cv, c.scope, d, f, func(h mudart.Hit, _ int) layout.Rect {
-				q := partRect([]float64{h.X, h.Y, h.W, h.H}, f.ViewBox, g[0])
-				return layout.Rect{X: at.X + q.X, Y: at.Y + q.Y, W: max(q.W, 1), H: max(q.H, 1)}
-			}, r.focused)
-			return
+	if f, ok := r.frame(d); ok {
+		h := area.H
+		if f.round {
+			h = min(h, max(f.natural(area.W), h*2/3))
+		}
+		if g, cols, rows, ok := f.sized(area.W, h); ok {
+			if p := compose(g, f.ViewBox, f.ghosts); p != nil {
+				shown := p.fit(cols, rows)
+				x0, y0 := area.X+(area.W-cols)/2, area.Y
+				shown.paint(cv, x0, y0)
+				hits(cv, c.scope, d, f.Frame, func(h mudart.Hit, _ int) layout.Rect {
+					q := shown.rect([]float64{h.X, h.Y, h.W, h.H})
+					return layout.Rect{X: x0 + q.X, Y: y0 + q.Y, W: max(q.W, 1), H: max(q.H, 1)}
+				}, r.focused)
+				return
+			}
 		}
 	}
 	text := c.s.base
@@ -186,11 +212,11 @@ func (r *renderer) drawing(cv *canvas, n *gplus.Node, at layout.Rect, c ctx) {
 		if say(n, c) {
 			s += " (" + n.Unavailable + ")"
 		}
-		cv.text(at.X, at.Y, at.W, s, text)
-		at.Y, at.H = at.Y+1, at.H-1
+		cv.text(area.X, area.Y, area.W, s, text)
+		area.Y, area.H = area.Y+1, area.H-1
 	}
 	for i, h := range d.Hits {
-		if i >= at.H {
+		if i >= area.H {
 			break
 		}
 		id := c.scope + d.Target + "#" + h.Ref + "#" + h.Value
@@ -201,9 +227,9 @@ func (r *renderer) drawing(cv *canvas, n *gplus.Node, at layout.Rect, c ctx) {
 		if r.focused(id) {
 			a.Reverse = true
 		}
-		used := cv.text(at.X, at.Y+i, at.W, "[ "+nz(h.Name, h.Value)+" ]", a)
+		used := cv.text(area.X, area.Y+i, area.W, "[ "+nz(h.Name, h.Value)+" ]", a)
 		cv.ctl = append(cv.ctl, Control{ID: id, Kind: "hit", Label: nz(h.Name, h.Value), Letter: h.Key, Why: h.Unavailable,
 			Disabled: h.Unavailable != "", Event: gplus.Event{Target: d.Target, Event: "click", Ref: h.Ref, Key: h.Value},
-			Rect: layout.Rect{X: at.X, Y: at.Y + i, W: used, H: 1}})
+			Rect: layout.Rect{X: area.X, Y: area.Y + i, W: used, H: 1}})
 	}
 }

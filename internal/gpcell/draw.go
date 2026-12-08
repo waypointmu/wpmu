@@ -50,6 +50,10 @@ type Options struct {
 	Keys map[string]string
 	// NoRoom, when set, is said in place of the names where there is no room for the screen.
 	NoRoom string
+	// Motion lets drawings move: their repeating animations are shown at Clock (milliseconds),
+	// and Result.Animating says to draw again.
+	Motion bool
+	Clock  int64
 	// Art reads a drawing of a package; nil or a nil result: no art.
 	Art   func(pkg, name string) *mudart.Doc
 	State *State
@@ -130,6 +134,8 @@ type Result struct {
 	Close []Control
 	// Collapsed: there was no room, the screen is reduced to a line.
 	Collapsed bool
+	// Animating: something shown moves; draw again soon.
+	Animating bool
 	// InputAt, when positive, is the row of Grid before which the client shows its status line
 	// and input window: directly under the text, where the screen placed a full-width textport.
 	InputAt int
@@ -142,6 +148,7 @@ type renderer struct {
 	// what the text keeps of the area: the player's chosen share, in cells
 	needH, needW int
 	honoured     bool // the text is where the screen placed its textport
+	animating    bool
 }
 
 func (r *renderer) focused(id string) bool { return r.o.Focused && r.o.State.Focus == id }
@@ -240,6 +247,7 @@ func Draw(m *gplus.Model, o Options) Result {
 		r.hint(out, *hint)
 	}
 	res.Grid = out.g
+	res.Animating = r.animating && !res.Collapsed
 	for _, k := range out.ctl {
 		if k.Kind == "close" {
 			res.Close = append(res.Close, k)
@@ -448,6 +456,11 @@ func (r *renderer) viewport(cv *canvas, key string, at layout.Rect, height int, 
 	}
 	src := newCanvas(at.W, max(height, at.H), r.o.ASCII, fill)
 	draw(src)
+	r.scrolled(cv, key, at, src)
+}
+
+// scrolled shows src in at, from the row that keeps the focused control in sight.
+func (r *renderer) scrolled(cv *canvas, key string, at layout.Rect, src *canvas) {
 	off := max(min(r.o.State.Scroll[key], src.g.H-at.H), 0)
 	if r.o.Focused {
 		for _, c := range src.ctl {
@@ -517,7 +530,37 @@ func (r *renderer) shown(b box) *gplus.PlacedWidget {
 }
 
 func (r *renderer) widgetCtx(p *gplus.PlacedWidget) ctx {
-	return ctx{s: r.style(nil), pkg: p.Package, scope: "w:"}
+	return ctx{s: panelled(r.style(p.Tokens)), pkg: p.Package, scope: "w:"}
+}
+
+// plain is what a title's line is filled with before it is drawn.
+func plain(title layout.Attr, s style) layout.Attr {
+	if s.rich {
+		return layout.Attr{BG: s.panel}
+	}
+	return title
+}
+
+// header is the rich form of a widget's title: its name in a rounded block of the accent colour
+// and a rule to the end. It returns the cells the name takes.
+func header(cv *canvas, at layout.Rect, name string, s style, focused bool) int {
+	cv.fill(layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}, ' ', layout.Attr{BG: s.panel})
+	fill := s.mark
+	if focused {
+		fill = layout.Color{Kind: layout.RGB, R: 255, G: 255, B: 255}
+	}
+	n := min(textWidth(Clean(name))+4, at.W)
+	if textWidth(Clean(name))+2 > at.W {
+		// no room for round ends: the name keeps every cell
+		cv.fill(layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}, ' ', layout.Attr{BG: fill})
+		cv.text(at.X, at.Y, at.W, name, layout.Attr{FG: inkOn(fill), BG: fill, Bold: true})
+		return at.W
+	}
+	pill(cv, layout.Rect{X: at.X, Y: at.Y, W: n, H: 1}, name, fill, true)
+	for x := at.X + n + 1; x < at.X+at.W; x++ {
+		cv.put(x, at.Y, x+1, '▂', layout.Attr{FG: s.rule, BG: s.panel})
+	}
+	return n
 }
 
 // boxHeight is what a box asks for at width w.
@@ -571,9 +614,14 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 	if at.W <= 0 || at.H <= 0 {
 		return
 	}
+	st := r.widgetCtx(p).s
 	title := layout.Attr{Bold: true, Underline: true}
 	if p.Unavailable != "" {
 		title = layout.Attr{Dim: true, Underline: true}
+	}
+	if st.rich {
+		cv.fill(at, ' ', st.base)
+		title = layout.Attr{FG: inkOn(st.mark), BG: st.mark, Bold: true}
 	}
 	if len(b.widgets) > 1 {
 		x := at.X
@@ -637,22 +685,31 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 		if p.Collapsed {
 			name += " [+]"
 		}
-		cv.fill(layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}, ' ', s)
-		if key := r.keyOf(p); key != "" && at.W >= len(key)+closeWidth {
-			w := at.W - len(key) - closeWidth // what is left for the name
-			cv.text(at.X, at.Y, max(w-1, 0), name, s)
-			cv.ctl = append(cv.ctl, Control{ID: id, Kind: "title", Action: id, Label: p.Name, Rect: layout.Rect{X: at.X, Y: at.Y, W: w + len(key), H: 1}})
-			keyedClose(cv, p, key, at.X+w, at.Y, true)
+		key := r.keyOf(p)
+		if key != "" && at.W < len(key)+closeWidth {
+			key = ""
+		}
+		w := at.W // what is left for the name beside the [x], and the widget's short key
+		if key != "" {
+			w -= len(key) + closeWidth
+		} else if w > closeWidth+2 {
+			w -= closeWidth
+		}
+		nameW := w
+		if key != "" {
+			nameW = max(w-1, 0)
+		}
+		cv.fill(layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}, ' ', plain(s, st))
+		if st.rich {
+			header(cv, layout.Rect{X: at.X, Y: at.Y, W: nameW, H: 1}, name, st, r.focused(id))
 		} else {
-			w := at.W // what is left for the name beside the [x]
-			if w > closeWidth+2 {
-				w -= closeWidth
-			}
-			cv.text(at.X, at.Y, w, name, s)
-			cv.ctl = append(cv.ctl, Control{ID: id, Kind: "title", Action: id, Label: p.Name, Rect: layout.Rect{X: at.X, Y: at.Y, W: w, H: 1}})
-			if w < at.W {
-				closeBox(cv, p, at.X+w, at.Y, true)
-			}
+			cv.text(at.X, at.Y, nameW, name, s)
+		}
+		cv.ctl = append(cv.ctl, Control{ID: id, Kind: "title", Action: id, Label: p.Name, Rect: layout.Rect{X: at.X, Y: at.Y, W: w + len(key), H: 1}})
+		if key != "" {
+			keyedClose(cv, p, key, at.X+w, at.Y, !st.rich)
+		} else if w < at.W {
+			closeBox(cv, p, at.X+w, at.Y, !st.rich)
 		}
 		at.Y, at.H = at.Y+1, at.H-1
 	}
@@ -676,7 +733,7 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 	if least <= at.H {
 		nat = at.H
 	}
-	r.viewport(cv, "w:"+p.ID, at, nat, layout.Attr{}, func(v *canvas) {
+	r.viewport(cv, "w:"+p.ID, at, nat, c.s.base, func(v *canvas) {
 		r.node(v, p.Content, layout.Rect{W: at.W, H: v.g.H}, c)
 	})
 }
@@ -1089,26 +1146,9 @@ func (r *renderer) flowScreens(cv *canvas, at layout.Rect) {
 	})
 }
 
-func anchored(list []*gplus.Node, depth int, found func(*gplus.Node)) {
-	for _, n := range list {
-		if n.Anchor != "" {
-			found(n)
-			continue
-		}
-		if depth < maxDepth {
-			anchored(n.Children, depth+1, found)
-			if n.Slot != nil {
-				anchored(n.Slot.Nodes, depth+1, found)
-			}
-		}
-	}
-}
-
-// art draws a screen on its character art, when it has a grid that fits and leaves the text its
-// room. Parts without an anchor are then not shown (document 14, section 7).
+// art draws a screen on its character art, when that fits and leaves the text its room.
 func (r *renderer) art(cv *canvas, area layout.Rect, s *gplus.Screen) (layout.Rect, bool) {
-	f, ok := r.frame(s.Art)
-	if !ok {
+	if s.Art == nil {
 		return layout.Rect{}, false
 	}
 	room, side := area, layout.Rect{}
@@ -1116,60 +1156,54 @@ func (r *renderer) art(cv *canvas, area layout.Rect, s *gplus.Screen) (layout.Re
 		scratch := newCanvas(cv.g.W, cv.g.H, r.o.ASCII, layout.Attr{})
 		room, side = r.sideColumn(scratch, area, m)
 	}
-	for _, g := range grids(f, room.W, room.H) {
-		x := room.X + (room.W-g.Cols)/2
-		part := func(name string) layout.Rect {
-			q := partRect(f.Boxes[name], f.ViewBox, g)
-			q.X, q.Y = q.X+x, q.Y+room.Y
-			return q
-		}
-		text := side
-		switch {
-		case side.W > 0:
-		case r.m.Textport.Anchor != "":
-			text = part(r.m.Textport.Anchor)
-			if text.Y+text.H >= room.Y+g.Rows {
-				text.H = room.Y + room.H - text.Y // at the foot of the drawing: and the room below
-			}
-			if text.H < r.needH || text.W < min(MinTextCols, area.W) {
-				continue
-			}
-		default:
-			if room.H-g.Rows < r.needH {
-				continue
-			}
-			text = layout.Rect{X: area.X, Y: room.Y + g.Rows, W: area.W, H: room.H - g.Rows}
-		}
-		if side.W > 0 {
-			up := '│'
-			sep := side.X - 1
-			if side.X == area.X {
-				sep = side.X + side.W
-			}
-			cv.fill(layout.Rect{X: sep, Y: area.Y, W: 1, H: area.H}, up, layout.Attr{Dim: true})
-		}
-		paint(cv, x, room.Y, g)
-		c := r.screenCtx(s)
-		hits(cv, c.scope, s.Art, f, func(h mudart.Hit, _ int) layout.Rect {
-			q := partRect([]float64{h.X, h.Y, h.W, h.H}, f.ViewBox, g)
-			return layout.Rect{X: x + q.X, Y: room.Y + q.Y, W: max(q.W, 1), H: max(q.H, 1)}
-		}, r.focused)
-		anchored(s.Nodes, 0, func(n *gplus.Node) {
-			if n.Widget != "textport" {
-				r.node(cv, n, part(n.Anchor), c)
-			}
-		})
+	anchor, textRows := "", r.needH
+	if side.W == 0 {
+		anchor = r.m.Textport.Anchor
 		if r.o.Raised {
-			// raised over the drawing: its controls keep working by their letters and in turn
-			h := max(text.H, area.H*raisedShare/100)
-			text = layout.Rect{X: area.X, Y: area.Y + area.H - h, W: area.W, H: h}
-			for i, k := range cv.ctl {
-				if strings.HasPrefix(k.ID, c.scope) && k.Rect.Y+k.Rect.H > text.Y {
-					cv.ctl[i].Rect = layout.Rect{}
+			textRows = max(textRows, area.H*raisedShare/100)
+		}
+		if anchor == "" {
+			room.H = area.H - textRows // the drawing above, the text below
+		}
+	}
+	c := r.screenCtx(s)
+	trial := newCanvas(cv.g.W, cv.g.H, r.o.ASCII, c.s.base)
+	text, ok := r.drawn(trial, s, room, c, anchor, textRows)
+	if !ok && anchor != "" && r.o.Raised {
+		textRows = r.needH
+		text, ok = r.drawn(trial, s, room, c, anchor, textRows)
+	}
+	if !ok {
+		return layout.Rect{}, false
+	}
+	switch {
+	case side.W > 0:
+		text = side
+	case anchor == "":
+		used := 0
+		for y := room.Y; y < room.Y+room.H; y++ {
+			for x := room.X; x < room.X+room.W; x++ {
+				if trial.g.At(x, y).R != ' ' || trial.g.At(x, y).A != c.s.base {
+					used = y + 1 - room.Y
 				}
 			}
 		}
-		return text, true
+		text = layout.Rect{X: area.X, Y: room.Y + used, W: area.W, H: area.H - used}
+	case text.W < min(MinTextCols, area.W):
+		return layout.Rect{}, false
 	}
-	return layout.Rect{}, false
+	for y := area.Y; y < area.Y+area.H; y++ {
+		for x := area.X; x < area.X+area.W; x++ {
+			cv.g.Set(x, y, trial.g.At(x, y))
+		}
+	}
+	cv.ctl = append(cv.ctl, trial.ctl...)
+	if side.W > 0 {
+		sep := side.X - 1
+		if side.X == area.X {
+			sep = side.X + side.W
+		}
+		cv.fill(layout.Rect{X: sep, Y: area.Y, W: 1, H: area.H}, '│', layout.Attr{Dim: true})
+	}
+	return text, true
 }

@@ -64,7 +64,8 @@ type gpView struct {
 	off      bool // the player hid the screen or widgets
 	anim     time.Time
 	animFor  time.Duration
-	raised   bool // as the screen last had it
+	next     time.Time // of a moving drawing's frames
+	raised   bool      // as the screen last had it
 	art      map[string]*mudart.Doc
 	versions map[string]string // package -> the release presented
 	removed  *gpRemoved        // for /widget undo
