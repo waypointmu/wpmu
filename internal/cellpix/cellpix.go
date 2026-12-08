@@ -7,6 +7,7 @@
 package cellpix
 
 import (
+	"math"
 	"math/bits"
 
 	"github.com/waypointmu/waypointmu/display"
@@ -41,6 +42,9 @@ type Options struct {
 	// Indexed: only the 256 xterm colours. The colours returned are then palette entries, and the
 	// glyph is chosen by how it looks with them.
 	Indexed bool
+	// FontInk: the terminal takes block characters from SF Mono, whose blocks cover one em of the
+	// line and not the cell (Apple Terminal). Only the Quadrant tier's characters are then used.
+	FontInk bool
 }
 
 // Cell is what to write.
@@ -90,6 +94,52 @@ var base = func() []glyph {
 		out = append(out, glyph{rows(SY-k, SY), r})
 	}
 	return append(out, glyph{cols(0, 1), '▎'}, glyph{cols(0, 3), '▊'})
+}()
+
+// fontInk are the same blocks as SF Mono draws them: from 15 % to 99 % of the cell's height
+// (U+2588 spans 1584 above to 464 below the baseline of a line of 1950 + 494 units), so that the
+// top of every cell shows the background and the half blocks divide at 57 %. A shape with its
+// colours swapped is then not the opposite shape, so every one is listed. A cell all of one colour
+// is a space.
+var fontInk = func() []glyph {
+	const top, em = (1950.0 - 1584) / 2444, 2048.0 / 2444
+	box := func(x0, y0, x1, y1 float64) uint32 {
+		var m uint32
+		for y := range SY {
+			cy := (float64(y) + 0.5) / SY
+			for x := range SX {
+				cx := (float64(x) + 0.5) / SX
+				if cx >= x0 && cx < x1 && cy >= top+y0*em && cy < top+y1*em {
+					m |= 1 << (y*SX + x)
+				}
+			}
+		}
+		return m
+	}
+	var out []glyph
+	seen := map[uint32]bool{0: true}
+	add := func(r rune, m uint32) {
+		if !seen[m] {
+			seen[m], out = true, append(out, glyph{m, r})
+		}
+	}
+	for i, r := range []rune("▄▀▌▐█▘▝▖▗▚▞▙▟▛▜") {
+		bits := []int{12, 3, 5, 10, 15, 1, 2, 4, 8, 9, 6, 13, 14, 7, 11}[i] // top left, top right, bottom left, bottom right
+		var m uint32
+		for q := range 4 {
+			if bits&(1<<q) != 0 {
+				x, y := float64(q%2)/2, float64(q/2)/2
+				m |= box(x, y, x+0.5, y+0.5)
+			}
+		}
+		add(r, m)
+	}
+	for i, r := range []rune("▁▂▃▅▆▇") {
+		add(r, box(0, 1-float64([]int{1, 2, 3, 5, 6, 7}[i])/8, 1, 1))
+	}
+	add('▎', box(0, 0, 0.25, 1))
+	add('▊', box(0, 0, 0.75, 1))
+	return out
 }()
 
 // sextants: bit i is row i/2, column i%2 of 2 x 3.
@@ -155,8 +205,47 @@ func indexed(c svgpix.RGB) svgpix.RGB {
 // flat is the squared spread under which a cell is one colour: about 3 levels a channel.
 const flat = 3 * 3 * 3 * n
 
-// Convert chooses the glyph and the two colours that differ least, in squared RGB, from the
-// pixels: for each shape the best colours are the means of the pixels inside and outside it.
+// Light is added up as light: sRGB values to linear and back.
+var (
+	linear [256]float32
+	srgb   [4096]uint8
+)
+
+func init() {
+	for i := range linear {
+		v := float64(i) / 255
+		if v <= 0.04045 {
+			linear[i] = float32(v / 12.92)
+		} else {
+			linear[i] = float32(math.Pow((v+0.055)/1.055, 2.4))
+		}
+	}
+	for i := range srgb {
+		x := float64(i) / float64(len(srgb)-1)
+		if x <= 0.0031308 {
+			x *= 12.92
+		} else {
+			x = 1.055*math.Pow(x, 1/2.4) - 0.055
+		}
+		srgb[i] = uint8(math.Max(0, math.Min(x*255+0.5, 255)))
+	}
+}
+
+// light is the colour the eye sees of the pixels of mask together.
+func light(b *Block, mask uint32) svgpix.RGB {
+	var r, g, bl float32
+	for m := mask; m != 0; m &= m - 1 {
+		p := &b[bits.TrailingZeros32(m)]
+		r, g, bl = r+linear[p.R], g+linear[p.G], bl+linear[p.B]
+	}
+	k := float32(len(srgb)-1) / float32(bits.OnesCount32(mask))
+	at := func(v float32) uint8 { return srgb[min(int(v*k+0.5), len(srgb)-1)] }
+	return svgpix.RGB{R: at(r), G: at(g), B: at(bl)}
+}
+
+// Convert chooses the glyph whose two sides differ least, in squared RGB, from the pixels inside
+// and outside it, and gives each side the colour of its pixels' light added together. The measured
+// comparison with a solver in OKLab is in docs/GMCPPLUS-PIXELS.md.
 func Convert(b *Block, o Options) Cell {
 	var all sum
 	squares := 0
@@ -184,6 +273,7 @@ func Convert(b *Block, o Options) Cell {
 		one = indexed(mean)
 	}
 	best := Cell{R: ' ', FG: one, BG: one}
+	shape := uint32(0)
 	least := cost(all, n, one, one)
 	try := func(g glyph) {
 		var in sum
@@ -201,13 +291,17 @@ func Convert(b *Block, o Options) Cell {
 		}
 		// a later, finer shape has to be clearly better
 		if c := cost(in, k, f, bg); c < least-least/64 {
-			least, best = c, Cell{R: g.r, FG: f, BG: bg}
+			least, best, shape = c, Cell{R: g.r, FG: f, BG: bg}, g.mask
 		}
 	}
-	for _, g := range base {
+	shapes, tier := base, o.Tier
+	if o.FontInk {
+		shapes, tier = fontInk, Quadrant
+	}
+	for _, g := range shapes {
 		try(g)
 	}
-	switch o.Tier {
+	switch tier {
 	case Sextant:
 		for _, g := range sextants {
 			try(g)
@@ -215,6 +309,12 @@ func Convert(b *Block, o Options) Cell {
 	case Octant:
 		for _, g := range octants {
 			try(g)
+		}
+	}
+	if shape != 0 {
+		best.FG, best.BG = light(b, shape), light(b, ^shape)
+		if o.Indexed {
+			best.FG, best.BG = indexed(best.FG), indexed(best.BG)
 		}
 	}
 	if best.FG == best.BG {

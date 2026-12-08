@@ -42,6 +42,21 @@ func TestShapes(t *testing.T) {
 	}
 }
 
+// Where blocks come from SF Mono the top of a cell is background: shapes are chosen for that.
+func TestFontInk(t *testing.T) {
+	o := Options{FontInk: true}
+	check(t, "one colour", block(func(x, y int) bool { return false }), o, ' ')
+	check(t, "all but the top", block(func(x, y int) bool { return y >= 1 }), o, '█')
+	check(t, "lower, as the half block divides", block(func(x, y int) bool { return y >= 5 }), o, '▄')
+	check(t, "upper, under the gap", block(func(x, y int) bool { return y >= 1 && y < 5 }), o, '▀')
+	check(t, "the last row", block(func(x, y int) bool { return y == 7 }), o, '▁')
+	for _, g := range fontInk {
+		if g.mask&(1<<SX-1) != 0 {
+			t.Errorf("%q inks the top row", g.r)
+		}
+	}
+}
+
 func TestTables(t *testing.T) {
 	if len(sextants) != 60 || sextants[0].r != 0x1fb00 || sextants[59].r != 0x1fb3b {
 		t.Error("sextants", len(sextants))

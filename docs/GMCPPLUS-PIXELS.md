@@ -33,9 +33,43 @@ and below it are squeezed (to 62% at the least; 56% while a script has raised th
   `gpcell.Pixels.Convert`, to try another method. `gpcell.Pixels.Load` takes another form of art than SVG.
 - Only what changed is painted again.
 
+## Block characters that do not fill the cell
+
+In SF Mono (Apple Terminal) the block characters span 1584 units above to 464 below the baseline of a line of
+1950 + 494: the top 15 % of a cell is never inked and the half blocks divide at 57 %. With `FontInk` the shapes
+are matched as the font draws them, and a cell of one colour is a space. `/set gmcpplus_ink=exact|font`
+overrides what is assumed from `TERM_PROGRAM`.
+
+## The cell choice, measured
+
+Compared on 8 December 2026 with the OKLab solver of `plans/terminal-render` (its blurred OKLab error against
+the desktop helm screenshot, SF ink model; lower is better):
+
+| | its solver | this one |
+|---|---|---|
+| 240x62, 24 bit | 2.05 | 2.03 |
+| 150x46, 24 bit | 2.35 | 2.47 |
+| 240x62, 256 colours | 4.36 (190 ms) | 4.00 (33 ms) |
+| 150x46, 256 colours | 4.71 (67 ms) | 4.28 (15 ms) |
+
+So this one chooses the shape in sRGB and mixes each side's colour as linear light, and no more. Dithering is
+not done.
+
 ## Choosing the rasteriser
 
 The painter is wpmu's own (about 900 lines, standard library only). `golang.org/x/image/vector` has no
 even-odd rule, which the art uses; `srwiley/oksvg` follows references and gives no bounds on the work.
 Package art is untrusted: size, elements, depth, path length and painting work are bounded, nothing outside
 the document is read, and `FuzzDraw` covers it.
+
+## Cost, measured
+
+Scratch test game, Apple M-series, 8 December 2026. A frame is the whole of `gpcell.Draw`, the work each
+keystroke or game update causes at most.
+
+| | 239x65 | 150x46 |
+|---|---|---|
+| first or resized frame | 9 ms | 6 ms |
+| radar sweep frame (about 9 a second) | 1.9 ms | 1.6 ms |
+| process CPU while the sweep turns | 6 % of one core | 5 % |
+| written to the terminal while it turns | 20 KB/s | 11 KB/s |
