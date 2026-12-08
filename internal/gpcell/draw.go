@@ -545,13 +545,14 @@ func (r *renderer) boxHeight(b box, w int) int {
 const closeWidth = 3
 
 // closeBox draws the client's [x] of a widget's title; no package draws or moves it.
-func closeBox(cv *canvas, p *gplus.PlacedWidget, x, y int) {
+func closeBox(cv *canvas, p *gplus.PlacedWidget, x, y int, under bool) {
 	a := layout.Attr{Bold: true}
 	why := ""
 	if p.Locked {
 		a = layout.Attr{Dim: true}
 		why = p.Name + " is locked: /widget unlock " + p.ID + " first."
 	}
+	a.Underline = under // the title's underline runs on under its key and [x]
 	cv.text(x, y, closeWidth, "[x]", a)
 	id := "remove:" + p.ID
 	cv.ctl = append(cv.ctl, Control{ID: id, Kind: "close", Action: id, Label: p.Name, Disabled: p.Locked, Why: why,
@@ -611,10 +612,10 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 			}
 			cv.ctl = append(cv.ctl, k)
 			if key != "" {
-				keyedClose(cv, t, key, x+n, at.Y)
+				keyedClose(cv, t, key, x+n, at.Y, t == p)
 				n += len(key) + closeWidth
 			} else if n > 0 && x+n+closeWidth <= at.X+at.W {
-				closeBox(cv, t, x+n, at.Y)
+				closeBox(cv, t, x+n, at.Y, t == p)
 				n += closeWidth
 			}
 			x += n + 1
@@ -635,7 +636,7 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 			w := at.W - len(key) - closeWidth // what is left for the name
 			cv.text(at.X, at.Y, max(w-1, 0), name, s)
 			cv.ctl = append(cv.ctl, Control{ID: id, Kind: "title", Action: id, Label: p.Name, Rect: layout.Rect{X: at.X, Y: at.Y, W: w + len(key), H: 1}})
-			keyedClose(cv, p, key, at.X+w, at.Y)
+			keyedClose(cv, p, key, at.X+w, at.Y, true)
 		} else {
 			w := at.W // what is left for the name beside the [x]
 			if w > closeWidth+2 {
@@ -644,7 +645,7 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 			cv.text(at.X, at.Y, w, name, s)
 			cv.ctl = append(cv.ctl, Control{ID: id, Kind: "title", Action: id, Label: p.Name, Rect: layout.Rect{X: at.X, Y: at.Y, W: w, H: 1}})
 			if w < at.W {
-				closeBox(cv, p, at.X+w, at.Y)
+				closeBox(cv, p, at.X+w, at.Y, true)
 			}
 		}
 		at.Y, at.H = at.Y+1, at.H-1

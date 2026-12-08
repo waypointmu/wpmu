@@ -16,9 +16,9 @@ import (
 func (r *renderer) keyOf(p *gplus.PlacedWidget) string { return strings.ToUpper(r.o.Keys[p.ID]) }
 
 // keyedClose draws a key and the [x] after it at x.
-func keyedClose(cv *canvas, p *gplus.PlacedWidget, key string, x, y int) {
-	cv.text(x, y, len(key), key, layout.Attr{Dim: p.Locked})
-	closeBox(cv, p, x+len(key), y)
+func keyedClose(cv *canvas, p *gplus.PlacedWidget, key string, x, y int, under bool) {
+	cv.text(x, y, len(key), key, layout.Attr{Dim: p.Locked, Underline: under})
+	closeBox(cv, p, x+len(key), y, under)
 }
 
 // tabLimits is how many cells each tab's name may take so that every tab of a box w wide keeps
