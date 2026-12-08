@@ -12,6 +12,7 @@ package gpcell
 import (
 	"math"
 	"slices"
+	"unicode"
 
 	"github.com/waypointmu/waypointmu/ui/mudart"
 	"github.com/waypointmu/wpmu/internal/layout"
@@ -31,12 +32,21 @@ type lettering struct {
 	align   string
 }
 
+// point is a mark that stands for a thing (a body on a chart, a contact): placed after fitting,
+// so that leaving columns out never loses it.
+type point struct {
+	x, y int
+	ch   rune
+	fg   layout.Color
+}
+
 type picture struct {
 	cols, rows int
 	dots       []dot // 2*cols by 4*rows
 	glyph      []rune
 	glyphFG    []layout.Color
 	text       []lettering
+	points     []point
 	view       []float64
 }
 
@@ -160,13 +170,16 @@ func (p *picture) part(part mudart.CellPart, ghosts int) {
 							moved = append(moved, source{2*x + k%2, 4*y + k/2, d})
 						}
 					}
+					if mask == 0 && !braille && ch != ' ' {
+						// a mark of a turned or scaled part goes where the part goes
+						nx, ny := p.carry(part.Matrix, x, y, 1)
+						p.mark(nx, ny, ch, fg)
+					}
 				case mask != 0 || ch == ' ' || ch == 0x2800:
 					p.cell(x, y, mask, fg, bg, hasFG, hasBG, braille)
 				default: // a line or a mark: the character itself
 					p.cell(x, y, 0, fg, bg, false, hasBG, false)
-					if x >= 0 && x < p.cols && y >= 0 && y < p.rows {
-						p.glyph[y*p.cols+x], p.glyphFG[y*p.cols+x] = ch, fg
-					}
+					p.mark(x, y, ch, fg)
 				}
 				x++
 			}
@@ -190,6 +203,21 @@ func (p *picture) part(part mudart.CellPart, ghosts int) {
 	p.place(moved, m, 0)
 }
 
+// mark puts a character that is a shape of its own, over the dots drawn before it.
+func (p *picture) mark(x, y int, ch rune, fg layout.Color) {
+	if x < 0 || x >= p.cols || y < 0 || y >= p.rows {
+		return
+	}
+	if ch >= 0x25a0 && ch <= 0x25ff { // geometric shapes
+		p.points = append(p.points, point{x, y, ch, fg})
+		return
+	}
+	p.glyph[y*p.cols+x], p.glyphFG[y*p.cols+x] = ch, fg
+	for k := range 8 {
+		p.dots[(4*y+k/2)*2*p.cols+2*x+k%2].inked = false
+	}
+}
+
 // then is m after r.
 func then(m, r []float64) []float64 {
 	return []float64{r[0]*m[0] + r[2]*m[1], r[1]*m[0] + r[3]*m[1], r[0]*m[2] + r[2]*m[3], r[1]*m[2] + r[3]*m[3],
@@ -208,10 +236,9 @@ func centre(m []float64) (float64, float64, bool) {
 
 func isLettering(s string) bool {
 	for _, r := range s {
-		if r == ' ' || blockMasks[r] != 0 || r >= 0x2500 && r <= 0x259f || r >= 0x2800 && r <= 0x28ff {
-			return false
-		}
-		return true
+		// words and numbers; lines, blocks and the marks that stand for a point (● ▲ ■ ○ ◂)
+		// are shapes, which stay where they are
+		return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsPunct(r)
 	}
 	return false
 }
@@ -263,6 +290,7 @@ func (p *picture) place(list []source, m []float64, fade float64) {
 				c = mix(c, under, fade)
 			}
 			t.ink, t.inked = c, true
+			p.glyph[(y/4)*p.cols+x/2] = 0
 		}
 	}
 	src := map[[2]int]dot{}
@@ -314,6 +342,7 @@ func (p *picture) cell(x, y int, mask uint8, fg, bg layout.Color, hasFG, hasBG, 
 		switch {
 		case on && hasFG && braille:
 			d.ink, d.inked = fg, true
+			p.glyph[y*p.cols+x] = 0
 			if hasBG {
 				d.area, d.has = bg, true
 			}
@@ -492,7 +521,24 @@ func (f fitted) paint(cv *canvas, x0, y0 int) {
 			p.show(cv, x0+i, y0+j, sx, sy)
 		}
 	}
-	f.letter(cv, x0, y0)
+	var taken []int // the cells of the points: words keep off them
+	for _, m := range p.points {
+		i, j := at(f.x, m.x), at(f.y, m.y)
+		if i < len(f.x) && j < len(f.y) {
+			cx, cy := x0+i, y0+j
+			if cx >= 0 && cy >= 0 && cx < cv.g.W && cy < cv.g.H {
+				c := cv.g.At(cx, cy)
+				back := c.A.BG
+				if c.R == '█' {
+					back = c.A.FG
+				}
+				cv.g.Set(cx, cy, layout.Cell{R: ' ', A: layout.Attr{BG: back}})
+				cv.put(cx, cy, cx+1, m.ch, layout.Attr{FG: m.fg, BG: back})
+				taken = append(taken, j*len(f.x)+i)
+			}
+		}
+	}
+	f.letter(cv, x0, y0, taken)
 }
 
 // show encodes one cell of the picture as a character.
@@ -585,9 +631,12 @@ func (p *picture) show(cv *canvas, cx, cy, x, y int) {
 
 // letter writes the drawing's words over it, where its anchor says, whole where there is room:
 // kept inside the drawing and off other words.
-func (f fitted) letter(cv *canvas, x0, y0 int) {
+func (f fitted) letter(cv *canvas, x0, y0 int, taken []int) {
 	w, h := len(f.x), len(f.y)
 	used := make([]bool, w*h)
+	for _, i := range taken {
+		used[i] = true
+	}
 	for _, t := range f.p.text {
 		s := Clean(t.s)
 		n := textWidth(s)
@@ -611,7 +660,7 @@ func (f fitted) letter(cv *canvas, x0, y0 int) {
 			if row < 0 || row >= h {
 				return false
 			}
-			return !slices.Contains(used[row*w+max(x-1, 0):row*w+min(x+n+1, w)], true)
+			return !slices.Contains(used[row*w+x:row*w+min(x+n, w)], true)
 		}
 		if !free(row) {
 			switch {
