@@ -43,9 +43,6 @@ func greedy(presentation string) *gplus.Model {
 		m.Screens = []*gplus.Screen{screen}
 		m.Textport = gplus.Textport{Node: "t"}
 	}
-	if presentation == gplus.Widgets {
-		m.Extra = tall("x", 40)
-	}
 	if presentation != gplus.TextOnly {
 		for _, zone := range []string{"left", "right", "top", "bottom", "left", "top"} {
 			w := widget(zone+itoa(len(m.Widgets)), zone, tall(zone, 30))
@@ -66,7 +63,7 @@ func TestTextKeepsItsSize(t *testing.T) {
 		for _, p := range []string{gplus.Immersive, gplus.Widgets, gplus.TextOnly} {
 			for chosen, share := range map[string]float64{"": 0.5, "large": 0.5, "balanced": 0.35, "compact": 0.25} {
 				w, h := size[0], size[1]
-				res := Draw(greedy(p), Options{W: w, H: h, Depth: layout.DepthTrue, Size: chosen, LogKey: "F3", OffKey: "F4"})
+				res := Draw(greedy(p), Options{W: w, H: h, Depth: layout.DepthTrue, Size: chosen, OffKey: "F4"})
 				r := res.Text
 				if r.X < 0 || r.Y < 0 || r.X+r.W > w || r.Y+r.H > h {
 					t.Fatalf("%v %s: text outside: %+v", size, p, r)
@@ -88,14 +85,20 @@ func TestTextKeepsItsSize(t *testing.T) {
 	}
 }
 
-func TestExpanded(t *testing.T) {
-	for _, h := range []int{10, 20, 40} {
-		res := Draw(greedy(gplus.Immersive), Options{W: 100, H: h, Expanded: true, LogKey: "F3", OffKey: "F4"})
-		if res.Text.H != h-1 || res.Text.W != 100 || h >= 5 && res.Text.H*10 < h*8 {
-			t.Errorf("height %d: text %+v", h, res.Text)
+func TestHidden(t *testing.T) {
+	for p, want := range map[string]string{gplus.Immersive: "[Show screen F4]", gplus.Widgets: "[Show widgets F4]"} {
+		for _, h := range []int{10, 20, 40} {
+			res := Draw(greedy(p), Options{W: 100, H: h, Hidden: true, OffKey: "F4"})
+			if res.Text.H != h-1 || res.Text.W != 100 {
+				t.Errorf("%s height %d: text %+v", p, h, res.Text)
+			}
+			if got := strings.TrimSpace(res.Grid.Row(0)); got != want || len(res.Controls) != 1 {
+				t.Errorf("strip: %q, %d controls", got, len(res.Controls))
+			}
 		}
-		if !strings.HasPrefix(res.Grid.Row(0), "[LOG* F3] [OFF F4] Big") {
-			t.Errorf("strip: %q", res.Grid.Row(0))
+		res := Draw(greedy(p), Options{W: 100, H: 40, OffKey: "F4"})
+		if got, hide := res.Grid.Row(0), strings.Replace(want, "Show", "Hide", 1); !strings.Contains(got, hide) || strings.Contains(got, "LOG") {
+			t.Errorf("bar: %q", got)
 		}
 	}
 }
@@ -254,10 +257,10 @@ func TestNoControlsInCells(t *testing.T) {
 	for _, p := range []string{gplus.Immersive, gplus.Widgets, gplus.TextOnly} {
 		m := &gplus.Model{Presentation: p, Available: []string{bad}, Place: gplus.PlaceRef{Label: bad},
 			Nav:     []gplus.NavItem{{Title: bad}, {Title: bad}},
-			Notices: []gplus.Notice{{Name: bad}}, Widgets: []*gplus.PlacedWidget{w}, Extra: nodes,
+			Notices: []gplus.Notice{{Name: bad}}, Widgets: []*gplus.PlacedWidget{w},
 			Panels:  []gplus.PanelView{{Title: bad, Data: map[string]any{bad: bad}}, {Title: "x", Unavailable: bad}},
 			Screens: []*gplus.Screen{{Title: bad, Nodes: nodes, Unavailable: bad}}}
-		for _, o := range []Options{{W: 120, H: 60, Focused: true}, {W: 120, H: 60, Expanded: true}, {W: 40, H: 12, ASCII: true}} {
+		for _, o := range []Options{{W: 120, H: 60, Focused: true}, {W: 120, H: 60, Hidden: true}, {W: 40, H: 12, ASCII: true}} {
 			st := NewState()
 			o.State = st
 			res := Draw(m, o)

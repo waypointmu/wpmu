@@ -163,47 +163,43 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	waitScreen(t, c, scr, "hello")
 	keys("\x15")
 
-	// a screen's script raises the text; the player's own key lowers it again
+	// a screen's script raises the text, and the screen's own call lowers it; there is no client LOG
 	var resting int
-	c.Do(func(*gtfparser.Interp) {
-		resting = c.fg.gpv.result.Text.H
-		if _, err := c.pkgManager().CallExport("w", "game/hud", "raise", nil); err != nil {
-			t.Error(err)
-		}
-	})
-	time.Sleep(250 * time.Millisecond)
-	c.Flush()
-	waitScreen(t, c, scr, "[LOG* F3]")
+	raise := func() {
+		c.Do(func(*gtfparser.Interp) {
+			if _, err := c.pkgManager().CallExport("w", "game/hud", "raise", nil); err != nil {
+				t.Error(err)
+			}
+		})
+		time.Sleep(250 * time.Millisecond) // the transition's four steps
+		c.Flush()
+	}
+	c.Do(func(*gtfparser.Interp) { resting = c.fg.gpv.result.Text.H })
+	raise()
 	c.Do(func(*gtfparser.Interp) {
 		if h := c.fg.gpv.result.Text.H; h <= resting {
 			t.Errorf("raised text %d rows, resting %d", h, resting)
 		}
+		c.fg.gpv.world.RaiseTextport(false)
+		c.fg.gpv.dirty = true
+		c.scheduleRender()
 	})
-	keys("\x1bOR")
-	waitScreen(t, c, scr, "[LOG F3]")
-	c.Do(func(*gtfparser.Interp) {
-		if c.fg.gpv.world.Raised() || c.fg.gpv.expanded {
-			t.Error("not lowered")
-		}
-	})
-
-	// LOG and screen off
-	keys("\x1bOR")
-	waitScreen(t, c, scr, "[LOG* F3]")
-	gone(t, c, scr, "SCRIPTED TITLE")
-	time.Sleep(250 * time.Millisecond) // the transition's four steps
-	c.Flush()
-	c.Do(func(*gtfparser.Interp) {
-		if text, rows := c.fg.gpv.result.Text, c.ui.OutRows(); text.H*10 < rows*8 {
-			t.Errorf("expanded text %+v of %d rows", text, rows)
-		}
-	})
-	keys("\x1bOR")
+	keys("\x1bOR") // F3 does nothing to the screen
+	gone(t, c, scr, "LOG")
 	waitScreen(t, c, scr, "SCRIPTED TITLE")
+
+	// hide the screen and show it again
 	keys("\x1bOS")
-	gone(t, c, scr, "[LOG F3]")
+	waitScreen(t, c, scr, "[Show screen F4]")
+	gone(t, c, scr, "SCRIPTED TITLE")
+	c.Do(func(*gtfparser.Interp) {
+		if text, rows := c.fg.gpv.result.Text, c.ui.OutRows(); text.H != rows-1 {
+			t.Errorf("hidden: text %+v of %d rows", text, rows)
+		}
+	})
 	keys("\x1bOS")
-	waitScreen(t, c, scr, "[LOG F3]")
+	waitScreen(t, c, scr, "SCRIPTED TITLE")
+	waitScreen(t, c, scr, "[Hide screen F4]")
 
 	// the widgets view: a widget the package suggested to float starts at the side
 	run("/widget view widgets")
@@ -241,5 +237,5 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 
 	// a disconnect ends the screen
 	g.srv.Close()
-	gone(t, c, scr, "[LOG F3]")
+	gone(t, c, scr, "[Hide widgets F4]")
 }

@@ -40,7 +40,7 @@ func rowOf(res Result, s string) int {
 func TestTextWhereTheScreenPutsIt(t *testing.T) {
 	for _, size := range [][2]int{{80, 20}, {100, 28}, {150, 40}, {220, 51}} {
 		w, h := size[0], size[1]
-		res := Draw(chrome(), Options{W: w, H: h, Textport: "auto", LogKey: "F3", OffKey: "F4"})
+		res := Draw(chrome(), Options{W: w, H: h, Textport: "auto", OffKey: "F4"})
 		r := res.Text
 		header, nav, status := rowOf(res, "HEADER"), rowOf(res, "NAV"), rowOf(res, "STATUSROW")
 		if r.X != 0 || r.W != w || !(header >= 0 && header < nav && nav < r.Y && status == r.Y+r.H) || res.InputAt != status {

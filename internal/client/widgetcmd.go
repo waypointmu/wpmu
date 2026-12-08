@@ -29,7 +29,8 @@ const widgetUsage = `% /widget                         the picker (arrows, space
 % /widget fold|unfold|lock|unlock NAME, title NAME on|off, tab NAME [GROUP]
 % /widget never|offer NAME         whether to suggest it
 % /widget view immersive|widgets|text
-% /widget show VIEW, log, screen, focus
+% /widget show VIEW, focus
+% /widget screen                  hide or show the screen or widgets
 % /widget scope place|kind         what the changes are kept for
 % /widget reset [all]`
 
@@ -322,9 +323,6 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 		}
 		v.dirty = true
 		return ok()
-	case "log":
-		c.gpLogToggle(s)
-		return ok()
 	case "screen":
 		c.gpScreenToggle(s)
 		return ok()
@@ -350,7 +348,7 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 		if err != nil {
 			return fail("%v", err)
 		}
-		v.off, v.expanded = false, false
+		v.off = false
 		return ok()
 	}
 

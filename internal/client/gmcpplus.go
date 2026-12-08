@@ -15,7 +15,7 @@ package client
 //	gmcpplus_textport_size large (default), balanced or compact: what the text always keeps
 //	gmcpplus_textport_cols 80 (60 to 120): the text beside a screen
 //	gmcpplus_motion        on (default) or off
-//	gmcpplus_key_log       F3, gmcpplus_key_screen F4, gmcpplus_key_focus Tab
+//	gmcpplus_key_screen    F4 (hide or show the screen or widgets), gmcpplus_key_focus Tab
 
 import (
 	"slices"
@@ -46,8 +46,8 @@ type gpState struct {
 	look   string
 	active bool // the screen drawn this frame is ours
 	picker *gpPicker
-	// each world's LOG and screen-off state, kept across its connections (3.2.13, rule 8)
-	kept map[string][2]bool
+	// whether each world's screen or widgets are hidden, kept across its connections (3.2.13, rule 8)
+	kept map[string]bool
 }
 
 // gpView is one connection's presentation.
@@ -58,8 +58,7 @@ type gpView struct {
 	state    *gpcell.State
 	result   gpcell.Result
 	focus    bool // the keyboard is on the screen
-	expanded bool // the LOG control
-	off      bool // screen off
+	off      bool // the player hid the screen or widgets
 	anim     time.Time
 	animFor  time.Duration
 	raised   bool // as the screen last had it
@@ -276,7 +275,7 @@ func (c *Client) gpPresent(s *Session, name, host string, port int) {
 		return
 	}
 	s.gpv = &gpView{world: w, dirty: true, state: gpcell.NewState(), art: map[string]*mudart.Doc{}, versions: map[string]string{}}
-	s.gpv.expanded, s.gpv.off = c.gp.kept[name][0], c.gp.kept[name][1]
+	s.gpv.off = c.gp.kept[name]
 	if err := w.ChoicesError(); err != nil {
 		c.gpSay(name, "% GMCP+: "+err.Error())
 	}
@@ -297,9 +296,9 @@ func (c *Client) gpClose(s *Session) {
 	}
 	name := s.scriptWorld()
 	if c.gp.kept == nil {
-		c.gp.kept = map[string][2]bool{}
+		c.gp.kept = map[string]bool{}
 	}
-	c.gp.kept[name] = [2]bool{s.gpv.expanded, s.gpv.off}
+	c.gp.kept[name] = s.gpv.off
 	c.gp.client.Detach(name)
 	c.gnextClient().Suspend(name)
 	s.gpv = nil
