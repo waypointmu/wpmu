@@ -120,10 +120,10 @@ echoLink("CLICK HERE", [[send("clicked")]], "a hint")
 				if tc.started {
 					in.Exec(`/lua echo("STARTED\n")`)
 				}
-				in.Exec(`/package link ` + dir)
+				asTyped(c, in, `/package link `+dir)
 			})
 			waitScreen(t, c, scr, "Link the Mudlet package")
-			c.Do(func(in *gtfparser.Interp) { in.Exec(`/package yes`) })
+			c.Do(func(in *gtfparser.Interp) { asTyped(c, in, `/package yes`) })
 			waitScreen(t, c, scr, "Linked linkpkg")
 			waitScreen(t, c, scr, "PLAIN HELLO")
 			waitScreen(t, c, scr, "CLICK HERE")

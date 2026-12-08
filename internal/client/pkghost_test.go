@@ -187,7 +187,7 @@ func TestAttachedDisplaySeesRelayPackages(t *testing.T) {
 	if err := os.WriteFile(file, geyserPackage(t), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/package -w w install " + file) })
+	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/package -w w install "+file) })
 	// the relay's own questions (the install consent, then which Lua library) are answered on the relay
 	answered := 0
 	deadline := time.Now().Add(10 * time.Second)
@@ -195,7 +195,7 @@ func TestAttachedDisplaySeesRelayPackages(t *testing.T) {
 		c.Flush()
 		if n := strings.Count(scr.Text(), "/package yes"); n > answered {
 			answered = n
-			c.Do(func(in *gtfparser.Interp) { in.Exec("/package yes") })
+			c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/package yes") })
 		}
 		var n int
 		c.Do(func(*gtfparser.Interp) { n = len(c.pkgManager().Owned("w", "geyserpkg")) })
@@ -282,13 +282,13 @@ func TestPackageMudletModeFollowsPackages(t *testing.T) {
 	if err := os.WriteFile(p, geyserPackage(t), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Exec(`/package install ` + p) })
+	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, `/package install `+p) })
 	waitScreen(t, c, scr, "Install the Mudlet package")
-	c.Do(func(in *gtfparser.Interp) { in.Exec(`/package yes`) })
+	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, `/package yes`) })
 	// which Lua library: Mudlet's, which is there (/set mudlet_lua_dir), recommended
 	waitScreen(t, c, scr, "was written for Mudlet")
 	waitScreen(t, c, scr, "(installed; recommended for Mudlet packages)")
-	c.Do(func(in *gtfparser.Interp) { in.Exec(`/package yes`) })
+	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, `/package yes`) })
 	waitScreen(t, c, scr, "now runs Mudlet mode")
 	waitScreen(t, c, scr, "PACKAGE LABEL")
 	c.Do(func(*gtfparser.Interp) { mode = c.luaMode("w") })

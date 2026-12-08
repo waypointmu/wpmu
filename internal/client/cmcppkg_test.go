@@ -107,7 +107,7 @@ func TestCmcpActivateWhileConnected(t *testing.T) {
 	if cobraDeclared(d.gm()) {
 		t.Fatal("declared before activation")
 	}
-	exec(c, "/package -e cmcp-0.2")
+	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/package -e cmcp-0.2") })
 	waitScreen(t, c, scr, "cmcp-0.2 is active in (unnamed1)")
 	cmEventually(t, "server ready", func() bool { return d.gm().srv.State() == session.SrvReady })
 	if d.gm().received("Core.Supports.Add") != 1 {
@@ -154,10 +154,10 @@ func TestPackageInstallCmcp(t *testing.T) {
 	c, scr, d := newPlainCmcpClient(t, false, func(home string) { src = fakeBootRegistry(t, home) })
 	exec(c, "/connect localhost 4101")
 	cmEventually(t, "GMCP on", func() bool { return d.gm() != nil && d.gm().received("Core.Supports.Set") == 1 })
-	exec(c, "/package install cmcp-0.2")
+	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/package install cmcp-0.2") })
 	waitScreen(t, c, scr, "Install cmcp-0.2?")
 	waitScreen(t, c, scr, "It is activated in (unnamed1) once installed.")
-	exec(c, "/package yes")
+	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/package yes") })
 	waitScreen(t, c, scr, "cmcp-0.2 is installed. cmcp-0.2 is active in (unnamed1)")
 	if strings.Join(src.installed, ",") != "cmcp-0.2 0.4.0" {
 		t.Fatalf("installed %v", src.installed)
