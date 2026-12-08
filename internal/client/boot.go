@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/waypointmu/gtfparser"
@@ -260,6 +261,10 @@ type keyAsk struct {
 	choices []keyChoice // more than yes and no (askChoice); answer is then unused
 	def     byte        // the choice Enter picks
 	idle    bool        // keys answer only while the input line is empty: never from mid-typing
+	id      int
+	world   string // the world it is about ("": none); only the foreground world's is answered
+	pkg     bool   // a y/n package question: /package yes|no answers it too
+	wait    string // what waits for the answer, for the bar (askbar.go)
 }
 
 // keyChoice is one answer of a question with choices: the key that picks it and what it does.
@@ -272,52 +277,63 @@ type keyChoice struct {
 // askChoice asks a question answered by one of choices' keys; Enter picks def, Esc the choice of
 // key 'n' (or def when there is none). Questions queue with askKey's.
 func (c *Client) askChoice(q boot.Question, choices []keyChoice, def byte) {
-	c.asks = append(c.asks, keyAsk{q: q, choices: choices, def: def})
-	if len(c.asks) == 1 {
-		c.showAsk()
-	}
+	c.enqueueAsk(keyAsk{q: q, choices: choices, def: def})
 }
 
 // askKey asks in the output and takes the answer from the next key: y, n, Enter for the default,
 // Esc for no. Questions queue.
 func (c *Client) askKey(q boot.Question, answer func(bool)) {
-	c.asks = append(c.asks, keyAsk{q: q, answer: answer})
-	if len(c.asks) == 1 {
-		c.showAsk()
-	}
+	c.enqueueAsk(keyAsk{q: q, answer: answer})
 }
 
-func (c *Client) showAsk() {
-	q := c.asks[0].q
+// enqueueAsk queues a question and prints it when no other of its world is waiting.
+func (c *Client) enqueueAsk(a keyAsk) {
+	c.askSeq++
+	a.id = c.askSeq
+	first := !slices.ContainsFunc(c.asks, func(x keyAsk) bool { return x.world == a.world })
+	c.asks = append(c.asks, a)
+	if first {
+		c.showAsk(a)
+		if s := c.askSession(a.world); a.world != "" && s != nil && s != c.fg {
+			c.echoLine("% " + s.World.Name + " has a question waiting for you: /fg " + s.World.Name)
+		}
+	}
+	c.scheduleRender()
+}
+
+func (c *Client) showAsk(a keyAsk) {
+	q, scr := a.q, c.askScreen(a)
+	say := func(text string) { c.echoTo(scr, "", text) }
 	if q.Title != "" {
-		c.echoLine("% " + q.Title + ":")
+		say("% " + q.Title + ":")
 	}
 	for _, d := range q.Details {
-		c.echoLine("%   " + d)
+		say("%   " + d)
 	}
 	keys := "[y/N]"
 	if q.Default {
 		keys = "[Y/n]"
 	}
-	if ch := c.asks[0].choices; ch != nil {
+	if ch := a.choices; ch != nil {
 		var l []string
 		for _, k := range ch {
 			l = append(l, fmt.Sprintf("%c %s", k.key, k.label))
 		}
-		keys = "[" + strings.Join(l, ", ") + "; Enter: " + string(c.asks[0].def) + "]"
+		keys = "[" + strings.Join(l, ", ") + "; Enter: " + string(a.def) + "]"
 	}
-	c.echoLine(fmt.Sprintf("%% %s %s (one key)", q.Text, keys))
+	say(fmt.Sprintf("%% %s %s (one key)", q.Text, keys))
 	c.scheduleRender()
 }
 
 // answerKey takes the answer to the first waiting question from s; rest is what the input line
 // gets. A key that does not answer goes on to the input line and the question stays.
 func (c *Client) answerKey(s string) (rest string) {
-	if len(c.asks) == 0 || s == "" {
+	i := c.frontAsk()
+	if i < 0 || s == "" {
 		return s
 	}
-	if c.asks[0].choices != nil {
-		return c.answerChoice(s)
+	if c.asks[i].choices != nil {
+		return c.answerChoice(i, s)
 	}
 	var yes bool
 	switch s[0] {
@@ -326,7 +342,7 @@ func (c *Client) answerKey(s string) (rest string) {
 	case 'n', 'N':
 		yes = false
 	case '\r', '\n':
-		yes = c.asks[0].q.Default
+		yes = c.asks[i].q.Default
 	case 0x1b:
 		if len(s) > 1 { // an escape sequence (an arrow key): not an answer
 			return s
@@ -335,23 +351,20 @@ func (c *Client) answerKey(s string) (rest string) {
 	default:
 		return s
 	}
-	a := c.asks[0]
-	c.asks = c.asks[1:]
+	a := c.asks[i]
+	c.takeAsk(i)
 	if yes {
 		c.echoLine("% Yes.")
 	} else {
 		c.echoLine("% No.")
 	}
 	a.answer(yes)
-	if len(c.asks) > 0 {
-		c.showAsk()
-	}
 	return s[1:]
 }
 
 // answerChoice answers a question with choices from the key at the start of s.
-func (c *Client) answerChoice(s string) (rest string) {
-	a := c.asks[0]
+func (c *Client) answerChoice(i int, s string) (rest string) {
+	a := c.asks[i]
 	if a.idle && c.in.Input().Text() != "" {
 		return s
 	}
@@ -383,12 +396,7 @@ func (c *Client) answerChoice(s string) (rest string) {
 	if pick == nil {
 		return s
 	}
-	c.asks = c.asks[1:]
-	c.echoLine("% " + strings.ToUpper(pick.label[:1]) + pick.label[1:] + ".")
-	pick.pick()
-	if len(c.asks) > 0 {
-		c.showAsk()
-	}
+	c.pickAsk(a.id, pick.key)
 	return s[1:]
 }
 

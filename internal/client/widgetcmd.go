@@ -252,6 +252,9 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 		return gtfparser.Int(1)
 	}
 	s := c.fg
+	if n := c.askNotice(); n != nil && s != nil && s.gpv != nil && len(s.gpv.world.Packages()) == 0 {
+		return fail("answer the question above the input line first: the screens are waiting for it.")
+	}
 	if s == nil || s.gpv == nil || len(s.gpv.world.Packages()) == 0 {
 		return fail("this world's game has no GMCP+ screens or widgets.")
 	}

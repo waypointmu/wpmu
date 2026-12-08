@@ -226,8 +226,9 @@ type Client struct {
 	worldsLoaded bool     // the saved worlds were loaded before the startup files (cairn-tf's step 5)
 	artAt        int      // where the startup art goes, above the banner
 	asks         []keyAsk // questions waiting for a one-key answer
-	startCalled  bool     // Start ran: the restore step's work may run
-	restoreReady bool     // the boot reached its restore step
+	askSeq       int
+	startCalled  bool // Start ran: the restore step's work may run
+	restoreReady bool // the boot reached its restore step
 	restoreRan   bool
 	ownStartup   bool // the player's startup files or -c commands are running
 
@@ -754,8 +755,12 @@ func (c *Client) syncUI() {
 	c.cmcpSyncSurface()
 	c.gpSyncSurface() // GMCP+ (gmcpplusscr.go)
 	c.mudletSyncSurface()
+	if c.askNotice() != nil {
+		c.mouseWant = true // its buttons (askbar.go)
+	}
 	c.devtoolsSyncSurface()
 	c.gpMouseRegions()
+	c.askSyncSurface()
 	c.drawBadges()
 	c.drawPanelMenu()
 	if t := c.terminalName(); c.in.Var("wpmu_terminal") != t {

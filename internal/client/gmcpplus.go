@@ -65,6 +65,9 @@ type gpView struct {
 	art      map[string]*mudart.Doc
 	versions map[string]string // package -> the release presented
 	removed  *gpRemoved        // for /widget undo
+	// the game's packages that were not installed: the last reason, and that it was explained
+	refusal     string
+	refusalSaid bool
 }
 
 // gnextClient is the GNext protocol on the client's GMCP layer, made before any script runtime.
@@ -139,7 +142,13 @@ func (c *Client) gpClient() *gplus.Client {
 			Look: c.gpVar("gmcpplus_look")},
 		GNext: c.gnextClient(), GMCP: c.gm, Packages: c.pkgManager(), Asker: gpAsker{c},
 		Policy: func(world string) perm.PushPolicy { return c.gpPolicy(c.tfWorld(world)) },
-		Show:   c.gpSay,
+		Show: func(session, text string) {
+			if s := c.sessions[session]; s != nil && s.gpv != nil &&
+				(strings.Contains(text, " "+mpkg.OfferRefused+": ") || strings.Contains(text, " "+mpkg.OfferFailed+": ")) {
+				s.gpv.refusal = text // why, for gpNotInstalled
+			}
+			c.gpSay(session, text)
+		},
 		// a headless wpmu installs nothing a game offers: its displays do
 		NoOffers:   func(string) bool { return c.cfg.Headless },
 		PlayerSend: c.gpPlayerSend,
@@ -195,8 +204,9 @@ func (c *Client) gpPolicy(world string) perm.PushPolicy {
 	return perm.PushAsk
 }
 
-// gpAsker asks about a game's packages with a one-key question in the output. Keys answer only
-// while the input line is empty, and Enter means no.
+// gpAsker asks about a game's packages with a one-key question in the output, kept above the input
+// line until answered (askbar.go). Keys answer only while the input line is empty, and Enter means
+// no; /package yes|no and the bar's buttons answer too.
 type gpAsker struct{ c *Client }
 
 func (a gpAsker) Confirm(con mpkg.Consent, answer func(bool)) {
@@ -228,9 +238,9 @@ func (a gpAsker) Confirm(con mpkg.Consent, answer func(bool)) {
 	if con.Question == mpkg.QuestionTrustGame {
 		text = "Run its code?"
 	}
-	c.askChoice(boot.Question{Title: title, Details: details, Text: text},
-		[]keyChoice{{'y', yes, func() { answer(true) }}, {'n', no, func() { answer(false) }}}, 'n')
-	c.asks[len(c.asks)-1].idle = true
+	c.enqueueAsk(keyAsk{q: boot.Question{Title: title, Details: details, Text: text},
+		choices: []keyChoice{{'y', yes, func() { answer(true) }}, {'n', no, func() { answer(false) }}}, def: 'n',
+		idle: true, pkg: true, world: con.World, wait: waitText(con)})
 }
 
 // gpOption follows telnet option 201 of a world: called before GMCP is enabled, so the first

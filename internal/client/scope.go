@@ -173,8 +173,8 @@ func (c *Client) permAsk(q perm.Question, answer func(perm.Answer)) {
 		choices = append(choices, keyChoice{'3', "in every world where it is active", func() { answer(perm.AllowEveryWorld) }})
 	}
 	choices = append(choices, keyChoice{'n', "no", func() { answer(perm.DenyAnswer) }})
-	c.askChoice(boot.Question{Title: title, Details: details, Text: "Allow it?"}, choices, 'n')
-	c.asks[len(c.asks)-1].idle = true
+	c.enqueueAsk(keyAsk{q: boot.Question{Title: title, Details: details, Text: "Allow it?"}, choices: choices, def: 'n',
+		idle: true, world: q.Principal.World, wait: "It waits for your answer."})
 }
 
 // permWording is the prompt's line for a capability (the engine's wording; session:capture says it
