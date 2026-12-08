@@ -25,9 +25,10 @@ type Door struct {
 	// Died says what a client that ended without a word left behind (its crash output), and its
 	// exit status when this doorway started it.
 	Died func() (text string, status int)
-	// Redial connects again to the same client, for a connection that ended before the client
-	// answered: one that was in the middle of a /restart.
+	// Redial connects again to the client PID, for a connection that ended while that process lives
+	// on: it was in the middle of a /restart, or could not carry the connection through one.
 	Redial func() (*Conn, error)
+	PID    int
 }
 
 // leaveTerminal undoes what the client may have switched on, for a client that could not.
@@ -113,7 +114,7 @@ func (d *Door) Run() int {
 		case m := <-msgs:
 			switch m.Ev {
 			case "attached":
-				attached = true
+				attached, tries = true, 0
 			case "busy", "error":
 				if attached {
 					restore()
@@ -134,19 +135,26 @@ func (d *Door) Run() int {
 				return end(m.Status)
 			}
 		case <-lost:
-			if !attached && d.Redial != nil && tries < 20 {
+			if d.Redial != nil && tries < 20 {
 				tries++
 				time.Sleep(500 * time.Millisecond)
-				if conn, err := d.Redial(); err == nil {
-					d.Conn.Close()
-					d.Conn = conn
-					if conn.Send(hello, os.Stdin, os.Stdout) == nil {
-						go read(conn)
-						continue
+				if syscall.Kill(d.PID, 0) == nil {
+					if attached {
+						hello.Take = false
 					}
+					if conn, err := d.Redial(); err == nil {
+						d.Conn.Close()
+						d.Conn = conn
+						restore() // the client takes the settings it finds for the ones to put back
+						if conn.Send(hello, os.Stdin, os.Stdout) == nil {
+							attached = false
+							go read(conn)
+							continue
+						}
+					}
+					lost <- nil // try again
+					continue
 				}
-				lost <- nil // try again
-				continue
 			}
 			restore()
 			fmt.Fprint(os.Stdout, leaveTerminal+"\r\n")

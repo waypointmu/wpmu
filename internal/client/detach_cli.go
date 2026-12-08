@@ -65,7 +65,8 @@ func launchSplit(cfg Config) (int, error) {
 	}
 	ended := make(chan error, 1)
 	go func() { ended <- cmd.Wait() }()
-	door := &detach.Door{Conn: conn, Note: cfg.MigrateNote, Died: func() (string, int) {
+	pid := cmd.Process.Pid
+	door := &detach.Door{Conn: conn, Note: cfg.MigrateNote, PID: pid, Redial: func() (*detach.Conn, error) { return detach.Dial(dir, pid) }, Died: func() (string, int) {
 		status := 0
 		select {
 		case err := <-ended:
@@ -159,7 +160,7 @@ func reattachMain(args []string) int {
 		fmt.Fprintln(os.Stderr, "wpmu:", err)
 		return 1
 	}
-	door := &detach.Door{Conn: conn, Take: take,
+	door := &detach.Door{Conn: conn, Take: take, PID: pick.PID,
 		Died:   func() (string, int) { return crashText(detach.ErrPath(dir, pick.PID)), 0 },
 		Redial: func() (*detach.Conn, error) { return detach.Dial(dir, pick.PID) }}
 	return door.Run()
