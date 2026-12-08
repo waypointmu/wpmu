@@ -13,7 +13,7 @@ amd64 and arm64. This page records how, what differs from Unix, and what has bee
 | restore | `Close` puts back both original modes (deferred in `Main`, as on Unix). Ctrl+Break and closing the console window (Go's `os.Interrupt` and `SIGTERM` on Windows) restore and exit. A Go panic on another goroutine exits without restoring, as on Unix. |
 | keys | `ReadConsoleInputW`; with VT input the console already sends xterm sequences (arrows, function keys, Alt as ESC prefix, Ctrl combinations as control characters) one character per key event, and they are passed on unchanged, surrogate pairs joined. On a console without VT input the decoder encodes cursor keys, Home/End/Insert/Delete/PgUp/PgDn, F1-F12, Shift+Tab, Alt and AltGr itself, with xterm's modifier parameters. |
 | paste | arrives as typed characters, as on Unix (wpmu does not enable bracketed paste anywhere; a terminal that sends `ESC [200~ … ESC [201~` anyway has it passed through). |
-| mouse (`%cmcp_mouse`) | the same `?1000h ?1006h` request as on Unix: Windows Terminal answers with SGR reports through VT input. For conhost, `ENABLE_MOUSE_INPUT` is turned on (and Quick Edit off) while the mouse is on, and console mouse records become SGR reports (presses, releases, wheel; window coordinates). Once the terminal itself sends an SGR report, mouse records are ignored so nothing is doubled. |
+| mouse (`%mouse`) | the same `?1000h ?1006h` request as on Unix: Windows Terminal answers with SGR reports through VT input. For conhost, `ENABLE_MOUSE_INPUT` is turned on (and Quick Edit off) while the mouse is on, and console mouse records become SGR reports (presses, releases, wheel; window coordinates). Once the terminal itself sends an SGR report, mouse records are ignored so nothing is doubled. |
 | resize | `WINDOW_BUFFER_SIZE_EVENT` records, plus a 500 ms check of the window rectangle (conhost with a tall buffer changes only the window), both feeding the same `Resized` channel. |
 | pause (/restart's key hand-over) | the reader waits on the console handle and an event; `Pause` sets the event and parks it, as the Unix reader parks on its pipe. |
 | detection (termdetect.go) | layer 1 reads a Windows console with no `TERM`, `COLORTERM` or `LANG` as xterm-256color, truecolor, UTF-8 (`termEnv`); the DA1 probe runs as on Unix under the 1 s cap (Windows Terminal and conhost answer DA1), and `/set color_depth` overrides. |
@@ -46,7 +46,7 @@ amd64 and arm64. This page records how, what differs from Unix, and what has bee
 
 `scripts/dist.sh VERSION windows amd64|arm64` (also `scripts/package.sh --windows VERSION GOARCH`,
 `make dist-windows`, and `make dist-all`) writes `dist/wpmu-VERSION-windows-<arch>.zip`:
-`bin\wpmu.exe`, `lib\wpmu\` with the pinned libraries (tf-lib, wpmu-lib, cmcp-0.2, wpmu-ui, mudlet-lua;
+`bin\wpmu.exe`, `lib\wpmu\` with the pinned libraries (tf-lib, wpmu-lib, wpmu-ui, mudlet-lua;
 never compiled in), `lib\wpmu\install.json` so the unpacked folder uses them, `README.md`, `LICENSE`.
 `SHA256SUMS` lists the zips too.
 

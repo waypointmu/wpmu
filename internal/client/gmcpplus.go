@@ -110,7 +110,7 @@ func (c *Client) gpCaps() gplus.Caps {
 		colour = "ansi256"
 	}
 	features := slices.Clone(gplus.BaseFeatures)
-	if c.ui.Depth < layout.Depth256 || c.cmcpASCII() {
+	if c.ui.Depth < layout.Depth256 || c.asciiOnly() {
 		// no character art: package widgets take their fallbacks
 		features = slices.DeleteFunc(features, func(f string) bool { return f == "widgetdefs" })
 	}

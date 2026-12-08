@@ -41,6 +41,8 @@ internal/squatter/   squatter daemon + tf bridge built into wpmu (SquatClient pa
                      internal/client imports it (docs/SQUATTER.md)
 internal/svgpix/     paints the subset of SVG that compiled package art uses into a pixel buffer (untrusted input)
 internal/cellpix/    pixels behind one cell -> block character and two colours: the one place that decides it
+internal/keyname/    names of the byte sequences a terminal sends for a key
+internal/raster/     vector sprites into pixels and terminal cells (the experimental /sprite; untrusted input)
 internal/layout/     panel/layout system: templates, bindings, widgets, layout engine -> cell grids
 help/                wpmu's own help topics (topics/), merged with WaypointMU's shared help (the github.com/waypointmu/waypointmu/help module: the topics, renderer, search and wiki writer); see help/README.md
 gtflib/              wpmu-only scripts (wpmu-lib) loaded on top of the TinyFugue library; plain files, not compiled in (gtflib/wpmu/layout.tf, gtflib/wpmu/layouts/*.layout)
@@ -68,6 +70,9 @@ internal/cellpix -> internal/svgpix, waypointmu/display
 internal/svgpix  -> nothing internal
 (internal/client also imports internal/gpcell and internal/cellpix)
 internal/layout  -> nothing internal
+internal/keyname -> nothing internal
+internal/raster  -> nothing internal
+(internal/client also imports internal/keyname and internal/raster)
 internal/update  -> nothing internal
 help             -> nothing internal
 cmd/helpwiki     -> help
@@ -97,7 +102,7 @@ interpreter need no locks.
   registry (who is attached, roles, hook points); output still reaches the terminal from the screens
   and the peers through `internal/squatter`, until forwarding moves into the hub with SWP `ext.head`.
 - The interpreter's `/repeat` and `/quote` timers are a loop timer re-armed after every piece of work.
-- Slow work (update checks and installs, CMCP pack and definition downloads) runs on `core.Async`
+- Slow work (update checks and installs, package downloads) runs on `core.Async`
   network workers; the result is posted back to the loop.
 - `/restart` still runs on the loop from start to finish: it quiesces everything and snapshots the
   state, so nothing else may run meanwhile (see RESTART.md).

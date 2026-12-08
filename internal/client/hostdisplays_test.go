@@ -4,33 +4,20 @@
 package client
 
 import (
-	"sync"
 	"testing"
 
-	"github.com/waypointmu/cmcp/sdks/go/frame"
-	"github.com/waypointmu/cmcp/sdks/go/msg"
-	"github.com/waypointmu/cmcp/sdks/go/session"
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/line"
-	"github.com/waypointmu/waypointmu/media"
 	"github.com/waypointmu/waypointmu/net/proto/ttype"
 	"github.com/waypointmu/waypointmu/net/telnet"
 	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/waypointmu/ui/wm"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
-
-// hostHello is the last Cobra.Hello the fake game holds.
-func hostHello(d *cmcpDialer) *msg.Hello {
-	g := d.gm()
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	return g.srv.Hello()
-}
 
 // attachDisplay attaches a remote head with a display record, as remote.Server and the hub do.
 func attachDisplay(t *testing.T, c *Client, id, device string, role head.Role, caps display.Caps) {
@@ -45,53 +32,9 @@ func attachDisplay(t *testing.T, c *Client, id, device string, role head.Role, c
 	})
 }
 
-// Tests (1) and (2) through wpmu: a headless host announces %headless_display (gui) with no
-// display, then the union of the displays as they attach and detach, re-Helloing each time.
-func TestHostHelloFollowsDisplays(t *testing.T) {
-	c, _, d := newCmcpTest(t, testServerConfig())
-	c.Do(func(*gtfparser.Interp) { c.cfg.Headless = true }) // a host with no terminal of its own
-	exec(c, "/connect localhost 4101")
-	cmEventually(t, "server ready", func() bool { return d.gm() != nil && d.gm().srv.State() == session.SrvReady })
-	h := hostHello(d)
-	if h.Client.Kind != "squatter" || h.Render == nil || h.Render.Kind != "gpu" || len(h.Peers) != 0 || h.Audio == nil || !h.Audio.Play {
-		t.Fatalf("no display: %+v (render %+v)", h, h.Render)
-	}
-
-	attachDisplay(t, c, "7", "dev-term", head.Operator, display.Caps{Frontend: display.TUI, Cols: 80, Rows: 24, Depth: display.Depth256, UTF8: true})
-	cmEventually(t, "a re-Hello for the terminal", func() bool { return d.gm().received("Cobra.Hello") == 2 })
-	h = hostHello(d)
-	if h.Render.Kind != "cell" || len(h.Peers) != 1 || h.Peers[0].Kind != "tty" || h.Peers[0].Role != "operator" || h.Audio.Play {
-		t.Fatalf("terminal: render %+v peers %+v audio %+v", h.Render, h.Peers, h.Audio)
-	}
-
-	gcaps := display.GUICaps(160, 50, false)
-	attachDisplay(t, c, "8", "dev-gui", head.Admin, gcaps)
-	cmEventually(t, "a re-Hello for the GUI", func() bool { return d.gm().received("Cobra.Hello") == 3 })
-	h = hostHello(d)
-	if h.Render.Kind != "gpu" || len(h.Peers) != 2 || !h.Audio.Play || h.Widgets["scope"] == 0 {
-		t.Fatalf("GUI: render %+v peers %+v audio %+v widgets %v", h.Render, h.Peers, h.Audio, h.Widgets)
-	}
-
-	// the same record again changes nothing: no re-Hello
-	c.Do(func(*gtfparser.Interp) {
-		in, _ := c.heads.Info("8")
-		c.headInput(in, head.Input{Head: "8", Kind: head.Caps, Caps: &gcaps})
-	})
-	c.Do(func(*gtfparser.Interp) { c.heads.Detach("8", "gone") })
-	cmEventually(t, "a re-Hello after the GUI left", func() bool { return d.gm().received("Cobra.Hello") == 4 })
-	if h = hostHello(d); h.Render.Kind != "cell" || len(h.Peers) != 1 {
-		t.Fatalf("after detach: %+v %+v", h.Render, h.Peers)
-	}
-}
-
-// A plain wpmu (no squatter, a terminal) still says tty.
-func TestHostHelloPlainClientUnchanged(t *testing.T) {
-	c, _, d := newCmcpTest(t, testServerConfig())
-	exec(c, "/connect localhost 4101")
-	cmEventually(t, "server ready", func() bool { return d.gm() != nil && d.gm().srv.State() == session.SrvReady })
-	if h := hostHello(d); h.Client.Kind != "tty" || len(h.Peers) != 0 {
-		t.Fatalf("plain client: %+v", h)
-	}
+// A plain wpmu (no squatter, a terminal) tells the game about its own terminal only.
+func TestHostPlainClientUnchanged(t *testing.T) {
+	c, _, _ := newTestClient(t)
 	var e telnet.EnvInfo
 	c.Do(func(*gtfparser.Interp) { e = telnet.EnvInfo{TermName: "xterm"}; c.hostTelnet(&e) })
 	if e.TrueColor || e.TermName != "xterm" {
@@ -152,64 +95,6 @@ func TestHostCeilingAndPerDisplayDownConversion(t *testing.T) {
 // lineOf is the engine line of an SWP entry, as a remote link delivers it.
 func lineOf(p proto.Line) line.Line {
 	return line.Line{Session: p.Session, Seq: p.Seq, Spans: remote.SpansOf(p.Spans)}
-}
-
-// cueHead is a display that records the sound cues it is sent.
-type cueHead struct {
-	mu   sync.Mutex
-	cues []media.Cue
-}
-
-func (h *cueHead) ID() head.ID     { return "cues" }
-func (h *cueHead) Kind() head.Kind { return head.Remote }
-func (h *cueHead) Close(string)    {}
-func (h *cueHead) Deliver(b []head.Message) error {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	for _, m := range b {
-		if c, ok := m.Payload.(media.Cue); ok {
-			h.cues = append(h.cues, c)
-		}
-	}
-	return nil
-}
-
-func (h *cueHead) count(event string) (n int) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	for _, c := range h.cues {
-		if c.Event == event {
-			n++
-		}
-	}
-	return
-}
-
-// Test (6) through wpmu: a CMCP sound request is relayed to the displays as a cue (the hub sends it
-// only to the ones that play sound: front/remote's TestMediaCueOnlyToSoundHeads).
-func TestHostRelaysSoundCues(t *testing.T) {
-	cfg := testServerConfig()
-	c, _, d := newCmcpTest(t, cfg)
-	c.Do(func(*gtfparser.Interp) { c.cfg.Headless = true })
-	rec := &cueHead{}
-	c.Do(func(*gtfparser.Interp) {
-		c.heads.Attach(rec, head.Info{Remote: true, Device: "dev", Role: head.Operator})
-		caps := display.GUICaps(100, 40, false)
-		c.heads.SetDisplay("cues", caps)
-	})
-	exec(c, "/connect localhost 4101")
-	cmEventually(t, "server ready", func() bool { return d.gm() != nil && d.gm().srv.State() == session.SrvReady })
-	cmEventually(t, "client ready", func() bool {
-		var st session.State
-		c.Do(func(*gtfparser.Interp) { st = c.fg.cm.UI().State })
-		return st == session.StateReady
-	})
-	b, err := frame.Encode("Sound.Play", msg.SoundPlay{Event: "hull_hit"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	d.gm().write(b)
-	cmEventually(t, "the cue", func() bool { return rec.count("hull_hit") == 1 })
 }
 
 // Tests (4) and (5) through wpmu: a display's moves and ^X keys act on its own layout of the world,

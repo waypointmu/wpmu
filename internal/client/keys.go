@@ -86,9 +86,6 @@ func (c *Client) onKeys(s string) {
 		c.afterTask()
 		return
 	}
-	if c.cmcpKeys(s) {
-		return
-	}
 	if c.mxpLinkKey(s) {
 		return
 	}

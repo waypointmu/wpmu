@@ -5,12 +5,10 @@ package client
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
 	"github.com/waypointmu/waypointmu/perm"
-	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
 
 // scope.go: a package's reach comes from its activation (waypointmu docs/design/25 2.1, 3.5,
@@ -141,10 +139,6 @@ func (c *Client) reflectPermission(world string) func(owner string, answer func(
 		return d
 	}
 }
-
-// checkExtManifest refuses an extension whose manifest asks for more than its scope may (25 7.1):
-// the engine's mpkg.CheckExtManifest, the check its own installs make.
-func checkExtManifest(dir string) error { return mpkg.CheckExtManifest(filepath.Base(dir), dir) }
 
 // permAsk is wpmu's text permission prompt (25 phase E): one key answers it. "Every world where it
 // is active" (perm.AllowEveryWorld, 25 D4) is offered to packages the user installed; a package a

@@ -4,10 +4,8 @@
 package client
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/waypointmu/gtfparser"
@@ -28,9 +26,8 @@ import (
 //	/worldset -r <world> <var> ...  remove
 
 type worldsetState struct {
-	book     *world.Book
-	loading  bool // reading worldsets.tf: do not write it back for every line
-	migrated bool // an old setting name was mapped while loading (cmcp_client): write the file back
+	book    *world.Book
+	loading bool // reading worldsets.tf: do not write it back for every line
 }
 
 func (c *Client) worldsetsPath() string { return filepath.Join(dataDir(c.cfg.HomeDir), "worldsets.tf") }
@@ -45,15 +42,10 @@ func (c *Client) loadWorldsets() {
 		return
 	}
 	c.ws.loading = true
-	c.ws.migrated = false
 	err := c.in.LoadFile(p)
 	c.ws.loading = false
 	if err != nil {
 		c.echoLine("% " + p + ": " + err.Error())
-		return
-	}
-	if c.ws.migrated { // old setting names were mapped: keep the file in the new form
-		c.saveWorldsets()
 	}
 }
 
@@ -109,16 +101,6 @@ func (c *Client) cmdWorldset(_ *gtfparser.Interp, args string) gtfparser.Value {
 		c.out(l)
 		return gtfparser.Int(1)
 	default:
-		for i, p := range a.Pairs {
-			// cmcp_client (native|js) was replaced by enable_builtin_cmcp2: an old line is mapped once,
-			// and worldsets.tf is written back with the new name (loadWorldsets)
-			if strings.EqualFold(p[0], "cmcp_client") {
-				on := strings.EqualFold(strings.TrimSpace(p[1]), "native")
-				a.Pairs[i] = [2]string{builtinCmcpVar, strconv.FormatBool(on)}
-				c.ws.migrated = true
-				c.out(fmt.Sprintf("%% /worldset: cmcp_client is replaced by %s; %s cmcp_client=%s is now %s=%v.", builtinCmcpVar, a.World, p[1], builtinCmcpVar, on))
-			}
-		}
 		for _, p := range a.Pairs {
 			if strings.EqualFold(p[0], tlsVar) {
 				if err := c.tlsSettingChanged(a.World, false, p[1]); err != nil {

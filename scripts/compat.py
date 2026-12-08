@@ -149,7 +149,7 @@ def run(binary, case, timeout):
                TZ='UTC', XDG_CONFIG_HOME=os.path.join(home, '.config'))
     # Libraries live outside the binary (waypointmu ruling R6): the pinned copies in the repository,
     # never the network. tf-lib through -L, wpmu's own scripts through WPMU_LIBDIR, the other libraries
-    # (cmcp-0.2, wpmu-ui, mudlet-lua) through WPMU_SCRIPTLIBS, so the first-run download prompt never appears.
+    # (wpmu-ui, mudlet-lua) through WPMU_SCRIPTLIBS, so the first-run download prompt never appears.
     env['WPMU_LIBDIR'] = os.path.join(d, 'gtflib')
     env['WPMU_SCRIPTLIBS'] = os.path.join(d, 'libs')
     m, s = pty.openpty()

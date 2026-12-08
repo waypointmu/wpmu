@@ -28,10 +28,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/waypointmu/cmcp/sdks/go/raster"
-
 	"github.com/waypointmu/gtfparser"
-	"github.com/waypointmu/waypointmu/cmcp"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/head"
@@ -43,6 +40,7 @@ import (
 	"github.com/waypointmu/waypointmu/speech"
 	"github.com/waypointmu/waypointmu/world"
 	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/raster"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
 
@@ -167,45 +165,38 @@ type Client struct {
 	mui         mudletUI                     // the foreground world's Mudlet windows as last drawn (mudletui.go)
 	xworld      string                       // world whose text/event is being processed
 
-	panels          *panelState
-	help            *helpData
-	helpRest        []string                  // help lines the help pager holds (help.go); nil when it is not waiting
-	sq              *squatState               // the squatter daemon (squatter.go); inert unless squatter=on
-	bf              bufState                  // the persistent scrollback (buffer.go)
-	att             *attachState              // /attach: this wpmu as a head of another engine (attach.go); nil when not attached
-	sl              scriptLimitsState         // script limits from /set (scriptlimits.go)
-	mx              mxpState                  // MXP/Pueblo links and settings (mxp.go)
-	term            termState                 // terminal detection and the local head's display record (termdetect.go)
-	gm              *gmcp.State               // the engine's GMCP layer (gmcplayer.go)
-	gp              gpState                   // GMCP+ (gmcpplus.go)
-	isz             inputState                // the input window's height per world (inputsize.go)
-	ls              *luaStage                 // Lua and the trigger dispatch after TF (luastage.go); nil until first used
-	sc              *scriptState              // the trigger dispatch and /scripts switch Lua and JS share (luastage.go); nil until first used
-	pkgs            *mpkg.Manager             // packages (packages.go); nil until first used
-	grantsBroken    bool                      // grants.tf could not be read: not written over (grants.go)
-	pkgHost         *remote.PkgHost           // packages for attached displays (ext.head pkg, packages.go)
-	http            *httpState                // scripts' web requests (http.go); nil until first used
-	items           map[string]*itemtree.Tree // each world's item tree, shared by Lua, Mudlet and JS (scriptdata.go)
-	cmdAsks         map[string]*cmdAsk        // packages waiting for an answer to add addon commands (addoncmds.go)
-	cmdAnswered     map[string]bool           // world + owner -> the player's answer this session
-	clip            *osClipboard              // the system clipboard for Mudlet scripts (clipboard.go)
-	exts            *mpkg.ExtSwitches         // extension switches (extensions.go)
-	js              *jsStage                  // JS (lang/js), the window manager and the cmcp-0.2 path (jsstage.go); nil until first used
-	ws              worldsetState             // per-world settings, /worldset (worldset.go)
-	rw              relayWorldsState          // the world list as attached displays know it (relayworlds.go)
-	tls             tlsState                  // TLS certificate pins (tlscheck.go)
-	cmcpMigrated    bool                      // cmcp-0.2's migration to a package ran (cmcppkg.go)
-	cmcpWanted      atomic.Bool               // %cmcp as of the last connect (read by the dialer goroutine)
-	cmcpLegacyNoted bool                      // the notice about an old /set cmcp_client was shown (builtinCmcp)
-	mudletOffered   map[string]bool           // worlds offered mudlet-lua this session (offerMudletLua)
-	mxpOff          atomic.Bool               // mxp=off as of the last connect (read by the dialer goroutine)
-	cmWidthPref     int                       // the remembered text width (prefs.json)
-	cmWidthLoaded   bool
-	wheelHold       bool        // the player scrolled back with the wheel or PgUp: keep it there even with `more` off
-	nawsWrap        int         // the wrap column the games were last told (NAWS); a /set wrapsize that changes it re-sends NAWS
-	mouseOn         bool        // terminal mouse reporting is on (a CMCP screen is up)
-	cmStore         *cmcp.Store // CMCP content cache, signer pins, consent answers (cmcp.go)
-	cmHub           *cmcp.Hub   // the CMCP core of each world's connection, for wpmu.cmcp.* (cmcp.go)
+	panels        *panelState
+	help          *helpData
+	helpRest      []string                  // help lines the help pager holds (help.go); nil when it is not waiting
+	sq            *squatState               // the squatter daemon (squatter.go); inert unless squatter=on
+	bf            bufState                  // the persistent scrollback (buffer.go)
+	att           *attachState              // /attach: this wpmu as a head of another engine (attach.go); nil when not attached
+	sl            scriptLimitsState         // script limits from /set (scriptlimits.go)
+	mx            mxpState                  // MXP/Pueblo links and settings (mxp.go)
+	term          termState                 // terminal detection and the local head's display record (termdetect.go)
+	gm            *gmcp.State               // the engine's GMCP layer (gmcplayer.go)
+	gp            gpState                   // GMCP+ (gmcpplus.go)
+	isz           inputState                // the input window's height per world (inputsize.go)
+	ls            *luaStage                 // Lua and the trigger dispatch after TF (luastage.go); nil until first used
+	sc            *scriptState              // the trigger dispatch and /scripts switch Lua and JS share (luastage.go); nil until first used
+	pkgs          *mpkg.Manager             // packages (packages.go); nil until first used
+	grantsBroken  bool                      // grants.tf could not be read: not written over (grants.go)
+	pkgHost       *remote.PkgHost           // packages for attached displays (ext.head pkg, packages.go)
+	http          *httpState                // scripts' web requests (http.go); nil until first used
+	items         map[string]*itemtree.Tree // each world's item tree, shared by Lua, Mudlet and JS (scriptdata.go)
+	cmdAsks       map[string]*cmdAsk        // packages waiting for an answer to add addon commands (addoncmds.go)
+	cmdAnswered   map[string]bool           // world + owner -> the player's answer this session
+	clip          *osClipboard              // the system clipboard for Mudlet scripts (clipboard.go)
+	exts          *mpkg.ExtSwitches         // extension switches (extensions.go)
+	js            *jsStage                  // JS (lang/js) and the window manager (jsstage.go); nil until first used
+	ws            worldsetState             // per-world settings, /worldset (worldset.go)
+	rw            relayWorldsState          // the world list as attached displays know it (relayworlds.go)
+	tls           tlsState                  // TLS certificate pins (tlscheck.go)
+	mudletOffered map[string]bool           // worlds offered mudlet-lua this session (offerMudletLua)
+	mxpOff        atomic.Bool               // mxp=off as of the last connect (read by the dialer goroutine)
+	wheelHold     bool                      // the player scrolled back with the wheel or PgUp: keep it there even with `more` off
+	nawsWrap      int                       // the wrap column the games were last told (NAWS); a /set wrapsize that changes it re-sends NAWS
+	mouseOn       bool                      // terminal mouse reporting is on
 	// squatter plumbing (squatter.go): command output capture for tf.exec, what kind of line is
 	// being added to a world screen, and remote sends in progress
 	capture                              *[]string
@@ -273,8 +264,8 @@ func New(cfg Config) (*Client, error) {
 	c := &Client{cfg: cfg, sessions: map[string]*Session{}, wscreens: map[string]*ui.Screen{}, done: make(chan struct{}), started: cfg.Now(), migrateNote: migrated}
 	c.gm = c.newGMCP()
 	c.ws.book = world.NewBook(world.Options{})
-	if nd, ok := cfg.Dialer.(NetDialer); cfg.Dialer == nil || (ok && nd.Env == nil) {
-		c.cfg.Dialer = NetDialer{Env: c.cmcpEnv, Without: c.mxpWithout, Tap: c.devtoolsTap}
+	if nd, ok := cfg.Dialer.(NetDialer); cfg.Dialer == nil || (ok && nd.Env == nil) { // wpmu's own dialer
+		c.cfg.Dialer = NetDialer{Without: c.mxpWithout, Tap: c.devtoolsTap}
 	}
 	c.ui = ui.New(cfg.Term)
 	c.base = ui.NewScreen("", 20000)
@@ -315,7 +306,7 @@ func New(cfg Config) (*Client, error) {
 	in.EnableHookEvents(optionalHookEvents...)
 	c.install()
 	c.diagInstall() // the diagnostics log follows %diaglog and keeps the Console's script errors
-	c.cmcpKeyDefs(in)
+	c.keyDefaults(in)
 	// /lib, /wpask, /wpstate, %wpstate_* (also after a /restart)
 	c.newBoot()
 	if cfg.Restore == nil || !cfg.Restore.Probe { // the rehearsal child never touches the buffer
@@ -565,7 +556,6 @@ func (c *Client) Start() {
 			c.scriptLimitsCheck()
 			c.permSettingsCheck() // speech_packages (scope.go)
 			c.termCheck()
-			c.cmcpAfterRestore()
 			c.cairnAfterRestore()
 			c.afterTask()
 		}) // the restored variables say whether to listen
@@ -629,7 +619,6 @@ func (c *Client) pollLoop() {
 				c.permSettingsCheck() // speech_packages (scope.go)
 				c.debugPoll()
 				c.termCheck()
-				c.cmcpClock()
 			})
 		}
 	}
@@ -768,7 +757,8 @@ func (c *Client) Flush() { c.Do(func(*gtfparser.Interp) { c.checkLayoutDeps(); c
 
 // syncUI copies interpreter state that affects the display into the UI.
 func (c *Client) syncUI() {
-	c.cmcpSyncSurface()
+	// each frame starts with no drawn screen; the layers below draw one and ask for mouse reports
+	c.ui.Surf, c.mouseWant = nil, false
 	c.gpSyncSurface() // GMCP+ (gmcpplusscr.go)
 	c.mudletSyncSurface()
 	if c.askNotice() != nil {

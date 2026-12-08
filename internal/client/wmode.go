@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	cmcpui "github.com/waypointmu/waypointmu/front/tui/cmcpcell"
 	"github.com/waypointmu/waypointmu/ui/wm"
+	"github.com/waypointmu/wpmu/internal/keyname"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
 
@@ -139,7 +139,7 @@ func (c *Client) windowModeKey(raw string) bool {
 		return false
 	}
 	defer c.afterTask()
-	name, _ := cmcpui.KeyName(raw)
+	name, _ := keyname.Of(raw)
 	switch name {
 	case "esc":
 		c.dtLay = m.snap

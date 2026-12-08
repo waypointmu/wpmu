@@ -4,29 +4,27 @@
 package client
 
 // extensions.go: /extensions (waypointmu pkg/mpkg, the same command and switches file the
-// WaypointMU Client uses): the client extensions wpmu loads (cmcp-0.2, wpmu-ui), switched on or
+// WaypointMU Client uses): the client extensions wpmu loads (wpmu-ui), switched on or
 // off globally or per world, reloaded, or loaded from a development folder.
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
 
 // extensionIDs are the client extensions wpmu knows how to run.
-var extensionIDs = []string{cmcpExtID, "wpmu-ui"}
+var extensionIDs = []string{"wpmu-ui"}
 
 var extensionAbout = map[string]string{
-	cmcpExtID: "The CMCP 0.2 client: a game's CMCP screen (gauges, maps, panels) drawn above the text",
-	"wpmu-ui": "The widget toolkit JavaScript and CMCP screens draw with",
+	"wpmu-ui": "The widget toolkit JavaScript draws with",
 }
 
 func (c *Client) extSwitches() *mpkg.ExtSwitches {
 	if c.exts == nil {
-		c.cmcpMigrate()
 		c.exts = mpkg.LoadExtSwitches(wpmuHome(c.cfg.HomeDir))
 	}
 	return c.exts
@@ -56,22 +54,9 @@ func (h extHost) Extensions(world string) []mpkg.ExtInfo {
 		} else {
 			e.Source = "not installed (wpmu --fetch-libs " + id + ")"
 		}
-		if id == cmcpExtID && world != "" {
-			if s := c.sessions[world]; s != nil && s.cmcpJS && c.js != nil && c.js.cmcp[world] != nil {
-				e.Running = true
-				e.Grants = []string{"gmcp:Cobra", "gmcp:Sound", "gmcp:supports", "net:" + s.World.Host}
-				for _, g := range c.js.auto[world] {
-					e.Grants = append(e.Grants, string(g)+" (automatic)")
-				}
-			}
-			if !e.Enabled {
-				e.Note = "CMCP is off in " + world + ": no CMCP screen there."
-			}
-		}
 		if id == "wpmu-ui" {
 			e.Running = c.js != nil && e.Dir != ""
 		}
-		sort.Strings(e.Grants)
 		out = append(out, e)
 	}
 	return out
@@ -83,45 +68,19 @@ func sameDir(a, b string) bool {
 	return ra != "" && ra == rb
 }
 
-func (h extHost) ReloadExtension(world, id string) error {
-	c := h.c
-	if id != cmcpExtID {
-		return errUnknownExt(id)
-	}
-	for name, s := range c.sessions {
-		if isAlias(name, s) {
-			continue
-		}
-		if world != "" && !strings.EqualFold(name, world) {
-			continue
-		}
-		if s.cmcpJS {
-			c.jsCmcpStop(name, "reload")
-			c.jsCmcpStart(s)
+// ReloadExtension: wpmu runs no extension of its own, and a library is read by whatever loads it.
+func (h extHost) ReloadExtension(_, id string) error {
+	for _, k := range extensionIDs {
+		if strings.EqualFold(k, id) {
+			return errors.New(k + " is a library: the next script that loads it reads it again")
 		}
 	}
-	return nil
+	return errUnknownExt(id)
 }
 
 // ExtensionSwitched applies a switch made by /extensions or /package (which wrote it through its
-// own view of the switches, so this one is read again): cmcp-0.2 declares or withdraws CMCP in each
-// connected world it changed for (cmcppkg.go).
-func (h extHost) ExtensionSwitched(world, id string, on bool) {
-	c := h.c
-	c.exts = nil
-	if id != cmcpExtID {
-		return
-	}
-	for name, s := range c.sessions {
-		if isAlias(name, s) {
-			continue
-		}
-		if world != "" && !strings.EqualFold(name, world) {
-			continue
-		}
-		c.cmcpSwitched(s)
-	}
-}
+// own view of the switches, so this one is read again).
+func (h extHost) ExtensionSwitched(string, string, bool) { h.c.exts = nil }
 
 type errUnknownExt string
 

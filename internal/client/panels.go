@@ -190,7 +190,6 @@ func (c *Client) onMessage(s *Session, m gnet.Message) {
 		}
 		c.gmcpFeed(s, m.Name, own)
 		c.gameTypeMessage(s, m.Proto, m.Name, m.Raw, m.Value)
-		c.cmcpReceive(s, m)
 		s.store.SetGMCP(m.Name, m.Value, m.Raw)
 		if keep {
 			c.sq.gmcp(s, m.Name, m.Raw)

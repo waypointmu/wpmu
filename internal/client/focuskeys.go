@@ -13,7 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/waypointmu/gtfparser"
-	cmcpui "github.com/waypointmu/waypointmu/front/tui/cmcpcell"
+	"github.com/waypointmu/wpmu/internal/keyname"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
 
@@ -57,7 +57,7 @@ func (c *Client) tfBound(seq string) (exact, longer bool) {
 }
 
 // escapeKey takes Esc Esc: two Escapes within half a second. The first goes where a lone Esc
-// always goes (TF's Esc-as-meta prefix, a CMCP screen, a panel's menu); the second is taken here.
+// always goes (TF's Esc-as-meta prefix, a panel's menu); the second is taken here.
 // It reports whether s was used.
 func (c *Client) escapeKey(s string) bool {
 	if s == "\x1b\x1b" {
@@ -348,7 +348,7 @@ func (c *Client) dtTyping(v *dtView) bool {
 // devtoolsKey handles one key in the focused panel; false means s was not one key.
 func (c *Client) devtoolsKey(raw string) bool {
 	v := c.dtv
-	name, ok := cmcpui.KeyName(raw)
+	name, ok := keyname.Of(raw)
 	if !ok {
 		switch raw {
 		case "\x1b[3~":

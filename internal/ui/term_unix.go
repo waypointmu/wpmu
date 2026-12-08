@@ -132,7 +132,7 @@ const (
 	mouseOff = "\x1b[?1006l\x1b[?1002l\x1b[?1000l"
 )
 
-// SetMouse turns mouse reporting on or off (a CMCP screen is up). It is always switched off again on
+// SetMouse turns mouse reporting on or off (panels or a screen are up). It is always switched off again on
 // Close and Suspend.
 func (t *TTY) SetMouse(on bool) {
 	if on == t.mouse {

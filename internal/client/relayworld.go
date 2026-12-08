@@ -49,9 +49,6 @@ func (c *Client) tfWorld(name string) string {
 	return name
 }
 
-// isAlias reports whether c.sessions' entry name is a session's key alias (not its TF name).
-func isAlias(name string, s *Session) bool { return s != nil && name != s.World.Name }
-
 // relayKeyMigrate moves what wpmu kept under an attached world's old key (its TF name,
 // <world>@<host>, before the relay identity) to the relay identity, once: the package lists and
 // package data (packages/<world>/), the Mudlet folder (mudlet/<world>/), JavaScript storage

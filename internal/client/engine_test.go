@@ -54,7 +54,7 @@ func TestDoFromTheLoopRunsInline(t *testing.T) {
 	}
 }
 
-// Slow work (an update check, a CMCP download) runs on a worker: while it waits, the loop keeps
+// Slow work (an update check, a download) runs on a worker: while it waits, the loop keeps
 // handling everyone else, and its result comes back on the loop.
 func TestSlowWorkDoesNotStallTheLoop(t *testing.T) {
 	c, _, _ := newTestClient(t)

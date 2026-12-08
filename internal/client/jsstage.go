@@ -4,14 +4,13 @@
 package client
 
 // jsstage.go: JavaScript in wpmu (waypointmu lang/js on QuickJS), the window manager it draws
-// into (waypointmu ui and ui/wm, rendered with front/tui inside wpmu's own screen) and the
-// cmcp-0.2 CMCP path.
+// into (waypointmu ui and ui/wm, rendered with front/tui inside wpmu's own screen).
 //
-// Nothing here exists until it is used: the first /js, /loadjs or a world whose CMCP runs on cmcp-0.2
-// creates the stage, so TF behaves byte for byte as gtf did when no JS runs. JS joins the engine's
+// Nothing here exists until it is used: the first /js or /loadjs creates the
+// stage, so TF behaves byte for byte as gtf did when no JS runs. JS joins the engine's
 // trigger dispatch after Lua (decision C14), and /scripts off stops it with Lua.
 //
-// Script libraries (wpmu-ui, cmcp-0.2) are never compiled into the binary (ruling R6): they are
+// Script libraries (wpmu-ui) are never compiled into the binary (ruling R6): they are
 // found, in order, in $WPMU_SCRIPTLIBS/<id>, the library folder an installer put next to this binary
 // (<prefix>/lib/wpmu/<id>), <exe>/../share/waypointmu/libs/<id>, and ~/.wpmu/libs (libs.lock).
 
@@ -22,7 +21,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"sync"
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/core"
@@ -37,9 +35,6 @@ import (
 	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
-// cmcpExtID is the built-in CMCP 0.2 client extension (waypointmu-libs cmcp-0.2).
-const cmcpExtID = "cmcp-0.2"
-
 // tuiHead is the local terminal's head in every world's window manager.
 const tuiHead = "tui"
 
@@ -53,10 +48,6 @@ type jsStage struct {
 	console map[string]*js.Realm            // /js: one console realm per world
 	pending map[string][]func(*js.Realm)    // /js code waiting for the world's console realm to load
 	scripts map[string]map[string]*js.Realm // /loadjs: per world, by file
-	cmcp    map[string]*js.Realm            // the cmcp-0.2 extension per world
-	loading map[string]bool                 // cmcp-0.2 is being loaded for the world
-	autoMu  sync.Mutex                      // guards auto: read by /cmcp status and tests off the loop
-	auto    map[string][]perm.Capability    // automatic grants of cmcp-0.2, per world (revoked when CMCP stops)
 }
 
 // jsDir is where /loadjs resolves relative names: ~/.wpmu/js.
@@ -71,7 +62,7 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 		return c.js, nil
 	}
 	st := &jsStage{wms: map[string]*wm.WM{}, wmNames: map[string]*wmName{}, console: map[string]*js.Realm{}, scripts: map[string]map[string]*js.Realm{},
-		cmcp: map[string]*js.Realm{}, loading: map[string]bool{}, pending: map[string][]func(*js.Realm){}, auto: map[string][]perm.Capability{}}
+		pending: map[string][]func(*js.Realm){}}
 	st.trees = wui.NewTrees(wui.Options{
 		Events: uiSink(func(o wui.Owner, e wui.Event) {
 			if c.mudletUIEvent(o, e) {
@@ -113,13 +104,12 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 		Triggers:    c.scripts().reg,
 		GMCP:        c.gm,
 		GNext:       c.gnextClient(), // GMCP+ packages' gnext (gmcpplus.go)
-		CMCP:        c.cmcpHub(),
 		UI:          st.trees,
 		Perm:        st.pm,
 		Session:     func(world string) string { return world },
 		Display:     c.scriptDisplay,
 		Fetch: func(p perm.Principal) *fetch.Client {
-			// http:// only with %cmcp_dev_loopback_http (game content is the CMCP core's, cmcp.go)
+			// http:// only with %cmcp_dev_loopback_http
 			http := onVar(c.in.Var("cmcp_dev_loopback_http"))
 			return fetch.New(fetch.Config{CacheDir: filepath.Join(wpmuHome(c.cfg.HomeDir), "cache", "fetch"),
 				AllowHTTP: http, UserAgent: "wpmu/" + Version})
@@ -168,7 +158,7 @@ func (c *Client) jsRunCommand(world, command string) {
 	if !ok {
 		return
 	}
-	c.echoTo(s.scr, "", "cmcp> "+text)
+	c.echoTo(s.scr, "", "ui> "+text)
 	_ = s.sendLine(text)
 }
 
@@ -319,7 +309,7 @@ func (c *Client) jsActive(world string) bool {
 		return false
 	}
 	st := c.js
-	return st.console[world] != nil || len(st.scripts[world]) > 0 || st.cmcp[world] != nil ||
+	return st.console[world] != nil || len(st.scripts[world]) > 0 ||
 		st.rs.Listening(world) // an installed package's line and input listeners
 }
 
@@ -330,13 +320,12 @@ func (c *Client) jsConnection(world, name string) {
 	}
 }
 
-// jsClose stops one world's JavaScript (the kill switch, a disconnect of a CMCP world).
+// jsClose stops one world's JavaScript (the kill switch).
 func (c *Client) jsClose(world string) {
 	st := c.js
 	if st == nil {
 		return
 	}
-	c.jsCmcpStop(world, "scripts off")
 	for _, r := range st.scripts[world] {
 		r.Close()
 	}
@@ -358,9 +347,6 @@ func (c *Client) jsCloseAll() {
 		worlds = append(worlds, w)
 	}
 	for w := range c.js.scripts {
-		worlds = append(worlds, w)
-	}
-	for w := range c.js.cmcp {
 		worlds = append(worlds, w)
 	}
 	for _, w := range worlds {
@@ -494,214 +480,12 @@ func (c *Client) loadJSRealm(st *jsStage, w string, owner perm.Principal, base, 
 	})
 }
 
-// ---- the CMCP switch (decisions R4, C19) ----
-
-// builtinCmcpVar switches a world to wpmu's built-in Go CMCP 0.2 client; the cmcp-0.2 JavaScript
-// extension is the default. /worldset <world> enable_builtin_cmcp2 wins over /set.
-const builtinCmcpVar = "enable_builtin_cmcp2"
-
-// cmcpClient is the CMCP 0.2 client a world asks for: "js" (the cmcp-0.2 QuickJS extension, the
-// default) or "native" (wpmu's built-in Go client, with enable_builtin_cmcp2 on). cmcpUses decides
-// what a connection actually runs.
-func (c *Client) cmcpClient(world string) string {
-	if c.builtinCmcp(world) {
-		return "native"
-	}
-	return "js"
-}
-
-// builtinCmcp reads enable_builtin_cmcp2 for a world: its /worldset, then /set, then an old
-// /set cmcp_client (accepted, with a notice once; old /worldset lines are mapped as they load).
-func (c *Client) builtinCmcp(world string) bool {
-	if c.ws.book != nil && world != "" {
-		if v, ok := c.ws.book.Setting(world, builtinCmcpVar); ok {
-			return truthy(v)
-		}
-	}
-	if v := strings.TrimSpace(c.in.Var(builtinCmcpVar)); v != "" {
-		return truthy(v)
-	}
-	if v := strings.TrimSpace(c.in.Var("cmcp_client")); v != "" {
-		on := strings.EqualFold(v, "native")
-		if !c.cmcpLegacyNoted {
-			c.cmcpLegacyNoted = true
-			c.echoLine(fmt.Sprintf("%% cmcp_client is replaced by %s: /set cmcp_client=%s is read as /set %s=%v.", builtinCmcpVar, v, builtinCmcpVar, on))
-		}
-		return on
-	}
-	return false
-}
-
-// truthy reads a TF-style boolean (on, 1, true, yes).
-func truthy(v string) bool {
-	switch strings.ToLower(strings.TrimSpace(v)) {
-	case "1", "on", "true", "yes":
-		return true
-	}
-	return false
-}
-
-// cmcpUses is the CMCP client session s runs: the world's choice (cmcpClient). Both presentations
-// run only where the cmcp-0.2 package is installed and active (cmcpActive, waypointmu
-// docs/design/25 4.5): the built-in Go screens are its presentation then, never a stand-in for a
-// missing package. With scripts off for the world it stays "js", so the kill switch keeps CMCP off
-// (jsCmcpStart).
-func (c *Client) cmcpUses(s *Session) string {
-	if c.cmcpClient(s.World.Name) != "js" {
-		return "native"
-	}
-	return "js"
-}
-
-// jsCmcpStart starts the cmcp-0.2 extension for s's world (GMCP came on, CMCP is on, cmcpUses is
-// js): the presentation of the screens over the engine's CMCP core (cmcp.go). It is granted, for
-// this world only, the Cobra namespace its pack actions send commands through (wpmu.cmcp.cmd).
-func (c *Client) jsCmcpStart(s *Session) {
-	world := s.World.Name
-	if !c.extSwitches().Enabled(world, cmcpExtID) {
-		c.echoLine("% cmcp-0.2 is off in " + world + " (/package -e cmcp-0.2 turns it on); no CMCP there.")
-		return
-	}
-	st, err := c.jsStageGet()
-	if err != nil {
-		c.echoLine("% cmcp-0.2: " + err.Error())
-		return
-	}
-	if st.cmcp[world] != nil || st.loading[world] {
-		return
-	}
-	dir, ok := c.scriptLib(cmcpExtID)
-	if !ok {
-		// cmcpActive checks it before this is reached; the library vanished since
-		c.echoLine("% cmcp-0.2 is no longer installed, so " + world + " shows no CMCP screens until it reconnects.")
-		return
-	}
-	if err := checkExtManifest(dir); err != nil { // its manifest asks for more than its scope may (scope.go)
-		c.echoLine("% cmcp-0.2 is not loaded: " + err.Error())
-		return
-	}
-	s.cmcpJS = true
-	p := perm.Principal{Kind: perm.Extension, ID: cmcpExtID, World: world}
-	c.jsAutoGrant(st, p, perm.GMCP("Cobra"))
-	st.loading[world] = true
-	c.jsRuntimeDbg(st, world).LoadExtension(cmcpExtID, func(r *js.Realm, err error) {
-		delete(st.loading, world)
-		if err != nil {
-			c.echoLine("% cmcp-0.2: " + err.Error())
-			c.jsRevokeAuto(st, world)
-			return
-		}
-		if c.scriptsDisabled(world) || !s.cmcpJS {
-			r.Close()
-			c.jsRevokeAuto(st, world)
-			return
-		}
-		st.cmcp[world] = r
-		c.jsApplyTheme(st, world)
-		if s.cm != nil {
-			s.cm.SetTrees(st.trees) // the "cmcp" data root the extension's bindings read
-		}
-		// wpmu draws the CMCP screen with its own screen code: the extension mounts the screens wpmu
-		// asks for and runs their actions (cmcpjs.go). Headless wpmu draws nothing: the extension
-		// keeps its own view over the engine's core, whose widget trees and window-manager windows
-		// go to the attached heads (remoteheads.go), as in the WaypointMU Client
-		if !c.cfg.Headless {
-			st.rs.Raise(world, "cmcp.host", map[string]any{"level_cap": float64(c.cmcpLevelCap())})
-		}
-		c.scheduleRender()
-	})
-}
-
-// jsApplyTheme makes %cmcp_theme the player's theme in the world's window manager when it names
-// one the extension registered (cmcp-0.2 announces the player's choice in Cobra.Hello, as wpmu's
-// built-in client announces %cmcp_theme); unset or plain leaves the window manager's choice.
-func (c *Client) jsApplyTheme(st *jsStage, world string) {
-	name := strings.TrimSpace(c.in.Var("cmcp_theme"))
-	m := st.wms[world]
-	if m == nil || name == "" {
-		return
-	}
-	if _, ok := m.ThemeByName(name); ok {
-		_ = m.SetTheme("user", name)
-	}
-}
-
-// jsCmcpStop ends the extension for a world (CMCP off, the world disconnected, scripts off) and
-// revokes its automatic grants.
-func (c *Client) jsCmcpStop(world, why string) {
-	st := c.js
-	if st == nil {
-		return
-	}
-	if s := c.sessions[world]; s != nil {
-		s.cmcpJS = false
-	}
-	if r := st.cmcp[world]; r != nil {
-		r.Close()
-		delete(st.cmcp, world)
-	}
-	c.jsRevokeAuto(st, world)
-	if s := c.sessions[world]; s != nil {
-		s.jsc = nil
-	}
-	_ = why
-	c.scheduleRender()
-}
-
-func (c *Client) jsAutoGrant(st *jsStage, p perm.Principal, cp perm.Capability) {
-	if err := st.pm.Grant(p, cp, false); err == nil {
-		st.addAuto(p.World, cp)
-	}
-}
-
-func (c *Client) jsRevokeAuto(st *jsStage, world string) {
-	p := perm.Principal{Kind: perm.Extension, ID: cmcpExtID, World: world}
-	st.autoMu.Lock()
-	caps := st.auto[world]
-	delete(st.auto, world)
-	st.autoMu.Unlock()
-	for _, cp := range caps {
-		_ = st.pm.Revoke(p, cp)
-	}
-}
-
-func (st *jsStage) addAuto(world string, cp perm.Capability) {
-	st.autoMu.Lock()
-	defer st.autoMu.Unlock()
-	st.auto[world] = append(st.auto[world], cp)
-}
-
-// CmcpAutoGrants lists the automatic grants of cmcp-0.2 in a world (for /cmcp status and tests).
-func (c *Client) CmcpAutoGrants(world string) []string {
-	if c.js == nil {
-		return nil
-	}
-	var out []string
-	c.js.autoMu.Lock()
-	for _, cp := range c.js.auto[world] {
-		out = append(out, string(cp))
-	}
-	c.js.autoMu.Unlock()
-	sort.Strings(out)
-	return out
-}
-
-// jsAsker answers permission questions from JS. The built-in cmcp-0.2 extension gets the GMCP data
-// packages its game's definition declares, for its world only and only while CMCP runs there through
-// it: recorded as automatic session grants, revoked when CMCP stops. Anything else is refused with a
-// note (wpmu has no permission prompt yet).
+// jsAsker answers permission questions from JS: a person answers them (scope.go).
 type jsAsker struct{ c *Client }
 
 func (a jsAsker) Ask(q perm.Question, answer func(perm.Answer)) {
 	c := a.c
 	cp := string(q.Cap)
-	if q.Principal.Kind == perm.Extension && q.Principal.ID == cmcpExtID && strings.HasPrefix(cp, "gmcp:") && q.Cap != perm.GMCPSupports {
-		if s := c.sessions[q.Principal.World]; s != nil && s.cmcpJS && c.js != nil {
-			c.js.addAuto(q.Principal.World, q.Cap)
-			answer(perm.AllowOnce)
-			return
-		}
-	}
 	if c.cfg.Headless { // nobody to ask
 		c.echoLine(fmt.Sprintf("%% %s asks for %s (%s): refused; nobody can answer a headless wpmu.", q.Principal.ID, cp, q.Why))
 		answer(perm.DenyAnswer)
@@ -710,63 +494,12 @@ func (a jsAsker) Ask(q perm.Question, answer func(perm.Answer)) {
 	c.permAsk(q, answer) // scope.go
 }
 
-// ---- the CMCP screen of cmcp-0.2 ----
-//
-// wpmu draws it with its own screen code (cmcpscreen.go, cmcpjs.go): the extension mounts the
-// screen's tree for wpmu and runs the pack's actions; the window manager arranges nothing of it.
-
-// JSPress fires a widget's event in a world's CMCP screen exactly as pressing that widget does
-// (the tree's event goes to its owner, so cmcp-0.2 runs the pack's actions): node is the widget's
-// id in the mounted screen's tree, with or without the mount prefix ("teams" finds "c3.teams");
-// value is the event's value (a team-assigner's {team, system}). For the CMCP parity replay and
-// for scripted operation of a screen.
-func (c *Client) JSPress(world, node, event string, value any) error {
-	errc := make(chan error, 1)
-	c.Do(func(*gtfparser.Interp) { errc <- c.jsPress(world, node, event, value) })
-	return <-errc
-}
-
-func (c *Client) jsPress(world, node, event string, value any) error {
-	st := c.js
-	s := c.sessions[world]
-	if st == nil || s == nil || s.jsc == nil || s.jsc.mount.tree == "" {
-		return fmt.Errorf("%s: no CMCP screen mounted by cmcp-0.2", world)
-	}
-	tr, ok := st.trees.Tree(s.jsc.mount.tree)
-	if !ok {
-		return fmt.Errorf("%s: the CMCP screen's tree is gone", world)
-	}
-	id, ok := findNodeID(tr.Root, node)
-	if !ok {
-		return fmt.Errorf("%s: no widget %q on the screen", world, node)
-	}
-	return c.jsCmcpEmit(s, id, event, value)
-}
-
-// findNodeID finds a node by id or by the id after its mount prefix ("c3.teams" for "teams").
-func findNodeID(n *wui.Node, id string) (wui.NodeID, bool) {
-	if n == nil {
-		return "", false
-	}
-	if s := string(n.ID); s == id || strings.HasSuffix(s, "."+id) {
-		return n.ID, true
-	}
-	for _, k := range n.Children {
-		if got, ok := findNodeID(k, id); ok {
-			return got, true
-		}
-	}
-	return "", false
-}
-
-// jsBusRaised sees every raise on the JS host bus: the cmcp-0.2 extension's events, and DevTools.
+// jsBusRaised sees every raise on the JS host bus, for DevTools.
 func (c *Client) jsBusRaised(world, name string, args []any) {
 	c.devtoolsEvent(world, name, "js", args...)
-	c.jsCmcpEvent(world, name, args)
 }
 
-// hostBus is the event bus of wpmu's JavaScript: wpmu.events between scripts of a world, and the
-// cmcp-0.2 extension's events to wpmu (cmcpjs.go) seen on the way.
+// hostBus is the event bus of wpmu's JavaScript: wpmu.events between scripts of a world.
 type hostBus struct {
 	subs map[string]map[int]func(args ...any)
 	n    int

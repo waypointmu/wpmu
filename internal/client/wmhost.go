@@ -7,7 +7,7 @@ package client
 // slots and tab groups, floats, the hard floor, small-head collapses. One resolution per frame
 // gives every panel's box, the world's text area, the focus ring and the mouse's hit regions.
 //
-// CMCP cell screens and the Mudlet layer stay content of the centre (19 §1.1): they own the output
+// GMCP+ screens and the Mudlet layer stay content of the centre (19 §1.1): they own the output
 // area while no host panel is open, exactly as before.
 
 import (
@@ -169,7 +169,7 @@ func (c *Client) hostLayout() *hostLayer {
 	return hl
 }
 
-// withGTF reports whether the /panel layout is part of the host layer: not under a CMCP screen or
+// withGTF reports whether the /panel layout is part of the host layer: not under a drawn screen or
 // the Mudlet layer; a GMCP+ screen is laid out beside it.
 func (c *Client) withGTF() bool { return c.ui.Surf == nil || c.surfOwn || c.gp.active }
 
@@ -239,7 +239,7 @@ func splitDivider(b layout.Rect, edge string, tabs []string) layout.Rect {
 	return b
 }
 
-// hostSyncSurface draws the host panels (after the CMCP screen and the Mudlet layer: while a host
+// hostSyncSurface draws the host panels (after a drawn screen and the Mudlet layer: while a host
 // panel is open it owns the output area) and the hint bar. A GMCP+ screen, already laid out in the
 // room the panels leave (gpArea), stays under them.
 func (c *Client) hostSyncSurface() {
@@ -256,7 +256,7 @@ func (c *Client) hostSyncSurface() {
 		c.setMouse(c.mouseWant)
 		return
 	}
-	pre := c.ui.Surf // a CMCP screen or the Mudlet layer, drawn this frame
+	pre := c.ui.Surf // a GMCP+ screen or the Mudlet layer, drawn this frame
 	hl := c.hostLayout()
 	c.hl = hl
 	if len(hl.panels) == 0 && !hl.bar {

@@ -94,9 +94,6 @@ func (c *Client) worldRenamed(old, newName string) {
 		c.gpRename(old, newName) // the GNext session and the widget choices (gmcpplus.go)
 		c.gm.Rename(old, newName)
 	}
-	if c.cmHub != nil {
-		c.cmHub.RenameWorld(old, newName)
-	}
 	if c.dt != nil {
 		c.dt.Rename(old, newName)
 	}
@@ -172,7 +169,7 @@ func (c *Client) worldRenamed(old, newName string) {
 }
 
 // jsWorldRenamed moves the JavaScript stage's world: runtimes and their realms, storage, widget
-// trees and window manager, the cmcp-0.2 extension and /js consoles, and the grants.
+// trees and window manager, /js consoles, and the grants.
 func (c *Client) jsWorldRenamed(st *jsStage, old, newName string, note func(string, error)) {
 	if st.rs != nil && !st.rs.RenameWorld(old, newName) {
 		note("JavaScript", errors.New(newName+" has a JavaScript runtime of its own"))
@@ -194,11 +191,6 @@ func (c *Client) jsWorldRenamed(st *jsStage, old, newName string, note func(stri
 	moveKey(st.console, old, newName)
 	moveKey(st.pending, old, newName)
 	moveKey(st.scripts, old, newName)
-	moveKey(st.cmcp, old, newName)
-	moveKey(st.loading, old, newName)
-	st.autoMu.Lock()
-	moveKey(st.auto, old, newName)
-	st.autoMu.Unlock()
 	if st.pm != nil {
 		st.pm.RenameWorld(old, newName)
 	}

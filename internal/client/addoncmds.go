@@ -9,7 +9,7 @@ package client
 //
 //	commands_user       the player's own scripts (default allow)
 //	commands_installed  packages the player installed (default ask)
-//	commands_world      packages a world or game delivered, CMCP ones included (default ask)
+//	commands_world      packages a world or game delivered (default ask)
 //
 // /set for every world, /worldset <world> for one (the world's value wins).
 

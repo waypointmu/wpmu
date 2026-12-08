@@ -21,7 +21,7 @@ import (
 // old process plays "going in" (about 0.8 s) after the rehearsal succeeded, with every connection
 // already paused; the new one plays "coming out" (about 1.2 s) before it resumes them, so game output
 // waits in the sockets and arrives right after, and nothing is sent to the game. The screen is then
-// redrawn from the model: scrollback, input line, status and CMCP screens as they were.
+// redrawn from the model: scrollback, input line, status and screens as they were.
 //
 // Tiers, from the display detection (never assumed):
 //

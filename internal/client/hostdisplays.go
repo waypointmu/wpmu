@@ -8,21 +8,15 @@ package client
 // or any wpmu with squatter=on, holds the one game connection for every display attached to it,
 // so it describes the displays, not itself:
 //
-//   - CMCP: Cobra.Hello is the union of the displays (cmcp.HostConfig), re-sent when one attaches,
-//     detaches or changes (Session.SetConfig re-Hellos only when the announcement changed);
 //   - telnet: TTYPE/MTTS are a ceiling set at connect (squatter_caps), and each display
 //     down-converts the same line for itself;
 //   - ext.head wm: each display keeps its own panel layout and focus, kept per display per world
-//     under the display's device id; ^X keys from a display act on its own layout;
-//   - ext.head media: CMCP sound cues go to the displays that play sound.
+//     under the display's device id; ^X keys from a display act on its own layout.
 
 import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/cmcp/sdks/go/session"
-	"github.com/waypointmu/waypointmu/cmcp"
-	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/net/proto/ttype"
@@ -45,85 +39,10 @@ func (c *Client) hostTelnet(e *telnet.EnvInfo) {
 	}
 }
 
-// hostFallback is the display class a host announces with no display attached (%headless_display).
-func (c *Client) hostFallback() string {
-	switch strings.ToLower(strings.TrimSpace(c.in.Var("headless_display"))) {
-	case "headless", "none", "off":
-		return cmcp.FrontHeadless
-	case "tui":
-		return cmcp.FrontTUI
-	}
-	return cmcp.FrontGUI
-}
-
-// cmcpRole is a head's role as CMCP's Hello.peers names it.
-func cmcpRole(r head.Role) string {
-	switch r {
-	case head.Viewer:
-		return cmcp.RoleViewer
-	case head.Operator:
-		return cmcp.RoleOperator
-	}
-	return cmcp.RoleAdmin
-}
-
-// hostDisplays are the remote displays CMCP counts: every remote head with a display record.
-func (c *Client) hostDisplays() []cmcp.Display {
-	if c.heads == nil {
-		return nil
-	}
-	var out []cmcp.Display
-	for _, in := range c.heads.List() {
-		if !in.Remote || in.Display.Frontend == "" {
-			continue
-		}
-		front := cmcp.FrontTUI
-		if in.Display.Frontend == display.GUI {
-			front = cmcp.FrontGUI
-		}
-		out = append(out, cmcp.Display{ID: string(in.ID), Front: front, Role: cmcpRole(in.Role), Sound: in.Display.Sound,
-			Mouse: in.Display.Mouse == "sgr" || in.Display.Mouse == "sgr-pixel" || in.Display.Mouse == "native"})
-	}
-	return out
-}
-
-// cmcpHostConfig turns this client's own Hello into a host's (unchanged when not hosting).
-func (c *Client) cmcpHostConfig(base session.Config) session.Config {
-	if !c.hosting() {
-		return base
-	}
-	own := cmcp.FrontTUI
-	if c.cfg.Headless {
-		own = ""
-	}
-	return cmcp.HostConfig(base, own, c.hostDisplays(), c.hostFallback())
-}
-
-// cmcpDisplaysChanged re-announces every CMCP connection after a display attached, detached or
-// changed (a re-Hello only where the announcement changed). On the loop.
-func (c *Client) cmcpDisplaysChanged() {
-	for _, s := range c.order {
-		if s.cm != nil {
-			s.cm.SetConfig(c.cmcpConfig())
-		}
-	}
-}
-
-// hostCues relays a connection's checked sound requests to the displays that play sound.
-func (c *Client) hostCues(s *Session, reqs []session.SoundRequest) {
-	if c.heads == nil || !c.hosting() {
-		return
-	}
-	now := time.Now()
-	if c.cfg.Now != nil {
-		now = c.cfg.Now()
-	}
-	id := s.World.Name
-	if s.squatID != "" {
-		id = s.squatID
-	}
-	for _, cue := range cmcp.Cues(id, now, reqs) {
-		c.heads.Post(head.Message{Class: head.Cue, Session: id, At: now, Payload: cue, Size: 128})
+// hostDebug records what went wrong with a display's window requests, in the diagnostics log.
+func (c *Client) hostDebug(f string, a ...any) {
+	if l := c.diag(); l != nil {
+		l.Warnf("display", "", f, a...)
 	}
 }
 
@@ -165,7 +84,7 @@ func (c *Client) saveHeadProfile(world, headID string) {
 		return
 	}
 	if err := wm.SaveProfile(c.layoutsPath(world), world, wm.DefaultProfile, wm.HeadFront(in.Device), m.Profile(headID), nil, time.Now()); err != nil {
-		c.cmcpDebug("panel layout of %s: %v", in.Name, err)
+		c.hostDebug("panel layout of %s: %v", in.Name, err)
 	}
 }
 
@@ -186,7 +105,7 @@ func (c *Client) headWindow(in head.Info, x head.Input) {
 		return
 	}
 	if err := m.HeadOp(string(in.ID), op.Kind, op.Window, op.Op, op.Arg); err != nil {
-		c.cmcpDebug("%s: window %s %s: %v", in.Name, op.Kind, op.Op, err)
+		c.hostDebug("%s: window %s %s: %v", in.Name, op.Kind, op.Op, err)
 		return
 	}
 	for _, msg := range c.layoutsFor(in.ID) {

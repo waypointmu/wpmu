@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/waypointmu/cmcp/sdks/go/raster"
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/raster"
 )
 
 // EXPERIMENTAL: vector sprites. The rasteriser (internal/raster) is

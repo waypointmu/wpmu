@@ -137,3 +137,41 @@ func inputOf(c *Client) (s string) {
 	c.Do(func(*gtfparser.Interp) { s = c.in.Input().Text() })
 	return
 }
+
+// With nothing bound to them, PageUp and PageDown scroll the history.
+func TestPageKeysScrollHistory(t *testing.T) {
+	c, _, _ := newTestClient(t)
+	fillHistory(c, 120)
+	back := func() (n int) {
+		c.Do(func(*gtfparser.Interp) { n = c.scrolledBack() })
+		return
+	}
+	c.Do(func(*gtfparser.Interp) { c.onKeys("\x1b[5~") })
+	c.Flush()
+	if got := back(); got < 10 {
+		t.Fatalf("PageUp scrolled back %d lines", got)
+	}
+	c.Do(func(*gtfparser.Interp) { c.onKeys("\x1b[6~") })
+	if got := back(); got != 0 {
+		t.Fatalf("PageDown left %d lines back", got)
+	}
+}
+
+// A stray mouse report is never typed as text, and %cmcp_mouse off keeps reporting off even where
+// a panel asks for it.
+func TestMouseOffTypesNothingAndStaysOff(t *testing.T) {
+	c, _, _ := newTestClient(t)
+	var on bool
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/set cmcp_mouse=off")
+		c.setMouse(true)
+		on = c.mouseOn
+		c.onKeys(sgr(0, 40, 20, "M") + sgr(0, 40, 20, "m"))
+	})
+	if on {
+		t.Error("cmcp_mouse off still turned reporting on")
+	}
+	if got := inputOf(c); got != "" {
+		t.Fatalf("a mouse report was typed: %q", got)
+	}
+}

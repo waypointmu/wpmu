@@ -12,7 +12,7 @@ import (
 // Mouse support for panels (waypointmu docs/design/13-ui-api.md, "Panel focus"): a panel registers
 // hit regions as it draws (clickable tabs, chips, rows, buttons, a divider to drag, a wheel to
 // scroll), and every mouse report is tried against them, topmost first, before the older handlers
-// (CMCP screens, Mudlet windows, MXP links). Any future panel gets the same by registering regions.
+// (Mudlet windows, MXP links). Any future panel gets the same by registering regions.
 
 // hitRegion is one clickable or scrollable part of the screen, in screen cells.
 type hitRegion struct {

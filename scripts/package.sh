@@ -48,7 +48,7 @@ cp -R testdata/libs/tf-lib "$stage/lib/wpmu/tf"
 : > "$stage/lib/wpmu/tf/local.tf"
 cp -R gtflib/wpmu "$stage/lib/wpmu/wpmu"
 cp testdata/libs/tf-lib/TF-NOTICE.md "$stage/lib/wpmu/TF-NOTICE.md"
-for x in cairn-tf help wpmu-ui cmcp-0.2 mudlet-lua; do cp -R "testdata/libs/$x" "$stage/lib/wpmu/$x"; done
+for x in cairn-tf help wpmu-ui mudlet-lua; do cp -R "testdata/libs/$x" "$stage/lib/wpmu/$x"; done
 chmod -R u+w "$stage/lib/wpmu"
 mkdir -p "$stage/lib/wpmu/docs"
 cp docs/*.md "$stage/lib/wpmu/docs/"
