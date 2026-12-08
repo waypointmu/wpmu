@@ -42,6 +42,7 @@ PY
 SRV=$!
 i=0; until curl -fs "$BASE/api/repos/test/wpmu/releases" >/dev/null 2>&1; do i=$((i+1)); [ $i -lt 50 ] || fail "fake server did not start"; sleep 0.1; done
 
+export WPMU_REPOSITORY="$T/no-repository"   # the installer's library download never reaches the network
 export WPMU_REPO=test/wpmu WPMU_API_BASE="$BASE/api" WPMU_RELEASE_BASE="$BASE/dl"
 export WPMU_UPDATE_API="$BASE/api" WPMU_UPDATE_REPO=test/wpmu
 export HOME="$T/home"; mkdir -p "$HOME"
@@ -49,7 +50,7 @@ P="$T/prefix"
 
 # 1. install the older release into a user prefix
 sh install.sh --yes --prefix "$P" --version 0.0.2-alpha1 --no-update-check >"$T/out1" 2>&1 || { cat "$T/out1"; fail "install"; }
-[ -x "$P/bin/wpmu" ] && [ -f "$P/lib/wpmu/tf/stdlib.tf" ] && [ -f "$P/lib/wpmu/wpmu/examples/lcars.tf" ] && [ -f "$P/lib/wpmu/cmcp-0.2/cmcp-0.2.js" ] && [ -f "$P/lib/wpmu/wpmu-ui/wpmu-ui.js" ] && [ -f "$P/lib/wpmu/mudlet-lua/lua/LuaGlobal.lua" ] && [ -f "$P/lib/wpmu/cairn-tf/stdlib.wpmu-tui.tf" ] && [ -f "$P/lib/wpmu/help/topics/cmd-def.md" ] || fail "files missing after install"
+[ -x "$P/bin/wpmu" ] && [ -f "$P/lib/wpmu/tf/stdlib.tf" ] && [ -f "$P/lib/wpmu/wpmu/examples/lcars.tf" ] && [ -f "$P/lib/wpmu/wpmu-ui/wpmu-ui.js" ] && [ -f "$P/lib/wpmu/mudlet-lua/lua/LuaGlobal.lua" ] && [ -f "$P/lib/wpmu/cairn-tf/stdlib.wpmu-tui.tf" ] && [ -f "$P/lib/wpmu/help/topics/cmd-def.md" ] || fail "files missing after install"
 grep -q '"version": "0.0.2-alpha1"' "$P/lib/wpmu/install.json" || fail "install.json version"
 "$P/bin/wpmu" --version | grep -q "0.0.2-alpha1" || fail "installed binary version"
 [ -L "$P/bin/gtf" ] && [ "$(readlink "$P/bin/gtf")" = wpmu ] || fail "gtf alias not installed"
@@ -72,6 +73,21 @@ mkdir -p "$A/bin"; echo "TinyFugue" > "$A/bin/tf"
 sh install.sh --yes --prefix "$A" --version 0.0.2-alpha1 --tf >"$T/outa" 2>&1 || { cat "$T/outa"; fail "install beside tf"; }
 [ "$(cat "$A/bin/tf")" = TinyFugue ] || fail "an existing tf was replaced"
 ok "tf alias"
+
+# 1c. an install from before the rename: its program and library go, the user's own files stay
+O="$T/oldgtf"
+mkdir -p "$O/bin" "$O/lib/gtf/tf" "$HOME/.gtf"
+echo old > "$O/bin/gtf"; chmod 755 "$O/bin/gtf"
+printf '{\n  "bindir": "%s"\n}\n' "$O/bin" > "$O/lib/gtf/install.json"
+echo '/echo mine' > "$O/lib/gtf/local.tf"
+echo '/echo rc' > "$HOME/.gtfrc"; echo world > "$HOME/tiny.world"
+sh install.sh --yes --prefix "$O" --version 0.0.2-alpha1 >"$T/outg" 2>&1 || { cat "$T/outg"; fail "install over gtf"; }
+[ "$(readlink "$O/bin/gtf")" = wpmu ] && [ ! -e "$O/bin/gtf.old" ] || fail "old gtf program left behind"
+[ ! -d "$O/lib/gtf" ] || fail "old gtf library left behind"
+grep -q mine "$O/lib/wpmu/local.tf" || fail "local.tf not carried over"
+[ -f "$HOME/.gtfrc" ] && [ -f "$HOME/tiny.world" ] && [ -d "$HOME/.gtf" ] || fail "a user file was removed"
+rm -r "$HOME/.gtf" "$HOME/.gtfrc" "$HOME/tiny.world"
+ok "upgrade from gtf"
 
 # 2. the user's own local.tf survives an update
 echo '/echo mine' > "$P/lib/wpmu/local.tf"
@@ -108,23 +124,18 @@ grep -q "checksum mismatch" "$T/out4" || { cat "$T/out4"; fail "no checksum erro
 ok "checksum mismatch refused"
 
 # 8. libraries fetched into the data folder by an earlier wpmu: a version outside this wpmu's range
-#    (cmcp-0.2 0.3.0 where ^0.4.0 is needed) is never used, and `wpmu --libs` says why; with the
-#    newer one fetched too (the old folder stays), the newer one is used. The installed release's
-#    own copies win over the data folder, so this also runs the binary without them.
-H2="$T/home2"; L="$H2/.wpmu/libs/cmcp-0.2"
-mkdir -p "$L/0.3.0" "$L/0.4.0" "$T/bare/bin"
-echo '// 0.3.0' > "$L/0.3.0/cmcp-0.2.js"; echo '// 0.4.0' > "$L/0.4.0/cmcp-0.2.js"
-cp "$P/bin/wpmu" "$T/bare/bin/wpmu"
-lock() { printf '{"schema":1,"libs":{"cmcp-0.2":{"version":"%s","dir":"%s"}}}\n' "$1" "$L/$1" > "$H2/.wpmu/libs.lock"; }
-lock 0.3.0
-if HOME="$H2" "$T/bare/bin/wpmu" --libs >"$T/out5" 2>&1; then cat "$T/out5"; fail "--libs: an outdated library counted as present"; fi
-grep -qF 'cmcp-0.2 ^0.4.0: missing (cmcp-0.2 0.3.0 is installed; this wpmu needs ^0.4.0' "$T/out5" || { cat "$T/out5"; fail "--libs did not say the installed cmcp-0.2 is too old"; }
-lock 0.4.0
-HOME="$H2" "$T/bare/bin/wpmu" --libs >"$T/out6" 2>&1 || true
-grep -qF "cmcp-0.2 ^0.4.0: $L/0.4.0" "$T/out6" || { cat "$T/out6"; fail "--libs: cmcp-0.2 0.4.0 not used"; }
-lock 0.3.0
-HOME="$H2" "$P/bin/wpmu" --libs >"$T/out7" 2>&1 || true
-grep -qF "cmcp-0.2 ^0.4.0: $(cd "$P" && pwd -P)/lib/wpmu/cmcp-0.2" "$T/out7" || { cat "$T/out7"; fail "--libs: the installed release's own cmcp-0.2 not used"; }
+#    (wpmu-ui 0.0.9 where ^0.1.0 is needed) is never used, and `wpmu --libs` says why; with the newer
+#    one fetched too (the old folder stays), the newer one is used.
+H2="$T/home2"; L="$H2/.wpmu/libs/wpmu-ui"
+mkdir -p "$L/0.0.9" "$L/0.1.0"
+echo '// 0.0.9' > "$L/0.0.9/wpmu-ui.js"; echo '// 0.1.0' > "$L/0.1.0/wpmu-ui.js"
+lock() { printf '{"schema":1,"libs":{"wpmu-ui":{"version":"%s","dir":"%s"}}}\n' "$1" "$L/$1" > "$H2/.wpmu/libs.lock"; }
+lock 0.0.9
+if HOME="$H2" "$P/bin/wpmu" --libs >"$T/out5" 2>&1; then cat "$T/out5"; fail "--libs: an outdated library counted as present"; fi
+grep -qF 'wpmu-ui ^0.1.0: missing (wpmu-ui 0.0.9 is installed; this wpmu needs ^0.1.0' "$T/out5" || { cat "$T/out5"; fail "--libs did not say the installed wpmu-ui is too old"; }
+lock 0.1.0
+HOME="$H2" "$P/bin/wpmu" --libs >"$T/out6" 2>&1 || true
+grep -qF "wpmu-ui ^0.1.0: $L/0.1.0" "$T/out6" || { cat "$T/out6"; fail "--libs: wpmu-ui 0.1.0 not used"; }
 ok "an outdated library in the data folder is not used; the newer one is"
 
 # 9. uninstall
