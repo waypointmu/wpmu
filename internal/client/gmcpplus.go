@@ -46,6 +46,7 @@ type gpState struct {
 	look   string
 	active bool // the screen drawn this frame is ours
 	picker *gpPicker
+	keys   *bool // whether titles show the widgets' keys, as last read (widgetkeys.go)
 	// whether each world's screen or widgets are hidden, kept across its connections (3.2.13, rule 8)
 	kept map[string]bool
 }

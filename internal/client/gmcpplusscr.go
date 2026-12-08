@@ -107,6 +107,9 @@ func (c *Client) gpSyncSurface() {
 		Hidden: v.off && m.Presentation != gplus.TextOnly, Raised: m.Textport.Expanded && !v.off, Step: step, Focused: v.focus, Developer: c.gpDeveloper(),
 		Widgets: len(v.world.Catalogue()) > 0,
 		OffKey:  c.gpKeySetting("gmcpplus_key_screen", "F4"), Art: v.drawing, State: v.state}
+	if c.gpKeysShown() {
+		o.Keys = c.gpWidgetKeys(s)
+	}
 	res := gpcell.Draw(m, o)
 	if v.focus && gpIndex(res.Controls, v.state.Focus) < 0 {
 		// what had the keyboard is gone: the control now in its place takes it
