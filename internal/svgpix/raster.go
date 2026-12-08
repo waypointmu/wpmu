@@ -42,7 +42,7 @@ func NewImage(w, h int) *Image {
 }
 
 // Refill renews the work budget, before each frame.
-func (im *Image) Refill() { im.Work = 40 * im.W * im.H }
+func (im *Image) Refill() { im.Work = 24 * im.W * im.H }
 
 // Clip limits painting to [x0,x1) x [y0,y1).
 func (im *Image) Clip(x0, y0, x1, y1 int) {
@@ -114,9 +114,13 @@ func (im *Image) Polys(polys [][]Point, evenOdd bool, c RGB, alpha float64, shad
 		if len(p) < 3 {
 			continue
 		}
-		im.Work -= len(p)
 		prev := p[len(p)-1]
 		for _, q := range p {
+			// an edge costs the rows it crosses
+			im.Work -= 1 + int(math.Min(math.Abs(q.Y-prev.Y), float64(h)))
+			if im.Work < -w*h {
+				return
+			}
 			edge(acc, stride, w, h, prev.X-float64(bx0), prev.Y-float64(by0), q.X-float64(bx0), q.Y-float64(by0))
 			prev = q
 		}

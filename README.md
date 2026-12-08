@@ -18,6 +18,11 @@ the TinyFugue authors. It is built on the shared scripting engine
   logs, `/recall`, copied text and attached displays keep what the game sent. The background is the one your
   terminal reports, else dark (`/set theme=light` for a light terminal that does not say). Colours on an
   explicit background are measured against that one; block and braille art is left alone.
+- A game's graphical GMCP+ screens look like the desktop client's: where a view's layout is drawn art, the
+  terminal paints the same layout in sub-cell pixels (block characters, two colours a cell) and writes the words
+  in its own characters; the game text is the real text window inside the screen's frame. It needs UTF-8, 256 or
+  24-bit colour, and about 120 x 36; smaller terminals get the character layouts. `/set gmcpplus_pixels` is
+  `auto` (default), `off`, `quadrant`, `sextant` or `octant`. See `docs/GMCPPLUS-PIXELS.md`.
 - Panels and layouts (HP bars, sidebars) driven by GMCP/MSDP/TF variables: `docs/LAYOUTS.md`. Try the demos right away (they ship with wpmu and load themselves): `/layoutdemo` for a guided tour of panels and canvases, `/lcars` for a TNG-style bridge console.
 
 ```

@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/gplus"
 	"github.com/waypointmu/waypointmu/ui/mudart"
 	"github.com/waypointmu/wpmu/internal/cellpix"
@@ -30,8 +31,8 @@ import (
 
 // Below this the words do not fit their places: the other layouts are used.
 const (
-	pixCols = 100
-	pixRows = 28
+	pixCols = 116
+	pixRows = 32
 )
 
 const (
@@ -165,9 +166,9 @@ func (b bands) rect(q []float64) frect {
 	return frect{b.x(q[0]), b.y(q[1]), b.x(q[0] + q[2]), b.y(q[1] + q[3])}
 }
 
-// fit4 places a drawing of view box vb in a room, keeping its shape but for a little stretch.
+// fitArt places a drawing of view box vb in a room, keeping its shape but for a little stretch.
 // ay is how many pixels down are as long as one across.
-func fit4(vb []float64, room frect, ay float64) bands {
+func fitArt(vb []float64, room frect, ay float64) bands {
 	kx, ky := room.w()/vb[2], room.h()/vb[3]
 	switch ratio := ky / (kx * ay); {
 	case ratio > maxStretch:
@@ -197,6 +198,21 @@ type composer struct {
 
 var pixSeed = maphash.MakeSeed()
 
+// usable is a view box side a layout can be made from.
+func usable(v float64) bool { return v >= 1 && v <= 1e6 }
+
+// held keeps a room inside the picture: a package's anchors may say anything.
+func (c *composer) held(r frect) frect {
+	w, h := float64(c.area.W*sx), float64(c.area.H*sy)
+	in := func(v, most float64) float64 {
+		if !(v > 0) {
+			return 0
+		}
+		return math.Min(v, most)
+	}
+	return frect{in(r.x0, w), in(r.y0, h), in(r.x1, w), in(r.y1, h)}
+}
+
 // pixFrame resolves a drawing for painting.
 func (c *composer) frame(d *gplus.Drawing) pixFrame {
 	r, p := c.r, c.p
@@ -221,7 +237,7 @@ func (c *composer) frame(d *gplus.Drawing) pixFrame {
 	}
 	f, err := doc.Frame(st)
 	out.Frame = f
-	out.ok = err == nil && len(f.ViewBox) == 4 && f.ViewBox[2] > 0 && f.ViewBox[3] > 0
+	out.ok = err == nil && len(f.ViewBox) == 4 && usable(f.ViewBox[2]) && usable(f.ViewBox[3])
 	if out.ok {
 		out.ok = false
 		for _, l := range f.Layers {
@@ -318,8 +334,15 @@ func (c *composer) drawing(f pixFrame, b bands, box layout.Rect) {
 			o.Text = func(t svgpix.Text) {
 				// a word belongs to the band its line is in
 				if (t.Y >= s.p0 && t.Y < s.p1 || len(b.list) == 1) && t.X >= held.x0-1 && t.X <= held.x1+1 && t.Y >= held.y0 && t.Y <= held.y1+1 {
-					c.words = append(c.words, word{s: t.S, x: t.X, y: t.Y, size: t.Size, anchor: t.Anchor, bold: t.Bold,
-						fg: t.Colour, alpha: t.Alpha, box: box, row: repeated && len(b.list) == 1, selected: selected})
+					w := word{s: t.S, x: t.X, y: t.Y, size: t.Size, anchor: t.Anchor, bold: t.Bold,
+						fg: t.Colour, alpha: t.Alpha, box: box, row: repeated && len(b.list) == 1, selected: selected}
+					if w.row {
+						// a label stays off the frame around its drawing
+						if in := held.inside(); in.W > 0 && in.H > 0 {
+							w.box = in
+						}
+					}
+					c.words = append(c.words, w)
 				}
 			}
 			d.Draw(c.p.im, o)
@@ -391,7 +414,8 @@ func (c *composer) screen(s *gplus.Screen, room frect, cx ctx, depth int) {
 	}
 	f := c.frame(s.Art)
 	if !f.ok {
-		c.column(s.Nodes, room, 0, cx)
+		// a column of characters stays inside its room: it does not take the frame around it
+		c.column(s.Nodes, ofCells(room.inside()), 0, cx)
 		return
 	}
 	loose := unanchored(s.Nodes, 0)
@@ -402,7 +426,7 @@ func (c *composer) screen(s *gplus.Screen, room frect, cx ctx, depth int) {
 		c.column(loose, frect{room.x0, room.y1 - h, room.x1, room.y1}, 0, cx)
 		room.y1 -= h
 	}
-	b := fit4(f.ViewBox, room, c.ay)
+	b := fitArt(f.ViewBox, room, c.ay)
 	c.onArt(s, f, b, cx, depth)
 }
 
@@ -457,6 +481,7 @@ func rgbOf(a layout.Color, or svgpix.RGB) svgpix.RGB {
 
 // node paints or lays out one part in its room.
 func (c *composer) node(n *gplus.Node, room frect, cx ctx, depth int) {
+	room = c.held(room)
 	if n == nil || depth > maxDepth || room.w() < 2 || room.h() < 2 {
 		return
 	}
@@ -531,7 +556,7 @@ func (c *composer) node(n *gplus.Node, room frect, cx ctx, depth int) {
 		c.button(n, room, cx)
 	case "drawing":
 		if f := c.frame(n.Drawing); f.ok {
-			b := fit4(f.ViewBox, room, c.ay)
+			b := fitArt(f.ViewBox, room, c.ay)
 			c.drawing(f, b, at)
 			c.hits(cx.scope, n.Drawing, f.Frame, b)
 			return
@@ -714,6 +739,26 @@ func legible(c, bg svgpix.RGB) svgpix.RGB {
 	return c
 }
 
+// under is the colour behind a character of a word: the picture on the line through the middle of
+// the word's own type, where the words would be painted, so that a cell half off a bar still reads
+// as on the bar.
+func (c *composer) under(x, row int, middle float64) svgpix.RGB {
+	y := max(min(int(middle), row*sy+sy-2), row*sy+1)
+	var r, g, b []int
+	for _, d := range [][2]int{{0, -1}, {sx - 1, -1}, {1, 0}, {2, 0}, {0, 1}, {sx - 1, 1}} {
+		q := c.p.im.Pix[(y+d[1])*c.p.im.W+x*sx+d[0]]
+		r, g, b = append(r, int(q.R)), append(g, int(q.G)), append(b, int(q.B))
+	}
+	// the median of each: a thin line or a speck there does not colour the cell
+	mid := func(v []int) uint8 { slices.Sort(v); return uint8((v[2] + v[3]) / 2) }
+	q := svgpix.RGB{R: mid(r), G: mid(g), B: mid(b)}
+	if c.p.key.indexed {
+		x := display.Xterm256(int(display.Fast256(display.RGB{R: q.R, G: q.G, B: q.B})))
+		q = svgpix.RGB{R: x.R, G: x.G, B: x.B}
+	}
+	return q
+}
+
 // write puts the words on the picture, the largest first: each at its place, kept inside what it
 // belongs to, moved a row or a few columns aside rather than written over another.
 func (c *composer) write(cv *canvas) {
@@ -766,7 +811,7 @@ func (c *composer) write(cv *canvas) {
 			if !Printable(ch) {
 				continue
 			}
-			bg := c.p.means[row*w+x]
+			bg := c.under(x, row, t.y-0.34*t.size)
 			fg := t.fg
 			if t.alpha < 0.99 {
 				m := func(a, b uint8) uint8 { return uint8(float64(b) + (float64(a)-float64(b))*t.alpha) }
@@ -802,7 +847,16 @@ func (c *composer) write(cv *canvas) {
 		}
 		return false
 	}
-	// labels keep clear of one another by two columns and a row, so that they never pile up
+	// Rows that stand one under another at the same place across are a list: every one of them is
+	// wanted. Scattered ones (contacts on a screen) keep clear of one another by two columns and a
+	// row, so that they never pile up.
+	listed := map[[3]int]int{}
+	at := func(t *word) [3]int { return [3]int{t.box.X, t.box.Y, int(math.Round(t.x))} }
+	for i := range c.words {
+		if t := &c.words[i]; t.row {
+			listed[at(t)]++
+		}
+	}
 	var marks []layout.Rect
 	label := func(t *word, s string, col, row int) bool {
 		n := textWidth(s)
@@ -816,7 +870,7 @@ func (c *composer) write(cv *canvas) {
 			if y < t.box.Y || y >= t.box.Y+t.box.H || !free(col, y, n) {
 				continue
 			}
-			if slices.ContainsFunc(marks, func(m layout.Rect) bool {
+			if listed[at(t)] < 3 && slices.ContainsFunc(marks, func(m layout.Rect) bool {
 				return y >= m.Y-1 && y <= m.Y+1 && col < m.X+m.W+2 && m.X < col+n+2
 			}) {
 				continue
@@ -835,9 +889,13 @@ func (c *composer) write(cv *canvas) {
 		}
 		lo, hi := max(t.box.X, 0), min(t.box.X+t.box.W, w)
 		row := int(math.Floor((t.y - 0.34*t.size) / sy))
-		row = max(min(row, h-1), 0)
 		if t.box.H > 0 {
-			row = max(min(row, t.box.Y+t.box.H-1), max(t.box.Y, 0))
+			row = max(min(row, t.box.Y+t.box.H-1), t.box.Y)
+		}
+		row = max(min(row, h-1), 0)
+		if lo >= w || hi <= lo {
+			c.p.Dropped++
+			continue
 		}
 		col := func(n int) int {
 			switch t.anchor {
@@ -858,6 +916,10 @@ func (c *composer) write(cv *canvas) {
 		}
 		if textWidth(s) > hi-lo && strings.Contains(s, "  ") {
 			s = strings.Join(strings.Fields(s), " ")
+		}
+		// wide spacing meant for wide type is narrowed
+		for strings.Contains(s, "   ") {
+			s = strings.ReplaceAll(s, "   ", "  ")
 		}
 		// too wide for its part and the part is tall enough: two lines
 		if textWidth(s) > hi-lo && t.box.H >= 2 {
@@ -957,7 +1019,10 @@ func (r *renderer) pixels(cv *canvas, area layout.Rect) (layout.Rect, bool) {
 	q := f.Boxes[anchor]
 	vb := f.ViewBox
 	switch {
-	case side.W == 0 && anchor != "" && len(q) == 4 && q[3] > 0:
+	case side.W == 0 && anchor != "" && len(q) == 4 && q[3] > 0 && q[1] < vb[1]+vb[3] && q[1]+q[3] > vb[1]:
+		// what is of the textport's part inside the drawing
+		top := math.Max(q[1], vb[1])
+		q = []float64{q[0], top, q[2], math.Min(q[1]+q[3], vb[1]+vb[3]) - top}
 		// across the room, and down: what is above and below the text keeps its scale, the text's
 		// part takes the rest, and at least what the player's text keeps
 		kx, ky := pw/vb[2], ph/vb[3]
@@ -973,9 +1038,11 @@ func (r *renderer) pixels(cv *canvas, area layout.Rect) (layout.Rect, bool) {
 		if rest > 0 {
 			squeeze = (ph - text) / rest
 		}
+		// the screen keeps enough of its height to be read and used; a raised text takes the
+		// rest of the way to that
 		least := 0.62
 		if r.o.Raised {
-			least = 0.45
+			least = 0.56
 		}
 		if squeeze < least {
 			squeeze, text = least, ph-rest*least
@@ -1030,8 +1097,12 @@ func (r *renderer) pixels(cv *canvas, area layout.Rect) (layout.Rect, bool) {
 	drawn := append([]Control(nil), cv.ctl[first:]...)
 	cv.ctl = cv.ctl[:first]
 	for _, k := range c.ctl {
-		if k.Rect.W > 0 && k.Rect.H > 0 {
-			k.Rect.X, k.Rect.Y = k.Rect.X+room.X, k.Rect.Y+room.Y
+		// inside the screen, whatever the drawing said
+		x0, y0 := max(k.Rect.X, 0), max(k.Rect.Y, 0)
+		x1, y1 := min(k.Rect.X+k.Rect.W, room.W), min(k.Rect.Y+k.Rect.H, room.H)
+		k.Rect = layout.Rect{}
+		if x1 > x0 && y1 > y0 {
+			k.Rect = layout.Rect{X: x0 + room.X, Y: y0 + room.Y, W: x1 - x0, H: y1 - y0}
 		}
 		cv.ctl = append(cv.ctl, k)
 	}
