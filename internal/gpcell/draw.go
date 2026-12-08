@@ -530,37 +530,62 @@ func (r *renderer) shown(b box) *gplus.PlacedWidget {
 }
 
 func (r *renderer) widgetCtx(p *gplus.PlacedWidget) ctx {
-	return ctx{s: panelled(r.style(p.Tokens)), pkg: p.Package, scope: "w:"}
+	return ctx{s: panelled(r.style(p.Tokens)), pkg: p.Package, scope: "w:", fill: true}
 }
 
-// plain is what a title's line is filled with before it is drawn.
-func plain(title layout.Attr, s style) layout.Attr {
-	if s.rich {
-		return layout.Attr{BG: s.panel}
+// bar colours a title line from edge to edge in the accent colour: what is already written on it
+// keeps its characters and takes an ink that reads. Cells that have a colour of their own (the
+// open tab) keep it.
+func bar(cv *canvas, at layout.Rect, fill layout.Color) {
+	for x := at.X; x < min(at.X+at.W, cv.g.W); x++ {
+		if x < 0 || at.Y < 0 || at.Y >= cv.g.H {
+			continue
+		}
+		c := cv.g.At(x, at.Y)
+		if c.A.BG.Kind == layout.Default || c.A.BG == fill {
+			c.A.BG, c.A.FG, c.A.Underline = fill, inkOn(fill), false
+			cv.g.Set(x, at.Y, c)
+		}
 	}
-	return title
 }
 
-// header is the rich form of a widget's title: its name in a rounded block of the accent colour
-// and a rule to the end. It returns the cells the name takes.
-func header(cv *canvas, at layout.Rect, name string, s style, focused bool) int {
-	cv.fill(layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}, ' ', layout.Attr{BG: s.panel})
-	fill := s.mark
-	if focused {
-		fill = layout.Color{Kind: layout.RGB, R: 255, G: 255, B: 255}
+// content is what a widget shows, and the name its title says. A package that begins its content
+// with a heading saying the title again (as its screens need) has it said once, in the title.
+func content(p *gplus.PlacedWidget) (*gplus.Node, string) {
+	if p.Content == nil || !p.TitleBar {
+		return p.Content, p.Name
 	}
-	n := min(textWidth(Clean(name))+4, at.W)
-	if textWidth(Clean(name))+2 > at.W {
-		// no room for round ends: the name keeps every cell
-		cv.fill(layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}, ' ', layout.Attr{BG: fill})
-		cv.text(at.X, at.Y, at.W, name, layout.Attr{FG: inkOn(fill), BG: fill, Bold: true})
-		return at.W
+	name := p.Name
+	var without func(n *gplus.Node, depth int) (*gplus.Node, bool)
+	without = func(n *gplus.Node, depth int) (*gplus.Node, bool) {
+		if n.Widget != "vbox" || len(n.Children) < 2 || depth > 3 {
+			return n, false
+		}
+		first := n.Children[0]
+		kids := n.Children[1:]
+		switch {
+		case (first.Widget == "label" || first.Widget == "drawing" && first.Drawing != nil && len(first.Drawing.Hits) == 0 && len(first.Events) == 0):
+			title, head := strings.ToLower(Clean(p.Name)), strings.ToLower(strings.TrimSpace(Clean(words(first))))
+			word, _, _ := strings.Cut(title, " ")
+			if head == "" || !strings.HasPrefix(head, title) && !strings.HasPrefix(title, head+" ") && head != word+"s" {
+				return n, false
+			}
+			if rest := strings.TrimPrefix(head, title); rest != head && rest != "" {
+				name = p.Name + rest // "Alert condition: yellow"
+			}
+		default:
+			k, ok := without(first, depth+1)
+			if !ok {
+				return n, false
+			}
+			kids = append([]*gplus.Node{k}, kids...)
+		}
+		out := *n
+		out.Children = kids
+		return &out, true
 	}
-	pill(cv, layout.Rect{X: at.X, Y: at.Y, W: n, H: 1}, name, fill, true)
-	for x := at.X + n + 1; x < at.X+at.W; x++ {
-		cv.put(x, at.Y, x+1, '▂', layout.Attr{FG: s.rule, BG: s.panel})
-	}
-	return n
+	n, _ := without(p.Content, 0)
+	return n, name
 }
 
 // boxHeight is what a box asks for at width w.
@@ -581,8 +606,8 @@ func (r *renderer) boxHeight(b box, w int) int {
 	if p.Unavailable != "" {
 		body, c.reason = 1, p.Unavailable
 	}
-	if p.Content != nil {
-		nat, _ := r.measure(p.Content, w, c)
+	if n, _ := content(p); n != nil {
+		nat, _ := r.measure(n, w, c)
 		body += nat
 	} else if head == 0 {
 		body++
@@ -623,9 +648,13 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 		cv.fill(at, ' ', st.base)
 		title = layout.Attr{FG: inkOn(st.mark), BG: st.mark, Bold: true}
 	}
+	body, heading := content(p)
 	if len(b.widgets) > 1 {
 		x := at.X
 		limits := r.tabLimits(b, at.W)
+		if st.rich {
+			cv.fill(layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}, ' ', layout.Attr{})
+		}
 		for i, t := range b.widgets {
 			s := layout.Attr{Dim: true}
 			id := "tab:" + b.group + ":" + t.ID
@@ -672,7 +701,14 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 				closeBox(cv, t, x+n, at.Y, t == p)
 				n += closeWidth
 			}
+			if st.rich && t == p {
+				bar(cv, layout.Rect{X: x, Y: at.Y, W: n, H: 1}, st.mark)
+			}
 			x += n + 1
+		}
+		if st.rich {
+			// the bar of the tabs: the open one in the accent colour, the others on a deeper one
+			bar(cv, layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}, mix(st.mark, st.panel, 0.55))
 		}
 		at.Y, at.H = at.Y+1, at.H-1
 	} else if p.TitleBar || p.Collapsed {
@@ -681,7 +717,7 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 		if r.focused(id) {
 			s.Reverse = true
 		}
-		name := Clean(p.Name)
+		name := Clean(heading)
 		if p.Collapsed {
 			name += " [+]"
 		}
@@ -699,9 +735,16 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 		if key != "" {
 			nameW = max(w-1, 0)
 		}
-		cv.fill(layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}, ' ', plain(s, st))
+		cv.fill(layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}, ' ', s)
+		fill := st.mark
+		if r.focused(id) {
+			fill = layout.Color{Kind: layout.RGB, R: 255, G: 255, B: 255}
+		}
 		if st.rich {
-			header(cv, layout.Rect{X: at.X, Y: at.Y, W: nameW, H: 1}, name, st, r.focused(id))
+			cv.fill(layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}, ' ', layout.Attr{BG: fill})
+			// a space before the name, where it fits whole with one
+			in := boolInt(textWidth(name) < nameW)
+			cv.text(at.X+in, at.Y, nameW-in, name, layout.Attr{FG: inkOn(fill), BG: fill, Bold: true})
 		} else {
 			cv.text(at.X, at.Y, nameW, name, s)
 		}
@@ -710,6 +753,14 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 			keyedClose(cv, p, key, at.X+w, at.Y, !st.rich)
 		} else if w < at.W {
 			closeBox(cv, p, at.X+w, at.Y, !st.rich)
+		}
+		if st.rich {
+			// the key and the [x] stand on the bar too
+			for x := at.X + w; x < at.X+at.W && x < cv.g.W; x++ {
+				k := cv.g.At(x, at.Y)
+				k.A.BG, k.A.FG, k.A.Underline = fill, inkOn(fill), false
+				cv.g.Set(x, at.Y, k)
+			}
 		}
 		at.Y, at.H = at.Y+1, at.H-1
 	}
@@ -722,31 +773,116 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 		cv.text(at.X, at.Y, at.W, "("+p.Unavailable+")", c.s.dim)
 		at.Y, at.H = at.Y+1, at.H-1
 	}
-	if p.Content == nil {
+	if body == nil {
 		if !p.TitleBar {
 			cv.text(at.X, at.Y, at.W, p.Name, c.s.dim)
 		}
 		return
 	}
 	// a widget shorter than its content scrolls to what has the keyboard
-	nat, least := r.measure(p.Content, at.W, c)
+	nat, least := r.measure(body, at.W, c)
 	if least <= at.H {
 		nat = at.H
 	}
 	r.viewport(cv, "w:"+p.ID, at, nat, c.s.base, func(v *canvas) {
-		r.node(v, p.Content, layout.Rect{W: at.W, H: v.g.H}, c)
+		r.node(v, body, layout.Rect{W: at.W, H: v.g.H}, c)
 	})
+}
+
+// wants is the rows a box could use beyond what it asks for: more of a list, a larger drawing.
+func (r *renderer) wants(b box, w int) int {
+	p := r.shown(b)
+	if p.Collapsed || p.H > 0 || p.Unavailable != "" {
+		return 0
+	}
+	c := r.widgetCtx(p)
+	var more func(n *gplus.Node, depth int) int
+	more = func(n *gplus.Node, depth int) int {
+		if n == nil || depth > maxDepth {
+			return 0
+		}
+		switch n.Widget {
+		case "list", "table", "log":
+			return max(len(rowsOf(n.Props["rows"]))-maxListNat, 0)
+		case "drawing":
+			if f, ok := r.frame(n.Drawing); ok {
+				return max(f.aspect(w)-r.drawingHeight(n, w, c), 0)
+			}
+		}
+		total := 0
+		for _, k := range n.Children {
+			if n.Widget == "vbox" {
+				total += more(k, depth+1)
+			} else {
+				total = max(total, more(k, depth+1))
+			}
+		}
+		return total
+	}
+	n, _ := content(p)
+	return more(n, 0)
+}
+
+// least is the fewest rows a box does with before its zone has to scroll.
+func (r *renderer) least(b box, w, asked int) int {
+	p := r.shown(b)
+	n, _ := content(p)
+	if p.Collapsed || p.H > 0 || p.Unavailable != "" || n == nil {
+		return asked
+	}
+	_, low := r.measure(n, w, r.widgetCtx(p))
+	return min(low+boolInt(p.TitleBar || len(b.widgets) > 1), asked)
+}
+
+// spread changes the heights h of the boxes of a column, with gap rows between, to fill height:
+// spare rows go to those that can use them, and the last takes the rest so that the column's
+// panels reach its end; when short, lists give rows before anything has to scroll.
+func (r *renderer) spread(list []box, h []int, w, height, gap int) {
+	spare := height - gap*(len(list)-1)
+	for _, v := range h {
+		spare -= v
+	}
+	room := make([]int, len(list))
+	total := 0
+	for i, b := range list {
+		if spare > 0 {
+			room[i] = r.wants(b, w)
+		} else {
+			room[i] = h[i] - r.least(b, w, h[i])
+		}
+		total += room[i]
+	}
+	if n := min(max(spare, -spare), total); n > 0 {
+		sign, left := 1, n
+		if spare < 0 {
+			sign = -1
+		}
+		for i := range list {
+			k := min(n*room[i]/total, left)
+			h[i], room[i], left = h[i]+sign*k, room[i]-k, left-k
+		}
+		for i := 0; i < len(list) && left > 0; i++ {
+			k := min(room[i], left)
+			h[i], left = h[i]+sign*k, left-k
+		}
+		spare -= sign * n
+	}
+	if p := r.shown(list[len(list)-1]); spare > 0 && !p.Collapsed && p.H <= 0 {
+		h[len(h)-1] += spare
+	}
 }
 
 // column of boxes in a side zone.
 func (r *renderer) side(cv *canvas, key string, list []box, at layout.Rect) {
-	total := 0
 	h := make([]int, len(list))
 	for i, b := range list {
 		h[i] = r.boxHeight(b, at.W)
-		total += h[i]
 	}
-	total += len(list) - 1
+	r.spread(list, h, at.W, at.H, 1)
+	total := len(list) - 1
+	for _, v := range h {
+		total += v
+	}
 	r.viewport(cv, key, at, total, layout.Attr{}, func(v *canvas) {
 		y := 0
 		for i, b := range list {
@@ -760,7 +896,16 @@ func (r *renderer) side(cv *canvas, key string, list []box, at layout.Rect) {
 func (r *renderer) rowRects(list []box, w int) (at []layout.Rect, height int) {
 	const least = 24
 	per := max(min(len(list), w/least), 1)
-	x, y, tall := 0, 0, 0
+	x, y, tall, first := 0, 0, 0, 0
+	// the boxes of one row are as tall as its tallest, so that the zone is filled
+	level := func(end int) {
+		for j := first; j < end; j++ {
+			if p := r.shown(list[j]); !p.Collapsed && p.H <= 0 {
+				at[j].H = tall
+			}
+		}
+		first = end
+	}
 	for i, b := range list {
 		bw := 0
 		if p := r.shown(b); p.W > 0 {
@@ -769,12 +914,14 @@ func (r *renderer) rowRects(list []box, w int) (at []layout.Rect, height int) {
 			bw = max((w-(per-1))/per, 1)
 		}
 		if x > 0 && x+bw > w {
+			level(i)
 			x, y, tall = 0, y+tall, 0
 		}
 		h := r.boxHeight(list[i], bw)
 		at = append(at, layout.Rect{X: x, Y: y, W: bw, H: h})
 		x, tall = x+bw+1, max(tall, h)
 	}
+	level(len(list))
 	return at, y + tall
 }
 
@@ -802,6 +949,10 @@ func (r *renderer) zones(cv *canvas, area layout.Rect, docked map[string][]*gplu
 		}
 		if w == 0 {
 			w = max(min(area.W/4, 34), 22)
+			if r.m.Presentation == gplus.Widgets {
+				// a very wide terminal has room for larger scopes and charts beside the text
+				w = max(w, min(area.W/5, 48))
+			}
 		}
 		return w
 	}
@@ -840,9 +991,13 @@ func (r *renderer) zones(cv *canvas, area layout.Rect, docked map[string][]*gplu
 		th, bh = max(th, 0), max(bh, 0)
 	}
 	line := layout.Attr{Dim: true}
-	rule := '─'
+	rule, up := '─', '│'
 	if r.o.ASCII {
-		rule = '-'
+		rule, up = '-', '|'
+	}
+	// filled panels part themselves from the text: the gap stays, without a line in it
+	if r.o.Depth >= layout.Depth256 && !r.o.ASCII {
+		rule, up = ' ', ' '
 	}
 	if th > 0 {
 		r.band(cv, "zone:top", top, layout.Rect{X: area.X, Y: area.Y, W: area.W, H: th})
@@ -853,10 +1008,6 @@ func (r *renderer) zones(cv *canvas, area layout.Rect, docked map[string][]*gplu
 		cv.fill(layout.Rect{X: area.X, Y: area.Y + area.H - bh - 1, W: area.W, H: 1}, rule, line)
 		r.band(cv, "zone:bottom", bottom, layout.Rect{X: area.X, Y: area.Y + area.H - bh, W: area.W, H: bh})
 		area.H -= bh + 1
-	}
-	up := '│'
-	if r.o.ASCII {
-		up = '|'
 	}
 	if lw > 0 {
 		r.side(cv, "zone:left", left, layout.Rect{X: area.X, Y: area.Y, W: lw, H: area.H})

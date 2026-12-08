@@ -152,10 +152,17 @@ func pill(cv *canvas, at layout.Rect, label string, fill layout.Color, bold bool
 		cv.text(at.X, at.Y, at.W, label, layout.Attr{FG: inkOn(fill), BG: fill})
 		return
 	}
+	// the halves outside the ends keep the colour of what the button lies on
+	under := func(x, y int) layout.Color {
+		if x < 0 || y < 0 || x >= cv.g.W || y >= cv.g.H {
+			return layout.Color{}
+		}
+		return cv.g.At(x, y).A.BG
+	}
 	for y := at.Y; y < at.Y+at.H; y++ {
-		cv.put(at.X, y, at.X+1, '▐', layout.Attr{FG: fill})
+		cv.put(at.X, y, at.X+1, '▐', layout.Attr{FG: fill, BG: under(at.X, y)})
 		cv.fill(layout.Rect{X: at.X + 1, Y: y, W: at.W - 2, H: 1}, ' ', layout.Attr{BG: fill})
-		cv.put(at.X+at.W-1, y, at.X+at.W, '▌', layout.Attr{FG: fill})
+		cv.put(at.X+at.W-1, y, at.X+at.W, '▌', layout.Attr{FG: fill, BG: under(at.X+at.W-1, y)})
 	}
 	n := min(textWidth(Clean(label)), at.W-2)
 	cv.text(at.X+(at.W-n)/2, at.Y+at.H/2, n, label, layout.Attr{FG: inkOn(fill), BG: fill, Bold: bold})
@@ -174,6 +181,7 @@ type ctx struct {
 	across       bool // a column of a row: its size is its width, not its height
 	scrolled     bool // inside a part that already scrolls
 	raised       bool // the text is raised: the other parts keep their floors
+	fill         bool // in a widget: a drawing takes spare height, up to its own proportions
 	depth        int
 }
 
@@ -213,8 +221,11 @@ func grows(n *gplus.Node) bool {
 	switch n.Widget {
 	case "list", "table", "log":
 		return true
-	case "vbox", "hbox", "grid", "stack":
+	case "vbox", "stack":
 		return slices.ContainsFunc(n.Children, func(k *gplus.Node) bool { return weight(k) > 0 || grows(k) })
+	case "hbox", "grid":
+		// the weights of a row's columns are widths: they ask for no height
+		return slices.ContainsFunc(n.Children, grows)
 	case "slot":
 		return n.Slot != nil
 	}
@@ -449,7 +460,7 @@ func (r *renderer) heights(kids []*gplus.Node, w, h, gap int, c ctx) []int {
 		case cells(k, "size", 16) >= 0:
 		case weight(k) > 0:
 			wt[i] = weight(k)
-		case grows(k):
+		case grows(k), c.fill && k.Widget == "drawing" && nat[i] > 1:
 			wt[i] = 1
 		}
 		if nat[i] > 0 || wt[i] > 0 {
