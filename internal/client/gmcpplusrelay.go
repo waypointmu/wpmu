@@ -48,6 +48,7 @@ func (c *Client) gpRelayMux() *mux.Mux {
 				_ = c.gm.AddSupportsAs(world, mux.Owner, entries...)
 				return len(c.gm.Supports(world)) > before
 			},
+			Unsupports: func(world string, entries []string) { _ = c.gm.RemoveSupportsAs(world, mux.Owner, entries...) },
 			Local: func(world, pkg string, data json.RawMessage) {
 				// after the caller: it may be this wpmu's own GNext client, mid-request
 				c.run.loop.Post(srcEngine, func() { _, _ = c.gm.Feed(world, []byte(pkg+" "+string(data))) })

@@ -88,8 +88,8 @@ func (c *Client) gnextClient() *gnext.Client {
 		c.gp.gnext = gnext.New(c.gm, gplus.GNextOptions(c.gpCaps(), gnext.Options{
 			// room for a large command catalogue or document (the default is 16 KiB)
 			MaxBody: 1 << 18,
-			Show: func(session string, ev gnext.Event) {
-				if text := gpcell.Clean(ev.Text); text != "" {
+			Show: func(session, notice string) {
+				if text := gpcell.Clean(notice); text != "" {
 					c.gpSay(session, "% "+text)
 				}
 			},
@@ -160,6 +160,10 @@ func (c *Client) gpClient() *gplus.Client {
 				s.gpv.refusal = text // why, for gpNotInstalled
 			}
 			c.gpSay(session, text)
+		},
+		Relayed: func(session string) bool {
+			s := c.sessions[session]
+			return s != nil && s.remote != nil
 		},
 		// a headless wpmu installs nothing a game offers: its displays do
 		NoOffers:   func(string) bool { return c.cfg.Headless },
