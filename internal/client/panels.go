@@ -180,11 +180,21 @@ func (c *Client) onMessage(s *Session, m gnet.Message) {
 		c.mxpOption(s, m.Name)
 	case "gmcp":
 		record(s.World.Name, "in", "gmcp", m.Name, m.Raw)
-		c.gmcpFeed(s, m.Name, m.Raw)
+		// a relay's GNext session is shared with its displays (gmcpplusrelay.go)
+		own, mine, keep := c.gpRelayIn(s, m.Name, m.Raw)
+		if !mine {
+			if keep {
+				c.sq.gmcp(s, m.Name, m.Raw)
+			}
+			return
+		}
+		c.gmcpFeed(s, m.Name, own)
 		c.gameTypeMessage(s, m.Proto, m.Name, m.Raw, m.Value)
 		c.cmcpReceive(s, m)
 		s.store.SetGMCP(m.Name, m.Value, m.Raw)
-		c.sq.gmcp(s, m.Name, m.Raw)
+		if keep {
+			c.sq.gmcp(s, m.Name, m.Raw)
+		}
 		c.dataChanged(s, "gmcp:"+m.Name)
 		arg := m.Name
 		if m.Raw != "" {

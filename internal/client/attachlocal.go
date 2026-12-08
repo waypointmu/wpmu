@@ -69,6 +69,7 @@ func (r attachRunner) Session(world string, info proto.SessionInfo) {
 	was, seen := st.open[world]
 	open := info.State != proto.StateEnded
 	st.open[world] = open
+	defer c.gpAttachedJoin(st, world, info) // its screens, if the relay passes GMCP+ on
 	switch {
 	case open && !seen:
 		c.packagesConnect(world) // its packages start (the relay's session may be hours old)
