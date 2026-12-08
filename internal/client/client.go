@@ -810,6 +810,7 @@ func (c *Client) syncUI() {
 		u.Prompt = ""
 		u.PromptCells = nil
 	}
+	u.Contrast = c.contrast()
 	cells := c.statusCells(u.W)
 	c.applyAlert(cells)
 	c.focusStatus(cells)

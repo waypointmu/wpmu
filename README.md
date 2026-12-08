@@ -12,6 +12,12 @@ the TinyFugue authors. It is built on the shared scripting engine
   serves displays over SWP's `ext.head`: the WaypointMU Client's window, or another wpmu with
   `/attach host[:port] [code]`, `/attach suspend`, `/attach resume`, `/detach`. Displays come and go; the
   connections stay. TLS with a pinned certificate, device keys and one-time pairing codes (`/help attach`).
+- Game text is kept readable: a colour that would not show on your terminal's background (black or navy on a
+  dark one) is painted lighter, with its hue, until it reaches `/set min_contrast` (a WCAG contrast ratio,
+  4.5 unless set; `3` lifts less, `7` more, `off` paints the game's colours as sent). Only the screen changes:
+  logs, `/recall`, copied text and attached displays keep what the game sent. The background is the one your
+  terminal reports, else dark (`/set theme=light` for a light terminal that does not say). Colours on an
+  explicit background are measured against that one; block and braille art is left alone.
 - Panels and layouts (HP bars, sidebars) driven by GMCP/MSDP/TF variables: `docs/LAYOUTS.md`. Try the demos right away (they ship with wpmu and load themselves): `/layoutdemo` for a guided tour of panels and canvases, `/lcars` for a TNG-style bridge console.
 
 ```
