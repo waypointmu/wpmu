@@ -212,10 +212,10 @@ func TestCharacterArt(t *testing.T) {
 	o := Options{W: 80, H: 24, Depth: layout.DepthTrue, Art: func(string, string) *mudart.Doc { return doc }}
 	res := Draw(m, o)
 	out := text(res.Grid)
-	if !strings.Contains(out, "ART[2J") || !strings.Contains(out, "ANCHORED") || strings.Contains(out, "UNANCHORED") {
+	if !strings.Contains(out, "ART[2J") || !strings.Contains(out, "ANCHORED") || !strings.Contains(out, "UNANCHORED") {
 		t.Fatalf("art:\n%s", out)
 	}
-	if res.Text.W != 60 || res.Text.H < 11 {
+	if res.Text.W != 80 || res.Text.H < 11 {
 		t.Fatalf("text %+v", res.Text)
 	}
 	door := false

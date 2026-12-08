@@ -102,6 +102,7 @@ func (r *renderer) floor(n *gplus.Node, w int, c ctx) int {
 		return least
 	}
 	c.depth++
+	c.across = false
 	n = r.boxed(n, w, c)
 	title := 0
 	if propText(n, "title") != "" {
@@ -117,6 +118,7 @@ func (r *renderer) floor(n *gplus.Node, w int, c ctx) int {
 			return title + r.floorColumn(n.Children, w, 0, c)
 		}
 		for i, k := range n.Children {
+			c.across = true
 			rows = max(rows, r.floor(k, cols[i], c))
 		}
 	case "stack":

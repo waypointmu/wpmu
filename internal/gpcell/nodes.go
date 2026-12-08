@@ -26,12 +26,34 @@ const (
 type style struct {
 	base, accent, dim, warn layout.Attr
 	tokens                  map[string]string
+	onArt                   bool // drawn over a screen's drawing
+	// rich: 256 colours or more and UTF-8. Panels, headers, buttons and bars are then coloured
+	// by the palette below, the package's tokens or the client's own.
+	rich                                       bool
+	panel, ink, mark, rule, ok, caution, alarm layout.Color
 }
 
 func (r *renderer) style(tokens map[string]string) style {
 	s := style{dim: layout.Attr{Dim: true}, accent: layout.Attr{Bold: true}, warn: layout.Attr{Bold: true}, tokens: tokens}
 	if r.o.Depth <= layout.DepthMono {
 		return s
+	}
+	if r.o.Depth >= layout.Depth256 && !r.o.ASCII {
+		s.rich = true
+		token := func(name, def string) layout.Color {
+			if c, ok := colour(tokens["color."+name]); ok {
+				return c
+			}
+			c, _ := colour(def)
+			return c
+		}
+		s.panel = token("panel", "#171c26")
+		s.ink = token("text", "#dfe6ee")
+		s.mark = token("accent", "#7fb6ea")
+		s.rule = token("lilac", gplus.Text(nz(tokens["color.accent2"], "#5c7391")))
+		s.ok = token("ok", "#6fcf97")
+		s.caution = token("warn", "#e8c15a")
+		s.alarm = token("alert", "#ff5d52")
 	}
 	if c, ok := colour(tokens["color.text"]); ok {
 		s.base.FG = c
@@ -79,6 +101,66 @@ func (r *renderer) toned(n *gplus.Node, s style, a layout.Attr) layout.Attr {
 	return a
 }
 
+// panelled is the style inside a widget: on its panel, in the palette's text colour.
+func panelled(s style) style {
+	if !s.rich {
+		return s
+	}
+	s.base = layout.Attr{FG: s.ink, BG: s.panel}
+	s.accent = layout.Attr{FG: s.mark, BG: s.panel, Bold: true}
+	s.dim = layout.Attr{FG: mix(s.ink, s.panel, 0.45), BG: s.panel}
+	s.warn = layout.Attr{FG: s.alarm, BG: s.panel, Bold: true}
+	return s
+}
+
+// inkOn is a text colour that reads on c.
+func inkOn(c layout.Color) layout.Color {
+	if 299*int(c.R)+587*int(c.G)+114*int(c.B) > 110000 {
+		return layout.Color{Kind: layout.RGB, R: 8, G: 10, B: 14}
+	}
+	return layout.Color{Kind: layout.RGB, R: 245, G: 247, B: 250}
+}
+
+// chosen is the colour a node asks for itself.
+func chosen(n *gplus.Node, s style) (layout.Color, bool) {
+	if t := propText(n, "tone"); t != "" {
+		if c, ok := colour(s.tokens["color."+t]); ok {
+			return c, true
+		}
+		switch t {
+		case "ok":
+			return s.ok, true
+		case "warn":
+			return s.caution, true
+		case "alert":
+			return s.alarm, true
+		case "accent":
+			return s.mark, true
+		}
+	}
+	for _, k := range []string{"color", "fill"} {
+		if c, ok := colour(propText(n, k)); ok && c.Kind == layout.RGB {
+			return c, true
+		}
+	}
+	return layout.Color{}, false
+}
+
+// pill is a filled button: half blocks round its ends, so that neighbours stand apart.
+func pill(cv *canvas, at layout.Rect, label string, fill layout.Color, bold bool) {
+	if at.W < 3 {
+		cv.text(at.X, at.Y, at.W, label, layout.Attr{FG: inkOn(fill), BG: fill})
+		return
+	}
+	for y := at.Y; y < at.Y+at.H; y++ {
+		cv.put(at.X, y, at.X+1, '▐', layout.Attr{FG: fill})
+		cv.fill(layout.Rect{X: at.X + 1, Y: y, W: at.W - 2, H: 1}, ' ', layout.Attr{BG: fill})
+		cv.put(at.X+at.W-1, y, at.X+at.W, '▌', layout.Attr{FG: fill})
+	}
+	n := min(textWidth(Clean(label)), at.W-2)
+	cv.text(at.X+(at.W-n)/2, at.Y+at.H/2, n, label, layout.Attr{FG: inkOn(fill), BG: fill, Bold: bold})
+}
+
 // ctx is where a node is drawn.
 type ctx struct {
 	s      style
@@ -89,6 +171,7 @@ type ctx struct {
 	// width; text receives where it went (place.go).
 	textH, textW int
 	text         *layout.Rect
+	across       bool // a column of a row: its size is its width, not its height
 	scrolled     bool // inside a part that already scrolls
 	raised       bool // the text is raised: the other parts keep their floors
 	depth        int
@@ -247,6 +330,10 @@ func (r *renderer) measure(n *gplus.Node, w int, c ctx) (nat, least int) {
 		title = 1
 	}
 	fixed := cells(n, "size", 16)
+	if c.across {
+		fixed = -1
+	}
+	c.across = false
 	n = r.boxed(n, w, c)
 	switch n.Widget {
 	case "textport":
@@ -266,6 +353,7 @@ func (r *renderer) measure(n *gplus.Node, w int, c ctx) (nat, least int) {
 			nat, least = rows, rows
 		} else if cols := r.boxColumns(n, w, c); cols != nil {
 			for i, k := range n.Children {
+				c.across = true
 				kn, kl := r.measure(k, cols[i], c)
 				nat, least = max(nat, kn), max(least, kl)
 			}
@@ -430,6 +518,7 @@ func (r *renderer) node(cv *canvas, n *gplus.Node, at layout.Rect, c ctx) {
 		return
 	}
 	c.depth++
+	c.across = false
 	n = r.boxed(n, at.W, c)
 	if t := propText(n, "title"); t != "" {
 		cv.text(at.X, at.Y, at.W, t, c.s.accent)
@@ -461,6 +550,17 @@ func (r *renderer) node(cv *canvas, n *gplus.Node, at layout.Rect, c ctx) {
 				inner.reason = s.Unavailable
 				at.Y, at.H = at.Y+1, at.H-1
 			}
+			if inner.s.onArt = false; c.s.onArt {
+				inner.s = over(inner.s)
+			}
+			if s.Art != nil {
+				full := r.style(s.Tokens)
+				drawnAs := inner
+				drawnAs.s = full
+				if _, ok := r.drawn(cv, s, at, drawnAs, "", 0); ok {
+					return
+				}
+			}
 			r.column(cv, s.Nodes, at, 0, inner)
 		}
 	case "hbox":
@@ -480,6 +580,7 @@ func (r *renderer) node(cv *canvas, n *gplus.Node, at layout.Rect, c ctx) {
 			return
 		}
 		x, gap := at.X, max(cells(n, "gap", 8), 1)
+		c.across = true
 		for i, k := range n.Children {
 			r.part(cv, k, layout.Rect{X: x, Y: at.Y, W: min(cols[i], at.X+at.W-x), H: at.H}, c)
 			x += cols[i] + gap
@@ -523,7 +624,31 @@ func (r *renderer) node(cv *canvas, n *gplus.Node, at layout.Rect, c ctx) {
 		if focused {
 			a.Reverse = true
 		}
-		used := cv.text(at.X, at.Y, at.W, s, a)
+		var used int
+		if c.s.rich && at.W >= 5 {
+			words := strings.TrimSuffix(strings.TrimPrefix(s, "[ "), " ]")
+			fill, own := chosen(n, c.s)
+			if !own {
+				fill = c.s.mark
+			}
+			on, _ := n.Props["value"].(bool)
+			switch {
+			case disabled:
+				fill = mix(c.s.rule, c.s.panel, 0.65)
+			case focused:
+				fill = layout.Color{Kind: layout.RGB, R: 255, G: 255, B: 255}
+			case n.Widget == "toggle" && !on:
+				fill = mix(fill, c.s.panel, 0.6)
+			}
+			used = min(textWidth(Clean(words))+4, at.W)
+			tall := 1
+			if c.s.onArt || at.H >= 2 && at.H <= 4 && c.across {
+				used, tall = at.W, min(at.H, 4)
+			}
+			pill(cv, layout.Rect{X: at.X, Y: at.Y, W: used, H: tall}, words, fill, !disabled)
+		} else {
+			used = cv.text(at.X, at.Y, at.W, s, a)
+		}
 		if say(n, c) {
 			if used+textWidth(n.Unavailable)+3 <= at.W {
 				cv.text(at.X+used+1, at.Y, at.W-used-1, "("+n.Unavailable+")", c.s.dim)
@@ -590,25 +715,58 @@ func (r *renderer) bar(cv *canvas, n *gplus.Node, at layout.Rect, c ctx, label s
 		lw = min(textWidth(Clean(label)), max(at.W/3, 4))
 		cv.text(at.X, at.Y, lw, label, c.s.base)
 		lw++
+		if at.W >= 36 {
+			lw = max(lw, 14) // bars under one another start in one column
+		}
 	}
 	bw := at.W - lw - textWidth(value)
 	if bw < 4 {
 		cv.text(at.X+lw, at.Y, at.W-lw, strings.TrimSpace(value), text)
 		return
 	}
-	bw = min(bw, 40)
-	full, empty := '█', '░'
-	if cv.ascii {
-		full, empty = '#', '-'
-	}
-	fill := r.toned(n, c.s, c.s.accent)
-	k := int(math.Round(frac * float64(bw)))
-	for i := range bw {
-		ch, a := empty, c.s.dim
-		if i < k {
-			ch, a = full, fill
+	if c.s.rich {
+		bw = min(bw, 72)
+		// the node's own colour, else by how much is left
+		fill, own := chosen(n, c.s)
+		if !own {
+			switch {
+			case frac < 0.25:
+				fill = c.s.alarm
+			case frac < 0.5:
+				fill = c.s.caution
+			default:
+				fill = c.s.ok
+			}
 		}
-		cv.put(at.X+lw+i, at.Y, at.X+at.W, ch, a)
+		track := mix(c.s.panel, c.s.ink, 0.12)
+		eighths := int(math.Round(frac * float64(bw*8)))
+		for i := range bw {
+			// darker at the start, so that the length reads at a glance
+			shade := mix(fill, track, 0.35*(1-float64(i+1)/float64(bw)))
+			ch, a := ' ', layout.Attr{BG: track}
+			switch part := eighths - 8*i; {
+			case part >= 8:
+				ch, a = '▇', layout.Attr{FG: shade, BG: track}
+			case part > 0:
+				ch, a = []rune(" ▏▎▍▌▋▊▉")[part], layout.Attr{FG: shade, BG: track}
+			}
+			cv.put(at.X+lw+i, at.Y, at.X+at.W, ch, a)
+		}
+	} else {
+		bw = min(bw, 40)
+		full, empty := '█', '░'
+		if cv.ascii {
+			full, empty = '#', '-'
+		}
+		fill := r.toned(n, c.s, c.s.accent)
+		k := int(math.Round(frac * float64(bw)))
+		for i := range bw {
+			ch, a := empty, c.s.dim
+			if i < k {
+				ch, a = full, fill
+			}
+			cv.put(at.X+lw+i, at.Y, at.X+at.W, ch, a)
+		}
 	}
 	cv.text(at.X+lw+bw, at.Y, at.W-lw-bw, value, text)
 }
@@ -814,8 +972,15 @@ func (r *renderer) rows(cv *canvas, n *gplus.Node, at layout.Rect, c ctx, id str
 		}
 		fit(widths, at.W)
 		x := at.X
+		if c.s.rich {
+			cv.fill(layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}, ' ', layout.Attr{BG: mix(c.s.panel, c.s.mark, 0.22)})
+		}
 		for i, t := range titles {
-			cv.text(x, at.Y, min(widths[i], at.X+at.W-x), t, c.s.accent)
+			head := c.s.accent
+			if c.s.rich {
+				head.BG = mix(c.s.panel, c.s.mark, 0.22)
+			}
+			cv.text(x, at.Y, min(widths[i], at.X+at.W-x), t, head)
 			x += widths[i] + 1
 		}
 		at.Y, at.H = at.Y+1, at.H-1
@@ -849,6 +1014,10 @@ func (r *renderer) rows(cv *canvas, n *gplus.Node, at layout.Rect, c ctx, id str
 		a := c.s.base
 		if n.Disabled {
 			a = c.s.dim
+		}
+		if c.s.rich && !c.s.onArt && (off+i)%2 == 1 {
+			a.BG = mix(c.s.panel, c.s.ink, 0.07)
+			cv.fill(layout.Rect{X: at.X, Y: at.Y + i, W: at.W, H: 1}, ' ', a)
 		}
 		if focused && off+i == cur {
 			a.Reverse = true

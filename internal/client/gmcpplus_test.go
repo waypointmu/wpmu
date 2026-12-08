@@ -130,7 +130,7 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	g.send("Char.Vitals", map[string]any{"f": map[string]any{"hp": 40}})
 	waitScreen(t, c, scr, "SCRIPTED TITLE")
 	waitScreen(t, c, scr, "40/100")
-	waitScreen(t, c, scr, "[ Jump ]")
+	waitScreen(t, c, scr, "▐ Jump ▌")
 	g.srv.Send([]byte("a line of the game\r\n"))
 	waitScreen(t, c, scr, "a line of the game")
 
@@ -153,7 +153,7 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 
 	// not available: greyed with the game's words until the place changes
 	g.send("GNext.Cmd.Reply", map[string]any{"id": 1, "ok": false, "err": "not_available", "hint": "Not from the bar.\u001b[2J"})
-	waitScreen(t, c, scr, "[ Jump ] (Not from the bar. [2J)")
+	waitScreen(t, c, scr, "▐ Jump ▌ (Not from the bar. [2J)")
 	g.send("GNext.Subscribed", map[string]any{"subs": []any{map[string]any{"pkg": "Char.Vitals", "ok": false, "err": "not_available"}}})
 	waitScreen(t, c, scr, "(not available here)")
 	gone(t, c, scr, "40/100")
