@@ -18,6 +18,8 @@
 #   --update-check | --no-update-check   once-a-day look for a newer wpmu       (default: yes)
 #   --channel stable|prerelease   which releases to follow                       (default: newest, pre-releases included)
 #   --version 0.0.2            install this release instead of the newest
+#   --gtf | --no-gtf           also install it as gtf, its old name              (default: yes)
+#   --tf  | --no-tf            also install it as tf; an existing tf is never replaced   (default: yes if free)
 #   --yes                      do not ask, use the defaults for anything not given as a switch
 #   --uninstall                remove what this installer put there (your ~/.wpmu is never touched)
 #
@@ -34,7 +36,7 @@ API_BASE="${WPMU_API_BASE:-${GTF_API_BASE:-https://api.github.com}}"
 DL_BASE="${WPMU_RELEASE_BASE:-${GTF_RELEASE_BASE:-https://github.com/$REPO/releases/download}}"
 WEB_BASE="${WPMU_WEB_BASE:-${GTF_WEB_BASE:-https://github.com}}"
 
-scope="" prefix="" bindir="" libdir="" version="" channel="" want_check="" yes=n uninstall=n
+scope="" prefix="" bindir="" libdir="" version="" channel="" want_check="" want_gtf="" want_tf="" yes=n uninstall=n
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -51,6 +53,10 @@ while [ $# -gt 0 ]; do
     --no-update-check) want_check=n ;;
     --channel) [ $# -ge 2 ] || die "--channel needs a value"; channel="$2"; shift ;;
     --version) [ $# -ge 2 ] || die "--version needs a value"; version="$2"; shift ;;
+    --gtf) want_gtf=y ;;
+    --no-gtf) want_gtf=n ;;
+    --tf) want_tf=y ;;
+    --no-tf) want_tf=n ;;
     --yes|-y) yes=y ;;
     --uninstall) uninstall=y ;;
     -h|--help) usage; exit 0 ;;
@@ -122,9 +128,10 @@ if need_root "$bindir" || need_root "$libdir"; then
 fi
 run() { if [ -n "$SUDO" ]; then $SUDO "$@"; else "$@"; fi; }
 
-# gtf is the program's name from before the rename: keep it as an alias for wpmu so both names
-# work. A real gtf found there (an install from before the rename) is kept as gtf.old first.
+# gtf is the program's name from before the rename. A real gtf found there (an install from before
+# the rename) is kept as gtf.old first.
 link_gtf() {
+  [ "$want_gtf" = y ] || return 0
   g="$bindir/gtf"
   if [ -e "$g" ] && [ ! -L "$g" ]; then
     run rm -f "$g.old"
@@ -132,6 +139,34 @@ link_gtf() {
   fi
   run rm -f "$g"
   run ln -s wpmu "$g"
+}
+ours() { [ -L "$1" ] && [ "$(readlink "$1")" = wpmu ]; }
+# other_tf: a tf that is not ours, in the install folder or on the PATH (TinyFugue, or anything else)
+other_tf() {
+  t="$bindir/tf"
+  if { [ -e "$t" ] || [ -L "$t" ]; } && ! ours "$t"; then echo "$t"; return 0; fi
+  t=$(command -v tf 2>/dev/null) || return 1
+  case "$t" in /*) ;; *) return 1 ;; esac
+  ! ours "$t" && echo "$t"
+}
+link_tf() {
+  [ "$want_tf" = y ] || return 0
+  ours "$bindir/tf" || run ln -s wpmu "$bindir/tf"
+}
+# choose_aliases: what the switches said, else what this install chose before, else ask
+choose_aliases() {
+  for n in gtf tf; do
+    eval "w=\$want_$n"
+    [ -n "$w" ] || w=$(sed -n "s/.*\"$n\": *\([a-z]*\).*/\1/p" "$record" 2>/dev/null | head -n1)
+    case "$w" in true|y) w=y ;; false|n) w=n ;; *) w="" ;; esac
+    eval "want_$n=\$w"
+  done
+  if [ -z "$want_gtf" ]; then yesno "Also install it as gtf (its old name)?" y; want_gtf="$ANS"; fi
+  if [ "$want_tf" != n ] && found=$(other_tf); then
+    say "There is already a tf at $found; leaving it alone."
+    want_tf=n
+  fi
+  if [ -z "$want_tf" ]; then yesno "Also install it as tf, so typing tf starts wpmu?" y; want_tf="$ANS"; fi
 }
 
 record="$libdir/install.json"
@@ -144,7 +179,8 @@ if [ "$uninstall" = y ]; then
     [ "$ANS" = y ] || { say "Nothing removed."; exit 0; }
   fi
   run rm -f "$bindir/wpmu" "$bindir/wpmu.old" "$bindir/wpmu.new"
-  if [ -L "$bindir/gtf" ] && [ "$(readlink "$bindir/gtf")" = wpmu ]; then run rm -f "$bindir/gtf"; fi
+  ! ours "$bindir/gtf" || run rm -f "$bindir/gtf"
+  ! ours "$bindir/tf" || run rm -f "$bindir/tf"
   run rm -f "$bindir/gtf.old"
   run rm -r "$libdir" 2>/dev/null || true
   [ ! -d "$libdir.old" ] || run rm -r "$libdir.old"
@@ -202,11 +238,15 @@ fi
 num="${tag#v}"; num="${num%-rel}"
 file="wpmu-$num-$label.tar.gz"
 
+choose_aliases
+as_bool() { if [ "$1" = y ]; then echo true; else echo false; fi; }
+
 # --- already current? ---------------------------------------------------------------------------------
 if [ -x "$bindir/wpmu" ] && [ -f "$record" ]; then
   have=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$record" | head -n1) || have=""
   if [ "$have" = "$num" ]; then
     link_gtf
+    link_tf
     say "wpmu $num is already installed in $bindir (up to date)."
     exit 0
   fi
@@ -244,8 +284,8 @@ run cp -R "$src/lib/wpmu" "$libdir.new"
 # the client loads local.tf from the tf/ library folder; one at the library root is kept as well
 [ ! -f "$libdir/local.tf" ] || run cp "$libdir/local.tf" "$libdir.new/local.tf"
 [ ! -f "$libdir/tf/local.tf" ] || run cp "$libdir/tf/local.tf" "$libdir.new/tf/local.tf"
-printf '{\n  "scope": "%s",\n  "bindir": "%s",\n  "libdir": "%s",\n  "version": "%s",\n  "repo": "%s"\n}\n' \
-  "$scope" "$bindir" "$libdir" "$num" "$REPO" > "$tmp/install.json"
+printf '{\n  "scope": "%s",\n  "bindir": "%s",\n  "libdir": "%s",\n  "version": "%s",\n  "repo": "%s",\n  "gtf": %s,\n  "tf": %s\n}\n' \
+  "$scope" "$bindir" "$libdir" "$num" "$REPO" "$(as_bool "$want_gtf")" "$(as_bool "$want_tf")" > "$tmp/install.json"
 run cp "$tmp/install.json" "$libdir.new/install.json"
 if [ -d "$libdir" ]; then
   [ ! -d "$libdir.old" ] || run rm -r "$libdir.old"
@@ -259,6 +299,7 @@ run chmod 755 "$bindir/wpmu.new"
 [ ! -f "$bindir/wpmu" ] || run cp -p "$bindir/wpmu" "$bindir/wpmu.old"
 run mv "$bindir/wpmu.new" "$bindir/wpmu"
 link_gtf
+link_tf
 
 # the update-check setting belongs to the user, not to the machine
 if [ "$want_check" = n ]; then
@@ -270,7 +311,10 @@ fi
 
 say ""
 say "Installed wpmu $num:"
-say "  program  $bindir/wpmu (also $bindir/gtf)"
+also=""
+[ "$want_gtf" != y ] || also=" $bindir/gtf"
+[ "$want_tf" != y ] || also="$also $bindir/tf"
+say "  program  $bindir/wpmu${also:+ (also$also)}"
 say "  library  $libdir"
 case ":$PATH:" in
   *":$bindir:"*) say ""; say "Start it with:  wpmu" ;;

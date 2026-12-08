@@ -23,6 +23,10 @@ type Record struct {
 	// ManagedBy names the package manager that owns this copy: "package" (deb/rpm) or "brew". Such a
 	// copy is never replaced by /update: only that package manager may change it.
 	ManagedBy string `json:"managed_by,omitempty"`
+	// GTF and TF are the other names the player chose at install (links beside wpmu). GTF unset
+	// means a copy from before the choice, which has the gtf link.
+	GTF *bool `json:"gtf,omitempty"`
+	TF  bool  `json:"tf,omitempty"`
 }
 
 // IsManaged reports whether the system package manager owns this installation.
