@@ -282,7 +282,7 @@ func (c *Client) rcQuestions() any {
 				keys = append(keys, string(k.key)+" "+k.label)
 			}
 		}
-		qs = append(qs, map[string]any{"kind": "one-key question", "shown": i == 0, "title": a.q.Title,
+		qs = append(qs, map[string]any{"kind": "one-key question", "answerableNow": i == c.frontAsk(), "world": a.world, "title": a.q.Title,
 			"details": a.q.Details, "question": a.q.Text, "keys": keys})
 	}
 	if c.rc.ask != "" {

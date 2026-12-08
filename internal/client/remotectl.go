@@ -34,6 +34,8 @@ type rcState struct {
 	// on the client's goroutine
 	on, act bool
 	ask     string // /remote inspect|act waiting for the player's y
+	// injecting marks the server's own input being handled; blocked that it tried to answer
+	injecting, blocked bool
 }
 
 // rcStart makes the switch, and starts the server when wpmu was started with the options. It is

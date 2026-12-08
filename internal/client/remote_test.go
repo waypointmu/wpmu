@@ -80,6 +80,32 @@ func TestRemoteControlIsThePlayers(t *testing.T) {
 		c.asks = nil
 	})
 
+	// nor can its clicks on the question bar (askbar.go)
+	picked := false
+	c.Do(func(*gtfparser.Interp) {
+		c.askChoice(boot.Question{Title: "Install it", Text: "Install it?"},
+			[]keyChoice{{'y', "install", func() { picked = true }}, {'n', "no", func() { picked = true }}}, 'n')
+		c.asks[0].idle = true
+		c.mouseOn = true
+	})
+	c.Flush()
+	var x, y int
+	for row, l := range strings.Split(scr.Text(), "\n") {
+		if i := strings.Index(l, "[install]"); i >= 0 {
+			x, y = len([]rune(l[:i]))+1, row
+		}
+	}
+	if x == 0 {
+		t.Fatalf("no question bar\n%s", scr.Text())
+	}
+	do(func() error { return c.rcClick(x, y, "click") })
+	c.Do(func(*gtfparser.Interp) {
+		if picked || len(c.asks) != 1 {
+			t.Errorf("a remote click answered: %v, %d waiting", picked, len(c.asks))
+		}
+		c.asks = nil
+	})
+
 	for _, cmd := range []string{"/quit", "/sh true", "/remote off", "/package developer on", "/package yes",
 		"/eval /quit", "/load x", "/connect example.com 23", "/connect -r box", "/winnav layout delete a",
 		"/devtools eval tf 1", "/set gmcpplus_packages=automatic", "/help $(/quit)"} {
