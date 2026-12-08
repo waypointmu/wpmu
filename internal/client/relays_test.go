@@ -52,6 +52,11 @@ func TestConnectOnTheRelay(t *testing.T) {
 	eng, _, d := squatClient(t)
 	hc, text := attached(t, eng)
 
+	// a relay that is not paired is said so (asked first: a world still opening takes the foreground,
+	// and the screen with the message)
+	hc.Do(func(in *gtfparser.Interp) { in.Exec("/connect -rnexus localhost 4004") })
+	eventually(t, "the error", func() bool { return strings.Contains(text(), "no relay named nexus") })
+
 	// the relay is named by the host /attach was given: 127.0.0.1
 	hc.Do(func(in *gtfparser.Interp) { in.Exec("/connect -r 127.0.0.1 localhost 4000") })
 	dialed(t, d, "the engine to dial the game")
@@ -102,10 +107,6 @@ func TestConnectOnTheRelay(t *testing.T) {
 	if n != 3 {
 		t.Fatalf("the relay holds %d sessions, want 3", n)
 	}
-
-	// a relay that is not paired is said so
-	hc.Do(func(in *gtfparser.Interp) { in.Exec("/connect -rnexus localhost 4004") })
-	eventually(t, "the error", func() bool { return strings.Contains(text(), "no relay named nexus") })
 }
 
 // A display asks the relay to reconnect an ended world (ext.head session.reconnect).
