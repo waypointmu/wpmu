@@ -9,7 +9,10 @@ rollback); where wpmu differs the reason is given.
 /restart          restart; refuses if some connection would end
 /restart -f       restart anyway: connections that cannot be carried are closed and reconnected
 /restart -n       only print what would be carried and what would end
+/reboot           TinyFugue's name for /restart
 ```
+
+Under `go run`, `/restart` runs the same build again (it cannot compile the source) and says so.
 
 Go API (`internal/client`, call on the client goroutine: from a command, or inside `Do`/`Post`):
 
@@ -57,7 +60,10 @@ TinyFugue's own `/restart`) but rehearses first, which keeps the daemon's rollba
 What cannot be undone: a new process that passed the rehearsal and then fails after the exec (the same binary
 and file passed seconds earlier, so this is a crash like any other), and sessions closed at the commit step
 when `exec` itself then fails (they are marked dead). If the new process cannot apply the state it prints
-why and starts fresh (the connections are lost, the inherited descriptors are closed).
+why, on stderr and on its screen, and starts fresh (the connections are lost, the inherited descriptors are
+closed). The shell's terminal settings also travel in `WPMU_RESTART_TERM`, so quitting that fresh client still
+restores them. The new process removes the `WPMU_RESTART_*` variables from its environment and marks inherited
+descriptors close-on-exec; it closes each inherited socket once it has its own copy (`/dc` must end the connection).
 
 ## What survives
 
@@ -75,9 +81,14 @@ why and starts fresh (the connections are lost, the inherited descriptors are cl
 | Interpreter | everything gtfparser's `SaveState` carries (see the engine's `docs/state-export.md`): variables, macros with their ids, triggers, hooks, bindings, worlds, histories, `/repeat` `/quote` `/at` processes with remaining times, `/limit`, status line, ... |
 | Panels | layout definitions (rebuilt from their `/layout save` script), the active layout and per-world assignments, canvases (name and size) |
 | Alert | the status-line alert with its remaining time |
+| Per-world settings | `worldsets.tf` is read again, and the player's own choices of what games and packages may do stay as they were (a script's looser value is not taken over) |
+| Packages and scripts | the carried worlds' installed packages and the client-wide ones start again, files loaded with `/loadlua` and `/loadjs` are loaded again, `/scripts off` stays off. Lua and JavaScript state starts fresh (what `/lua` or `/js` defined at the prompt is gone) and no connect event is sent |
+| Remote control | never more than both the launch options and what was in force: `/remote off` stays off, what `/remote` switched on ends |
 | Squatter | its sessions with ids, scrollback and sequence numbers, the listening socket and the connected remote clients, TLS ones included (see "The squatter") |
 
 ## What does not survive
+
+* Keys typed in the same read as the Enter after `/restart` (a paste of several lines): they were the old process's.
 
 * **Pixels of canvases**: a canvas exists again with its size but is empty until the script draws on it.
 * **Connections still being established**, and TLS sessions that cannot be exported (below): `RestartPlan` lists

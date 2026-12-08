@@ -120,7 +120,7 @@ func Main(args []string) int {
 	cfg.World = strings.Join(rest, " ")
 	cfg.Mode = flags.Over(boot.FromEnv(os.Getenv))
 	cfg.Args = os.Args
-	spec, err := RestoreSpecFromEnv(os.Environ())
+	spec, err := TakeRestoreSpec()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "wpmu:", err)
 		return 1
@@ -148,7 +148,8 @@ func Main(args []string) int {
 		// started by /restart: the connections are in inherited descriptors
 		restoration, err = LoadRestoration(*spec)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "wpmu: /restart state unusable, starting fresh (the connections are lost):", err)
+			cfg.RestartLost = restartLost(err)
+			fmt.Fprintln(os.Stderr, "wpmu:", cfg.RestartLost)
 			closeInherited(spec.FDs)
 			restoration = nil
 		}
@@ -171,8 +172,17 @@ func Main(args []string) int {
 		firstRunLibs(cfg, os.Stdin, os.Stdout) // before the terminal is put in raw mode
 	}
 	var tty *ui.TTY
-	if restoration != nil && len(restoration.Termios()) > 0 {
-		tty, err = ui.OpenTTYFrom(restoration.Termios())
+	// after /restart the terminal is already raw: the settings to put back at exit are the old
+	// process's, never what the terminal has now
+	var termios []byte
+	if restoration != nil {
+		termios = restoration.Termios()
+	}
+	if len(termios) == 0 && spec != nil {
+		termios = spec.Termios
+	}
+	if len(termios) > 0 {
+		tty, err = ui.OpenTTYFrom(termios)
 	} else {
 		tty, err = ui.OpenTTY()
 	}
@@ -192,7 +202,8 @@ func Main(args []string) int {
 	c, err := New(cfg)
 	if err != nil && restoration != nil {
 		// the state could not be applied: say so and start fresh rather than leave the user without a client
-		fmt.Fprintln(os.Stderr, "wpmu: /restart state unusable, starting fresh (the connections are lost):", err)
+		cfg.RestartLost = restartLost(err)
+		fmt.Fprintln(os.Stderr, "wpmu:", cfg.RestartLost)
 		restoration.CloseFiles()
 		cfg.Restore = nil
 		c, err = New(cfg)
@@ -208,6 +219,12 @@ func Main(args []string) int {
 	fmt.Fprint(os.Stdout, "\x1b[0m\x1b[?25h\r\n")
 	c.Close()
 	return 0
+}
+
+// restartLost is what a start that could not use a /restart's state says: on stderr, and on the
+// new screen (which covers stderr).
+func restartLost(err error) string {
+	return "/restart state unusable, started fresh: the connections were lost, /connect again (" + err.Error() + ")"
 }
 
 // closeInherited closes descriptors a failed /restart left to this process.

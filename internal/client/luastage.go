@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -251,6 +252,7 @@ func (c *Client) cmdLoadLua(_ *gtfparser.Interp, args string) gtfparser.Value {
 	if err := rt.LoadFile(name); err != nil {
 		return gtfparser.Int(0)
 	}
+	c.keepScript(userScript{World: w, Lang: "lua", Name: name})
 	return gtfparser.Int(1)
 }
 
@@ -314,6 +316,7 @@ func (c *Client) cmdScripts(_ *gtfparser.Interp, args string) gtfparser.Value {
 	case "off":
 		if world == "" {
 			sc.allOff = true
+			c.userScripts = nil // stopped: /scripts on does not bring them back, nor does /restart
 			if c.ls != nil {
 				c.ls.worlds.CloseAll()
 			}
@@ -324,6 +327,7 @@ func (c *Client) cmdScripts(_ *gtfparser.Interp, args string) gtfparser.Value {
 			c.echoLine("% Scripts off: every Lua state and JS runtime stopped.")
 		} else {
 			sc.off[world] = true
+			c.userScripts = slices.DeleteFunc(c.userScripts, func(u userScript) bool { return u.World == world })
 			if c.ls != nil {
 				c.ls.worlds.Close(world)
 			}

@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -42,10 +43,11 @@ type rig struct {
 	seen   []byte                   // the state file as the probe saw it
 	dialer Dialer                   // replaces the script dialer when set
 	term   ui.Terminal              // replaces the shared virtual terminal when set (tests that do not look at the screen)
+	noRC   bool                     // true (newRig): no startup files
 }
 
 func newRig(t *testing.T) *rig {
-	r := &rig{t: t, scr: vt.New(100, 30), d: newScriptDialer(t), home: t.TempDir()}
+	r := &rig{t: t, scr: vt.New(100, 30), d: newScriptDialer(t), home: t.TempDir(), noRC: true}
 	a, err := New(r.config())
 	if err != nil {
 		t.Fatal(err)
@@ -65,12 +67,26 @@ func (r *rig) config() Config {
 	if r.dialer != nil {
 		dl = r.dialer
 	}
-	var term ui.Terminal = r.scr
+	var term ui.Terminal = &ownTerm{Screen: r.scr}
 	if r.term != nil {
 		term = r.term
 	}
-	return Config{Term: term, HomeDir: r.home, NoRC: true, Quiet: true, Dialer: dl, Interactive: true,
+	return Config{Term: term, HomeDir: r.home, NoRC: r.noRC, Quiet: true, Dialer: dl, Interactive: true,
 		RestartProbe: r.doProbe, RestartExec: r.doExec}
+}
+
+// ownTerm is one client's hold on the shared screen. An exec ends the old program, repaints it had
+// queued included; the abandoned client here still runs them, so its writes are cut off.
+type ownTerm struct {
+	*vt.Screen
+	gone atomic.Bool
+}
+
+func (t *ownTerm) Write(p []byte) (int, error) {
+	if t.gone.Load() {
+		return len(p), nil
+	}
+	return t.Screen.Write(p)
 }
 
 func (r *rig) newClient() *Client { r.mu.Lock(); defer r.mu.Unlock(); return r.b }
@@ -139,6 +155,9 @@ func (r *rig) doExec(exe string, argv, env []string) error {
 	// exec replaces the old program before the new one runs: its listener and the sockets it did not
 	// pass on are closed first (Go opens them close-on-exec). Abandon before starting the new client,
 	// or the new one can find the old squatter port still bound.
+	if t, ok := r.a.cfg.Term.(*ownTerm); ok {
+		t.gone.Store(true)
+	}
 	r.a.Abandon()
 	lr, err := LoadRestoration(*spec)
 	if err != nil {
@@ -184,7 +203,15 @@ func (r *rig) settled() string {
 
 func (r *rig) connect(world, port string) *nettest.Server {
 	exec(r.a, "/addworld "+world+" localhost "+port, "/connect "+world)
-	return r.d.server(r.t, r.a, world)
+	srv := r.d.server(r.t, r.a, world)
+	// the socket exists before the client has heard of it: a /restart now would find it "still
+	// being established"
+	eventually(r.t, world+" connected", func() bool {
+		open := false
+		r.a.Do(func(*gtfparser.Interp) { s := r.a.sessions[world]; open = s != nil && s.open() && s.conn != nil })
+		return open
+	})
+	return srv
 }
 
 func (r *rig) wait(want string) {
@@ -219,6 +246,7 @@ func TestRestartKeepsScreenConnectionsAndInput(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	exec(r.a, "/fg w")
 	r.a.Do(func(*gtfparser.Interp) { r.a.onKeys("hello world"); r.a.onKeys("\x01X") }) // ^A, then X: cursor after the X
+	exec(r.a, "/set prompt_wait=60")                                                   // however slow the machine, not a prompt
 	srv.Send([]byte("partial "))                                                       // a line that is not finished
 	time.Sleep(40 * time.Millisecond)
 	before := r.settled()
@@ -399,8 +427,7 @@ func TestRestartNeverWritesSecrets(t *testing.T) {
 func TestRestartPlanAndRefusal(t *testing.T) {
 	r := newRig(t)
 	r.d.fail["slow.example 1"] = nil
-	exec(r.a, "/addworld w localhost 4000", "/connect w")
-	r.d.server(t, r.a, "w")
+	r.connect("w", "4000")
 	// a connection still being set up cannot be carried
 	exec(r.a, "/addworld pending localhost 4001")
 	r.a.Do(func(*gtfparser.Interp) {

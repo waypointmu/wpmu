@@ -5,6 +5,7 @@ package client
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -136,6 +137,12 @@ type alertRec struct {
 type clientSection struct {
 	Started int64     `json:"started"`
 	Alert   *alertRec `json:"alert,omitempty"`
+	// what the player switched or loaded since the start (restart_carry.go)
+	Remote     *remoteRec   `json:"remote,omitempty"`
+	ScriptsOff bool         `json:"scriptsOff,omitempty"`
+	OffWorlds  []string     `json:"offWorlds,omitempty"`
+	Scripts    []userScript `json:"scripts,omitempty"`
+	Choices    []choiceRec  `json:"choices,omitempty"` // empty: the start-up had not ended
 }
 
 func unixNano(t time.Time) int64 {
@@ -273,6 +280,7 @@ func (c *Client) saveCore(f *handoff.File, w *RestartWriter, plan RestartPlan) e
 		ar.Attrs = attrs
 		cs.Alert = ar
 	}
+	c.saveChoices(&cs)
 	return f.Set(secClient, 1, false, cs)
 }
 
@@ -282,9 +290,29 @@ func (c *Client) saveCore(f *handoff.File, w *RestartWriter, plan RestartPlan) e
 // the old process left open (RestoreSpecFromEnv reads them from the environment).
 type RestoreSpec struct {
 	Path    string
-	FDs     []int // inherited descriptor numbers, in slot order
-	Probe   bool  // a rehearsal: validate and adopt paused, change nothing
-	ReadyFD int   // probe only: where to report (-1 = nowhere)
+	FDs     []int  // inherited descriptor numbers, in slot order
+	Probe   bool   // a rehearsal: validate and adopt paused, change nothing
+	ReadyFD int    // probe only: where to report (-1 = nowhere)
+	Termios []byte // the shell's terminal settings, also when the file is unusable
+}
+
+// withTermios adds the terminal settings to the environment of the exec'd process.
+func withTermios(env []string, termios []byte) []string {
+	if len(termios) == 0 {
+		return env
+	}
+	return append(env, envTerm+"="+base64.StdEncoding.EncodeToString(termios))
+}
+
+// TakeRestoreSpec is RestoreSpecFromEnv for this process, and removes the handoff from the
+// environment: a wpmu started from here (/sh) is a normal start, not another restart's heir.
+func TakeRestoreSpec() (*RestoreSpec, error) {
+	spec, err := RestoreSpecFromEnv(os.Environ())
+	for _, k := range []string{envState, envFDs, envReady, envTerm} {
+		os.Unsetenv(k)
+		os.Unsetenv(legacyEnv(k))
+	}
+	return spec, err
 }
 
 // RestoreSpecFromEnv returns the handoff described by env, or nil when this
@@ -306,6 +334,9 @@ func RestoreSpecFromEnv(env []string) (*RestoreSpec, error) {
 		return nil, nil
 	}
 	spec := &RestoreSpec{Path: path, ReadyFD: -1}
+	if v, ok := get(envTerm); ok {
+		spec.Termios, _ = base64.StdEncoding.DecodeString(v) // unusable: the file's copy still serves
+	}
 	if v, ok := get(envFDs); ok && v != "" {
 		for p := range strings.SplitSeq(v, ",") {
 			n, err := strconv.Atoi(p)
@@ -357,6 +388,7 @@ func LoadRestoration(spec RestoreSpec) (*Restoration, error) {
 		return nil, fmt.Errorf("the state file lists %d descriptors but %d were inherited", len(b.File.FDs), len(spec.FDs))
 	}
 	for i, n := range spec.FDs {
+		closeOnExec(n)
 		r.files = append(r.files, os.NewFile(uintptr(n), "restart-"+b.File.FDs[i].Section+"-"+b.File.FDs[i].Item))
 	}
 	if err := r.section(secTerminal, &r.term); err != nil {
@@ -417,6 +449,11 @@ func (c *Client) restore(r *Restoration) error {
 	clear(es.State)
 	_ = c.in.EnableHookEvents(optionalHookEvents...) // a gtf state knows fewer optional events
 	c.setLibVars()
+	// the per-world settings are the client's own, not the interpreter's: read them as the start-up
+	// does (without them the next /worldset would write the file anew, losing every other line)
+	if !c.boot.Mode().NoRC && (c.cfg.RCFile != "" || !c.cfg.NoRC) && !r.Probe {
+		c.loadWorldsets()
+	}
 	// screens
 	if st := us.Base; true {
 		scr, err := ui.RestoreScreen(st, nil)
@@ -468,6 +505,7 @@ func (c *Client) restore(r *Restoration) error {
 	if err := c.restorePanels(ps); err != nil {
 		return err
 	}
+	c.restoreChoices(cl) // before any package or script can run
 	if cl.Started != 0 {
 		c.started = fromNano(cl.Started)
 	}
@@ -552,6 +590,9 @@ func (c *Client) restoreSession(r *Restoration, rec sessionRec, wasFg bool) erro
 		}
 		conn, err := gnet.Adopt(cr.State, cr.TLS, f, gnet.Options{}, nil)
 		clear(cr.TLS)
+		// Adopt made its own copy of the socket. The inherited one must go, or closing the
+		// connection later (/dc) would leave it open to the game.
+		f.Close()
 		if err != nil {
 			return err
 		}

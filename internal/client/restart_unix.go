@@ -25,6 +25,7 @@ const (
 	envState = "WPMU_RESTART_STATE" // path of the state file
 	envFDs   = "WPMU_RESTART_FDS"   // inherited descriptor numbers, in slot order
 	envReady = "WPMU_RESTART_READY" // probe only: descriptor to report on
+	envTerm  = "WPMU_RESTART_TERM"  // the terminal settings to restore at exit (base64)
 )
 
 func restartSupported() (bool, string) { return true, "" }
@@ -42,7 +43,7 @@ func restartEnv(env []string, statePath string, files []*os.File) []string {
 func stripRestartEnv(env []string) []string {
 	var out []string
 	for _, e := range env {
-		if hasEnvKey(e, envState) || hasEnvKey(e, envFDs) || hasEnvKey(e, envReady) {
+		if hasEnvKey(e, envState) || hasEnvKey(e, envFDs) || hasEnvKey(e, envReady) || hasEnvKey(e, envTerm) {
 			continue
 		}
 		out = append(out, e)
@@ -79,6 +80,10 @@ func restoreNonblocking(files []*os.File) {
 	}
 }
 
+// closeOnExec keeps an inherited descriptor away from the programs this process starts (/sh,
+// /quote !): a game connection must end when wpmu ends it.
+func closeOnExec(fd int) { unix.CloseOnExec(fd) }
+
 // execBinary replaces the process. It returns only on failure.
 func execBinary(exe string, argv, env []string) error {
 	return syscall.Exec(exe, argv, env)
@@ -108,6 +113,8 @@ func spawnProbe(req ProbeRequest) (err error) {
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &limitWriter{b: &out, n: 4096}, &limitWriter{b: &out, n: 4096}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	// a program it started (a wrapper script's) can hold the output pipes open: do not wait for it
+	cmd.WaitDelay = time.Second
 	if err = cmd.Start(); err != nil {
 		wr.Close()
 		return err
@@ -130,6 +137,7 @@ func spawnProbe(req ProbeRequest) (err error) {
 		return ""
 	}
 	kill := func() {
+		syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) // its session: what it started goes too
 		cmd.Process.Kill()
 		<-done
 	}

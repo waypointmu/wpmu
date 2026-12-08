@@ -23,6 +23,7 @@ func (c *Client) startRestored() {
 		// the portal's "coming out" (portal.go), before the sockets resume: what the games send
 		// meanwhile waits in them and is shown right after
 		c.portalComeOut()
+		c.restartScripts() // before the sockets resume, so that scripts see what arrived meanwhile
 		for _, s := range c.order {
 			if s.conn == nil {
 				continue
