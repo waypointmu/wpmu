@@ -39,6 +39,8 @@ internal/squatter/   squatter daemon + tf bridge built into wpmu (SquatClient pa
                      glue only: the protocol packages (wire/auth/proto/scrollback/tlsutil) are
                      github.com/waypointmu/waypointmu/swp/...; imports nothing from wpmu; only
                      internal/client imports it (docs/SQUATTER.md)
+internal/svgpix/     paints the subset of SVG that compiled package art uses into a pixel buffer (untrusted input)
+internal/cellpix/    pixels behind one cell -> block character and two colours: the one place that decides it
 internal/layout/     panel/layout system: templates, bindings, widgets, layout engine -> cell grids
 help/                wpmu's own help topics (topics/), merged with WaypointMU's shared help (the github.com/waypointmu/waypointmu/help module: the topics, renderer, search and wiki writer); see help/README.md
 gtflib/              wpmu-only scripts (wpmu-lib) loaded on top of the TinyFugue library; plain files, not compiled in (gtflib/wpmu/layout.tf, gtflib/wpmu/layouts/*.layout)
@@ -61,6 +63,10 @@ internal/handoff -> nothing internal
 internal/client  -> internal/ui, github.com/waypointmu/waypointmu/{net,swp}(/...), internal/layout, internal/squatter, help, the engine module
 internal/squatter -> github.com/waypointmu/waypointmu/swp/... only (no wpmu package, no engine)
 internal/ui      -> internal/layout
+internal/gpcell  -> internal/ui, internal/layout, internal/svgpix, internal/cellpix, the waypointmu module
+internal/cellpix -> internal/svgpix, waypointmu/display
+internal/svgpix  -> nothing internal
+(internal/client also imports internal/gpcell and internal/cellpix)
 internal/layout  -> nothing internal
 internal/update  -> nothing internal
 help             -> nothing internal
