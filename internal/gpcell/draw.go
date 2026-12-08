@@ -57,6 +57,8 @@ type Options struct {
 	// Art reads a drawing of a package; nil or a nil result: no art.
 	Art   func(pkg, name string) *mudart.Doc
 	State *State
+	// Pixels, when set, draws a screen that is art in sub-cell pixels (pix.go).
+	Pixels *Pixels
 }
 
 // State is what the player did to the view that is not the arrangement: it lasts as long as the
@@ -1214,6 +1216,9 @@ func (r *renderer) immersive(cv *canvas, area layout.Rect) layout.Rect {
 	screens := r.m.Screens
 	if len(screens) == 0 {
 		return area
+	}
+	if text, ok := r.pixels(cv, area); ok {
+		return text
 	}
 	if text, ok := r.art(cv, area, screens[0]); ok {
 		return text
