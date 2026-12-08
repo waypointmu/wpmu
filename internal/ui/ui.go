@@ -33,6 +33,9 @@ type UI struct {
 	// (the engine's InputBuffer) plugs it in here.
 	Ed     Editor
 	Hidden bool // do not echo typed text (password mode)
+	// Contrast lifts game text that would not show on the terminal's background (contrast.go).
+	Contrast layout.Contrast
+	contrast contrastCache
 	// InputAway marks that a panel has the focus (DevTools' console has its own input line): the
 	// world's input line is drawn dim and the cursor goes to Cursor instead.
 	InputAway bool
@@ -309,7 +312,7 @@ func (u *UI) inputRows() ([][]layout.Cell, int, int) {
 	// one cell per rune of prompt + input, so the prompt keeps its colours
 	var text []layout.Cell
 	if len(u.PromptCells) > 0 && StripCells(u.PromptCells) == u.Prompt {
-		for _, c := range u.PromptCells {
+		for _, c := range u.readable(u.PromptCells) {
 			if c.R != 0 { // the filler after a double-width rune
 				text = append(text, c)
 			}
@@ -399,6 +402,7 @@ func (u *UI) compose() (*grid, int, int) {
 		if u.HiLink != 0 {
 			line = highlightLink(line, u.HiLink)
 		}
+		line = u.readable(line)
 		g.putLine(main.X, main.Y+textH-n+i, main.W, line)
 		if y := main.Y + textH - n + i; y >= 0 && y < len(u.rowOwner) {
 			u.rowOwner[y] = s.SB.Owner(s.vis - n + i)
@@ -563,7 +567,7 @@ func (u *UI) renderNonVisual() {
 	for ; u.nvPrinted < s.vis; u.nvPrinted++ {
 		flushQ(u.nvPrinted)
 		cur := layout.Attr{}
-		for _, c := range s.SB.Phys(u.nvPrinted) {
+		for _, c := range u.readable(s.SB.Phys(u.nvPrinted)) {
 			if c.R == 0 {
 				continue
 			}
