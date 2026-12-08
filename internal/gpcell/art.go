@@ -15,7 +15,7 @@ import (
 )
 
 // maxDrawnRows is the height a package's own widget asks for at most.
-const maxDrawnRows = 18
+const maxDrawnRows = 24
 
 type artFrame struct {
 	mudart.Frame
@@ -89,6 +89,16 @@ func sampled(doc *mudart.Doc, runs any, clock int64) (any, bool) {
 		}
 	}
 	return out, moving
+}
+
+// aspect is the rows w columns of the drawing have in its own proportions, as far as its grids go.
+func (f artFrame) aspect(w int) int {
+	most := 0
+	for _, g := range f.Cells {
+		most = max(most, g.Rows)
+	}
+	rows := int(math.Round(float64(w) * f.ViewBox[3] / (2 * f.ViewBox[2])))
+	return max(min(rows, most*5/4), 1)
 }
 
 // natural is the rows a drawing takes at w columns: its proportions, a cell twice as high as wide.
@@ -188,7 +198,11 @@ func (r *renderer) drawing(cv *canvas, n *gplus.Node, area layout.Rect, c ctx) {
 	}
 	if f, ok := r.frame(d); ok {
 		h := area.H
-		if f.round {
+		switch {
+		case c.fill:
+			// given more than its proportions, a drawing keeps them rather than stretch
+			h = min(h, max(f.aspect(area.W), f.natural(area.W)))
+		case f.round:
 			h = min(h, max(f.natural(area.W), h*2/3))
 		}
 		if g, cols, rows, ok := f.sized(area.W, h); ok {
