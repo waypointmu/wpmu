@@ -188,6 +188,25 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	gone(t, c, scr, "LOG")
 	waitScreen(t, c, scr, "SCRIPTED TITLE")
 
+	// DevTools beside the screen takes its room: the screen is laid out in what is left
+	run("/developertools")
+	waitScreen(t, c, scr, "DevTools")
+	waitScreen(t, c, scr, "SCRIPTED TITLE")
+	c.Do(func(*gtfparser.Interp) {
+		text, panel := c.fg.gpv.result.Text, c.dtPanelRect()
+		if panel.W == 0 || text.X+text.W > panel.X {
+			t.Errorf("text %+v under DevTools %+v", text, panel)
+		}
+		for _, k := range c.fg.gpv.result.Controls {
+			if k.Rect.W > 0 && k.Rect.X+k.Rect.W > panel.X {
+				t.Errorf("control %q %+v under DevTools %+v", k.ID, k.Rect, panel)
+			}
+		}
+	})
+	run("/devtools close")
+	gone(t, c, scr, "DevTools")
+	waitScreen(t, c, scr, "SCRIPTED TITLE")
+
 	// hide the screen and show it again
 	keys("\x1bOS")
 	waitScreen(t, c, scr, "[Show screen F4]")

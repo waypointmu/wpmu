@@ -69,6 +69,9 @@ func (c *Client) lua() *luaStage {
 	if c.ls != nil {
 		return c.ls
 	}
+	// the presentation gives GNext its local data (gnext:publish), and a package's code starts with its
+	// world, before the game has turned GMCP on
+	c.gpClient()
 	ls := &luaStage{homes: map[string]*vfs.Dir{}, mudlet: map[string]*mudlet.Layer{}}
 	ls.worlds = lua.NewWorlds(func(world string) lua.Host { return &luaHost{c: c} }, lua.Options{
 		Script:   c.ScriptLimits(),

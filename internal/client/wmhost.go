@@ -151,7 +151,7 @@ func (c *Client) wmBudget() wm.Budget {
 // hostLayout resolves (and caches for the frame) the layer on the current screen.
 func (c *Client) hostLayout() *hostLayer {
 	w, h := c.ui.W, c.ui.OutRows()
-	withGTF := c.ui.Surf == nil || c.surfOwn
+	withGTF := c.withGTF()
 	ps := c.hostPanels(w, h, withGTF)
 	bar := c.hintBarWanted(len(ps))
 	if bar {
@@ -169,6 +169,10 @@ func (c *Client) hostLayout() *hostLayer {
 	return hl
 }
 
+// withGTF reports whether the /panel layout is part of the host layer: not under a CMCP screen or
+// the Mudlet layer; a GMCP+ screen is laid out beside it.
+func (c *Client) withGTF() bool { return c.ui.Surf == nil || c.surfOwn || c.gp.active }
+
 // rectOf turns a resolver box into cells.
 func rectOf(r wm.Rect) layout.Rect {
 	return layout.Rect{X: int(r.X), Y: int(r.Y), W: int(r.W), H: int(r.H)}
@@ -183,7 +187,7 @@ func (c *Client) dtRects(v *dtView, w, h int) (panel, text layout.Rect, div layo
 	if v.zoom {
 		return layout.Rect{W: w, H: h}, layout.Rect{W: w, H: h}, layout.Rect{}, true
 	}
-	ps := c.hostPanels(w, h, c.ui.Surf == nil || c.surfOwn)
+	ps := c.hostPanels(w, h, c.withGTF())
 	res := c.hostResolve(w, h, ps)
 	pl := res.Places[dtKey]
 	text = rectOf(res.Centre)
@@ -236,7 +240,8 @@ func splitDivider(b layout.Rect, edge string, tabs []string) layout.Rect {
 }
 
 // hostSyncSurface draws the host panels (after the CMCP screen and the Mudlet layer: while a host
-// panel is open it owns the output area) and the hint bar.
+// panel is open it owns the output area) and the hint bar. A GMCP+ screen, already laid out in the
+// room the panels leave (gpArea), stays under them.
 func (c *Client) hostSyncSurface() {
 	c.hits = c.hits[:0]
 	c.surfOwn = false
@@ -265,8 +270,9 @@ func (c *Client) hostSyncSurface() {
 	g := layout.NewGrid(w, full)
 	over := make([]bool, w*full)
 	text := rectOf(hl.res.Centre)
-	if len(hl.panels) == 0 && pre != nil {
-		// only the hint bar: the screen below stays as it was drawn, one row shorter
+	under := c.gp.active && pre != nil
+	if (len(hl.panels) == 0 || under) && pre != nil {
+		// the screen below stays as it was drawn, above the hint bar
 		if pre.Grid != nil && pre.Grid.W == w && pre.Grid.H == full {
 			g = pre.Grid
 			if len(pre.Over) == w*full {
@@ -292,7 +298,7 @@ func (c *Client) hostSyncSurface() {
 		}
 		c.drawHostPanel(g, over, hp, pl, box)
 	}
-	if anyOver || c.dtv != nil && c.dtv.zoom {
+	if anyOver && !under || c.dtv != nil && c.dtv.zoom {
 		text = layout.Rect{W: w, H: hl.h}
 	}
 	if c.dtv != nil && c.dtv.zoom {
