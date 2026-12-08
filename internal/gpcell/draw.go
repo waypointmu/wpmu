@@ -308,7 +308,7 @@ func (r *renderer) bar2(w, rows int) *canvas {
 	if o.Widgets {
 		items = append(items, item{text: "[widgets]", action: "picker", label: "choose widgets"})
 	}
-	if len(m.Nav) > 1 && m.Presentation != gplus.TextOnly {
+	if len(m.Nav) > 1 && m.Presentation == gplus.Immersive {
 		items = append(items, item{text: "|"})
 		wide, active := 0, 0
 		for i, n := range m.Nav {
