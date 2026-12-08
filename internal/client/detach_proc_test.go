@@ -37,8 +37,9 @@ type ptyRun struct {
 }
 
 type detachHome struct {
-	t    *testing.T
-	home string
+	t     *testing.T
+	home  string
+	extra []string // more environment
 }
 
 func newDetachHome(t *testing.T) *detachHome {
@@ -62,8 +63,8 @@ func newDetachHome(t *testing.T) *detachHome {
 
 func (h *detachHome) env() []string {
 	lib, _ := filepath.Abs("../../testdata/libs/tf-lib")
-	return []string{"PATH=/usr/bin:/bin", "TERM=xterm-256color", "LANG=en_US.UTF-8", "HOME=" + h.home,
-		"WPMU_HOME=" + filepath.Join(h.home, "w"), "TFLIBDIR=" + lib, "GTF_TEST_HELPER=main", "GORACE=" + os.Getenv("GORACE")}
+	return append([]string{"PATH=/usr/bin:/bin", "TERM=xterm-256color", "LANG=en_US.UTF-8", "HOME=" + h.home,
+		"WPMU_HOME=" + filepath.Join(h.home, "w"), "TFLIBDIR=" + lib, "GTF_TEST_HELPER=main", "GORACE=" + os.Getenv("GORACE")}, h.extra...)
 }
 
 func (h *detachHome) run() string { return detach.RunDir(filepath.Join(h.home, "w")) }
@@ -294,6 +295,28 @@ func TestDetachAndReattach(t *testing.T) {
 	}
 }
 
+// A /restart whose new process cannot use the state still leaves a client the doorway shows.
+func TestRestartWithSpoiltStateKeepsTheDoorway(t *testing.T) {
+	h := newDetachHome(t)
+	h.extra = []string{"GTF_TEST_BREAK_STATE=1"}
+	a := h.start(90, 24, "--no-stdlib", "-f")
+	a.expect("/quit")
+	before := waitState(t, h, detach.Attached)
+	a.line("/restart")
+	a.expect("started fresh")
+	a.line("/eval /echo alive-$[2+3]")
+	a.expect("alive-5")
+	if now := waitState(t, h, detach.Attached); now.PID != before.PID {
+		t.Fatalf("pid %d, was %d", now.PID, before.PID)
+	}
+	a.line("/detach")
+	a.exit(0)
+	b := h.start(90, 24, "-r")
+	b.expect("alive-5")
+	b.line("/quit")
+	b.exit(0)
+}
+
 // Remote control of a running client is the player's: nothing a client started, and nothing without
 // the player's own terminal, switches it.
 func TestRemoteOfARunningClient(t *testing.T) {
@@ -395,6 +418,8 @@ func TestRemoteOfARunningClient(t *testing.T) {
 	back := h.start(100, 30, "-r")
 	back.expect("While you were away")
 	back.expect(" REMOTE ")
+	back.line("/restart")
+	back.expect("that ended with the restart")
 	back.line("/quit")
 	back.exit(0)
 	key := strings.TrimSpace(string(secret))

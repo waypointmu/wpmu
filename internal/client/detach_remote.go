@@ -190,6 +190,7 @@ func (s *doorServer) remoteSwitched(c *Client, st remotecontrol.State, mode stri
 			note = "% Remote control was turned off from a terminal outside wpmu, " + time.Now().Format("2006-01-02 15:04") + "."
 		}
 		c.rc.on, c.rc.act = st.On, st.On && st.Act
+		c.rc.chosen = &remoteRec{Inspect: c.rc.on, Act: c.rc.act} // /restart keeps no more than that
 		c.privateLine(note)
 		s.mu.Lock()
 		if s.state != detach.Attached {

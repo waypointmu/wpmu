@@ -651,9 +651,9 @@ func (c *Client) worldNames() []string {
 // ---- running ----
 
 // serverMode says whether this process is the background client: started by a doorway, or by
-// /restart of one.
+// /restart of one (also of one whose state turned out unusable).
 func serverMode(r *Restoration) bool {
-	if os.Getenv(detach.EnvServer) != "" {
+	if os.Getenv(detach.EnvServer) != "" || os.Getenv(detach.EnvRunning) == strconv.Itoa(os.Getpid()) {
 		return true
 	}
 	var sec doorSection
@@ -669,6 +669,7 @@ func runServer(cfg Config, restoration *Restoration) int {
 	signal.Notify(quit, syscall.SIGTERM, syscall.SIGINT)
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGHUP, syscall.SIGPIPE)
 	doorRuns.Store(true)
+	os.Setenv(detach.EnvRunning, strconv.Itoa(s.pid))
 
 	var first *detach.Conn
 	if v := os.Getenv(detach.EnvServer); v != "" {
@@ -686,6 +687,13 @@ func runServer(cfg Config, restoration *Restoration) int {
 		if note != "" {
 			cfg.MigrateNote = note
 		}
+	} else if restoration == nil {
+		// the state could not be used and its sockets are closed: start fresh, with a new socket. The
+		// doorway, if there was one, connects again.
+		if err := s.listenAnew(); err != nil {
+			fmt.Fprintln(os.Stderr, "wpmu: after /restart:", err)
+			return 1
+		}
 	} else if err := s.adopt(restoration); err != nil {
 		fmt.Fprintln(os.Stderr, "wpmu: after /restart:", err)
 		return 1
@@ -701,7 +709,8 @@ func runServer(cfg Config, restoration *Restoration) int {
 	cfg.Restore = restoration
 	c, err := New(cfg)
 	if err != nil && restoration != nil {
-		fmt.Fprintln(os.Stderr, "wpmu: /restart state unusable, starting fresh (the connections are lost):", err)
+		cfg.RestartLost = restartLost(err)
+		fmt.Fprintln(os.Stderr, "wpmu:", cfg.RestartLost)
 		restoration.CloseFiles()
 		cfg.Restore = nil
 		c, err = New(cfg)
@@ -777,6 +786,15 @@ func (s *doorServer) firstDoorway(fdVar string) (*detach.Conn, string, error) {
 	s.w, s.h = a.tty.Size()
 	s.state = detach.Attached
 	return conn, m.Note, nil
+}
+
+func (s *doorServer) listenAnew() error {
+	if err := detach.EnsureDir(s.dir); err != nil {
+		return err
+	}
+	ln, err := detach.Listen(s.dir, s.pid)
+	s.ln = ln
+	return err
 }
 
 // finish ends the client: the terminal is restored and the doorway told the exit status.
