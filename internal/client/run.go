@@ -33,7 +33,7 @@ const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--s
                                    (wpmu --headless has no screen for /pair; see wpmu --pair --help)
 The data folder is ~/.wpmu (Windows: %APPDATA%\WaypointMU); $WPMU_HOME overrides it.`
 
-// Main is the program entry point (cmd/gtf is only a call to it). It returns
+// Main is the program entry point (cmd/wpmu is only a call to it). It returns
 // the process exit status.
 func Main(args []string) int {
 	cfg := Config{Interactive: true, Buffer: true}

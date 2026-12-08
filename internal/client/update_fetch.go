@@ -19,11 +19,11 @@ import (
 	"github.com/waypointmu/wpmu/internal/update"
 )
 
-// /update checks the GitHub releases for a newer gtf and, with -y, installs it (binary and library
+// /update checks the GitHub releases for a newer wpmu and, with -y, installs it (binary and library
 // directory together, checksum-verified; see docs/INSTALL.md).
 //
 //	/update              say whether a newer version exists
-//	/update -y           install it (the running gtf keeps going until it is restarted)
+//	/update -y           install it (the running wpmu keeps going until it is restarted)
 //	/update -y -r        install it and restart in place, keeping connections open (when supported)
 //	/update -channel=stable|prerelease      which releases to follow
 //	/update -check=on|off                   the once-a-day check at startup

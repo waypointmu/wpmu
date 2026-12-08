@@ -5,7 +5,7 @@
 #
 # Brew owns these files, so /update only reports new versions and says to run `brew upgrade wpmu`
 # (lib/wpmu/install.json records managed_by "brew").
-class Gtf < Formula
+class Wpmu < Formula
   desc "WaypointMU (wpmu), a TinyFugue-compatible terminal MU* client"
   homepage "https://github.com/waypointmu/wpmu"
   version "@VERSION@"
@@ -35,6 +35,7 @@ class Gtf < Formula
 
   def install
     bin.install "bin/wpmu"
+    bin.install_symlink "wpmu" => "gtf"
     (lib/"wpmu").install Dir["lib/wpmu/*"]
     (lib/"wpmu"/"install.json").write <<~JSON
       {
@@ -50,5 +51,6 @@ class Gtf < Formula
 
   test do
     assert_match version.to_s, shell_output("#{bin}/wpmu --version")
+    assert_match version.to_s, shell_output("#{bin}/gtf --version")
   end
 end
