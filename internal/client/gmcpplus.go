@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/waypointmu/gmcp/gnext"
+	"github.com/waypointmu/waypointmu/gmcp/gnext/mux"
 	"github.com/waypointmu/waypointmu/gplus"
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
 	"github.com/waypointmu/waypointmu/perm"
@@ -37,6 +38,7 @@ import (
 type gpState struct {
 	gnext  *gnext.Client
 	client *gplus.Client // nil until a game turns GMCP on
+	relay  *mux.Mux      // this wpmu's connections as shared with displays (gmcpplusrelay.go)
 	ticks  bool
 	dev    *bool // developer mode, as last read
 	caps   string
@@ -136,8 +138,12 @@ func (c *Client) gpClient() *gplus.Client {
 	c.gp.client = gplus.NewClient(gplus.ClientOptions{
 		Engine: gplus.Options{Caps: caps, DataDir: wpmuHome(c.cfg.HomeDir), LayoutMode: c.gpVar("gmcpplus_view"),
 			Look: c.gpVar("gmcpplus_look")},
-		GNext: c.gnextClient(), GMCP: c.gm, Packages: c.pkgManager(), Policy: c.gpPolicy, Asker: gpAsker{c},
-		Show: c.gpSay,
+		GNext: c.gnextClient(), GMCP: c.gm, Packages: c.pkgManager(), Asker: gpAsker{c},
+		Policy: func(world string) perm.PushPolicy { return c.gpPolicy(c.tfWorld(world)) },
+		Show:   c.gpSay,
+		// a headless wpmu installs nothing a game offers: its displays do
+		NoOffers:   func(string) bool { return c.cfg.Headless },
+		PlayerSend: c.gpPlayerSend,
 		// runs inside the engine: only note it
 		Changed: func(session string) {
 			if s := c.sessions[session]; s != nil && s.gpv != nil {
@@ -229,7 +235,8 @@ func (a gpAsker) Confirm(con mpkg.Consent, answer func(bool)) {
 }
 
 // gpOption follows telnet option 201 of a world: called before GMCP is enabled, so the first
-// Core.Supports.Set names GNext. An attached world's engine presents it, not this display.
+// Core.Supports.Set names GNext. An attached world's GMCP is its relay's: gmcpplusrelay.go
+// presents its GMCP+ here.
 func (c *Client) gpOption(s *Session, on bool) {
 	name := s.World.Name
 	if s.remote != nil {
@@ -242,20 +249,23 @@ func (c *Client) gpOption(s *Session, on bool) {
 		}
 		return
 	}
-	if !c.gpEnabled(name) || s.gpv != nil {
+	if !c.gpEnabled(name) || s.gpv != nil || !c.gpLocalScreen(name) {
 		return
 	}
-	port, err := strconv.Atoi(s.World.Port)
-	if f := strings.Fields(s.addr); err != nil && len(f) == 2 {
-		port, err = strconv.Atoi(f[1]) // a service name: the number connected to
-	}
-	if err != nil {
+	host, port, ok := gpAddr(s)
+	if !ok {
 		return
 	}
+	// the origin is the address the player's world names, never anything the game says
+	c.gpPresent(s, name, host, port)
+}
+
+// gpPresent starts presenting a connection's GNext session; name keys it, host and port are the
+// game's origin.
+func (c *Client) gpPresent(s *Session, name, host string, port int) {
 	gp := c.gpClient()
 	gn := c.gnextClient()
-	// the origin is the address the player's world names, never anything the game says
-	w, err := gp.Attach(name, name, s.World.Host, port)
+	w, err := gp.Attach(name, name, host, port)
 	if err != nil {
 		c.gpSay(name, "% GMCP+: "+err.Error())
 		return
@@ -279,10 +289,13 @@ func (c *Client) gpOption(s *Session, on bool) {
 // gpClose ends a connection's presentation. The listeners of running scripts stay for the next
 // connection of the world.
 func (c *Client) gpClose(s *Session) {
+	if s.remote == nil && s.dead() && c.gp.relay != nil {
+		c.gp.relay.Drop(s.World.Name) // the connection ended: the displays' screens go with it
+	}
 	if s.gpv == nil {
 		return
 	}
-	name := s.World.Name
+	name := s.scriptWorld()
 	if c.gp.kept == nil {
 		c.gp.kept = map[string][2]bool{}
 	}
@@ -304,6 +317,9 @@ func (c *Client) gpRename(old, name string) {
 		err = gplus.New(gplus.Options{DataDir: wpmuHome(c.cfg.HomeDir)}).Rename(old, name)
 	}
 	c.gnextClient().Rename(old, name)
+	if c.gp.relay != nil {
+		c.gp.relay.Rename(old, name)
+	}
 	if err != nil {
 		c.echoLine("% widget choices: " + err.Error())
 	}
@@ -328,13 +344,14 @@ func (c *Client) gpSyncPackages(s *Session) {
 	if v == nil {
 		return
 	}
-	if _, ok := c.gnextClient().Welcome(s.World.Name); !ok {
+	world := s.scriptWorld()
+	if _, ok := c.gnextClient().Welcome(world); !ok {
 		return
 	}
 	clear(v.art) // a package may have changed on disk
 	have := v.world.Packages()
 	want := map[string]bool{}
-	for _, l := range c.pkgManager().Presented(s.World.Name) {
+	for _, l := range c.pkgManager().Presented(world) {
 		id := l.Manifest.ID
 		want[id] = true
 		release := l.Manifest.Version + " " + l.Dir
@@ -346,7 +363,7 @@ func (c *Client) gpSyncPackages(s *Session) {
 		spec := gplus.PackageSpec{ID: id, Version: l.Manifest.Version, Dir: l.Dir,
 			Profile: l.Manifest.Profiles["gmcp-plus"].File, Skin: l.Manifest.Kind == "skin"}
 		if err := v.world.AddPackage(spec); err != nil {
-			c.gpSay(s.World.Name, "% "+err.Error())
+			c.gpSay(world, "% "+err.Error())
 		}
 	}
 	for _, id := range have {

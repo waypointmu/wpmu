@@ -4,9 +4,12 @@
 package client
 
 import (
+	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/waypointmu/waypointmu/gmcp"
+	"github.com/waypointmu/waypointmu/gmcp/gnext/mux"
 	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
@@ -32,7 +35,17 @@ func (g gmcpSender) SendGMCP(world string, payload []byte) error {
 	}
 	name, data := gmcp.Split(payload)
 	if s.remote != nil {
+		if a := g.c.att; a != nil && a.local != nil { // its GMCP+ goes through the relay's mux
+			if handled, err := a.local.GPlusSend(s.scriptWorld(), name, string(data)); handled {
+				return err
+			}
+		}
 		return g.c.attachSendGMCP(s, name, string(data)) // an attached world: through its relay
+	}
+	if m := g.c.gp.relay; m != nil && strings.HasPrefix(name, "GNext.") {
+		if _, _, up := m.Game(world); up { // shared with the attached displays (gmcpplusrelay.go)
+			return m.Send(world, mux.LocalPort, name, json.RawMessage(data))
+		}
 	}
 	var v any
 	if len(data) > 0 {
@@ -55,9 +68,11 @@ func (c *Client) gmcpOption(s *Session, on bool) {
 		if s.conn != nil && s.conn.Env().Snapshot().Extra["cmcp"] == "1" && c.cmcpActive(s.World.Name) && (c.cmcpUses(s) != "js" || !c.scriptsDisabled(s.World.Name)) {
 			_ = c.gm.AddSupportsAs(s.World.Name, "cmcp", gmcp.CobraGate)
 		}
+		c.gpRelayOption(s, true, false)
 		c.gpOption(s, true) // GNext in the first Core.Supports.Set
 		_ = c.gm.Enable(s.World.Name)
 	} else {
+		c.gpRelayOption(s, false, false)
 		c.gpOption(s, false)
 		c.gm.Disable(s.World.Name)
 	}
@@ -73,6 +88,7 @@ func (c *Client) gmcpResume(s *Session) {
 		_ = c.gm.AddSupportsAs(s.World.Name, "cmcp", gmcp.CobraGate)
 	}
 	c.gm.Resume(s.World.Name)
+	c.gpRelayOption(s, true, true)
 	c.gpOption(s, true) // announced again: the game welcomes the new process
 }
 
