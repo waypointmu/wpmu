@@ -1,7 +1,7 @@
 # wpmu documentation: help topics and the wiki
 
 wpmu's help is WaypointMU's help package (the `help` library of waypointmu-libs): the topics both clients show (the commands, the
-scripting language, functions, the library, Lua and JavaScript, CMCP, reference) and the topics only wpmu has (installing it, its
+scripting language, functions, the library, Lua and JavaScript, reference) and the topics only wpmu has (installing it, its
 screen and keys, `/restart`, `/attach`, the squatter, panels and canvases, its world form), which the package marks `only: tui` or
 keeps in `<!-- tui -->` blocks. Help content lives in that one place: wpmu compiles in no topics and reads only the installed package
 (beside the program by the installers, else at first start into `~/.wpmu/libs`; `$WPMU_HELP` names another folder). `/help` shows it

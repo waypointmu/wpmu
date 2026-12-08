@@ -65,7 +65,7 @@ func (c *Client) mudletResized() {
 }
 
 // mudletSyncSurface draws the foreground world's Mudlet windows, script elements and the windows
-// of packages (cairn's) into the UI's surface (after the CMCP screen, which wins when both exist).
+// of packages (cairn's) into the UI's surface (after a GMCP+ screen, which wins when both exist).
 func (c *Client) mudletSyncSurface() {
 	c.mui.targets = nil
 	if c.ui.Surf != nil || !c.ui.Visual || c.fg == nil || c.js == nil {
@@ -104,7 +104,7 @@ func (c *Client) mudletSyncSurface() {
 		return
 	}
 	sc.Head.W, sc.Head.H = float64(w), float64(h)
-	sc.NoArt = c.cmcpASCII() || c.ui.Depth < 256 // no character art without UTF-8 and 256 colours
+	sc.NoArt = c.asciiOnly() || c.ui.Depth < 256 // no character art without UTF-8 and 256 colours
 	buf, targets := tui.Compose(sc)
 	grid := layout.NewGrid(w, h)
 	over := make([]bool, w*h)

@@ -41,7 +41,7 @@ Tests: `GOWORK=off go test ./...`. Against real tf: `python3 scripts/compare_tf.
 (needs `TF_REF`/`TF_LIB`, see `scripts/env.sh`; `conn-*` scenarios drive both clients against local TCP
 servers the harness starts; `TF_CACHE=dir` reuses real-tf screens between runs). Against the local Evennia test game:
 `python3 scripts/e2e_evennia.py` (skipped when it is not running); remote attach end to end (a headless engine,
-two GUI heads, CMCP screen, suspend and resume): `GTF_LIVE=127.0.0.1:4101 GOWORK=off go test ./internal/client -run TestHeadlessAttachLive`.
+two GUI heads, suspend and resume): `GTF_LIVE=127.0.0.1:4101 GOWORK=off go test ./internal/client -run TestHeadlessAttachLive`.
 
 ## Detach and come back
 

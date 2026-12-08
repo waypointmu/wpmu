@@ -52,7 +52,7 @@ func pathsEnvFor(goos, home, sysHome string, getenv func(string) string) paths.E
 	return e
 }
 
-// dataDirFor is wpmu's data folder for home: libs, libs.lock, cache, cmcp, layouts, lua, js,
+// dataDirFor is wpmu's data folder for home: libs, libs.lock, cache, layouts, lua, js,
 // worldsets.tf, logs, squatter and the update settings live in it.
 func dataDirFor(home string) string { return paths.DataDirFor(pathsEnv(home)) }
 

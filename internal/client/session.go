@@ -15,7 +15,6 @@ import (
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/bufstore"
-	"github.com/waypointmu/waypointmu/cmcp"
 	gnet "github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/net/certpin"
 	"github.com/waypointmu/waypointmu/net/telnet"
@@ -31,8 +30,6 @@ type World = gtfparser.WorldInfo
 // Session is one world connection with its own screen.
 type Session struct {
 	c           *Client
-	cmcpJS      bool    // CMCP runs through the cmcp-0.2 extension (the default; jsstage.go)
-	jsc         *jsCore // the extension as the screen code sees it (cmcpjs.go)
 	World       World
 	conn        *gnet.Conn
 	scr         *ui.Screen
@@ -86,9 +83,7 @@ type Session struct {
 	dec                *line.Decoder // MXP and Pueblo decoding for this connection (mxp.go); nil until the first line
 	decSeen            int           // game lines the decoder has seen (Pueblo banner detection: the first 50)
 	decCarried         *decCarry     // markup that was on before /restart, applied when the decoder is made (mxp.go)
-	cs                 *cmcpScr      // the screen state of cm (cmcpscreen.go)
 	gpv                *gpView       // the GMCP+ presentation (gmcpplus.go); nil until GMCP is on
-	cm                 *cmcp.Session // the engine's CMCP core for this connection (cmcp.go); nil until GMCP is on
 	squatID            string        // this connection's id in the squatter ("" when it is off)
 	remote             *attachRemote // a session held by the engine this wpmu is attached to (attach.go); no conn
 	endReason          string        // why the connection ended (a squatter end reason), for the squatter
@@ -139,7 +134,6 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 		return fmt.Errorf("socket to %s already exists", w.Name)
 	}
 	c.diagAddWorldSecret(w.Password) // the diagnostics log never writes it
-	c.cmcpWanted.Store(c.cmcpEnabled())
 	c.mxpOff.Store(c.mxpSettingVar("mxp") == line.Off)
 	c.gmcpConnect(w.Name)
 	toFg := o.Foreground || (!o.Background && c.fgContext())
@@ -452,7 +446,6 @@ func (c *Client) onNet(s *Session, ev gnet.Event) {
 		c.devtoolsEvent(s.World.Name, "telnet.option", "engine", devtools.OptionName(e.Opt), map[telnet.Side]string{telnet.Them: "them", telnet.Us: "us"}[e.Side], e.On)
 		if e.Opt == telnet.OptGMCP && e.Side == telnet.Them {
 			c.gmcpOption(s, e.On) // Core.Hello and Core.Supports.Set first, as the telnet layer used to
-			c.cmcpOption(s, e.On)
 		}
 		if e.Opt == telnet.OptEcho && e.Side == telnet.Them {
 			// the server will echo: do not echo locally (password entry)
@@ -477,7 +470,6 @@ func (c *Client) onNet(s *Session, ev gnet.Event) {
 		c.devtoolsEvent(s.World.Name, "session.disconnected", "engine", s.World.Name, s.endDetail)
 		c.fireWorld(s, gtfparser.HookEvent{Name: "DISCONNECT", Args: []string{s.World.Name}, World: s.World.Name})
 		c.luaEvent(s.World.Name, "disconnect", map[string]any{"world": s.World.Name})
-		c.jsCmcpStop(s.World.Name, "disconnected")
 	}
 }
 

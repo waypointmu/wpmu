@@ -210,7 +210,7 @@ func (c *Client) bootStep(name string) {
 		c.ownStartup = false
 		c.startupArt(c.artAt)
 	case boot.StepActivate:
-		// cmcp-0.2 and Lua start per world (docs/design/08); client-wide packages start here
+		// Lua starts per world (docs/design/08); client-wide packages start here
 		c.armChoices() // what runs from here on is not the player's own start-up
 		c.startClientWide()
 	case boot.StepRestore:

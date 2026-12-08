@@ -16,7 +16,7 @@ import (
 // gmcp.go wires the engine's GMCP layer (waypointmu/gmcp) to wpmu's sessions, keyed by world name:
 // every received message is merged into its tree, and when the game turns GMCP on the layer sends
 // Core.Hello and Core.Supports.Set (what the telnet layer used to send itself, byte for byte). The
-// data store, the GMCP hook and CMCP keep receiving messages as before.
+// data store and the GMCP hook keep receiving messages as before.
 
 // newGMCP builds the layer: the packages wpmu has always announced, held by the engine.
 func (c *Client) newGMCP() *gmcp.State {
@@ -60,17 +60,9 @@ func (g gmcpSender) SendGMCP(world string, payload []byte) error {
 // gmcpConnect resets a world's GMCP state for a new connection.
 func (c *Client) gmcpConnect(world string) { c.gm.Drop(world) }
 
-// gmcpOption follows telnet option 201 on a world's connection. The CMCP gate is held for the
-// engine's CMCP core when the connection was opened with CMCP wanted (its environment says so, as
-// the telnet layer read it before) and the cmcp-0.2 package is installed and active for the world
-// (waypointmu docs/design/25 4.5: until then the game sees a plain client), whichever presentation
-// draws the screens; not when the cmcp-0.2 presentation was chosen and scripts are off for the
-// world (the kill switch keeps CMCP off there).
+// gmcpOption follows telnet option 201 on a world's connection.
 func (c *Client) gmcpOption(s *Session, on bool) {
 	if on {
-		if s.conn != nil && s.conn.Env().Snapshot().Extra["cmcp"] == "1" && c.cmcpActive(s.World.Name) && (c.cmcpUses(s) != "js" || !c.scriptsDisabled(s.World.Name)) {
-			_ = c.gm.AddSupportsAs(s.World.Name, "cmcp", gmcp.CobraGate)
-		}
 		c.gpRelayOption(s, true, false)
 		c.gpOption(s, true) // GNext in the first Core.Supports.Set
 		_ = c.gm.Enable(s.World.Name)
@@ -82,14 +74,10 @@ func (c *Client) gmcpOption(s *Session, on bool) {
 }
 
 // gmcpResume marks the GMCP of a connection carried across /restart as on: it was negotiated by the
-// old process. The new one has no GNext session, so it asks the game for one; cmcpAfterRestore
-// re-declares CMCP itself.
+// old process. The new one has no GNext session, so it asks the game for one.
 func (c *Client) gmcpResume(s *Session) {
 	if s.conn == nil || !s.conn.Enabled(telnet.OptGMCP, telnet.Them) {
 		return
-	}
-	if c.cmcpEnabled() && c.cmcpActive(s.World.Name) {
-		_ = c.gm.AddSupportsAs(s.World.Name, "cmcp", gmcp.CobraGate)
 	}
 	c.gm.Resume(s.World.Name)
 	c.gpRelayOption(s, true, true)

@@ -58,7 +58,7 @@ func TestOnlyTheKeyboardMayGiveTrust(t *testing.T) {
 		"source trust": func() { exec("/package source trust r") },
 		"install":      func() { exec("/package install x") },
 		"mudletrepo":   func() { exec("/mudletrepo install x") },
-		"extensions":   func() { exec("/extensions on cmcp-0.2") },
+		"extensions":   func() { exec("/extensions on wpmu-ui") },
 		"scripts on":   func() { exec("/scripts on") },
 	} {
 		before := refusals()

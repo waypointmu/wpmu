@@ -3,8 +3,6 @@
 package client
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -49,24 +47,6 @@ func TestPrincipalFromActivation(t *testing.T) {
 	c.Do(func(*gtfparser.Interp) { u, p = c.principal("w", "console"), c.principal("w", "pkg:mapper") })
 	if u.Kind != perm.User || p.Kind != perm.WorldPkg || p.World != "w" || p.ID != "mapper" {
 		t.Fatalf("user %+v, package %+v", u, p)
-	}
-}
-
-// An extension whose manifest makes it a world package may not declare cross-world reach.
-func TestCheckExtManifest(t *testing.T) {
-	d := t.TempDir()
-	write := func(m string) {
-		if err := os.WriteFile(filepath.Join(d, "extension.json"), []byte(m), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write(`{"id":"x","scope":"world","permissions":["worlds:read"]}`)
-	if err := checkExtManifest(d); err == nil || !strings.Contains(err.Error(), "worlds:read") {
-		t.Fatalf("world-scoped manifest with worlds:read: %v", err)
-	}
-	write(`{"id":"x","permissions":["worlds:read"]}`)
-	if err := checkExtManifest(d); err != nil {
-		t.Fatalf("a global extension may declare it: %v", err)
 	}
 }
 

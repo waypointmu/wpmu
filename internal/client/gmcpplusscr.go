@@ -102,7 +102,7 @@ func gpShift(res *gpcell.Result, area layout.Rect, w, h int, beside bool) {
 	}
 }
 
-// gpSyncSurface draws the presentation (from syncUI, after a CMCP screen would have).
+// gpSyncSurface draws the presentation (from syncUI).
 func (c *Client) gpSyncSurface() {
 	c.gp.active = false
 	c.gpSettings()
@@ -162,7 +162,7 @@ func (c *Client) gpSyncSurface() {
 	if beside {
 		noRoom = "No room for the screen beside the open panels: close or shrink them."
 	}
-	o := gpcell.Options{W: area.W, H: area.H, NoRoom: noRoom, Depth: c.ui.Depth, ASCII: c.cmcpASCII(),
+	o := gpcell.Options{W: area.W, H: area.H, NoRoom: noRoom, Depth: c.ui.Depth, ASCII: c.asciiOnly(),
 		Textport: c.gpVar("gmcpplus_textport"), Size: c.gpVar("gmcpplus_textport_size"), MaxCols: cols,
 		Hidden: v.off && m.Presentation != gplus.TextOnly, Raised: m.Textport.Expanded && !v.off, Step: step, Focused: v.focus, Developer: c.gpDeveloper(),
 		Widgets: len(v.world.Catalogue()) > 0,

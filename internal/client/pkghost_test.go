@@ -302,3 +302,14 @@ func TestPackageMudletModeFollowsPackages(t *testing.T) {
 		t.Fatalf("mode %q after /worldset", mode)
 	}
 }
+
+// widgetsOf lists the widget of every node of a tree.
+func widgetsOf(n *wui.Node, out *[]string) {
+	if n == nil {
+		return
+	}
+	*out = append(*out, n.Widget)
+	for _, c := range n.Children {
+		widgetsOf(c, out)
+	}
+}

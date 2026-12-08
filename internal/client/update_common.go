@@ -46,7 +46,7 @@ func migrateDataDir(home string) string {
 }
 
 // mergeDataDir copies the entries of ~/.gtf that ~/.wpmu lacks (paired devices and TLS identity in
-// squatter/, layouts, cmcp, ...) when both exist: a wpmu started once before the move (or a run that
+// squatter/, layouts, ...) when both exist: a wpmu started once before the move (or a run that
 // created ~/.wpmu early) must not lose gtf's data. It copies rather than moves, because a gtf may
 // still be running from ~/.gtf; ~/.gtf is left in place for the user to remove.
 func mergeDataDir(old, cur string) string {

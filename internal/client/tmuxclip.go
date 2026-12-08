@@ -7,7 +7,7 @@ package client
 //   - the mouse: with tmux's `mouse` off the player selects with the terminal (a plain drag, Cmd+C)
 //     in every tmux window, so %mouse auto leaves the mouse alone over plain output as the other
 //     windows do; with tmux's `mouse` on a plain drag is tmux's anyway, so wpmu takes the mouse and
-//     the wheel scrolls its history (cmcpmouse.go plainMouse).
+//     the wheel scrolls its history (wheel.go plainMouse).
 //   - the clipboard: a copy wpmu makes (its own selection, /copy) goes to tmux with
 //     `tmux load-buffer -w -`, which puts it in tmux's paste buffer and on the clipboard of the
 //     terminal tmux is attached to (OSC 52 sent by tmux itself, needs tmux 3.2 and set-clipboard

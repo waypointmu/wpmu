@@ -573,7 +573,7 @@ func (c *Client) gpDrawPicker() {
 	p.off = max(min(p.off, at, len(lines)-rows), 0, min(at-rows+1, len(lines)-rows))
 	g := layout.NewGrid(w, h)
 	side := '│'
-	if c.cmcpASCII() {
+	if c.asciiOnly() {
 		side = '|'
 	}
 	put := func(y int, s string, a layout.Attr) {

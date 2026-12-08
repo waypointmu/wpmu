@@ -22,8 +22,10 @@ import (
 
 // addworldSettings are the /worldset names /addworld takes besides the script limits.
 var addworldSettings = map[string]bool{
-	world.GameTypeSetting: true, "lua_mode": true, "lua_force_mudlet": true, tlsVar: true, builtinCmcpVar: true, "mudlet_push": true,
+	world.GameTypeSetting: true, "lua_mode": true, "lua_force_mudlet": true, tlsVar: true, "mudlet_push": true,
 	"ui_place": true, emojiVar: true, emojitypeVar: true,
+	// retired and unused; still taken so an old /addworld line goes on defining its world
+	"enable_builtin_cmcp2": true,
 }
 
 // addworldSetting reports whether word is name=value with a name /addworld takes.

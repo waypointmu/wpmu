@@ -35,7 +35,7 @@ type wmState struct {
 	firstUse        map[string]bool        // one-time hint contexts active now
 	pointerShape    string                 // the OSC 22 pointer shape last set
 	motionOn        bool                   // motion reports (1003) are on
-	mouseWant       bool                   // a CMCP screen or Mudlet label wants mouse reports this frame
+	mouseWant       bool                   // a GMCP+ screen or Mudlet label wants mouse reports this frame
 	edges           []edgeHit              // this frame's grabbable edges (wmmouse.go)
 }
 

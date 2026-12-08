@@ -70,7 +70,7 @@ func (c *Client) pkgManager() *mpkg.Manager {
 		Output:      c.pkgOutput,
 		PushPolicy:  c.mudletPush,
 		MudletMode:  c.packageMudletMode,
-		Extensions:  extHost{c},       // /package install|-e|-d cmcp-0.2 (waypointmu docs/design/25 4.5)
+		Extensions:  extHost{c},       // /package install|-e|-d of a client extension
 		ForceMudlet: c.luaForceMudlet, // lua_force_mudlet: the resolver's forced Mudlet modules
 	})
 	if c.boot != nil {

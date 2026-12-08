@@ -32,7 +32,7 @@ type engine struct {
 // Sources: work from one source runs in post order. Each connection gets its own (nextSource).
 const (
 	srcEngine core.Source = 1
-	srcNet    core.Source = 2 // results of network work (update checks, CMCP downloads)
+	srcNet    core.Source = 2 // results of network work (update checks, downloads)
 )
 
 var lastSource atomic.Uint32

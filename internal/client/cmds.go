@@ -23,7 +23,7 @@ type (
 func (c *Client) install() {
 	in := c.in
 	for n, f := range map[string]cmdf{"panel": c.cmdPanel, "layout": c.cmdLayout, "canvas": c.cmdCanvas, "sprite": c.cmdSprite, "update": c.cmdUpdate, "version": c.cmdVersion, "restart": c.cmdRestart, "reboot": c.cmdReboot,
-		"cmcp": c.cmdCmcp, "squatter": c.cmdSquatter, "scrollback": c.cmdScrollback, "attach": c.cmdAttach, "detach": c.cmdDetach, "pair": c.cmdPair, "worldset": c.cmdWorldset,
+		"squatter": c.cmdSquatter, "scrollback": c.cmdScrollback, "attach": c.cmdAttach, "detach": c.cmdDetach, "pair": c.cmdPair, "worldset": c.cmdWorldset,
 		"lua": c.cmdLua, "loadlua": c.cmdLoadLua, "lua_reload": c.cmdLuaReload, "scripts": c.cmdScripts, "js": c.cmdJS, "loadjs": c.cmdLoadJS,
 		"emoji": c.cmdEmoji, "speech": c.cmdSpeech, "devtools": c.cmdDevtools, "developertools": c.cmdDevtools, "emojitype": c.cmdEmojitype, "winnav": c.cmdWinnav, "hints": c.cmdHints, "copy": c.cmdCopy,
 		"command": c.cmdCommandOne, "commands": c.cmdCommands, "widget": c.cmdWidget, "widgets": c.cmdWidget, "inputsize": c.cmdInputsize} {

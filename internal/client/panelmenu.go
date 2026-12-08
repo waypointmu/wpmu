@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	cmcpui "github.com/waypointmu/waypointmu/front/tui/cmcpcell"
 	"github.com/waypointmu/waypointmu/ui/wm"
+	"github.com/waypointmu/wpmu/internal/keyname"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
@@ -209,7 +209,7 @@ func (c *Client) panelMenuKey(raw string) bool {
 		c.escapeKey(raw)
 		return true
 	}
-	name, ok := cmcpui.KeyName(raw)
+	name, ok := keyname.Of(raw)
 	if !ok {
 		c.afterTask()
 		return true // a key the menu does not know is dropped

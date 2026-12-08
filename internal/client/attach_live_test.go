@@ -18,7 +18,6 @@ import (
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/swp/auth"
-	wui "github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -57,43 +56,6 @@ func (p *guiProbe) has(s string) bool {
 	return strings.Contains(strings.Join(p.text, "\n"), s)
 }
 
-// cmcpTree reports whether the head holds the cmcp-0.2 screen's widget tree.
-func (p *guiProbe) cmcpTree() bool {
-	s, _ := p.gh.Model()
-	for _, tr := range s.Trees {
-		if hasCmcpWidget(tr.Root) {
-			return true
-		}
-	}
-	return false
-}
-
-// hasCmcpWidget reports whether a tree holds CMCP 0.2's widget vocabulary (cmcp.*).
-func hasCmcpWidget(n *wui.Node) bool {
-	if n == nil {
-		return false
-	}
-	if strings.HasPrefix(n.Widget, "cmcp.") {
-		return true
-	}
-	for _, c := range n.Children {
-		if hasCmcpWidget(c) {
-			return true
-		}
-	}
-	return false
-}
-
-func widgetsOf(n *wui.Node, out *[]string) {
-	if n == nil {
-		return
-	}
-	*out = append(*out, n.Widget)
-	for _, c := range n.Children {
-		widgetsOf(c, out)
-	}
-}
-
 func waitFor(t *testing.T, what string, d time.Duration, f func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(d)
@@ -107,9 +69,9 @@ func waitFor(t *testing.T, what string, d time.Duration, f func() bool) {
 
 // TestHeadlessAttachLive is the end-to-end check of remote attach against the local Evennia test
 // game (GTF_LIVE=127.0.0.1:4101; GTF_LIVE_LOGIN, default "alice test"): a headless wpmu holds the
-// session; a GUI head attaches, sees the session's text and its CMCP screen, sends input and
-// detaches; the session keeps running; a second head attaches and is made whole from the ring and
-// the model snapshot; the first resumes and gets what it missed.
+// session; a GUI head attaches, sees the session's text, sends input and detaches; the session
+// keeps running; a second head attaches and is made whole from the ring; the first resumes and
+// gets what it missed.
 func TestHeadlessAttachLive(t *testing.T) {
 	addr := os.Getenv("GTF_LIVE")
 	if addr == "" {
@@ -120,7 +82,7 @@ func TestHeadlessAttachLive(t *testing.T) {
 		login = "alice test"
 	}
 	host, port, _ := strings.Cut(addr, ":")
-	libs, _ := filepath.Abs(filepath.Join("..", "..", "testdata", "libs")) // cmcp-0.2: libraries are never in the binary
+	libs, _ := filepath.Abs(filepath.Join("..", "..", "testdata", "libs")) // libraries are never in the binary
 	t.Setenv("WPMU_SCRIPTLIBS", libs)
 	home := t.TempDir()
 	escr := vt.New(160, 60)
@@ -137,14 +99,6 @@ func TestHeadlessAttachLive(t *testing.T) {
 		in.Exec("/set squatter_name=headless-live")
 		in.Exec("/set squatter=on")
 		eng.squatCheck()
-		if raceEnabled {
-			// -race slows QuickJS several times over (as in TestCmcpParity): this engine only gets
-			// four times the script limits, the defaults stay
-			in.Exec("/set script_deadline=4000")
-			in.Exec("/set script_soft_deadline=400")
-			in.Exec("/set script_load_deadline=20000")
-		}
-		in.Exec("/set cmcp_dev_loopback_http=on")
 		in.Exec("/addworld -Ttiny live " + host + " " + port)
 		in.Exec("/connect live")
 	})
@@ -161,37 +115,6 @@ func TestHeadlessAttachLive(t *testing.T) {
 	waitFor(t, "the session on head A", 10*time.Second, func() bool { return len(a.link.Info().Sessions) == 1 })
 	sid := a.link.Info().Sessions[0].ID
 	waitFor(t, "the game's text on head A", 20*time.Second, func() bool { return a.has("Concourse") || a.has("CONCOURSE") || a.has("alice") })
-	a.gh.SendLine(sid, "man helm") // a console: the game shows its CMCP screen
-	t.Cleanup(func() { eng.Do(func(in *gtfparser.Interp) { in.Exec("/send -wlive unman") }) })
-	if !waitOK(30*time.Second, a.cmcpTree) {
-		var info []string
-		eng.Do(func(in *gtfparser.Interp) {
-			if eng.js != nil {
-				for _, tr := range eng.js.trees.Snapshot("").Trees {
-					var ws []string
-					widgetsOf(tr.Root, &ws)
-					info = append(info, string(tr.Owner)+" "+tr.ID+" "+tr.Surface.Kind+" "+strings.Join(ws, ","))
-				}
-			}
-			info = append(info, "cmcp_client="+in.Var("cmcp_client"), "headless="+boolStr(eng.cfg.Headless))
-			if s := eng.sessions["live"]; s != nil {
-				info = append(info, "cmcpJS="+boolStr(s.cmcpJS), "active="+boolStr(eng.cmcpActive("live")))
-			}
-			if eng.js != nil {
-				for w := range eng.js.cmcp {
-					info = append(info, "realm:"+w)
-				}
-			}
-		})
-		s, _ := a.gh.Model()
-		eng.Do(func(in *gtfparser.Interp) { in.Exec("/cmcp status") })
-		eng.Flush()
-		t.Logf("engine screen:\n%s", escr.Text())
-		t.Fatalf("no CMCP screen on head A: engine trees %v; head has %d trees", info, len(s.Trees))
-	}
-	_, layouts := a.gh.Model()
-	t.Logf("head A: %d layout(s), link %+v", len(layouts), a.link.Info())
-
 	// input from the head reaches the game
 	a.gh.SendLine(sid, "say hello from head A")
 	waitFor(t, "head A's say echoed by the game", 15*time.Second, func() bool { return a.has("hello from head A") })
@@ -211,31 +134,12 @@ func TestHeadlessAttachLive(t *testing.T) {
 		t.Fatal("a suspended head got live text")
 	}
 
-	// a second head attaches and resyncs: the ring's backlog and the model snapshot
+	// a second head attaches and resyncs: the ring's backlog
 	b := newGUIProbe(t, eng, "operator", "gui-b")
 	if err := b.link.Connect(ctx); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "head B's backlog", 20*time.Second, func() bool { return b.has("hello from head A") && b.has("while head A was away") })
-	if !waitOK(20*time.Second, b.cmcpTree) {
-		var info []string
-		eng.Do(func(*gtfparser.Interp) {
-			for _, tr := range eng.js.trees.Snapshot("").Trees {
-				var ws []string
-				widgetsOf(tr.Root, &ws)
-				info = append(info, string(tr.Owner)+" "+tr.ID+" "+strings.Join(ws, ","))
-			}
-		})
-		s, _ := b.gh.Model()
-		var hb []string
-		for _, tr := range s.Trees {
-			hb = append(hb, tr.ID)
-		}
-		sa, _ := a.gh.Model()
-		eng.Flush()
-		t.Logf("engine screen:\n%s", escr.Text())
-		t.Fatalf("no CMCP screen on head B: engine trees %v; head B trees %v; head A has %d", info, hb, len(sa.Trees))
-	}
 
 	// head A resumes and gets exactly what it missed
 	if err := a.link.Resume(ctx); err != nil {
@@ -255,22 +159,4 @@ func TestHeadlessAttachLive(t *testing.T) {
 			t.Error("the session ended when the heads left")
 		}
 	})
-}
-
-func waitOK(d time.Duration, f func() bool) bool {
-	deadline := time.Now().Add(d)
-	for !f() {
-		if time.Now().After(deadline) {
-			return false
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	return true
-}
-
-func boolStr(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
 }

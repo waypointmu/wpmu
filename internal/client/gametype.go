@@ -42,7 +42,6 @@ func (c *Client) gameTypeChanged(s *Session) {
 		return
 	}
 	s.gtLast = g
-	c.cmcpHint(s)
 	c.devtoolsEvent(s.World.Name, "session.gametype", "engine", g.Fields())
 	c.luaEvent(s.World.Name, "gametype", g.Fields())
 }
@@ -59,7 +58,7 @@ func (c *Client) gameTypeLine(s *Session, plain string) bool {
 	return gag
 }
 
-// gameTypeMessage feeds MSSP and GMCP.
+// gameTypeMessage feeds MSSP.
 func (c *Client) gameTypeMessage(s *Session, proto, name, raw string, value any) {
 	if s.gt == nil {
 		return
@@ -69,8 +68,6 @@ func (c *Client) gameTypeMessage(s *Session, proto, name, raw string, value any)
 	case "mssp":
 		v, _ := value.(string)
 		changed = s.gt.MSSP(name, v)
-	case "gmcp":
-		changed = s.gt.GMCP(name, raw)
 	}
 	if changed {
 		c.gameTypeChanged(s)

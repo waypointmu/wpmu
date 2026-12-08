@@ -199,7 +199,7 @@ type RadarOpts struct {
 
 // RenderRadar draws the /lcars sensor dish: Braille dots (2 x 4 per cell) in truecolor, a sweep with
 // a fading trail, range rings, a cross hair and contacts that glow brightest just after the sweep
-// passes. It is the one dish drawing in gtf: the {radar} template widget and the CMCP screens both
+// passes. It is the one dish drawing in gtf: the {radar} template widget and drawn screens both
 // call it.
 func RenderRadar(o RadarOpts) *CellBlock {
 	w, h := o.W, o.H

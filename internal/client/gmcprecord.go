@@ -5,8 +5,7 @@ package client
 
 // gmcprecord.go: a debugging recorder. With $WPMU_GMCP_RECORD set to a file name, every GMCP message
 // received from or sent to a game, and every text line received, is appended to that file as one
-// JSON object per line (ndjson). testdata/cmcp holds sessions recorded this way, replayed by the
-// CMCP parity test.
+// JSON object per line (ndjson).
 
 import (
 	"encoding/json"

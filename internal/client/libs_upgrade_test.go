@@ -46,27 +46,27 @@ func noBundledLibs(t *testing.T) {
 	t.Setenv("WPMU_HOME", "")
 }
 
-// An installed cmcp-0.2 outside wpmu's range (^0.4.0) counts as missing and says why; with the
-// newer one installed too, the newer one is used.
+// An installed library outside wpmu's range (wpmu-ui ^0.1.0) counts as missing and says why; with
+// one in range installed too, that one is used.
 func TestScriptLibOutsideRangeIsMissing(t *testing.T) {
 	noBundledLibs(t)
 	home := t.TempDir()
-	installFake(t, home, cmcpExtID, "0.3.0")
-	if d, ok := findScriptLib(home, cmcpExtID); ok {
-		t.Fatalf("0.3.0 used from %s; wpmu needs %s", d, needFor(cmcpExtID).Range)
+	installFake(t, home, "wpmu-ui", "0.0.9")
+	if d, ok := findScriptLib(home, "wpmu-ui"); ok {
+		t.Fatalf("0.0.9 used from %s; wpmu needs %s", d, needFor("wpmu-ui").Range)
 	}
-	if got, want := libMissingWhy(home, cmcpExtID), "cmcp-0.2 0.3.0 is installed; this wpmu needs ^0.4.0"; got != want {
+	if got, want := libMissingWhy(home, "wpmu-ui"), "wpmu-ui 0.0.9 is installed; this wpmu needs ^0.1.0"; got != want {
 		t.Fatalf("why %q, want %q", got, want)
 	}
-	if n := missingNeeds(Config{HomeDir: home, LibDir: t.TempDir()}); !needsHave(n, cmcpExtID) {
-		t.Fatalf("missing needs %v: cmcp-0.2 0.3.0 should count as missing", n)
+	if n := missingNeeds(Config{HomeDir: home, LibDir: t.TempDir()}); !needsHave(n, "wpmu-ui") {
+		t.Fatalf("missing needs %v: wpmu-ui 0.0.9 should count as missing", n)
 	}
-	// both old and new installed: the lock names 0.4.0, the 0.3.0 folder is still there
-	want := installFake(t, home, cmcpExtID, "0.4.0")
-	if d, ok := findScriptLib(home, cmcpExtID); !ok || d != want {
+	// both old and new installed: the lock names 0.1.0, the 0.0.9 folder is still there
+	want := installFake(t, home, "wpmu-ui", "0.1.0")
+	if d, ok := findScriptLib(home, "wpmu-ui"); !ok || d != want {
 		t.Fatalf("found %q %v, want %q", d, ok, want)
 	}
-	if got := libMissingWhy(home, cmcpExtID); got != "cmcp-0.2 is not installed" {
+	if got := libMissingWhy(home, "wpmu-ui"); got != "wpmu-ui is not installed" {
 		t.Fatalf("why %q", got) // nothing outdated any more
 	}
 }
@@ -169,20 +169,4 @@ func TestFirstRunCairnOffline(t *testing.T) {
 	if ledger.Open(wpmuHome(cfg.HomeDir)).Exists() {
 		t.Fatal("an offline start recorded a decision")
 	}
-}
-
-// With only the old cmcp-0.2 installed (the upgrade declined), cmcp-0.2 counts as not installed:
-// the game sees a plain client (waypointmu docs/design/25 4.5), and /cmcp status says why.
-func TestCmcpOldLibIsNotInstalled(t *testing.T) {
-	noBundledLibs(t)
-	c, scr, d := newPlainCmcpClient(t, false)
-	installFake(t, c.cfg.HomeDir, cmcpExtID, "0.3.0")
-	declineUpgrade(c.cfg.HomeDir, needFor(cmcpExtID))
-	exec(c, "/connect localhost 4101")
-	cmEventually(t, "GMCP on", func() bool { return d.gm() != nil && d.gm().received("Core.Supports.Set") == 1 })
-	if cobraDeclared(d.gm()) {
-		t.Fatal("CMCP declared with only an old cmcp-0.2")
-	}
-	exec(c, "/cmcp status")
-	waitScreen(t, c, scr, "CMCP is off: cmcp-0.2 0.3.0 is installed; this wpmu needs ^0.4.0")
 }

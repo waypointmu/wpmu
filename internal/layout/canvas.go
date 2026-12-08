@@ -345,7 +345,7 @@ func (cx *Ctx) renderCanvas(c *Canvas) {
 	}
 }
 
-// Block returns the canvas as cells (the half-block trick), the form CMCP screens draw into
+// Block returns the canvas as cells (the half-block trick), the form drawn screens use
 // their grid: the upper pixel is the foreground of "▀", the lower pixel its background; an unset
 // pixel shows the colour given as bg (the terminal default when it is the zero Color).
 func (c *Canvas) Block(bg Color) *CellBlock {

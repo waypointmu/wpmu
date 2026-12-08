@@ -57,7 +57,7 @@ type UI struct {
 
 	Layout   *layout.Layout
 	Resolver layout.Resolver
-	// Surf, when set (and sized for the current output area), is a drawn screen (a CMCP console)
+	// Surf, when set (and sized for the current output area), is a drawn screen
 	// that replaces the docked panels: its grid is painted first and the scrollback is drawn on
 	// top inside Surf.Text, so the text pane is never covered.
 	Surf *Surface

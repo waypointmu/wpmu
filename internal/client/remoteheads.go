@@ -145,7 +145,6 @@ func (c *Client) headDetached(in head.Info, _ string) {
 		return
 	}
 	delete(c.hxPrefix, in.ID)
-	defer c.cmcpDisplaysChanged()
 	if c.js == nil {
 		return
 	}
@@ -165,7 +164,6 @@ func (c *Client) headInput(in head.Info, x head.Input) {
 			for _, m := range c.layoutsFor(in.ID) {
 				c.heads.PostTo(in.ID, m)
 			}
-			c.cmcpDisplaysChanged() // the game hears of the display (a re-Hello when it changes the union)
 		}
 	case head.Window:
 		c.headWindow(in, x) // its own layout and focus (hostdisplays.go)
@@ -245,8 +243,8 @@ func isOctal(s string) bool {
 // scriptDisplay is what wpmu.display() answers for a world's scripts (05: the session's primary
 // head). With a terminal it is the terminal. Headless, it is the primary remote head (the one
 // viewing the world, else the first with a display record); with none attached yet it follows
-// %headless_display: "gui" (the default: a headless engine draws for the WaypointMU Client, so a
-// CMCP game's screens exist before the first window attaches), "tui", or "headless" (no screens).
+// %headless_display: "gui" (the default: a headless engine draws for the WaypointMU Client, so
+// scripts' screens exist before the first window attaches), "tui", or "headless" (no screens).
 func (c *Client) scriptDisplay(world string) display.Caps {
 	if !c.cfg.Headless {
 		return c.jsCaps()

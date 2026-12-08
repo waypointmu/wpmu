@@ -15,8 +15,8 @@ import (
 const (
 	Name      = "WaypointMU"
 	ShortName = "wpmu"
-	// WireName is the client name told to games: GMCP Core.Hello, NEW-ENVIRON CLIENT_NAME and
-	// CMCP's Cobra.Hello ("GTF" before the rename). TTYPE's last answer is its upper-case form.
+	// WireName is the client name told to games: GMCP Core.Hello, NEW-ENVIRON CLIENT_NAME
+	// ("GTF" before the rename). TTYPE's last answer is its upper-case form.
 	WireName = "wpmu"
 	// TFVersion is the TinyFugue release wpmu is compatible with.
 	TFVersion = "5.0 beta 8"
