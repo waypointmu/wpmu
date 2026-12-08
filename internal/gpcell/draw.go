@@ -46,6 +46,8 @@ type Options struct {
 	Developer bool // developer mode of the packages is on
 	Widgets   bool // there are widgets to choose here
 	OffKey    string
+	// Keys are the widgets' short keys, shown in their titles; nil: not shown.
+	Keys map[string]string
 	// Art reads a drawing of a package; nil or a nil result: no art.
 	Art   func(pkg, name string) *mudart.Doc
 	State *State
@@ -568,7 +570,8 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 	}
 	if len(b.widgets) > 1 {
 		x := at.X
-		for _, t := range b.widgets {
+		limits := r.tabLimits(b, at.W)
+		for i, t := range b.widgets {
 			s := layout.Attr{Dim: true}
 			id := "tab:" + b.group + ":" + t.ID
 			name := " " + Clean(t.Name) + " "
@@ -580,16 +583,37 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 				s.Reverse = true
 			}
 			n := min(textWidth(name), at.X+at.W-x)
+			key := r.keyOf(t)
+			if key != "" {
+				fit := min(textWidth(name), at.X+at.W-x-len(key)-closeWidth)
+				if limits != nil {
+					fit = min(fit, limits[i])
+				}
+				if fit > 0 {
+					n = fit
+				} else {
+					key = ""
+				}
+			}
 			k := Control{ID: id, Kind: "tab", Action: id, Label: t.Name}
 			if t == p {
 				k = Control{ID: id, Kind: "title", Action: id, Label: t.Name}
 			}
 			if n > 0 {
-				cv.text(x, at.Y, n, name, s)
+				if key != "" && n > 1 && n < textWidth(name) {
+					// a cut name does not run into its key
+					cv.text(x, at.Y, n-1, name, s)
+					cv.text(x+n-1, at.Y, 1, " ", s)
+				} else {
+					cv.text(x, at.Y, n, name, s)
+				}
 				k.Rect = layout.Rect{X: x, Y: at.Y, W: n, H: 1}
 			}
 			cv.ctl = append(cv.ctl, k)
-			if n > 0 && x+n+closeWidth <= at.X+at.W {
+			if key != "" {
+				keyedClose(cv, t, key, x+n, at.Y)
+				n += len(key) + closeWidth
+			} else if n > 0 && x+n+closeWidth <= at.X+at.W {
 				closeBox(cv, t, x+n, at.Y)
 				n += closeWidth
 			}
@@ -607,14 +631,21 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 			name += " [+]"
 		}
 		cv.fill(layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}, ' ', s)
-		w := at.W // what is left for the name beside the [x]
-		if w > closeWidth+2 {
-			w -= closeWidth
-		}
-		cv.text(at.X, at.Y, w, name, s)
-		cv.ctl = append(cv.ctl, Control{ID: id, Kind: "title", Action: id, Label: p.Name, Rect: layout.Rect{X: at.X, Y: at.Y, W: w, H: 1}})
-		if w < at.W {
-			closeBox(cv, p, at.X+w, at.Y)
+		if key := r.keyOf(p); key != "" && at.W >= len(key)+closeWidth {
+			w := at.W - len(key) - closeWidth // what is left for the name
+			cv.text(at.X, at.Y, max(w-1, 0), name, s)
+			cv.ctl = append(cv.ctl, Control{ID: id, Kind: "title", Action: id, Label: p.Name, Rect: layout.Rect{X: at.X, Y: at.Y, W: w + len(key), H: 1}})
+			keyedClose(cv, p, key, at.X+w, at.Y)
+		} else {
+			w := at.W // what is left for the name beside the [x]
+			if w > closeWidth+2 {
+				w -= closeWidth
+			}
+			cv.text(at.X, at.Y, w, name, s)
+			cv.ctl = append(cv.ctl, Control{ID: id, Kind: "title", Action: id, Label: p.Name, Rect: layout.Rect{X: at.X, Y: at.Y, W: w, H: 1}})
+			if w < at.W {
+				closeBox(cv, p, at.X+w, at.Y)
+			}
 		}
 		at.Y, at.H = at.Y+1, at.H-1
 	}

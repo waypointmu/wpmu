@@ -19,6 +19,8 @@ import (
 
 const widgetUsage = `% /widget                         the picker (arrows, space)
 % /widget list
+% /widget keys [on|off]            short keys (a1) in the titles
+% NAME may be a widget's key: /widget move a1 right
 % /widget add NAME [ZONE]          ZONE: left right top bottom float
 % /widget move NAME ZONE [N]       N: position along the edge
 % /widget float NAME [COL ROW]
@@ -67,8 +69,9 @@ func words(s string) []string {
 }
 
 // gpWidget finds a widget the player named: by id or name, else the one name starting so. A name
-// of several words need not be quoted. rest are the words after it.
-func gpWidget(list []gplus.WidgetInfo, args []string) (w gplus.WidgetInfo, rest []string, err error) {
+// of several words need not be quoted. rest are the words after it. A name or id given in full
+// wins over a key, and a key (keys: id -> key) over the start of a name.
+func gpWidget(list []gplus.WidgetInfo, keys map[string]string, args []string) (w gplus.WidgetInfo, rest []string, err error) {
 	if len(args) == 0 {
 		return w, nil, fmt.Errorf("which widget? /widget list shows them")
 	}
@@ -79,6 +82,14 @@ func gpWidget(list []gplus.WidgetInfo, args []string) (w gplus.WidgetInfo, rest 
 				return x, args[n:], nil
 			}
 		}
+	}
+	if id := gpKeyed(keys, args[0]); id != "" {
+		for _, x := range list {
+			if x.ID == id {
+				return x, args[1:], nil
+			}
+		}
+		return w, nil, fmt.Errorf("%s is %s, which is not offered here", strings.ToUpper(args[0]), id)
 	}
 	var found []gplus.WidgetInfo
 	for _, x := range list {
@@ -99,7 +110,7 @@ func gpWidget(list []gplus.WidgetInfo, args []string) (w gplus.WidgetInfo, rest 
 	return w, nil, fmt.Errorf("no widget %q here; /widget list shows them", args[0])
 }
 
-func widgetLine(x gplus.WidgetInfo) string {
+func widgetLine(x gplus.WidgetInfo, key string) string {
 	mark := "[ ]"
 	if x.Chosen {
 		mark = "[x]"
@@ -125,7 +136,7 @@ func widgetLine(x gplus.WidgetInfo) string {
 	if x.NeverOffer {
 		extra += "  not offered"
 	}
-	return gpcell.Clean(fmt.Sprintf("%s %s (%s)%s", mark, x.Name, x.ID, extra))
+	return gpcell.Clean(fmt.Sprintf("%-3s %s %s (%s)%s", strings.ToUpper(key), mark, x.Name, x.ID, extra))
 }
 
 // gpAdded says where an added widget shows, when it does not show now.
@@ -251,6 +262,22 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 		}
 		return gtfparser.Int(1)
 	}
+	if sub == "keys" {
+		switch {
+		case len(argv) == 0:
+			c.gpSetKeys(!c.gpKeysShown())
+		case len(argv) == 1 && (strings.EqualFold(argv[0], "on") || strings.EqualFold(argv[0], "off")):
+			c.gpSetKeys(strings.EqualFold(argv[0], "on"))
+		default:
+			return fail("keys, keys on or keys off")
+		}
+		state := "off"
+		if c.gpKeysShown() {
+			state = "on"
+		}
+		c.out("% /widget: keys in the widgets' titles are " + state + ".")
+		return ok()
+	}
 	s := c.fg
 	if n := c.askNotice(); n != nil && s != nil && s.gpv != nil && len(s.gpv.world.Packages()) == 0 {
 		return fail("answer the question above the input line first: the screens are waiting for it.")
@@ -281,12 +308,13 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 		}
 		c.out(gpcell.Clean(fmt.Sprintf("%% Widgets at %s (view: %s, of %s)%s", orText(place, "no place"), m.Presentation, strings.Join(m.Available, " "), developer)))
 		group := ""
+		keys := c.gpWidgetKeys(s)
 		for _, x := range list {
 			if x.Group != group {
 				group = x.Group
 				c.out(gpcell.Clean("%  " + group))
 			}
-			c.out("%    " + widgetLine(x))
+			c.out("%    " + widgetLine(x, keys[x.ID]))
 		}
 		return gtfparser.Int(int64(len(list)))
 	case "view":
@@ -371,7 +399,7 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 			list = append(list, gplus.WidgetInfo{ID: p.ID, Name: p.Name, Zone: p.Zone, Styles: p.Styles, Style: p.Style, Chosen: true, Pinned: p.Pinned})
 		}
 	}
-	x, rest, err := gpWidget(list, argv)
+	x, rest, err := gpWidget(list, c.gpWidgetKeys(s), argv)
 	if err != nil {
 		return fail("%v", err)
 	}
@@ -488,9 +516,10 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 // ---- the picker ----
 
 type gpPicker struct {
-	s   *Session
-	sel int
-	off int
+	s     *Session
+	sel   int
+	off   int
+	typed string // the start of a key being typed
 }
 
 func (c *Client) gpOpenPicker(s *Session) {
@@ -507,7 +536,7 @@ func (c *Client) gpClosePicker() {
 	c.scheduleRender()
 }
 
-const pickerHelp = "space on/off  left/right zone  s style  p pin  v view  Esc close"
+const pickerHelp = "space on/off  left/right zone  s style  p pin  v view  a1 jump  Esc"
 
 // gpDrawPicker puts the open picker over the screen.
 func (c *Client) gpDrawPicker() {
@@ -527,6 +556,7 @@ func (c *Client) gpDrawPicker() {
 	}
 	var lines []line
 	group, at := "", 0
+	keys := c.gpWidgetKeys(p.s)
 	for i, x := range list {
 		if x.Group != group {
 			group = x.Group
@@ -535,7 +565,7 @@ func (c *Client) gpDrawPicker() {
 		if i == p.sel {
 			at = len(lines)
 		}
-		lines = append(lines, line{" " + widgetLine(x), i})
+		lines = append(lines, line{" " + widgetLine(x, keys[x.ID]), i})
 	}
 	w := max(min(c.ui.W-2, 72), 10)
 	h := max(min(len(lines)+3, c.ui.OutRows()), 4)
@@ -603,6 +633,10 @@ func (c *Client) gpPickerKeys(raw string) bool {
 	x := list[p.sel]
 	var err error
 	name := gpKeyNames[raw]
+	if c.gpPickerJump(p, list, raw) {
+		c.scheduleRender()
+		return true
+	}
 	switch {
 	case name == "esc" || name == "enter" || raw == "q" || raw == "\x07":
 		c.gpClosePicker()

@@ -266,9 +266,12 @@ func (c *Client) cmdHints(_ *gtfparser.Interp, args string) gtfparser.Value {
 	setMode := func(m string) {
 		_ = s.SetMode(m)
 		c.in.Exec("/set hints=" + m)
+		if m != hints.ModeAuto { // the widgets' keys in their titles are hints too
+			c.gpSetKeys(m == hints.ModeOn)
+		}
 	}
 	defer c.afterTask()
-	if len(f) == 0 {
+	if len(f) == 0 || strings.EqualFold(f[0], "toggle") {
 		if c.hintMode() == hints.ModeOff {
 			setMode(hints.ModeOn)
 		} else {
