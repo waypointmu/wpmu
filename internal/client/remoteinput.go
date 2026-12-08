@@ -42,7 +42,7 @@ func (c *Client) rcBlocks() bool {
 // ---- commands ----
 
 // rcSettings are the /set variables that only change how the screen looks or behaves.
-var rcSettings = []string{"mouse", "isize", "status_height", "gmcpplus_view", "gmcpplus_look", "more", "wrap",
+var rcSettings = []string{"mouse", "isize", "status_height", "gmcpplus_view", "gmcpplus_look", "gmcpplus_bell", "more", "wrap",
 	"visual", "focus_mode", "color_depth", "virtscreen"}
 
 var rcDokeys = []string{"page", "pageback", "hpage", "hpageback", "line", "lineback", "flush", "selflush",

@@ -15,6 +15,7 @@ package client
 //	gmcpplus_textport_size large (default), balanced or compact: what the text always keeps
 //	gmcpplus_textport_cols 80 (60 to 120): the text beside a screen
 //	gmcpplus_motion        on (default) or off
+//	gmcpplus_bell          off (default) or on: ring for a game's alerts
 //	gmcpplus_key_screen    F4 (hide or show the screen or widgets), gmcpplus_key_focus Tab
 
 import (
@@ -37,6 +38,8 @@ import (
 
 // gpState is the client's GMCP+ side.
 type gpState struct {
+	bell       bool      // gmcpplus_bell as last passed on
+	belled     time.Time // when GNext.Sound last rang
 	gnext      *gnext.Client
 	client     *gplus.Client // nil until a game turns GMCP on
 	relay      *mux.Mux      // this wpmu's connections as shared with displays (gmcpplusrelay.go)
@@ -56,6 +59,7 @@ type gpState struct {
 
 // gpView is one connection's presentation.
 type gpView struct {
+	offSound func() // ends gpSoundListen
 	world    *gplus.World
 	model    *gplus.Model
 	dirty    bool
@@ -168,6 +172,7 @@ func (c *Client) gpClient() *gplus.Client {
 		// a headless wpmu installs nothing a game offers: its displays do
 		NoOffers:   func(string) bool { return c.cfg.Headless },
 		PlayerSend: c.gpPlayerSend,
+		Sound:      func(_ string, ref gplus.SoundRef) { c.gpBell(ref.Cue) },
 		// runs inside the engine: only note it
 		Changed: func(session string) {
 			if s := c.sessions[session]; s != nil && s.gpv != nil {
@@ -177,6 +182,7 @@ func (c *Client) gpClient() *gplus.Client {
 		},
 	})
 	c.gp.caps, c.gp.mode, c.gp.look = gpCapsKey(caps), c.gpVar("gmcpplus_view"), c.gpVar("gmcpplus_look")
+	c.gp.bell = c.gpBellOn()
 	return c.gp.client
 }
 
@@ -200,6 +206,14 @@ func (c *Client) gpSettings() {
 	if v := c.gpVar("gmcpplus_look"); v != c.gp.look {
 		c.gp.look = v
 		c.gp.client.SetLook(v)
+	}
+	if on := c.gpBellOn(); on != c.gp.bell {
+		c.gp.bell = on
+		for _, s := range c.order {
+			if s.gpv != nil {
+				c.gpSoundAsk(s, s.scriptWorld())
+			}
+		}
 	}
 }
 
@@ -302,6 +316,7 @@ func (c *Client) gpPresent(s *Session, name, host string, port int) {
 	}
 	s.gpv = &gpView{world: w, dirty: true, state: gpcell.NewState(), art: map[string]*mudart.Doc{}, versions: map[string]string{}}
 	s.gpv.off = c.gp.kept[name]
+	c.gpSoundListen(s, name)
 	if err := w.ChoicesError(); err != nil {
 		c.gpSay(name, "% GMCP+: "+err.Error())
 	}
@@ -325,6 +340,7 @@ func (c *Client) gpClose(s *Session) {
 		c.gp.kept = map[string]bool{}
 	}
 	c.gp.kept[name] = s.gpv.off
+	s.gpv.offSound()
 	c.gp.client.Detach(name)
 	c.gnextClient().Suspend(name)
 	s.gpv = nil
