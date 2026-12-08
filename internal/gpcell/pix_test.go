@@ -99,7 +99,7 @@ func TestPixels(t *testing.T) {
 		t.Error("not in 256 colours")
 	}
 	// too small to read, or no colour for it: the other layouts
-	for _, small := range []Options{{W: 100, H: 48, Depth: layout.DepthTrue}, {W: 160, H: 30, Depth: layout.DepthTrue}, {W: 160, H: 48, Depth: layout.Depth16}} {
+	for _, small := range []Options{{W: 100, H: 48, Depth: layout.DepthTrue}, {W: 160, H: 26, Depth: layout.DepthTrue}, {W: 160, H: 48, Depth: layout.Depth16}} {
 		small.Art, small.Pixels = o.Art, &Pixels{}
 		Draw(m, small)
 		if small.Pixels.Painted != 0 {

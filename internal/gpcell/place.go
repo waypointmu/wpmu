@@ -64,7 +64,11 @@ func (r *renderer) boxed(n *gplus.Node, w int, c ctx) *gplus.Node {
 // boxColumns are the widths of an hbox's children, the one with the textport at least as wide
 // as the player's text; nil when they are to be stacked.
 func (r *renderer) boxColumns(n *gplus.Node, w int, c ctx) []int {
-	out := columns(n, w)
+	narrowest := c.minCol
+	if c.painted && flow2(n) {
+		narrowest = 1 // buttons stand side by side however narrow
+	}
+	out := columns(n, w, narrowest)
 	if out == nil || c.textH <= 0 {
 		return out
 	}
@@ -93,6 +97,19 @@ func (r *renderer) floor(n *gplus.Node, w int, c ctx) int {
 	if n == nil || c.depth > maxDepth {
 		return 0
 	}
+	key := keyOfMeasure(n, w, c, true)
+	if m, ok := r.measures[key]; ok {
+		return m.nat
+	}
+	if r.spent() {
+		return 1
+	}
+	rows := r.floorNode(n, w, c)
+	r.remember(key, measured{rows, rows})
+	return rows
+}
+
+func (r *renderer) floorNode(n *gplus.Node, w int, c ctx) int {
 	if !holds(n, 0) {
 		_, least := r.measure(n, w, c)
 		switch n.Widget {
@@ -275,7 +292,7 @@ func (r *renderer) raise(kids []*gplus.Node, w, h, gap int, c ctx) ([]*gplus.Nod
 // part draws a node; beside the text, one shorter than its content scrolls. A row of columns
 // does not scroll as a whole: each of its columns does.
 func (r *renderer) part(cv *canvas, n *gplus.Node, at layout.Rect, c ctx) {
-	row := n.Widget == "hbox" && !flow(n.Children) && columns(n, at.W) != nil
+	row := n.Widget == "hbox" && !flow(n.Children) && columns(n, at.W, c.minCol) != nil
 	if c.textH > 0 && !c.scrolled && !row && at.W > 0 && at.H > 0 && !holds(n, 0) {
 		if _, least := r.measure(n, at.W, c); least > at.H {
 			inner := c

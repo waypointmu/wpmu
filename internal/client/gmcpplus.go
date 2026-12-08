@@ -62,8 +62,14 @@ type gpView struct {
 	state    *gpcell.State
 	pix      *gpcell.Pixels // gmcpplus_pix.go
 	result   gpcell.Result
-	focus    bool // the keyboard is on the screen
-	off      bool // the player hid the screen or widgets
+	last     gpcell.Result // as drawn, to show again while nothing changes
+	key      string        // what last was drawn from
+	took     time.Duration // drawing it
+	clock    int64         // the time moving drawings show
+	slow     bool          // it was said that a screen takes too long
+	retries  int           // frames drawn again for what did not fit
+	focus    bool          // the keyboard is on the screen
+	off      bool          // the player hid the screen or widgets
 	anim     time.Time
 	animFor  time.Duration
 	next     time.Time // of a moving drawing's frames
@@ -406,9 +412,11 @@ func (v *gpView) drawing(pkg, name string) *mudart.Doc {
 		if b, err := v.world.File(pkg, name); err == nil {
 			d, _ = mudart.Read(b)
 		}
-		if len(v.art) < 256 {
-			v.art[key] = d
+		// every drawing a few looks have; past it, one is dropped rather than read each frame
+		if len(v.art) >= 2048 {
+			clear(v.art)
 		}
+		v.art[key] = d
 	}
 	return d
 }

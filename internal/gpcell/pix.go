@@ -29,10 +29,14 @@ import (
 	"github.com/waypointmu/wpmu/internal/svgpix"
 )
 
-// Below this the words do not fit their places: the other layouts are used.
+// Below this the words do not fit their places: the other layouts are used. A screen with no
+// drawing of its own is laid out in cells' units, so it does with less across.
 const (
-	pixCols = 116
-	pixRows = 32
+	pixCols  = 116
+	flowCols = 100
+	pixRows  = 28
+	// pixColumn is the narrowest a column of a row may be, painted, before they are stacked.
+	pixColumn = 11
 )
 
 const (
@@ -63,8 +67,6 @@ type Pixels struct {
 
 	parsed     map[string]Vector
 	parsedSize int
-	frames     map[*gplus.Drawing]pixFrame
-	model      *gplus.Model
 
 	im    *svgpix.Image
 	cells []cellpix.Cell
@@ -88,8 +90,7 @@ type pixKey struct {
 
 type pixFrame struct {
 	mudart.Frame
-	moving bool
-	ok     bool
+	ok bool
 }
 
 type itemKey struct {
@@ -216,44 +217,15 @@ func (c *composer) held(r frect) frect {
 	return frect{in(r.x0, w), in(r.y0, h), in(r.x1, w), in(r.y1, h)}
 }
 
-// pixFrame resolves a drawing for painting.
+// frame resolves a drawing for painting.
 func (c *composer) frame(d *gplus.Drawing) pixFrame {
-	r, p := c.r, c.p
-	if d == nil || r.o.Art == nil {
+	if d == nil || c.r.o.Art == nil {
 		return pixFrame{}
 	}
-	if f, ok := p.frames[d]; ok && !f.moving {
-		return f
+	if k := c.r.resolve(d, true); k != nil {
+		return k.pix
 	}
-	doc := r.o.Art(d.Package, d.Art)
-	if doc == nil {
-		return pixFrame{}
-	}
-	st := d.State
-	st.Place, st.Draws, st.Cells = true, "full", false
-	var out pixFrame
-	if r.o.Motion {
-		st.Animations, out.moving = sampled(doc, st.Animations, r.o.Clock)
-	}
-	if out.moving {
-		r.animating = true
-	}
-	f, err := doc.Frame(st)
-	out.Frame = f
-	out.ok = err == nil && len(f.ViewBox) == 4 && usable(f.ViewBox[2]) && usable(f.ViewBox[3])
-	if out.ok {
-		out.ok = false
-		for _, l := range f.Layers {
-			if l.SVG != "" {
-				out.ok = true
-				break
-			}
-		}
-	}
-	if len(p.frames) < 2048 {
-		p.frames[d] = out
-	}
-	return out
+	return pixFrame{}
 }
 
 // vector is a layer's art, read once and kept.
@@ -464,7 +436,43 @@ func (c *composer) hits(scope string, d *gplus.Drawing, f mudart.Frame, b bands)
 // column gives a column's parts their rooms, by the same rules as in cells.
 func (c *composer) column(kids []*gplus.Node, room frect, gap int, cx ctx) {
 	at := room.cells()
-	h := c.r.heights(kids, at.W, at.H, gap, cx)
+	var h []int
+	switch {
+	case cx.textH > 0 && holdsAny(kids) && cx.raised:
+		kids, h = c.r.raise(kids, at.W, at.H, gap, cx)
+	case cx.textH > 0 && holdsAny(kids):
+		kids, h = c.r.share(kids, at.W, at.H, gap, cx)
+	default:
+		if c.short(kids, at, gap, cx) {
+			// first the rows of buttons close up; a column that still does not fit, and holds
+			// no columns of its own, scrolls to what has the keyboard as it would in cells
+			cx.compact = true
+			if c.short(kids, at, gap, cx) && !slices.ContainsFunc(kids, func(k *gplus.Node) bool { return branches(k, 0) }) &&
+				slices.ContainsFunc(kids, func(k *gplus.Node) bool { return operable(k, 0) }) {
+				c.scrolls(kids, at, gap, cx)
+				return
+			}
+		}
+		h = c.r.heights(kids, at.W, at.H, gap, cx)
+		// still too much: the tallest give way, so that every part has a place and each that
+		// has columns of its own can do the same inside it
+		over := gap*max(len(h)-1, 0) - at.H
+		for _, v := range h {
+			over += v
+		}
+		for ; over > 0; over-- {
+			tall := 0
+			for i, v := range h {
+				if v > h[tall] {
+					tall = i
+				}
+			}
+			if h[tall] <= 1 {
+				break
+			}
+			h[tall]--
+		}
+	}
 	y := at.Y
 	for i, k := range kids {
 		if h[i] <= 0 || y >= at.Y+at.H {
@@ -473,6 +481,86 @@ func (c *composer) column(kids []*gplus.Node, room frect, gap int, cx ctx) {
 		c.node(k, ofCells(layout.Rect{X: at.X, Y: y, W: at.W, H: min(h[i], at.Y+at.H-y)}), cx, cx.depth+1)
 		y += h[i] + gap
 	}
+}
+
+// flow2 reports a row of buttons, also where one stands in a column of its own.
+func flow2(n *gplus.Node) bool {
+	return len(n.Children) > 0 && !slices.ContainsFunc(n.Children, func(k *gplus.Node) bool {
+		if k.Widget == "vbox" && len(k.Children) == 1 {
+			k = k.Children[0]
+		}
+		return k.Widget != "button" && k.Widget != "toggle" && !(k.Widget == "drawing" && len(k.Events) > 0 || k.Widget == "drawing" && k.Drawing != nil && len(k.Drawing.Hits) > 0)
+	})
+}
+
+// branches reports whether a part has columns side by side inside it (rows of a few small things
+// are not columns).
+func branches(n *gplus.Node, depth int) bool {
+	if n == nil || depth > maxDepth {
+		return false
+	}
+	column := func(k *gplus.Node) bool { return k.Widget == "vbox" && len(k.Children) > 1 }
+	if n.Slot != nil || n.Widget == "textport" || n.Widget == "hbox" && len(n.Children) > 1 && slices.ContainsFunc(n.Children, column) {
+		return true
+	}
+	return slices.ContainsFunc(n.Children, func(k *gplus.Node) bool { return branches(k, depth+1) })
+}
+
+// paintedHeight is the rows a drawing asks for where it is painted to the size of its room: its
+// proportions, and it does with a few.
+func (r *renderer) paintedHeight(n *gplus.Node, w int) (nat, least int) {
+	if d := n.Drawing; d != nil && r.o.Art != nil {
+		if doc := r.o.Art(d.Package, d.Art); doc != nil {
+			if k := r.resolve(d, true); k != nil && k.ok {
+				vb := k.pix.ViewBox
+				nat = max(min(int(float64(w)*vb[3]/(2*vb[2])+0.5), maxDrawnRows), 1)
+				if len(d.Hits) > 0 {
+					return min(nat, 3), 1
+				}
+				return nat, min(nat, 3)
+			}
+		}
+	}
+	nat = r.drawingHeight(n, w, ctx{})
+	return nat, nat
+}
+
+// operable reports whether a part has something the player can use.
+func operable(n *gplus.Node, depth int) bool {
+	if n == nil || depth > maxDepth {
+		return false
+	}
+	if len(n.Events) > 0 || n.Drawing != nil && len(n.Drawing.Hits) > 0 {
+		return true
+	}
+	return slices.ContainsFunc(n.Children, func(k *gplus.Node) bool { return operable(k, depth+1) })
+}
+
+// short reports whether a column's parts cannot all be given the least they do with.
+func (c *composer) short(kids []*gplus.Node, at layout.Rect, gap int, cx ctx) bool {
+	_, least := c.r.measureColumn(kids, at.W, gap, cx)
+	return least > at.H
+}
+
+// scrolls draws a column in characters, in a part that scrolls.
+func (c *composer) scrolls(kids []*gplus.Node, at layout.Rect, gap int, cx ctx) {
+	r := c.r
+	cx.flat, cx.painted, cx.compact = false, false, false
+	_, least := r.measureColumn(kids, at.W, gap, cx)
+	id := ""
+	if len(kids) > 0 {
+		id = kids[0].ID
+	}
+	c.after = append(c.after, func(cv *canvas) {
+		q := layout.Rect{X: c.area.X + at.X, Y: c.area.Y + at.Y, W: min(at.W, c.area.W-at.X), H: min(at.H, c.area.H-at.Y)}
+		s := cx
+		s.s = over(s.s)
+		own := c.apart(cv)
+		r.viewport(own, "p:"+s.scope+id, q, least, s.s.base, func(v *canvas) {
+			r.column(v, kids, layout.Rect{W: q.W, H: v.g.H}, gap, s)
+		})
+		c.take(cv, own)
+	})
 }
 
 func rgbOf(a layout.Color, or svgpix.RGB) svgpix.RGB {
@@ -485,7 +573,7 @@ func rgbOf(a layout.Color, or svgpix.RGB) svgpix.RGB {
 // node paints or lays out one part in its room.
 func (c *composer) node(n *gplus.Node, room frect, cx ctx, depth int) {
 	room = c.held(room)
-	if n == nil || depth > maxDepth || room.w() < 2 || room.h() < 2 {
+	if n == nil || depth > maxDepth || room.w() < 2 || room.h() < 2 || c.r.spent() {
 		return
 	}
 	cx.depth = depth
@@ -502,6 +590,19 @@ func (c *composer) node(n *gplus.Node, room frect, cx ctx, depth int) {
 		room.y0 += sy
 		at = room.cells()
 	}
+	if panelled := cx.flat && n.Widget == "vbox" && heading(n); panelled {
+		c.panel(room, cx)
+	}
+	if cx.flat {
+		switch n.Widget {
+		case "list", "table", "log":
+			c.panel(room, cx)
+		case "bar", "gauge":
+			if c.meter(n, room, cx) {
+				return
+			}
+		}
+	}
 	switch n.Widget {
 	case "textport":
 		c.text, c.has = room.inside(), true
@@ -509,6 +610,9 @@ func (c *composer) node(n *gplus.Node, room frect, cx ctx, depth int) {
 		if s := n.Slot; s != nil {
 			inner := cx
 			inner.s, inner.pkg = r.style(s.Tokens), s.Package
+			if cx.flat {
+				inner.s = panelled(inner.s)
+			}
 			c.screen(s, room, inner, depth+1)
 		}
 	case "vbox":
@@ -516,13 +620,15 @@ func (c *composer) node(n *gplus.Node, room frect, cx ctx, depth int) {
 	case "hbox", "grid":
 		var cols []int
 		per := len(n.Children)
+		// buttons that share their row by weight fill it, as on the desktop
+		wrapped := n.Widget == "hbox" && flow(n.Children) && !(cx.flat && slices.ContainsFunc(n.Children, func(k *gplus.Node) bool { return weight(k) > 0 }))
 		if n.Widget == "grid" {
 			per = gridColumns(n, at.W)
-		} else if !flow(n.Children) {
-			cols = columns(n, at.W)
+		} else if !wrapped {
+			cols = c.r.boxColumns(n, at.W, cx)
 		}
 		switch {
-		case n.Widget == "hbox" && flow(n.Children):
+		case wrapped:
 			rects, _ := flowRows(n.Children, at.W)
 			for i, k := range n.Children {
 				q := rects[i]
@@ -560,6 +666,12 @@ func (c *composer) node(n *gplus.Node, room frect, cx ctx, depth int) {
 	case "drawing":
 		if f := c.frame(n.Drawing); f.ok {
 			b := fitArt(f.ViewBox, room, c.ay)
+			if cx.flat && at.H <= 4 && len(n.Drawing.Hits) > 0 {
+				// a button that is a drawing fills its place, however flat: its words are
+				// the terminal's own, whatever the shape does
+				vb := f.ViewBox
+				b = bands{ox: room.x0, kx: room.w() / vb[2], vx: vb[0], list: []band{{vb[1], vb[1] + vb[3], room.y0, room.y1}}}
+			}
 			c.drawing(f, b, at)
 			c.hits(cx.scope, n.Drawing, f.Frame, b)
 			return
@@ -579,6 +691,86 @@ func (c *composer) node(n *gplus.Node, room frect, cx ctx, depth int) {
 			c.take(cv, own)
 		})
 	}
+}
+
+// heading reports whether a column begins with a title of its own: a panel of the screen.
+func heading(n *gplus.Node) bool {
+	if propText(n, "title") != "" {
+		return true
+	}
+	if len(n.Children) < 2 {
+		return false
+	}
+	k := n.Children[0]
+	return (k.Widget == "drawing" || k.Widget == "label") && len(k.Events) == 0 && cells(k, "size", 16) > 0 && words(k) != ""
+}
+
+// panel is the ground a part of a screen with no drawing stands on, with its frame.
+func (c *composer) panel(room frect, cx ctx) {
+	at := frect{room.x0 - 1, room.y0, room.x1 + 1, room.y1}
+	c.shape(at, rgbOf(cx.s.panel, svgpix.RGB{R: 23, G: 28, B: 38}), 4, 0)
+	c.shape(frect{at.x0 + 0.5, at.y0 + 0.5, at.x1 - 0.5, at.y1 - 0.5}, rgbOf(mix(cx.s.panel, cx.s.rule, 0.45), svgpix.RGB{R: 60, G: 70, B: 90}), 4, 1)
+}
+
+// meter paints a bar or a gauge: its words on one line, the track under them where there is a
+// second, else beside the label. false: it has nothing to measure, and is written instead.
+func (c *composer) meter(n *gplus.Node, room frect, cx ctx) bool {
+	v, has := n.Props["value"].(float64)
+	at := room.inside()
+	if !has || n.Unavailable != "" || at.W < 6 || at.H < 1 {
+		return false
+	}
+	hi := propNum(n, "max", 100)
+	frac := 0.0
+	if hi > 0 {
+		frac = math.Max(0, math.Min(v/hi, 1))
+	}
+	fill, own := chosen(n, cx.s)
+	if !own {
+		switch {
+		case frac < 0.25:
+			fill = cx.s.alarm
+		case frac < 0.5:
+			fill = cx.s.caution
+		default:
+			fill = cx.s.ok
+		}
+	}
+	label, value := Clean(nz(propText(n, "label"), n.Name)), number(v)+"/"+number(hi)
+	line := float64(at.Y * sy)
+	x0, x1 := float64(at.X*sx), float64((at.X+at.W)*sx)
+	say := func(s string, x float64, anchor, y int, box layout.Rect) {
+		c.words = append(c.words, word{s: s, x: x, y: float64(y*sy) + 0.85*sy, size: sy, anchor: anchor,
+			fg: rgbOf(cx.s.ink, svgpix.RGB{R: 220, G: 230, B: 240}), alpha: 1, box: box})
+	}
+	row := layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}
+	t0, t1 := line+sy*0.25, line+sy*0.75
+	if at.H > 1 {
+		t0, t1 = line+sy*1.2, line+sy*1.7
+		say(label, x0, -1, at.Y, layout.Rect{X: at.X, Y: at.Y, W: max(at.W-1, 1), H: 1})
+		// the value beside the label, else under the track
+		switch {
+		case textWidth(label)+textWidth(value)+1 < at.W:
+			say(value, x1, 1, at.Y, row)
+		case at.H > 2:
+			say(value, x0, -1, at.Y+2, layout.Rect{X: at.X, Y: at.Y + 2, W: at.W, H: 1})
+		}
+	} else {
+		lw, vw := min(textWidth(label), at.W/3), textWidth(value)
+		say(label, x0, -1, at.Y, layout.Rect{X: at.X, Y: at.Y, W: lw, H: 1})
+		if at.W-lw-vw >= 6 {
+			say(value, x1, 1, at.Y, layout.Rect{X: at.X + at.W - vw, Y: at.Y, W: vw, H: 1})
+			x1 -= float64((vw + 1) * sx)
+		}
+		x0 += float64((lw + 1) * sx)
+	}
+	if x1-x0 > 4 {
+		c.shape(frect{x0, t0, x1, t1}, rgbOf(mix(cx.s.panel, cx.s.ink, 0.18), svgpix.RGB{R: 50, G: 56, B: 68}), (t1-t0)/2, 0)
+		if w := (x1 - x0) * frac; w >= 1 {
+			c.shape(frect{x0, t0, x0 + w, t1}, rgbOf(fill, svgpix.RGB{R: 111, G: 207, B: 151}), math.Min((t1-t0)/2, w/2), 0)
+		}
+	}
+	return true
 }
 
 // apart is an empty canvas the size of cv, for one part drawn in characters.
@@ -624,9 +816,15 @@ func (c *composer) button(n *gplus.Node, room frect, cx ctx) {
 	fill, own := chosen(n, cx.s)
 	if !own {
 		fill = cx.s.mark
+		// a screen with no drawing: plain buttons are quiet, as on the desktop
+		if value, _ := n.Props["value"].(bool); cx.flat && !value {
+			fill = mix(cx.s.panel, cx.s.ink, 0.2)
+		}
 	}
 	label := strings.TrimSuffix(strings.TrimPrefix(buttonText(n), "[ "), " ]")
 	switch value, _ := n.Props["value"].(bool); {
+	case disabled && cx.flat:
+		fill = mix(cx.s.panel, cx.s.ink, 0.07)
 	case disabled:
 		fill = mix(cx.s.rule, cx.s.panel, 0.65)
 	case n.Widget == "toggle" && !value:
@@ -639,8 +837,12 @@ func (c *composer) button(n *gplus.Node, room frect, cx ctx) {
 	if r.focused(id) {
 		c.focusRing(box)
 	}
+	ink := 1.0
+	if disabled && cx.flat {
+		ink = 0.55
+	}
 	c.words = append(c.words, word{s: label, x: box.x0 + box.w()/2, y: box.y0 + box.h()/2 + 0.35*sy, size: sy, anchor: 0, bold: !disabled,
-		fg: rgbOf(inkOn(fill), svgpix.RGB{}), alpha: 1, box: box.cells()})
+		fg: rgbOf(inkOn(fill), svgpix.RGB{}), alpha: ink, box: box.cells()})
 	if len(n.Events) > 0 {
 		k := Control{ID: id, Kind: n.Widget, Label: nz(n.Name, propText(n, "text")), Letter: n.Key,
 			Event: gplus.Event{Target: n.ID, Event: n.Events[0]}, Disabled: disabled, Why: n.Unavailable, Rect: box.cells()}
@@ -691,6 +893,11 @@ func (c *composer) render(bg svgpix.RGB, indexed bool) {
 	area := image.Rect(cx0*sx, cy0*sy, cx1*sx, cy1*sy)
 	for _, it := range c.items {
 		if it.r.Overlaps(area) {
+			if c.r.late() {
+				// what is not painted is painted by a later frame
+				c.r.degraded, p.last = true, nil
+				break
+			}
 			it.paint(im)
 		}
 	}
@@ -972,27 +1179,29 @@ func (c *composer) write(cv *canvas) {
 // then.
 func (r *renderer) pixels(cv *canvas, area layout.Rect) (layout.Rect, bool) {
 	p := r.o.Pixels
-	if p == nil || r.o.ASCII || r.o.Depth < layout.Depth256 || len(r.m.Screens) != 1 {
+	if p == nil || r.o.ASCII || r.o.Depth < layout.Depth256 || len(r.m.Screens) == 0 {
 		return layout.Rect{}, false
 	}
 	s := r.m.Screens[0]
-	if s.Art == nil {
+	// no drawing of the screen's own: its layout is painted as it flows
+	flat := s.Art == nil
+	if !flat && len(r.m.Screens) != 1 {
 		return layout.Rect{}, false
+	}
+	least := pixCols
+	if flat {
+		least = flowCols
 	}
 	room, side := area, layout.Rect{}
 	scratch := newCanvas(cv.g.W, cv.g.H, false, layout.Attr{})
 	if m := r.o.Textport; (m == "left" || m == "right") && r.textMode(area.W) != "stacked" {
 		room, side = r.sideColumn(scratch, area, m)
 	}
-	if room.W < pixCols || room.H < pixRows {
+	if room.W < least || room.H < pixRows {
 		return layout.Rect{}, false
 	}
 	if p.parsed == nil {
-		p.parsed, p.frames = map[string]Vector{}, map[*gplus.Drawing]pixFrame{}
-	}
-	if p.model != r.m {
-		p.model = r.m
-		clear(p.frames)
+		p.parsed = map[string]Vector{}
 	}
 	if p.im == nil || p.im.W != room.W*sx || p.im.H != room.H*sy {
 		p.im = svgpix.NewImage(room.W*sx, room.H*sy)
@@ -1006,8 +1215,11 @@ func (r *renderer) pixels(cv *canvas, area layout.Rect) (layout.Rect, bool) {
 	}
 	c := &composer{r: r, p: p, ay: float64(sy) / float64(sx) / aspect, area: room}
 	cx := r.screenCtx(s)
-	f := c.frame(s.Art)
-	if !f.ok {
+	cx.minCol, cx.painted = pixColumn, true
+	var f pixFrame
+	if flat {
+		cx.flat, cx.s = true, panelled(cx.s)
+	} else if f = c.frame(s.Art); !f.ok {
 		return layout.Rect{}, false
 	}
 	need := r.needH
@@ -1022,6 +1234,10 @@ func (r *renderer) pixels(cv *canvas, area layout.Rect) (layout.Rect, bool) {
 	q := f.Boxes[anchor]
 	vb := f.ViewBox
 	switch {
+	case flat:
+		if !r.flowed(c, cx, side.W == 0, need) {
+			return layout.Rect{}, false
+		}
 	case side.W == 0 && anchor != "" && len(q) == 4 && q[3] > 0 && q[1] < vb[1]+vb[3] && q[1]+q[3] > vb[1]:
 		// what is of the textport's part inside the drawing
 		top := math.Max(q[1], vb[1])
@@ -1081,6 +1297,9 @@ func (r *renderer) pixels(cv *canvas, area layout.Rect) (layout.Rect, bool) {
 	bg, _, ok := svgpix.Colour(s.Tokens["color.bg"])
 	if !ok {
 		bg = svgpix.RGB{}
+		if flat {
+			bg = svgpix.RGB{R: 13, G: 17, B: 22}
+		}
 	}
 	c.render(bg, r.o.Depth < layout.DepthTrue)
 	for y := range room.H {
@@ -1124,6 +1343,42 @@ func (r *renderer) pixels(cv *canvas, area layout.Rect) (layout.Rect, bool) {
 	text := c.text
 	text.X, text.Y = text.X+room.X, text.Y+room.Y
 	return text, true
+}
+
+// flowed lays out screens that have no drawing, the text where their textport is (else below
+// them) when it goes with them. false: there is no room for it that way.
+func (r *renderer) flowed(c *composer, cx ctx, texted bool, need int) bool {
+	var kids []*gplus.Node
+	if len(r.m.Screens) == 1 {
+		kids = r.m.Screens[0].Nodes
+	} else {
+		for i, s := range r.m.Screens {
+			kids = append(kids, &gplus.Node{ID: "screen" + strconv.Itoa(i), Widget: "slot", Slot: s})
+		}
+	}
+	if len(kids) == 0 {
+		return false
+	}
+	room := layout.Rect{W: c.area.W, H: c.area.H}
+	switch {
+	case texted && holdsAny(kids) && r.o.Textport != "stacked":
+		cx.textH, cx.textW = min(need, room.H), min(r.needW, room.W)
+		if r.o.Raised {
+			around := r.floorColumn(kids, room.W, 0, cx) - cx.textH
+			cx.textH, cx.raised = max(r.needH, min(room.H*raisedShare/100, room.H-around)), true
+		}
+		if r.floorColumn(kids, room.W, 0, cx) > room.H {
+			return false
+		}
+	case texted:
+		room.H -= need
+		c.text, c.has = layout.Rect{Y: room.H, W: room.W, H: need}, true
+		if room.H < 8 {
+			return false
+		}
+	}
+	c.column(kids, ofCells(room), 0, cx)
+	return true
 }
 
 // String says what the last frame did.
