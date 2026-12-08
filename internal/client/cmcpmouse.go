@@ -177,16 +177,15 @@ func (c *Client) scrolledBack() int {
 // it while new output arrives, and returns to the live bottom when scrolled down to it, or on typing.
 func (c *Client) historyScroll(n int) {
 	c.MoreScroll(n)
-	c.wheelHold = c.ui.Scr.Paused
 }
 
-// cmcpPageKeys: PageUp and PageDown scroll the history while a CMCP screen is up and the keyboard is
-// not inside the screen (in focus mode they move the screen menu's highlight).
-func (c *Client) cmcpPageKeys(s string) bool {
-	if s != "\x1b[5~" && s != "\x1b[6~" || c.ui.Surf == nil {
+// pageKeys: PageUp and PageDown scroll the history when TF binds nothing to them (tf-lib is not
+// installed). A TF binding (tf-lib's kbbind.tf, or the user's) always wins, screen up or not.
+func (c *Client) pageKeys(s string) bool {
+	if s != "\x1b[5~" && s != "\x1b[6~" {
 		return false
 	}
-	if f := c.fg; f != nil && f.cs != nil && f.cs.st != nil && f.cs.st.Active {
+	if exact, longer := c.tfBound(s); exact || longer {
 		return false
 	}
 	page := max(c.ui.Winlines()-1, 1)
@@ -194,5 +193,6 @@ func (c *Client) cmcpPageKeys(s string) bool {
 		page = -page
 	}
 	c.historyScroll(page)
+	c.afterTask()
 	return true
 }
