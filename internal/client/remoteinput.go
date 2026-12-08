@@ -20,13 +20,23 @@ import (
 // rcInjected runs f, which feeds the client the server's input: questions waiting for the player
 // cannot see it, and the keyboard's line is not the player's.
 func (c *Client) rcInjected(f func()) {
-	asks, kb := c.asks, c.kbLine
-	c.asks, c.kbLine = nil, ""
+	asks, kb, was := c.asks, c.kbLine, c.rc.injecting
+	c.asks, c.kbLine, c.rc.injecting = nil, "", true
 	defer func() {
+		c.rc.injecting = was
 		c.asks = append(asks, c.asks...)
 		c.kbLine = kb
 	}()
 	f()
+}
+
+// rcBlocks says whether an answer being given comes from the server's input, which never counts
+// (askbar.go's buttons).
+func (c *Client) rcBlocks() bool {
+	if c.rc.injecting {
+		c.rc.blocked = true
+	}
+	return c.rc.injecting
 }
 
 // ---- commands ----
@@ -56,7 +66,8 @@ var rcCommands = map[string]func(c *Client, args []string) bool{
 	"winnav": func(_ *Client, a []string) bool {
 		return len(a) < 2 || !strings.EqualFold(a[0], "layout") || slices.Contains([]string{"save", "load", "list"}, strings.ToLower(a[1]))
 	},
-	"widget": func(_ *Client, a []string) bool { return len(a) == 0 || !strings.EqualFold(a[0], "reset") },
+	"widget":  rcWidgetArgs,
+	"widgets": rcWidgetArgs,
 	"set": func(_ *Client, a []string) bool {
 		if len(a) == 0 {
 			return false
@@ -67,6 +78,10 @@ var rcCommands = map[string]func(c *Client, args []string) bool{
 }
 
 func rcAny(*Client, []string) bool { return true }
+
+func rcWidgetArgs(_ *Client, a []string) bool {
+	return len(a) == 0 || !strings.EqualFold(a[0], "reset")
+}
 
 func rcPackageArgs(_ *Client, a []string) bool {
 	return len(a) == 0 || a[0] == "list" || a[0] == "info"
@@ -288,7 +303,11 @@ func (c *Client) rcClick(x, y int, action string) error {
 		return errors.New("action is click, wheel_up or wheel_down")
 	}
 	return c.rcFeed(func() error {
+		c.rc.blocked = false
 		c.rcInjected(func() { c.mouseEvents(s) })
+		if c.rc.blocked {
+			return errors.New("that answers a question: only the player can")
+		}
 		return nil
 	})
 }

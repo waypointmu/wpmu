@@ -5,7 +5,8 @@ package client
 // askbar.go keeps a waiting package, trust, developer or permission question in sight: rows
 // directly above the status line, for the foreground world, until it is answered, with buttons the
 // mouse can press. A press is the player's: mouse reports come only from the terminal's own input
-// (onKeys), never from /dokey, a script or an attached display. It also says once, per connection,
+// (onKeys), never from /dokey, a script or an attached display (remote control's clicks are turned
+// away: rcBlocks). It also says once, per connection,
 // that a game's screens were not installed and how to get them.
 
 import (
@@ -68,6 +69,9 @@ func (c *Client) showAskOf(id int) func() {
 
 // pickAsk answers question id with its choice of key. It reports whether it was still waiting.
 func (c *Client) pickAsk(id int, key byte) bool {
+	if c.rcBlocks() {
+		return false
+	}
 	for i, a := range c.asks {
 		if a.id != id {
 			continue
@@ -180,6 +184,9 @@ func (c *Client) askNotice() *askNotice {
 			label = "yes"
 		}
 		n.buttons = append(n.buttons, askButton{label, func() {
+			if c.rcBlocks() {
+				return
+			}
 			// only the question that was on screen
 			if now, ok := c.pkgs.Commands().Pending(world); ok && now.Title == con.Title && strings.Join(now.Lines, "\n") == strings.Join(con.Lines, "\n") {
 				c.pkgs.Commands().Answer(world, yes)
