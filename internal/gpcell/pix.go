@@ -111,9 +111,12 @@ type word struct {
 	fg         svgpix.RGB
 	alpha      float64
 	box        layout.Rect // cells it belongs in
-	// row is set for a label of a repeated part (a contact on a screen): there may be many, and
-	// those without room are left out. selected ones are written first.
+	// row is set for a name on a picture (a contact on a screen): there may be many, and those
+	// without room are left out. selected ones are written first.
 	row, selected bool
+	part, key     string // of a repeated part: which part, of which row
+	caption       bool   // of a control: abbreviated where it is too long
+	named         bool   // the name of a table's row
 }
 
 // frect is a rectangle in pixels.
@@ -198,6 +201,8 @@ type composer struct {
 	ctl     []Control
 	text    layout.Rect // cells of the room
 	has     bool        // there is a textport
+	// solid are the cells that hold characters of their own: no word is written over them
+	solid []bool
 }
 
 var pixSeed = maphash.MakeSeed()
@@ -263,8 +268,8 @@ func options(l mudart.Layer, b bands, s band) svgpix.Options {
 }
 
 // drawing adds a drawing laid out by b: its shapes to the display list, its words to the words,
-// held in box.
-func (c *composer) drawing(f pixFrame, b bands, box layout.Rect) {
+// held in box. A table with no room as a picture is returned instead, for the caller to write.
+func (c *composer) drawing(f pixFrame, b bands, box layout.Rect, listable bool) [][]*word {
 	var h maphash.Hash
 	h.SetSeed(pixSeed)
 	var layers []mudart.Layer
@@ -272,7 +277,7 @@ func (c *composer) drawing(f pixFrame, b bands, box layout.Rect) {
 	// the rows of a repeat that show a part saying they are chosen
 	var chosenRows map[string]bool
 	for _, l := range f.Layers {
-		if part, row, ok := strings.Cut(l.Key, "@"); ok && (part == "sel" || part == "selected") && !l.Hidden {
+		if part, row, ok := strings.Cut(l.Key, "@"); ok && (strings.HasSuffix(part, "sel") || part == "selected") && !l.Hidden {
 			if chosenRows == nil {
 				chosenRows = map[string]bool{}
 			}
@@ -281,6 +286,7 @@ func (c *composer) drawing(f pixFrame, b bands, box layout.Rect) {
 	}
 	// nothing of a drawing shows outside it
 	held := b.rect(f.ViewBox)
+	start := len(c.words)
 	for _, l := range f.Layers {
 		if l.SVG == "" || l.Hidden {
 			continue
@@ -298,7 +304,7 @@ func (c *composer) drawing(f pixFrame, b bands, box layout.Rect) {
 		if !strings.Contains(l.SVG, "<text") {
 			continue
 		}
-		_, row, repeated := strings.Cut(l.Key, "@")
+		part, row, repeated := strings.Cut(l.Key, "@")
 		selected := repeated && chosenRows[row]
 		for _, s := range b.list {
 			o := options(l, b, s)
@@ -310,7 +316,8 @@ func (c *composer) drawing(f pixFrame, b bands, box layout.Rect) {
 				// a word belongs to the band its line is in
 				if (t.Y >= s.p0 && t.Y < s.p1 || len(b.list) == 1) && t.X >= held.x0-1 && t.X <= held.x1+1 && t.Y >= held.y0 && t.Y <= held.y1+1 {
 					w := word{s: t.S, x: t.X, y: t.Y, size: t.Size, anchor: t.Anchor, bold: t.Bold,
-						fg: t.Colour, alpha: t.Alpha, box: box, row: repeated && len(b.list) == 1, selected: selected}
+						fg: t.Colour, alpha: t.Alpha, box: box, row: repeated && len(b.list) == 1, selected: selected, part: part, key: row,
+						caption: len(f.Hits) == 1 && !repeated}
 					if w.row {
 						// a label stays off the frame around its drawing
 						if in := held.inside(); in.W > 0 && in.H > 0 {
@@ -323,8 +330,20 @@ func (c *composer) drawing(f pixFrame, b bands, box layout.Rect) {
 			d.Draw(c.p.im, o)
 		}
 	}
+	if own := c.words[start:]; columnar(own) {
+		in := held.inside()
+		if in.W <= 0 || in.H <= 0 {
+			in = box
+		}
+		fixed := slices.ContainsFunc(own, func(t word) bool { return !t.row })
+		original := slices.Clone(own)
+		if rows := tableRows(own); !settle(rows, in) && listable && !fixed {
+			c.words = c.words[:start]
+			return tableRows(original)
+		}
+	}
 	if len(docs) == 0 {
-		return
+		return nil
 	}
 	first, last := b.list[0], b.list[len(b.list)-1]
 	all := frect{b.x(f.ViewBox[0]) - 2, first.p0 - 2, b.x(f.ViewBox[0]+f.ViewBox[2]) + 2, last.p1 + 2}
@@ -356,6 +375,7 @@ func (c *composer) drawing(f pixFrame, b bands, box layout.Rect) {
 			}
 		}
 	}})
+	return nil
 }
 
 // shape adds one painted polygon.
@@ -408,7 +428,7 @@ func (c *composer) screen(s *gplus.Screen, room frect, cx ctx, depth int) {
 // onArt paints a screen's drawing and puts each part where its anchor is.
 func (c *composer) onArt(s *gplus.Screen, f pixFrame, b bands, cx ctx, depth int) {
 	art := b.rect(f.ViewBox)
-	c.drawing(f, b, art.cells())
+	c.drawing(f, b, art.cells(), false)
 	c.hits(cx.scope, s.Art, f.Frame, b)
 	anchored(s.Nodes, 0, func(n *gplus.Node) {
 		if q := f.Boxes[n.Anchor]; len(q) == 4 {
@@ -672,7 +692,11 @@ func (c *composer) node(n *gplus.Node, room frect, cx ctx, depth int) {
 				vb := f.ViewBox
 				b = bands{ox: room.x0, kx: room.w() / vb[2], vx: vb[0], list: []band{{vb[1], vb[1] + vb[3], room.y0, room.y1}}}
 			}
-			c.drawing(f, b, at)
+			// a table: in the room it was given, not the shape it was drawn
+			if rows := c.drawing(f, b, at, true); rows != nil {
+				c.list(rows, room.inside(), n, f.Frame, cx)
+				return
+			}
 			c.hits(cx.scope, n.Drawing, f.Frame, b)
 			return
 		}
@@ -740,7 +764,7 @@ func (c *composer) meter(n *gplus.Node, room frect, cx ctx) bool {
 	line := float64(at.Y * sy)
 	x0, x1 := float64(at.X*sx), float64((at.X+at.W)*sx)
 	say := func(s string, x float64, anchor, y int, box layout.Rect) {
-		c.words = append(c.words, word{s: s, x: x, y: float64(y*sy) + 0.85*sy, size: sy, anchor: anchor,
+		c.words = append(c.words, word{s: s, x: x, y: float64(y*sy) + 0.85*sy, size: sy, anchor: anchor, caption: true,
 			fg: rgbOf(cx.s.ink, svgpix.RGB{R: 220, G: 230, B: 240}), alpha: 1, box: box})
 	}
 	row := layout.Rect{X: at.X, Y: at.Y, W: at.W, H: 1}
@@ -756,7 +780,9 @@ func (c *composer) meter(n *gplus.Node, room frect, cx ctx) bool {
 			say(value, x0, -1, at.Y+2, layout.Rect{X: at.X, Y: at.Y + 2, W: at.W, H: 1})
 		}
 	} else {
-		lw, vw := min(textWidth(label), at.W/3), textWidth(value)
+		// the label has a third of the line, or more while the track keeps a few cells
+		vw := textWidth(value)
+		lw := min(textWidth(label), max(at.W/3, at.W-vw-6))
 		say(label, x0, -1, at.Y, layout.Rect{X: at.X, Y: at.Y, W: lw, H: 1})
 		if at.W-lw-vw >= 6 {
 			say(value, x1, 1, at.Y, layout.Rect{X: at.X + at.W - vw, Y: at.Y, W: vw, H: 1})
@@ -801,6 +827,9 @@ func (c *composer) take(cv, own *canvas) {
 				q.A.BG = layout.Color{Kind: layout.RGB, R: m.R, G: m.G, B: m.B}
 			}
 			cv.g.Set(x, y, q)
+			if i := (y-c.area.Y)*c.area.W + x - c.area.X; q.R != ' ' && x >= c.area.X && y >= c.area.Y && x < c.area.X+c.area.W && i < len(c.solid) {
+				c.solid[i] = true
+			}
 		}
 	}
 	cv.ctl = append(cv.ctl, own.ctl...)
@@ -841,7 +870,7 @@ func (c *composer) button(n *gplus.Node, room frect, cx ctx) {
 	if disabled && cx.flat {
 		ink = 0.55
 	}
-	c.words = append(c.words, word{s: label, x: box.x0 + box.w()/2, y: box.y0 + box.h()/2 + 0.35*sy, size: sy, anchor: 0, bold: !disabled,
+	c.words = append(c.words, word{s: label, x: box.x0 + box.w()/2, y: box.y0 + box.h()/2 + 0.35*sy, size: sy, anchor: 0, bold: !disabled, caption: true,
 		fg: rgbOf(inkOn(fill), svgpix.RGB{}), alpha: ink, box: box.cells()})
 	if len(n.Events) > 0 {
 		k := Control{ID: id, Kind: n.Widget, Label: nz(n.Name, propText(n, "text")), Letter: n.Key,
@@ -974,6 +1003,7 @@ func (c *composer) under(x, row int, middle float64) svgpix.RGB {
 func (c *composer) write(cv *canvas) {
 	w, h := c.area.W, c.area.H
 	used := make([]bool, w*h)
+	copy(used, c.solid)
 	if c.has {
 		for y := max(c.text.Y, 0); y < min(c.text.Y+c.text.H, h); y++ {
 			for x := max(c.text.X, 0); x < min(c.text.X+c.text.W, w); x++ {
@@ -1013,6 +1043,16 @@ func (c *composer) write(cv *canvas) {
 	c.p.Dropped = 0
 	put := func(t *word, s string, col, row int) {
 		n := textWidth(s)
+		// a name on a picture has one dark ground of its own, whatever is behind each letter
+		var ground svgpix.RGB
+		if t.row && n > 0 {
+			var r, g, b int
+			for i := col; i < col+n; i++ {
+				q := c.under(i, row, t.y-0.34*t.size)
+				r, g, b = r+int(q.R), g+int(q.G), b+int(q.B)
+			}
+			ground = svgpix.RGB{R: uint8(r / n / 3), G: uint8(g / n / 3), B: uint8(b / n / 3)}
+		}
 		for i := col; i < col+n; i++ {
 			used[row*w+i] = true
 		}
@@ -1021,7 +1061,10 @@ func (c *composer) write(cv *canvas) {
 			if !Printable(ch) {
 				continue
 			}
-			bg := c.under(x, row, t.y-0.34*t.size)
+			bg := ground
+			if !t.row {
+				bg = c.under(x, row, t.y-0.34*t.size)
+			}
 			fg := t.fg
 			if t.alpha < 0.99 {
 				m := func(a, b uint8) uint8 { return uint8(float64(b) + (float64(a)-float64(b))*t.alpha) }
@@ -1039,9 +1082,10 @@ func (c *composer) write(cv *canvas) {
 		if n == 0 || n > w {
 			return false
 		}
-		if n <= hi-lo {
-			col = max(min(col, hi-n), lo)
+		if n > hi-lo {
+			return false
 		}
+		col = max(min(col, hi-n), lo)
 		col = max(min(col, w-n), 0)
 		for _, dy := range []int{0, -1, 1} {
 			for _, dx := range []int{0, -1, 1, -2, 2, -3, 3} {
@@ -1049,7 +1093,7 @@ func (c *composer) write(cv *canvas) {
 				if dy != 0 && (y < t.box.Y || y >= t.box.Y+t.box.H) {
 					continue
 				}
-				if free(col+dx, y, n) {
+				if col+dx >= lo && col+dx+n <= hi && free(col+dx, y, n) {
 					put(t, s, col+dx, y)
 					return true
 				}
@@ -1057,21 +1101,20 @@ func (c *composer) write(cv *canvas) {
 		}
 		return false
 	}
-	// Rows that stand one under another at the same place across are a list: every one of them is
-	// wanted. Scattered ones (contacts on a screen) keep clear of one another by two columns and a
-	// row, so that they never pile up.
-	listed := map[[3]int]int{}
-	at := func(t *word) [3]int { return [3]int{t.box.X, t.box.Y, int(math.Round(t.x))} }
+	// Names on a picture keep clear of one another by two columns and a row, and are few: the
+	// chosen one and the nearest. Plain short names (places on a chart) go on while they cover
+	// little of the picture; where names carry more with them (a range) there are no more.
+	var marks []layout.Rect
+	names, ink, long := map[layout.Rect]int{}, map[layout.Rect]int{}, map[layout.Rect]bool{}
 	for i := range c.words {
-		if t := &c.words[i]; t.row {
-			listed[at(t)]++
+		if t := &c.words[i]; t.row && strings.Contains(t.s, "  ") {
+			long[t.box] = true
 		}
 	}
-	var marks []layout.Rect
 	label := func(t *word, s string, col, row int) bool {
 		n := textWidth(s)
 		lo, hi := max(t.box.X, 0), min(t.box.X+t.box.W, w)
-		if n == 0 || n > hi-lo {
+		if n == 0 || n > hi-lo || names[t.box] >= fewNames && (long[t.box] || ink[t.box]+n > t.box.W*t.box.H*inkShare/100) {
 			return false
 		}
 		col = max(min(col, hi-n), lo)
@@ -1080,12 +1123,13 @@ func (c *composer) write(cv *canvas) {
 			if y < t.box.Y || y >= t.box.Y+t.box.H || !free(col, y, n) {
 				continue
 			}
-			if listed[at(t)] < 3 && slices.ContainsFunc(marks, func(m layout.Rect) bool {
+			if slices.ContainsFunc(marks, func(m layout.Rect) bool {
 				return y >= m.Y-1 && y <= m.Y+1 && col < m.X+m.W+2 && m.X < col+n+2
 			}) {
 				continue
 			}
 			marks = append(marks, layout.Rect{X: col, Y: y, W: n, H: 1})
+			names[t.box], ink[t.box] = names[t.box]+1, ink[t.box]+n
 			put(t, s, col, y)
 			return true
 		}
@@ -1107,18 +1151,14 @@ func (c *composer) write(cv *canvas) {
 			c.p.Dropped++
 			continue
 		}
-		col := func(n int) int {
-			switch t.anchor {
-			case 0:
-				return int(math.Round(t.x/sx - float64(n)/2))
-			case 1:
-				return int(math.Round(t.x/sx)) - n
-			}
-			return int(math.Round(t.x / sx))
-		}
+		col := t.column
 		if t.row {
 			// the whole label, else its name alone (what is before a wide space), else nothing
+			// (a long one on a narrow picture is its name alone from the start)
 			name, _, more := strings.Cut(s, "  ")
+			if more && !t.selected && textWidth(s) > t.box.W*2/5 {
+				s = name
+			}
 			if !label(t, s, col(textWidth(s)), row) && !(more && label(t, name, col(textWidth(name)), row)) {
 				c.p.Dropped++
 			}
@@ -1126,6 +1166,10 @@ func (c *composer) write(cv *canvas) {
 		}
 		if textWidth(s) > hi-lo && strings.Contains(s, "  ") {
 			s = strings.Join(strings.Fields(s), " ")
+		}
+		// what stands just before it (the next button's words) keeps a space from it
+		if lo > 0 && lo < hi-1 && used[row*w+lo-1] {
+			lo++
 		}
 		// wide spacing meant for wide type is narrowed
 		for strings.Contains(s, "   ") {
@@ -1151,24 +1195,31 @@ func (c *composer) write(cv *canvas) {
 				}
 			}
 		}
+		// never wider than its own part
+		if textWidth(s) > hi-lo {
+			switch {
+			case t.caption:
+				s = abbreviate(s, hi-lo)
+			case t.named:
+				s = cutName(s, hi-lo)
+			default:
+				s = cut(s, hi-lo)
+			}
+		}
 		if place(t, s, col(textWidth(s)), row, lo, hi) {
 			continue
 		}
 		// shortened, as a last resort
 		at := max(min(col(textWidth(s)), hi-1), lo)
 		n := 0
-		for at+n < w && !used[row*w+at+n] {
+		for at+n < hi && !used[row*w+at+n] {
 			n++
 		}
-		if n--; n >= 3 && row >= 0 {
-			cut, k := "", 0
-			for _, ch := range s {
-				if k+textWidth(string(ch)) > n-1 {
-					break
-				}
-				cut, k = cut+string(ch), k+textWidth(string(ch))
-			}
-			put(t, cut+"…", at, row)
+		if at+n < hi {
+			n-- // a space before what stopped it
+		}
+		if n >= 3 && row >= 0 {
+			put(t, cut(s, n), at, row)
 		}
 		c.p.Dropped++
 	}
@@ -1213,7 +1264,7 @@ func (r *renderer) pixels(cv *canvas, area layout.Rect) (layout.Rect, bool) {
 	if !(aspect >= 1.2 && aspect <= 3) {
 		aspect = 2
 	}
-	c := &composer{r: r, p: p, ay: float64(sy) / float64(sx) / aspect, area: room}
+	c := &composer{r: r, p: p, ay: float64(sy) / float64(sx) / aspect, area: room, solid: make([]bool, room.W*room.H)}
 	cx := r.screenCtx(s)
 	cx.minCol, cx.painted = pixColumn, true
 	var f pixFrame

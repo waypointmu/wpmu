@@ -25,9 +25,14 @@ and below it are squeezed (to 62% at the least; 56% while a script has raised th
 - Shapes: painted by `internal/svgpix` at 4 x 8 pixels a cell. Supported: `path rect circle ellipse line
   polyline polygon g`, linear and radial gradients, fill rules, strokes, opacity, transforms. Not supported:
   `image use clipPath mask filter style` (left out).
-- Words: every `<text>` is written in the terminal's own characters at its place, never painted. Labels of
-  repeated parts (contacts) are left out where they would pile up; a part whose id is `sel` or `selected`
-  marks its row's label to be written first.
+- Words: every `<text>` is written in the terminal's own characters at its place, never painted, and never
+  wider than the part it belongs to: a button's or meter's caption is abbreviated, other text ends in an
+  ellipsis. No word is written over the characters of a table or label.
+- Repeated parts whose words stand in columns are a table: no row is left out. A long name is shortened; where
+  there are fewer lines than rows the table is written in characters and scrolls.
+- Repeated parts whose words stand at their own places are names on a picture (contacts). The chosen one (a
+  part whose id ends in `sel`, or is `selected`) and the nearest (drawn last) are written, four in all; plain
+  short names go on while they cover a tenth of the picture. The marks stand for the rest.
 - Cells: `internal/cellpix.Convert` picks the block character and two colours. Replace it, or set
   `gpcell.Pixels.Convert`, to try another method. `gpcell.Pixels.Load` takes another form of art than SVG.
 - Only what changed is painted again.
@@ -79,7 +84,7 @@ Nothing may hold up typing:
 - moving drawings never take more than about a fifth of the time.
 
 `WPMU_PACK_DIR=<dir of .mudcpk> WPMU_SAMPLES=<game samples> go test -run TestPackFrameTimes -v ./internal/client`
-times every view of a game's packages. On 8 December 2026 (22 views, three looks, 120x36 to 239x65): worst
+times every view of a game's packages; `WPMU_SHOTS=<dir>` also writes a picture of each. On 8 December 2026 (22 views, three looks, 120x36 to 239x65): worst
 frame 37 ms, worst keystroke 16 ms; before these measures 98 ms and 382 ms.
 
 ## Cost, measured
