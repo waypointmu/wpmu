@@ -10,6 +10,7 @@ package client
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -149,6 +150,13 @@ func (c *Client) gpSyncSurface() {
 			v.anim = time.Time{}
 		}
 	}
+	// a moving drawing gets a new time when its next frame is due; in between, whatever else
+	// redraws the client (typing above all) shows the frame that is drawn already
+	now := c.cfg.Now()
+	due := v.result.Animating && !now.Before(v.next)
+	if due || v.clock == 0 {
+		v.clock = now.UnixMilli()
+	}
 	cols, _ := strconv.Atoi(c.gpVar("gmcpplus_textport_cols"))
 	noRoom := ""
 	if beside {
@@ -159,35 +167,77 @@ func (c *Client) gpSyncSurface() {
 		Hidden: v.off && m.Presentation != gplus.TextOnly, Raised: m.Textport.Expanded && !v.off, Step: step, Focused: v.focus, Developer: c.gpDeveloper(),
 		Widgets: len(v.world.Catalogue()) > 0,
 		OffKey:  c.gpKeySetting("gmcpplus_key_screen", "F4"), Art: v.drawing, State: v.state, Pixels: c.gpPixels(v),
-		Motion: c.gpMotion(), Clock: c.cfg.Now().UnixMilli()}
+		Motion: c.gpMotion(), Clock: v.clock}
 	if c.gpKeysShown() {
 		o.Keys = c.gpWidgetKeys(s)
 	}
-	res := gpcell.Draw(m, o)
-	if v.focus && gpIndex(res.Controls, v.state.Focus) < 0 {
-		// what had the keyboard is gone: the control now in its place takes it
-		if len(res.Controls) == 0 {
-			v.focus = false
-		} else {
-			i := max(gpIndex(v.result.Controls, v.state.Focus), 0)
-			v.state.Focus = res.Controls[min(i, len(res.Controls)-1)].ID
-		}
-		o.Focused = v.focus
+	res, took := v.last, time.Duration(0)
+	window := fmt.Sprint(c.ui.W, c.ui.OutRows())
+	if key := window + gpDrawKey(m, o, area, beside, v); key != v.key {
+		start := time.Now()
 		res = gpcell.Draw(m, o)
+		if v.focus && gpIndex(res.Controls, v.state.Focus) < 0 {
+			// what had the keyboard is gone: the control now in its place takes it
+			if len(res.Controls) == 0 {
+				v.focus = false
+			} else {
+				i := max(gpIndex(v.result.Controls, v.state.Focus), 0)
+				v.state.Focus = res.Controls[min(i, len(res.Controls)-1)].ID
+			}
+			o.Focused = v.focus
+			res = gpcell.Draw(m, o)
+		}
+		took = time.Since(start)
+		if area != (layout.Rect{W: c.ui.W, H: c.ui.OutRows()}) {
+			gpShift(&res, area, c.ui.W, c.ui.OutRows(), beside)
+		}
+		v.last, v.took = res, took
+		v.key = window + gpDrawKey(m, o, area, beside, v) // drawing may have scrolled something
+		if res.Degraded {
+			// what was left out may fit another frame, from what is kept now; a few tries, then
+			// the screen stays as it is until something changes
+			if v.retries < 3 {
+				v.retries++
+				v.key = ""
+				time.AfterFunc(frameTime, c.scheduleRender)
+			}
+			if !v.slow {
+				v.slow = true
+				c.gpSay(v.world.Name(), "% GMCP+: this screen takes too long to draw, so parts of it may be missing. /set gmcpplus_motion=off or /set gmcpplus_pixels=off may help.")
+			}
+		}
 	}
-	if area != (layout.Rect{W: c.ui.W, H: c.ui.OutRows()}) {
-		gpShift(&res, area, c.ui.W, c.ui.OutRows(), beside)
-	}
+	// what is drawn over the screen writes on its grid: it gets a copy
+	grid := *res.Grid
+	grid.Cells = slices.Clone(res.Grid.Cells)
+	res.Grid, res.Over = &grid, slices.Clone(res.Over)
 	v.result = res
-	// moving drawings: one frame at a time, only while what is drawn here moves. The terminal
-	// writes only the cells that changed; the input line is not redrawn for it.
-	if now := c.cfg.Now(); res.Animating && !now.Before(v.next) {
-		v.next = now.Add(frameTime)
-		time.AfterFunc(frameTime, c.scheduleRender)
+	// moving drawings: one frame at a time, only while what is drawn here moves, and never more
+	// than a fifth of the time spent drawing them. The terminal writes only the cells that
+	// changed; the input line is not redrawn for it.
+	if res.Animating && !now.Before(v.next) {
+		wait := min(max(frameTime, 4*v.took), 2*time.Second)
+		v.next = now.Add(wait)
+		time.AfterFunc(wait, c.scheduleRender)
 	}
 	c.ui.Surf = &ui.Surface{Grid: res.Grid, Text: res.Text, Over: res.Over, InputAt: res.InputAt}
 	c.gp.active = true
 	c.mouseWant = true
+}
+
+// gpDrawKey says everything a drawn screen depends on.
+func gpDrawKey(m *gplus.Model, o gpcell.Options, area layout.Rect, beside bool, v *gpView) string {
+	pix := ""
+	if p := o.Pixels; p != nil {
+		pix = fmt.Sprint(p.Tier, p.FontInk, p.CellAspect)
+	}
+	clock := int64(0)
+	if v.last.Animating {
+		clock = o.Clock
+	}
+	return fmt.Sprintf("%p %d %+v %t %d %d %t %s %q %s %t %t %t %g %t %t %t %q %t %d %x %s %v", m, m.Rev, area, beside, o.Depth, o.MaxCols,
+		o.ASCII, o.Textport, o.Size, o.NoRoom, o.Hidden, o.Raised, o.Focused, o.Step, o.Developer, o.Widgets, o.Motion, o.OffKey,
+		o.Keys != nil, clock, v.state.Fingerprint(), pix, o.Keys)
 }
 
 func gpIndex(list []gpcell.Control, id string) int {

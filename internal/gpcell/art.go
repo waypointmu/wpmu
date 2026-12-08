@@ -6,8 +6,10 @@ package gpcell
 // size of their room (picture.go). It needs UTF-8 and at least 256 colours.
 
 import (
+	"hash/maphash"
 	"math"
 	"slices"
+	"time"
 
 	"github.com/waypointmu/waypointmu/gplus"
 	"github.com/waypointmu/waypointmu/ui/mudart"
@@ -21,6 +23,7 @@ type artFrame struct {
 	mudart.Frame
 	round  bool
 	ghosts int // the fading copies behind a turning line
+	kept   *kept
 }
 
 // frame resolves a drawing with its changes; ok is false when it has no character art to show.
@@ -30,44 +33,72 @@ func (r *renderer) frame(d *gplus.Drawing) (artFrame, bool) {
 	if d == nil || r.o.Art == nil || r.o.ASCII || r.o.Depth < layout.Depth256 {
 		return artFrame{}, false
 	}
-	doc := r.o.Art(d.Package, d.Art)
-	if doc == nil {
+	k := r.resolve(d, false)
+	if k == nil {
 		return artFrame{}, false
 	}
+	return k.cells, k.ok
+}
+
+// resolve composes a drawing, or finds it composed. nil: there is no art, or no time for it.
+func (r *renderer) resolve(d *gplus.Drawing, pixels bool) *kept {
+	doc := r.o.Art(d.Package, d.Art)
+	if doc == nil {
+		return nil
+	}
+	cache := r.o.State.art(r.m)
+	info := cache.info(doc)
 	st := d.State
-	st.Cells = true
-	st.Draws = "pictures" // no SVG is composed for a terminal
-	out := artFrame{round: doc.Round()}
-	if r.o.Motion {
-		var moving bool
-		if st.Animations, moving = sampled(doc, st.Animations, r.o.Clock); moving {
+	key := frameKey{doc: doc, state: cache.state(d), pixels: pixels}
+	moving := false
+	// a drawing that costs too much to move stands still
+	if r.o.Motion && info.slow < 2 {
+		var runs any
+		if runs, moving = sampled(info, st.Animations, r.o.Clock); moving {
+			st.Animations = runs
+			key.state = (key.state ^ maphash.Comparable(hashSeed, r.o.Clock)) * 1099511628211
 			r.animating = true
-			out.ghosts = 3
 		}
 	}
-	f, err := doc.Frame(st)
-	out.Frame = f
-	if err != nil || len(f.Cells) == 0 || len(f.ViewBox) != 4 || !(f.ViewBox[2] > 0) || !(f.ViewBox[3] > 0) {
-		return out, false
+	if k := cache.get(key); k != nil {
+		return k
 	}
-	return out, true
+	if r.late() {
+		r.degraded = true
+		return nil
+	}
+	if pixels {
+		st.Place, st.Draws, st.Cells = true, "full", false
+	} else {
+		st.Cells = true
+		st.Draws = "pictures" // no SVG is composed for a terminal
+	}
+	start := time.Now()
+	f, err := doc.Frame(st)
+	if time.Since(start) > r.budget/2 {
+		info.slow++
+	}
+	k := &kept{}
+	if pixels {
+		k.pix = pixFrame{Frame: f}
+		k.ok = err == nil && len(f.ViewBox) == 4 && usable(f.ViewBox[2]) && usable(f.ViewBox[3]) &&
+			slices.ContainsFunc(f.Layers, func(l mudart.Layer) bool { return l.SVG != "" })
+		k.pix.ok = k.ok
+	} else {
+		k.cells = artFrame{Frame: f, round: info.round, kept: k}
+		if moving {
+			k.cells.ghosts = 3
+		}
+		k.ok = err == nil && len(f.Cells) > 0 && len(f.ViewBox) == 4 && f.ViewBox[2] > 0 && f.ViewBox[3] > 0
+	}
+	cache.put(key, k)
+	return k
 }
 
 // sampled gives the running repeating animations the time to show: those that start with the
 // drawing, and those the screen plays.
-func sampled(doc *mudart.Doc, runs any, clock int64) (any, bool) {
-	all := doc.Info().Animations
-	repeats := map[string]bool{}
-	var load []string
-	for _, a := range all {
-		if a.Repeat && a.Duration > 0 {
-			repeats[a.ID] = true
-			if a.Start == "load" {
-				load = append(load, a.ID)
-			}
-		}
-	}
-	if len(repeats) == 0 {
+func sampled(info *docInfo, runs any, clock int64) (any, bool) {
+	if len(info.repeats) == 0 {
 		return runs, false
 	}
 	at := float64(clock % 3600000)
@@ -79,11 +110,11 @@ func sampled(doc *mudart.Doc, runs any, clock int64) (any, bool) {
 		m, _ := v.(map[string]any)
 		id, _ := m["id"].(string)
 		listed[id] = true
-		if repeats[id] && m["stop"] != true && m["play"] != nil && m["play"] != false {
+		if info.repeats[id] && m["stop"] != true && m["play"] != nil && m["play"] != false {
 			out[i], moving = map[string]any{"id": id, "at": at}, true
 		}
 	}
-	for _, id := range load {
+	for _, id := range info.load {
 		if !listed[id] {
 			out, moving = append(out, map[string]any{"id": id, "at": at}), true
 		}
@@ -206,7 +237,7 @@ func (r *renderer) drawing(cv *canvas, n *gplus.Node, area layout.Rect, c ctx) {
 			h = min(h, max(f.natural(area.W), h*2/3))
 		}
 		if g, cols, rows, ok := f.sized(area.W, h); ok {
-			if p := compose(g, f.ViewBox, f.ghosts); p != nil {
+			if p := f.kept.picture(g, f.ViewBox, f.ghosts); p != nil {
 				shown := p.fit(cols, rows)
 				x0, y0 := area.X+(area.W-cols)/2, area.Y
 				shown.paint(cv, x0, y0)

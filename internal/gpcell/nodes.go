@@ -6,6 +6,7 @@ package gpcell
 // and pad are eighths of a cell across and sixteenths down; a "c" suffix means whole cells.
 
 import (
+	"cmp"
 	"math"
 	"slices"
 	"strconv"
@@ -181,6 +182,10 @@ type ctx struct {
 	across       bool // a column of a row: its size is its width, not its height
 	scrolled     bool // inside a part that already scrolls
 	raised       bool // the text is raised: the other parts keep their floors
+	minCol       int  // the narrowest column of a row; 0: minColumn
+	painted      bool // by the pixel painter: drawings are painted to the size of their room
+	flat         bool // painted, a screen with no drawing of its own
+	compact      bool // rows of buttons take one row, whatever size they ask for
 	fill         bool // in a widget: a drawing takes spare height, up to its own proportions
 	depth        int
 }
@@ -237,7 +242,7 @@ func flow(kids []*gplus.Node) bool {
 }
 
 // columns are the widths of an hbox's children; nil when they are to be stacked.
-func columns(n *gplus.Node, w int) []int {
+func columns(n *gplus.Node, w, narrowest int) []int {
 	kids := n.Children
 	if len(kids) == 0 {
 		return nil
@@ -259,7 +264,7 @@ func columns(n *gplus.Node, w int) []int {
 		}
 		free++
 	}
-	if free > 0 && (rest < free*minColumn && len(kids) > 1 && !allShort(kids)) {
+	if free > 0 && (rest < free*cmp.Or(narrowest, minColumn) && len(kids) > 1 && !allShort(kids)) {
 		return nil
 	}
 	left := rest
@@ -335,6 +340,19 @@ func (r *renderer) measure(n *gplus.Node, w int, c ctx) (nat, least int) {
 	if n == nil || c.depth > maxDepth {
 		return 0, 0
 	}
+	key := keyOfMeasure(n, w, c, false)
+	if m, ok := r.measures[key]; ok {
+		return m.nat, m.least
+	}
+	if r.spent() {
+		return 1, 1
+	}
+	nat, least = r.measureNode(n, w, c)
+	r.remember(key, measured{nat, least})
+	return nat, least
+}
+
+func (r *renderer) measureNode(n *gplus.Node, w int, c ctx) (nat, least int) {
 	c.depth++
 	title := 0
 	if propText(n, "title") != "" {
@@ -343,6 +361,9 @@ func (r *renderer) measure(n *gplus.Node, w int, c ctx) (nat, least int) {
 	fixed := cells(n, "size", 16)
 	if c.across {
 		fixed = -1
+	}
+	if c.compact && fixed > 1 && n.Widget == "hbox" && flow2(n) {
+		fixed = 1
 	}
 	c.across = false
 	n = r.boxed(n, w, c)
@@ -420,10 +441,18 @@ func (r *renderer) measure(n *gplus.Node, w int, c ctx) (nat, least int) {
 		}
 		nat, least = head+count, head+min(count, 2)
 	case "drawing":
+		if c.painted {
+			nat, least = r.paintedHeight(n, w)
+			break
+		}
 		nat = r.drawingHeight(n, w, c)
 		least = nat
 	default:
 		nat, least = 1, 1
+	}
+	// a row of buttons is never shorter than the lines they wrap to: none of them is dropped
+	if fixed >= 0 && n.Widget == "hbox" && flow(n.Children) && !c.painted {
+		fixed = max(fixed, nat)
 	}
 	if fixed >= 0 && !(c.textH > 0 && holds(n, 0)) {
 		return fixed + title, fixed + title
@@ -525,7 +554,7 @@ func gridColumns(n *gplus.Node, w int) int {
 
 // node draws one node into at.
 func (r *renderer) node(cv *canvas, n *gplus.Node, at layout.Rect, c ctx) {
-	if n == nil || at.W <= 0 || at.H <= 0 || c.depth > maxDepth {
+	if n == nil || at.W <= 0 || at.H <= 0 || c.depth > maxDepth || r.spent() {
 		return
 	}
 	c.depth++

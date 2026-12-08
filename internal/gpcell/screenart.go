@@ -80,7 +80,7 @@ func (r *renderer) drawn(cv *canvas, s *gplus.Screen, room layout.Rect, c ctx, t
 	if !ok || rows < artRows {
 		return text, false
 	}
-	p := compose(g, f.ViewBox, f.ghosts)
+	p := f.kept.picture(g, f.ViewBox, f.ghosts)
 	if p == nil {
 		return text, false
 	}

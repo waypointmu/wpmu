@@ -12,6 +12,7 @@ package gpcell
 import (
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/waypointmu/waypointmu/gplus"
 	"github.com/waypointmu/waypointmu/ui/mudart"
@@ -57,6 +58,8 @@ type Options struct {
 	// Art reads a drawing of a package; nil or a nil result: no art.
 	Art   func(pkg, name string) *mudart.Doc
 	State *State
+	// Budget is what the frame may take; 0: Budget.
+	Budget time.Duration
 	// Pixels, when set, draws a screen that is art in sub-cell pixels (pix.go).
 	Pixels *Pixels
 }
@@ -71,6 +74,7 @@ type State struct {
 	Tab    map[string]string  // tab group -> the widget shown
 	Slide  map[string]float64 // a slider being moved
 	hist   map[string]*series
+	cache  *artCache
 }
 
 type series struct {
@@ -138,6 +142,8 @@ type Result struct {
 	Collapsed bool
 	// Animating: something shown moves; draw again soon.
 	Animating bool
+	// Degraded: the frame's budget ran out and parts are missing.
+	Degraded bool
 	// InputAt, when positive, is the row of Grid before which the client shows its status line
 	// and input window: directly under the text, where the screen placed a full-width textport.
 	InputAt int
@@ -151,6 +157,12 @@ type renderer struct {
 	needH, needW int
 	honoured     bool // the text is where the screen placed its textport
 	animating    bool
+	measures     map[measureKey]measured
+	budget       time.Duration
+	deadline     time.Time
+	work         int
+	over         bool // the budget is used
+	degraded     bool // and something was left out
 }
 
 func (r *renderer) focused(id string) bool { return r.o.Focused && r.o.State.Focus == id }
@@ -164,7 +176,11 @@ func Draw(m *gplus.Model, o Options) Result {
 	if o.MaxCols < 60 || o.MaxCols > 120 {
 		o.MaxCols = 80
 	}
-	r := &renderer{o: o, rev: m.Rev, m: m}
+	r := &renderer{o: o, rev: m.Rev, m: m, budget: o.Budget}
+	if r.budget <= 0 {
+		r.budget = Budget
+	}
+	r.deadline = time.Now().Add(r.budget)
 	out := newCanvas(o.W, o.H, o.ASCII, layout.Attr{})
 	area := layout.Rect{W: o.W, H: o.H}
 
@@ -250,6 +266,7 @@ func Draw(m *gplus.Model, o Options) Result {
 	}
 	res.Grid = out.g
 	res.Animating = r.animating && !res.Collapsed
+	res.Degraded = r.degraded
 	for _, k := range out.ctl {
 		if k.Kind == "close" {
 			res.Close = append(res.Close, k)

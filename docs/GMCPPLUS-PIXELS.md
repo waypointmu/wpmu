@@ -11,10 +11,9 @@ after the desktop's entry, in the package's `gmcp.json`:
 
 The terminal draws it in pixels when:
 
-- the chosen layout's screen has `art` (a `.mudart` with SVG layers); a layout without art is drawn in
-  characters as before;
 - the terminal shows UTF-8 and 256 or 24-bit colour;
-- the room for the screen is at least 116 x 32 cells;
+- the room for the screen is at least 116 x 28 cells where the screen has `art` (a `.mudart` with SVG
+  layers), 100 x 28 where it has none;
 - the text keeps the player's size where the layout puts its textport.
 
 ## How it is drawn
@@ -32,6 +31,13 @@ and below it are squeezed (to 62% at the least; 56% while a script has raised th
 - Cells: `internal/cellpix.Convert` picks the block character and two colours. Replace it, or set
   `gpcell.Pixels.Convert`, to try another method. `gpcell.Pixels.Load` takes another form of art than SVG.
 - Only what changed is painted again.
+
+## A screen with no art
+
+Its layout is painted as it flows, in the skin's colours: a panel with a frame behind lists, tables and
+columns that begin with a heading; buttons, bars and gauges as shapes; drawings painted to the size of their
+room. Columns may be 11 cells wide before they are stacked. Where a column is too short its rows of buttons
+close up to one row; one that still does not fit scrolls, in characters, to what has the keyboard.
 
 ## Block characters that do not fill the cell
 
@@ -62,10 +68,24 @@ even-odd rule, which the art uses; `srwiley/oksvg` follows references and gives 
 Package art is untrusted: size, elements, depth, path length and painting work are bounded, nothing outside
 the document is read, and `FuzzDraw` covers it.
 
+## Time
+
+Nothing may hold up typing:
+
+- a composed drawing is kept for what it shows, and a layout measures a part once;
+- the client shows the drawn frame again while nothing it depends on changed (typing among that);
+- a frame has a budget (`gpcell.Budget`, 150 ms): past it drawings give way to their names and controls, and
+  the player is told once; a drawing slow to compose stops moving;
+- moving drawings never take more than about a fifth of the time.
+
+`WPMU_PACK_DIR=<dir of .mudcpk> WPMU_SAMPLES=<game samples> go test -run TestPackFrameTimes -v ./internal/client`
+times every view of a game's packages. On 8 December 2026 (22 views, three looks, 120x36 to 239x65): worst
+frame 37 ms, worst keystroke 16 ms; before these measures 98 ms and 382 ms.
+
 ## Cost, measured
 
-Scratch test game, Apple M-series, 8 December 2026. A frame is the whole of `gpcell.Draw`, the work each
-keystroke or game update causes at most.
+Scratch test game, Apple M-series, 8 December 2026. A frame is the whole of `gpcell.Draw`, the work a game
+update causes at most.
 
 | | 239x65 | 150x46 |
 |---|---|---|

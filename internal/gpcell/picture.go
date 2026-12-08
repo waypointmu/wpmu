@@ -48,6 +48,7 @@ type picture struct {
 	text       []lettering
 	points     []point
 	view       []float64
+	diffs      [2][]int // differences, once: rows and columns
 }
 
 const maxPictureCells = 240 * 120
@@ -383,6 +384,14 @@ func (p *picture) same(a, b int) bool {
 // differences counts, for each column or row, the cells that are unlike its neighbours': 0 is
 // one that can be repeated or left out unseen.
 func (p *picture) differences(columns bool) []int {
+	i := boolInt(columns)
+	if p.diffs[i] == nil {
+		p.diffs[i] = p.compare(columns)
+	}
+	return p.diffs[i]
+}
+
+func (p *picture) compare(columns bool) []int {
 	n, across := p.rows, p.cols
 	if columns {
 		n, across = p.cols, p.rows
