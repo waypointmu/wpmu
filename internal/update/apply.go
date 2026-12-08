@@ -236,9 +236,7 @@ func (u *Updater) Update(ctx context.Context, rel Release) (Result, error) {
 		}
 		return res, err
 	}
-	if u.Rec.GTF == nil || *u.Rec.GTF {
-		_ = EnsureAlias(u.ExePath) // both names keep working after the update
-	}
+	_ = EnsureAlias(u.ExePath) // both names keep working after the update
 	res.Applied, res.Kept = true, kept
 	return res, nil
 }
