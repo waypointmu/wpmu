@@ -28,8 +28,8 @@ import (
 // otherwise for its own (<transition ref="textport">). Typing and output go on meanwhile.
 const transitionTime = 200 * time.Millisecond
 
-// frameTime is between two frames of a moving drawing: about six a second.
-const frameTime = 160 * time.Millisecond
+// frameTime is between two frames of a moving drawing: about eight a second.
+const frameTime = 125 * time.Millisecond
 
 // gpMove starts a transition.
 func (c *Client) gpMove(v *gpView, d time.Duration) {

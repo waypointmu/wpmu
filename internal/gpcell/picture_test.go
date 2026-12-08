@@ -81,3 +81,14 @@ func TestColumnSizeIsAWidth(t *testing.T) {
 		t.Fatal("rows:", nat)
 	}
 }
+
+// A mark that stands for a thing is not lost with the columns left out.
+func TestPointsSurviveShrinking(t *testing.T) {
+	g := mudart.CellGrid{Cols: 10, Rows: 2, Parts: []mudart.CellPart{{X: 3, Y: 1, Lines: [][]any{{[]any{"●", "#ff0000", "", 0}}}}}}
+	p := compose(g, []float64{0, 0, 10, 2}, 0)
+	cv := newCanvas(4, 2, false, layout.Attr{})
+	p.fit(4, 2).paint(cv, 0, 0)
+	if !strings.Contains(text(cv.g), "●") {
+		t.Fatalf("lost:\n%s", text(cv.g))
+	}
+}
