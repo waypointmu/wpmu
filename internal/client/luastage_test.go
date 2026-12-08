@@ -111,7 +111,7 @@ func TestScriptsOffStopsLuaOnly(t *testing.T) {
 	}
 	c.Do(func(in *gtfparser.Interp) { in.Exec(`/lua x = 2`) })
 	waitScreen(t, c, scr, "Lua is off for w")
-	c.Do(func(in *gtfparser.Interp) { in.Exec(`/scripts on -w w`); in.Exec(`/lua x = 3`) })
+	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, `/scripts on -w w`); in.Exec(`/lua x = 3`) })
 	c.Do(func(*gtfparser.Interp) { active = c.luaActive("w") })
 	if !active {
 		t.Fatal("/scripts on did not let /lua start a fresh state")

@@ -11,6 +11,7 @@ import (
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/js"
+	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 )
@@ -216,12 +217,20 @@ func rewriteExtSwitches(doc map[string]any, old, new string) bool {
 // attached world by its TF name.
 func (c *Client) installPackageCommands() {
 	pkg := func(in *gtfparser.Interp, args string) gtfparser.Value {
+		if mpkg.NeedsPlayer(args) && !tf.PlayerTyped(c, args, "package", "pkg") {
+			c.echoLine(mpkg.NotTyped)
+			return gtfparser.Int(0)
+		}
 		c.Packages().Package(c.packageCmdWorld(in), c.relayArgs(args))
 		return gtfparser.Int(1)
 	}
 	c.in.RegisterCommand("package", pkg)
 	c.in.RegisterCommand("pkg", pkg)
 	c.in.RegisterCommand("mudletrepo", func(in *gtfparser.Interp, args string) gtfparser.Value {
+		if mpkg.NeedsPlayerRepo(args) && !tf.PlayerTyped(c, args, "mudletrepo") {
+			c.echoLine(mpkg.NotTyped)
+			return gtfparser.Int(0)
+		}
 		c.Packages().MudletRepo(c.packageCmdWorld(in), c.relayArgs(args))
 		return gtfparser.Int(1)
 	})

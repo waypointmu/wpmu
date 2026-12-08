@@ -286,6 +286,11 @@ func (c *Client) cmdScripts(_ *gtfparser.Interp, args string) gtfparser.Value {
 		}
 	}
 	sc := c.scripts()
+	// switching scripts back on is the player's alone
+	if verb == "on" && !tf.PlayerTyped(c, args, "scripts") {
+		c.echoLine(mpkg.NotTyped)
+		return gtfparser.Int(0)
+	}
 	switch verb {
 	case "":
 		state := "on"

@@ -128,6 +128,7 @@ type Client struct {
 	sel          selState    // wpmu's own text selection (selection.go)
 	wmode        *windowMode // window mode, while it is on (wmode.go)
 	wmState                  // window management (wmhost.go; 19-window-management.md)
+	kbLine       string // the line the player is submitting at the keyboard (kbline.go)
 	cfg          Config
 	// experimental vector sprites (/sprite): rendered-cell cache
 	spriteCache *raster.Cache
@@ -654,7 +655,7 @@ func (c *Client) readKeys() {
 			b := append([]byte(nil), buf[:n]...)
 			c.Post(func(in *gtfparser.Interp) {
 				if s := c.termFilter(string(b)); s != "" {
-					c.onKeys(s)
+					c.keyboardKeys(s) // the real keyboard (kbline.go)
 				}
 				c.afterTask()
 			})
