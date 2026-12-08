@@ -77,20 +77,28 @@ func (c *Client) permLogf(format string, args ...any) {
 // permSettingsApply gives pm speech_packages (allow | ask | deny; /set for every world, /worldset
 // for one), which decides speech:speak for packages the user installed (25 D7).
 func (c *Client) permSettingsApply(pm *perm.Manager) {
-	if d, err := perm.ParseDecision(strings.TrimSpace(c.in.Var("speech_packages"))); err == nil {
-		pm.SetSpeechPackages("", d)
-	} else {
-		pm.SetSpeechPackages("", perm.Allow)
+	// not guardedSetting: this runs during start-up too, which it must not end
+	set := func(w, cur string) {
+		v, held := c.choices.Effective(w, "speech_packages", cur)
+		if held {
+			c.guardedSetting(w, "speech_packages") // says why, once
+		}
+		d, err := perm.ParseDecision(v)
+		if err != nil {
+			d = perm.Allow
+		}
+		pm.SetSpeechPackages(w, d)
 	}
+	set("", c.in.Var("speech_packages"))
 	for _, s := range c.order {
 		w := s.World.Name
 		if v, ok := c.ws.book.Setting(w, "speech_packages"); ok && strings.TrimSpace(v) != "" {
-			if d, err := perm.ParseDecision(strings.TrimSpace(v)); err == nil {
-				pm.SetSpeechPackages(w, d)
-				continue
-			}
+			set(w, v)
+		} else if c.choices.Armed() && c.choices.Allowed(w, "speech_packages") != c.choices.Allowed("", "speech_packages") {
+			set(w, c.in.Var("speech_packages"))
+		} else {
+			pm.ClearSpeechPackages(w)
 		}
-		pm.ClearSpeechPackages(w)
 	}
 }
 

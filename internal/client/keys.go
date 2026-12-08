@@ -131,7 +131,7 @@ func (c *Client) onKeys(s string) {
 			}
 			seg = seg[len(seg)-1:]
 		}
-		if (last == '\r' || last == '\n') && c.pastedPackage(c.in.Input().Text()) {
+		if (last == '\r' || last == '\n') && !c.guard.tainted && c.pastedPackage(c.in.Input().Text()) {
 			c.in.Input().Set("", 0)
 			continue
 		}
@@ -165,7 +165,7 @@ func (c *Client) onKeys(s string) {
 	c.squatLocalTyping()
 	if c.in.PendingKeys() != "" {
 		c.keyTimer = time.AfterFunc(250*time.Millisecond, func() {
-			c.run.Post(func(*gtfparser.Interp) { c.in.FlushKeys(); c.afterTask() })
+			c.run.Post(func(*gtfparser.Interp) { c.flushKeys() })
 		})
 	}
 }

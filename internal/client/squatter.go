@@ -17,6 +17,8 @@ import (
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/remote"
+	"github.com/waypointmu/waypointmu/lang/tf"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/squatter"
@@ -737,6 +739,12 @@ func (c *Client) squatWho() {
 // cmdPair creates a one-time pairing code and prints it the way `squatterd pair` does. The code is a
 // secret: it is shown only to whoever ran the command (not recorded in history, logs or scrollback).
 func (c *Client) cmdPair(_ *gtfparser.Interp, args string) gtfparser.Value {
+	// a code lets another device in: the player's alone (or their startup files' and -c, which is
+	// how a headless relay is paired)
+	if !c.ownStartup && !tf.PlayerTyped(c, args, "pair") && !tf.PlayerTyped(c, strings.TrimSpace("pair "+args), "squatter") {
+		c.echoLine(mpkg.NotTyped)
+		return gtfparser.Int(0)
+	}
 	role := strings.ToLower(strings.TrimSpace(args))
 	info, err := c.sq.sq.Pair(role)
 	if err != nil {

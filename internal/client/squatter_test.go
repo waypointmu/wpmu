@@ -228,12 +228,23 @@ func TestSquatterEndToEnd(t *testing.T) {
 	if err != nil || len(ws) < 2 || ws[0].Name != "w" || !ws[0].PassSet {
 		t.Fatalf("%+v %v", ws, err)
 	}
-	// /pair from a peer shows the code only in the reply, never in a session's scrollback
-	res, err = pc.Exec(ctx, "/pair viewer")
-	if err != nil || !res.OK || len(res.Out) != 4 || !strings.HasPrefix(res.Out[0], "Pairing code:") {
-		t.Fatalf("%+v %v", res, err)
+	// a peer's line is not the player's: it cannot let another device in, nor change packages
+	for _, l := range []string{"/pair viewer", "/squatter pair viewer", "/package developer on", "/package yes"} {
+		res, err = pc.Exec(ctx, l)
+		if err != nil || len(res.Out) != 1 || !strings.Contains(res.Out[0], "Refused: only a line you type") {
+			t.Fatalf("%s: %+v %v", l, res, err)
+		}
 	}
-	code := strings.Fields(res.Out[0])[2]
+	var codeInfo []string
+	c.Do(func(in *gtfparser.Interp) {
+		i, err := c.sq.sq.Pair("viewer")
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		codeInfo = i.Lines()
+	})
+	code := strings.Fields(codeInfo[0])[2]
 	// ... but another device can use it
 	k2, _ := auth.GenerateKey()
 	viewer, err := dialPeer(t, c, k2, code, "tv")
@@ -343,7 +354,7 @@ func TestSquatterCommandsAndRuntimeChanges(t *testing.T) {
 	waitScreen(t, c, scr, "Paired devices (1):")
 
 	// /pair shows the code to the local user only: not in history (what /recall and /log see)
-	run("/pair viewer")
+	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/pair viewer") })
 	waitScreen(t, c, scr, "Pairing code:")
 	waitScreen(t, c, scr, "Connect to:      wss://localhost:")
 	var hist []string
@@ -353,7 +364,7 @@ func TestSquatterCommandsAndRuntimeChanges(t *testing.T) {
 			t.Fatalf("pairing output recorded in history: %q", l)
 		}
 	}
-	run("/pair root")
+	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/pair root") })
 	waitScreen(t, c, scr, "role must be viewer, operator or admin")
 
 	// changing a variable applies at once: the listener restarts, clients are dropped, sessions stay
@@ -403,7 +414,7 @@ func TestSquatterCommandsAndRuntimeChanges(t *testing.T) {
 	if _, err := dialPeer(t, c, key, "", "pad"); err == nil {
 		t.Fatal("connected while off")
 	}
-	run("/pair")
+	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/pair") })
 	waitScreen(t, c, scr, "the squatter is not running")
 	run("/squatter on")
 	eventually(t, "on again", func() bool { return v(c, "squatter_state") == "listening" })
