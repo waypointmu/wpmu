@@ -22,6 +22,7 @@ func (c *Client) startRestored() {
 	c.Post(func(in *gtfparser.Interp) {
 		// the portal's "coming out" (portal.go), before the sockets resume: what the games send
 		// meanwhile waits in them and is shown right after
+		c.termCheck() // first: the restored /set color_depth is what it draws with
 		c.portalComeOut()
 		c.restartScripts() // before the sockets resume, so that scripts see what arrived meanwhile
 		for _, s := range c.order {

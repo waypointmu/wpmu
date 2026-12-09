@@ -6,6 +6,7 @@ package client
 import (
 	"os"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -37,6 +38,9 @@ type termState struct {
 	pending bool // a probe was asked for while one ran or within the throttle
 }
 
+// screenVersionEnv carries GNU screen's answer to the next process (display.Env.ScreenVersion).
+const screenVersionEnv = "WPMU_SCREEN_VERSION"
+
 // termInit runs layer 1 before anything is drawn, so the first frame already uses the right depth.
 func (c *Client) termInit() {
 	t := &c.term
@@ -57,6 +61,7 @@ func (c *Client) termReset() {
 		return
 	}
 	c.term = termState{warned: c.term.warned}
+	os.Unsetenv(screenVersionEnv) // another terminal: ask it again
 	layout.SetPalette16(nil)
 	c.termInit()
 	c.termCheck() // the /set overrides again, and the probe
@@ -193,6 +198,9 @@ func (c *Client) termProbeEnded() {
 		return // a re-probe that timed out does not undo what a complete probe found
 	}
 	t.res = &r
+	if r.ScreenVersion > 0 {
+		os.Setenv(screenVersionEnv, strconv.Itoa(r.ScreenVersion)) // for after a /restart
+	}
 	c.termResolve()
 	if t.pending {
 		t.pending = false
