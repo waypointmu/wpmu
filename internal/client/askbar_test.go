@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -85,13 +86,19 @@ func TestAskBarStaysAndClicks(t *testing.T) {
 	run("/fg w")
 	waitScreen(t, c, scr, "[yes] [no]")
 
+	// The clicks' times are the test's: how long a question takes to appear (a few hundred
+	// milliseconds, varying with the machine) must not decide what counts as a double click.
+	var clock atomic.Int64
+	clock.Store(time.Now().UnixNano())
+	c.Do(func(*gtfparser.Interp) { c.cfg.Now = func() time.Time { return time.Unix(0, clock.Load()) } })
 	clickButton(t, scr, keys, "[yes]") // trust
 	waitScreen(t, c, scr, "Install ")
 	waitScreen(t, c, scr, "[yes] [no]")
 	// a double click (within 400 ms on one spot) selects a word: it never answers the next question
+	clock.Add(int64(100 * time.Millisecond))
 	clickButton(t, scr, keys, "[yes]")
 	waitScreen(t, c, scr, "[yes] [no]")
-	time.Sleep(500 * time.Millisecond)
+	clock.Add(int64(500 * time.Millisecond))
 	clickButton(t, scr, keys, "[yes]")
 	g.wait(`"state":"running"`)
 	gone(t, c, scr, "[yes] [no]")
