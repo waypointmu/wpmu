@@ -1,5 +1,5 @@
 screen 200x60, output 56 rows; box 100x28 at 50,14
-╭─ Emoji ────────────────────────────────────────────────────── emojitype: off · /set emojitype=on ╮
+╭─ Emoji ────────────────────────────────────────────────────── emojitype: on · /set emojitype=off ╮
 │ Search                                                                                           │
 │  Recent   Auto   Smileys   People   Nature   Food   Travel   Activity   Objects   Symbols      › │
 │                                                                                                  │

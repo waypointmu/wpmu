@@ -1,5 +1,5 @@
 screen 80x24, output 20 rows; box 48x14 at 16,3
-╭─ Emoji ── emojitype: off · /set emojitype=on ╮
+╭─ Emoji ── emojitype: on · /set emojitype=off ╮
 │ Search                                       │
 │  Recent   Auto   Smileys   People   Nature › │
 │                                              │
