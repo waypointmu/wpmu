@@ -95,14 +95,16 @@ func crashText(path string) string {
 	return strings.TrimRight(string(b), "\n")
 }
 
-const reattachUsage = "usage: wpmu -r [-d] [pid|name]   (-d: take it over from the terminal that has it)"
+const reattachUsage = "usage: wpmu -r [-d] [pid|name]   (-d: take it over from the terminal that has it)   or: wpmu --list (list them)"
 
 // reattachMain is `wpmu -r`.
 func reattachMain(args []string) int {
-	take, target := false, ""
+	take, listOnly, target := false, false, ""
 	for _, a := range args {
 		switch {
 		case a == "-r" || a == "--reattach":
+		case a == "-rl" || a == "-l" || a == "--list":
+			listOnly = true
 		case a == "-d" || a == "--take":
 			take = true
 		case a == "-rd" || a == "-dr":
@@ -113,6 +115,15 @@ func reattachMain(args []string) int {
 			fmt.Fprintln(os.Stderr, reattachUsage)
 			return 2
 		}
+	}
+	if listOnly { // only reads: works from a script or a pipe too
+		list := detach.List(detach.RunDir(wpmuHome("")), 0, 3*time.Second)
+		if len(list) == 0 {
+			fmt.Println("wpmu: no wpmu is running in the background")
+			return 0
+		}
+		fmt.Println(detach.Table(list))
+		return 0
 	}
 	if !ui.IsTerminal() {
 		fmt.Fprintln(os.Stderr, "wpmu: standard input and output must be a terminal")

@@ -85,6 +85,7 @@ var detachHelp = []string{
 	"% From a shell:",
 	"%   wpmu -r [pid|name]      come back (with several, it lists them)",
 	"%   wpmu -r -d [pid|name]   take it over from the terminal that has it",
+	"%   wpmu --list             list them, and nothing else",
 	"%   wpmu --remote-inspect|--remote-act|--remote-off instance=<pid|name>",
 	"%                           remote control of a running wpmu; you confirm it there",
 	"%   wpmu --single           run as one process, which cannot detach",
