@@ -3,7 +3,7 @@
 # waypointmu/pkg shipped.go): scripts/shipped.sh DEST [name ...]
 # With names, only those packages (tf-lib, cairn-tf, help, ...); without, every one.
 # They come from $WPMU_PACKAGES, a waypointmu-packages checkout beside this one, or else are downloaded from
-# the public repository. The program checks each against the built-in root when it installs it, so a
+# the public repository (checked against its index). The program checks each against the built-in root when it installs it, so a
 # wrong file here is refused, not trusted.
 set -eu
 [ $# -ge 1 ] || { echo "usage: $0 DEST [name ...]" >&2; exit 2; }
@@ -21,12 +21,21 @@ for d in "${WPMU_PACKAGES:-}" "$here/../waypointmu-packages/packages"; do
   for f in "$d"/*.mudcpk; do want "$(basename "$f")" "$@" && cp "$f" "$dest/"; done
   exit 0
 done
-api=https://api.github.com/repos/waypointmu/waypointmu-packages/contents/packages
-curl -fsSL "$api" | python3 -c 'import json,sys
-for f in json.load(sys.stdin):
-    if f["name"].endswith(".mudcpk"): print(f["name"], f["download_url"])' > "$dest/.list"
-while read -r name url; do
-  want "$name" "$@" && curl -fsSL -o "$dest/$name" "$url"
+# downloaded: the repository's own index (raw.githubusercontent.com has no API rate limit, unlike api.github.com on a shared CI runner)
+base=${WPMU_PACKAGES_URL:-https://raw.githubusercontent.com/waypointmu/waypointmu-packages/main}
+curl -fsSL --retry 3 "$base/index.json" | python3 -c 'import json,sys
+for i in json.load(sys.stdin)["items"]: print(i["id"].split("/")[-1], i["latest"], i["path"])' > "$dest/.list"
+while read -r name ver path; do
+  want "$name-$ver.mudcpk" "$@" || continue
+  rel=$(curl -fsSL --retry 3 "$base/$path/releases.json" | python3 -c 'import json,sys
+v=sys.argv[1]
+for r in json.load(sys.stdin)["releases"]:
+    if r["version"]==v: print(r["archive"]["path"], r["archive"]["sha256"]); break' "$ver")
+  [ -n "$rel" ] || { echo "shipped.sh: no release $name $ver in the index" >&2; exit 1; }
+  file=${rel% *}; sum=${rel#* }
+  curl -fsSL --retry 3 -o "$dest/$name-$ver.mudcpk" "$base/$file"
+  got=$( (sha256sum "$dest/$name-$ver.mudcpk" 2>/dev/null || shasum -a 256 "$dest/$name-$ver.mudcpk") | cut -d' ' -f1)
+  [ "$got" = "$sum" ] || { echo "shipped.sh: $name $ver: checksum mismatch" >&2; rm -f "$dest/$name-$ver.mudcpk"; exit 1; }
 done < "$dest/.list"
 rm -f "$dest/.list"
 ls "$dest"/*.mudcpk >/dev/null 2>&1 || { echo "shipped.sh: no packages found for $*" >&2; exit 1; }
