@@ -71,7 +71,7 @@ func helperClient() int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	base := Config{HomeDir: os.Getenv("GTF_TEST_HOME"), NoRC: true, Quiet: true, Interactive: true, Args: os.Args,
+	base := Config{HomeDir: os.Getenv("GTF_TEST_HOME"), NoRC: true, Quiet: true, Interactive: true, NoUpdateCheck: true, Args: os.Args,
 		Buffer: os.Getenv("GTF_TEST_BUFFER") != ""}
 	if spec != nil && spec.Probe {
 		switch os.Getenv("GTF_TEST_PROBE_MODE") {
