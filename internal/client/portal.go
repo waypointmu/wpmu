@@ -599,8 +599,8 @@ func portalVersionText(v string) string {
 	if i := strings.IndexAny(v, " +"); i > 0 {
 		v = v[:i]
 	}
-	if len(v) > 12 {
-		v = v[:12]
+	if len(v) > 16 { // "10.2.0-alpha.123"
+		v = v[:16]
 	}
 	return v
 }

@@ -4,6 +4,7 @@
 package client
 
 import (
+	"cmp"
 	"runtime/debug"
 
 	"github.com/waypointmu/wpmu"
@@ -28,12 +29,16 @@ const (
 	EngineURL = "https://github.com/waypointmu/gtfparser"
 )
 
-// Version is the release string. It comes from the VERSION file at the repository root, embedded at
-// compile time (package gtf), so every build, `go build` and `go run` included, says the right number.
-// versionOverride exists only for the packaging tests, which build one tree as several versions.
+// Version is the release string, "0.2.0-alpha.12": the build scripts count it (scripts/version.sh)
+// and set versionOverride; a plain `go build` says the declared number and stage (package wpmu).
 var Version = pickVersion(versionOverride, wpmu.Version())
 
-var versionOverride string // set with -ldflags "-X ...client.versionOverride=..." (tests only)
+// set by the build scripts with -ldflags "-X ...client.<name>=..."
+var (
+	versionOverride string
+	buildSource     string // "main:758bb3d*", the commit built; * for uncommitted changes
+	engineSource    string // the same of a local engine checkout (go.work)
+)
 
 func pickVersion(override, file string) string {
 	if override != "" {
@@ -47,10 +52,37 @@ func VersionLine() string {
 	return Name + " version " + Version + " (" + ShortName + ")"
 }
 
-// VersionVar is the value of the tf `version' variable (what /version
-// prints): it names us and states the tf release we are compatible with.
-func VersionVar() string {
-	return VersionLine() + ", compatible with TinyFugue " + TFVersion
+// VersionVar is the value of the tf `version' variable.
+func VersionVar() string { return VersionLine() }
+
+// versionDetail is what /version prints: the version line with the branch and commit built.
+func versionDetail() string {
+	src := cmp.Or(buildSource, stampedSource())
+	if src == "" {
+		return VersionLine()
+	}
+	return Name + " version " + Version + " [" + src + "] (" + ShortName + ")"
+}
+
+// stampedSource is the commit Go recorded, for a build made without the scripts.
+func stampedSource() string {
+	bi, ok := debug.ReadBuildInfo()
+	if !ok {
+		return ""
+	}
+	rev, mod := "", ""
+	for _, s := range bi.Settings {
+		switch {
+		case s.Key == "vcs.revision" && len(s.Value) >= 7:
+			rev = s.Value[:7]
+		case s.Key == "vcs.modified" && s.Value == "true":
+			mod = "*"
+		}
+	}
+	if rev == "" {
+		return ""
+	}
+	return rev + mod
 }
 
 // CopyrightLine is the second banner line.
@@ -59,13 +91,24 @@ func CopyrightLine() string {
 }
 
 // EngineVersion reports the linked gtfparser module version, if known.
-func EngineVersion() string {
+func EngineVersion() string { return moduleVersion("github.com/waypointmu/gtfparser") }
+
+// coreVersion is the linked engine: its tag, or the branch and commit of a local checkout.
+func coreVersion() string {
+	v := moduleVersion("github.com/waypointmu/waypointmu")
+	if v == "(devel)" {
+		return cmp.Or(engineSource, "local")
+	}
+	return v
+}
+
+func moduleVersion(path string) string {
 	bi, ok := debug.ReadBuildInfo()
 	if !ok {
 		return ""
 	}
 	for _, d := range bi.Deps {
-		if d.Path == "github.com/waypointmu/gtfparser" {
+		if d.Path == path {
 			if d.Replace != nil && d.Replace.Version == "" {
 				return d.Version + " (local)"
 			}

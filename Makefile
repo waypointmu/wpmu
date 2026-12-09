@@ -1,16 +1,23 @@
 # WaypointMU (wpmu)
-# the version is the VERSION file, embedded at compile time
-VERSION ?= $(shell cat VERSION)
-LDFLAGS := -s -w
+# the version comes from version/ and git (scripts/version.sh)
+VERSION ?= $(shell ./scripts/version.sh)
+PKG := github.com/waypointmu/wpmu/internal/client
+LDFLAGS = -s -w -X $(PKG).versionOverride=$(VERSION) -X $(PKG).buildSource=$(shell ./scripts/version.sh source) \
+  -X $(PKG).engineSource=$(if $(filter off,$(GOWORK)),,$(shell ./scripts/version.sh source ../waypointmu))
 # dependencies come from tagged releases (go.mod); a go.work in a parent folder is ignored unless GOWORK is set
 export GOWORK ?= off
 
-.PHONY: all build run test vet vet-windows fmt wiki helpcheck help-fixture compat dist dist-all dist-windows packages clean
+.PHONY: alpha beta release all build run test vet vet-windows fmt wiki helpcheck help-fixture compat dist dist-all dist-windows packages clean
 
 all: build
 
 build:
+	@test -n "$(VERSION)"
 	go build -trimpath -ldflags "$(LDFLAGS)" -o wpmu ./cmd/wpmu
+
+# declare the version being worked on: make alpha V=0.2.0 (then commit version/)
+alpha beta release:
+	@./scripts/version.sh declare $@ "$(V)"
 
 # go run, as a development build
 run:  # with the repository's library copies (libraries are not in the binary); make run ARGS="localhost 4101"

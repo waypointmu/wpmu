@@ -9,4 +9,5 @@ go.work.sum
 .claude/
 
 /dist
+/version/VERSION
 /build/
