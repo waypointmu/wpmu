@@ -22,7 +22,11 @@ By default (`auto`) the bar shows while a panel is open or a mode is on, and sta
 /hints show category text [-1 id] [-p priority]
 ```
 
-`/hints` alone turns the bar off, or back on. `on` always shows the best hint, `off` never, `auto` is the default. A category turns one kind of hint on or off: `windows`, `devtools`, `emoji`, `packages`, `session`, `firstuse`, `modes`, `user`, or a script's or game's own (`pkg:name`, `ext:name`); `list` shows them with how many one-time hints you have dismissed, `reset` shows those again, and `dismiss` stops the one-time hint on screen now. `show` puts up a hint of your own from TinyFugue; keys written in braces (`{^X n}`) are drawn as keys.
+`/hints` alone turns the bar off, or back on. `on` always shows the best hint, `off` never, `auto` is the default.
+<!-- tui -->
+Turning the bar on or off (not `auto`, and not one category) also shows or hides the short keys in widget titles ([[/widget]]).
+<!-- end -->
+ A category turns one kind of hint on or off: `windows`, `devtools`, `emoji`, `packages`, `session`, `firstuse`, `modes`, `user`, or a script's or game's own (`pkg:name`, `ext:name`); `list` shows them with how many one-time hints you have dismissed, `reset` shows those again, and `dismiss` stops the one-time hint on screen now. `show` puts up a hint of your own from TinyFugue; keys written in braces (`{^X n}`) are drawn as keys.
 
 Scripts use `wpmu.hints.show{id=..., text=..., panel=...}` (Lua) or `wpmu.hints.show({...})` (JavaScript), `wpmu.hints.clear(id)` and `wpmu.hints.on()`. A game's hints show only on its own panels and never while you type in the world.
 

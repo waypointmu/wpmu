@@ -34,7 +34,9 @@ The variable `wpmu_dialogs` lists the names this client knows. A name it does no
 
 ```
 /def -i addworld = \
-    /if ( {#} == 0 & wpmu_typed() & wpmu_dialog("worlds-add") ) /return 1%; /endif%; \
+    /if ( {#} == 0 & wpmu_typed() & wpmu_dialog("worlds-add") ) \
+        /return 1%; \
+    /endif%; \
     /@addworld %*
 ```
 

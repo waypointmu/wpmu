@@ -101,7 +101,7 @@ Scripts can raise events of their own to talk to each other.
 | `wpmu.display()` | what the screen can do: the client, colour depth, size, UTF-8, screen reader, images, mouse and links |
 | `wpmu.supports(name)` | whether a widget or feature can be shown here |
 
-`wpmu.ui` builds windows, screens and widgets that both clients can show (in wpmu as text cells, in the WaypointMU Client as real windows). It comes from the **wpmu-ui** library, so it is there once that library is installed (see [[Libraries]]). It is the toolkit the CMCP console client is built with, and its interface may still change.
+`wpmu.ui` builds windows, screens and widgets that both clients can show (in wpmu as text cells, in the WaypointMU Client as real windows). It comes with the program (it is part of cairn, the JavaScript library built into both clients), so there is nothing to install. Its interface may still change.
 
 ## Network and files
 

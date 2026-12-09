@@ -25,13 +25,13 @@ The screen has three parts, from top to bottom, plus optional panels around them
 
 Each world has its own output window and keeps its own text, so switching worlds switches what you see — [[Worlds]]. Long lines are wrapped for you. Wrapping is controlled by the variables `wrap` (on by default), `wrapsize`, `wrapspace` and `wrappunct`; `/set wrap=off` stops it. wpmu follows Unicode line-breaking rules, so wide and combining characters wrap correctly.
 
-Scrolling back is Page Up and Page Down. With `/more on` the window pauses at the end of each screenful and the status line shows `More` with the number of lines waiting; Tab shows the next page. `/more off` turns the pager off again; [[/more]] has the rest.
+Scrolling back is Page Up and Page Down; the view stays where you put it until you type or scroll back to the end. With `/more on` the window pauses at the end of each screenful and the status line shows `More` with the number of lines waiting; Tab shows the next page. `/more off` turns the pager off again; [[/more]] has the rest.
 
 `/visual off` switches to non-visual mode, where wpmu stops drawing the three-part screen and just prints lines in the terminal; `/visual on` returns.
 
 ## The input window
 
-Below the status line. It is `isize` lines tall (three by default) and holds the line you are typing. The last few lines you entered stay visible above it. A long line wraps inside the window. When the game asks for a password, wpmu hides what you type.
+Below the status line. It is `isize` lines tall (three by default; Alt-Up, Alt-Down and [[/inputsize]] change it for each world) and holds the line you are typing. The last few lines you entered stay visible above it. A long line wraps inside the window. When the game asks for a password, wpmu hides what you type.
 
 ## The status line
 

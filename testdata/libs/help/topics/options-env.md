@@ -10,6 +10,7 @@ only: tui
 ```
 wpmu [-L<dir>] [-f] [-c<cmd>] [-nlq] [-v] [world | host port]
 wpmu --update [-y] [-channel=stable|prerelease]
+wpmu -r [-d] [pid|name]
 ```
 
 | option | meaning |
@@ -22,6 +23,10 @@ wpmu --update [-y] [-channel=stable|prerelease]
 | `-n` | do not connect automatically |
 | `--no-buffer` | keep no scrollback on disk — [[Kept scrollback]] |
 | `-l` | no automatic login |
+| `-r` | come back to a wpmu in the background; `-d` takes it over from the terminal that has it — [[/detach and wpmu -r]] |
+| `--single` | run as one process, which cannot detach |
+| `--detachable` | allow `/detach` although `-c` was given |
+| `--remote-inspect`, `--remote-act` | start with remote control on — [[/remote]] |
 | `-q` | quiet login (hides the first lines of the server's output while logging in) |
 | `-v`, `--version` | print the version and exit |
 | `-h`, `--help` | print the usage and exit |
@@ -45,6 +50,7 @@ wpmu -c'/set more=on' mymud      set one thing, then connect
 | `LANG`, `LC_ALL`, `LC_CTYPE` | when none of them says UTF-8, console screens draw with ASCII only (see `%cmcp_ascii`) |
 | `WPMU_LIBDIR` | the first place wpmu looks for an installed library — [[Installing wpmu]] |
 | `WPMU_NO_UPDATE_CHECK` | set to `1` to switch off the daily update check for that run |
+| `WPMU_SINGLE` | set to `1` to run as one process, as `--single` does |
 | `WPMU_RESTART_TIMEOUT` | how long `/restart` waits for the new copy, for example `20s` — [[Restarting without dropping connections]] |
 
 There are a few more that wpmu uses internally or that exist for developers (`WPMU_RESTART_STATE`, `WPMU_RESTART_FDS`, `WPMU_RESTART_READY` carry a restart to the new process; `WPMU_UPDATE_API`, `WPMU_UPDATE_WEB` and `WPMU_UPDATE_REPO` point the updater at another server for testing; `WPMU_DUMP_DIR` records console screens). Do not set them in normal use.

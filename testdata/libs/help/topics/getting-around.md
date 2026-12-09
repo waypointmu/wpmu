@@ -26,10 +26,11 @@ The input line is edited like most terminal programs:
 | Up, Down, Ctrl-P, Ctrl-N | earlier and later lines you typed |
 | Esc p, Esc n | search your history for lines starting like what you have typed |
 | Ctrl-L | redraw the screen |
+| Alt-Up, Alt-Down | make the input window taller or shorter ([[/inputsize]]) |
 
 ## Output and scrollback
 
-New text appears at the bottom of the output window. **Page Up** and **Page Down** move back and forward through what the window remembers, and so does the mouse wheel while wpmu has the mouse (three lines a notch; over a panel the wheel scrolls that panel). Esc h scrolls half a page. While wpmu has the mouse, dragging selects text and copies it. When wpmu takes the mouse, and how copying works inside tmux, is in [[Mouse, copying and tmux]].
+New text appears at the bottom of the output window. **Page Up** and **Page Down** move back and forward through what the window remembers, and so does the mouse wheel while wpmu has the mouse (three lines a notch; over a panel the wheel scrolls that panel). Esc h scrolls half a page. Where you scrolled to stays there while new text arrives, with the pager off too; typing, or scrolling back down to the end, returns to the newest text. While wpmu has the mouse, dragging selects text and copies it. When wpmu takes the mouse, and how copying works inside tmux, is in [[Mouse, copying and tmux]].
 
 wpmu can also stop the output at the end of a screenful so you do not miss anything. This is the "more" pager. It is off until you turn it on with `/more on` (or `/set more=on`). While it is on, new text that does not fit is held and the status line shows `More` and how many lines are waiting. **Tab** shows the next page, and Esc j throws the held text away. See [[Windows and the status line]].
 
@@ -39,7 +40,7 @@ Every connection has its own output window. Esc `{` and Esc `}` (or Esc Left and
 
 ## Leaving
 
-`/quit` leaves wpmu and closes your connections. If you want to replace wpmu with a newer copy and keep the connections open, see [[Restarting without dropping connections]]. If you want your connections to survive even when you close the terminal, see [[Squatter]].
+`/quit` leaves wpmu and closes your connections. To get your shell back and keep everything running, use `/detach`, and `wpmu -r` to return ([[/detach and wpmu -r]]). If you want to replace wpmu with a newer copy and keep the connections open, see [[Restarting without dropping connections]]. Closing the terminal window does the same as `/detach`. To reach your connections from other devices, see [[Squatter]].
 
 ## Getting help
 

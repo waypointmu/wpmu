@@ -17,6 +17,8 @@ only: tui
                   carried is reconnected
 ```
 
+`/reboot`, TinyFugue's name for it, does the same (`-y` is accepted and changes nothing).
+
 `/update -y -r` installs a new version and restarts into it in one step — [[Updating wpmu]].
 
 ## What is kept
@@ -26,7 +28,11 @@ only: tui
 * which world is in front, the status line, and your variables, macros, triggers, hooks, key bindings, worlds, running timers (`/repeat`, `/at`) and limits;
 * your panels and layouts, and the existing size of canvases;
 * dead sockets, with their windows;
-* the [[Squatter]]: its listening socket, its sessions with their scrollback, and the devices that are connected stay connected, with no new pairing and the same fingerprint;
+* your `/worldset` settings, and `/scripts off`;
+* when you started wpmu so that it can detach, its process number and name for `wpmu -r` ([[/detach and wpmu -r]]);
+* the [[Squatter]]: its listening socket, its sessions with their scrollback, and the devices that are connected stay connected, with no new pairing and the same fingerprint.
+
+Scripts start afresh: the packages of the carried worlds run again, and so do the files you loaded with `/loadlua` or `/loadjs`, but what their Lua and JavaScript held in memory is gone.
 
 A game that supports the console protocol is told to start the exchange again afterwards; see [[CMCP console protocol]].
 
@@ -36,6 +42,7 @@ A game that supports the console protocol is told to start the exchange again af
 * The pixels of canvases: the canvas exists again, empty, until a script draws on it.
 * A device of the [[Squatter]] whose connection cannot be carried (TLS 1.2 with a non-AEAD cipher, or one that renegotiated): it reconnects by itself and carries on from the last line it had. `/restart` does not refuse for it.
 * Open pipes and the stack of macros being run.
+* Remote control you turned on with [[/remote]]. What wpmu was started with comes back, less what you had turned off.
 * **Library files are not run again.** The new program's copy of the standard library does not replace macros the old process already loaded. If the new version changed the library, `/load` the file or quit and start wpmu again.
 
 ## If something goes wrong

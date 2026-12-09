@@ -18,7 +18,7 @@ Two TinyFugue debugging and maintenance commands that WaypointMU keeps only so o
 ## What they do here
 
 * `/core` was a way to make TinyFugue crash on purpose and leave a core dump for a developer. In both WaypointMU clients it does nothing: it prints nothing and returns 1. `/features core` reports `-core`.
-* `/reboot` was a way to restart the program in place while keeping connections. Neither client supports it: it prints `/reboot: not supported by this client` and returns 0. Any argument other than `-y` is an error.
+* `/reboot` restarts the program in place while keeping connections. In wpmu it is the same as `/restart`; `-y` is accepted and changes nothing. The WaypointMU Client does not support it: it prints `/reboot: not supported by this client` and returns 0, and any argument other than `-y` is an error.
 
 ## Restarting instead
 
@@ -31,7 +31,7 @@ If WaypointMU itself crashes, there is no need for a core dump: see [[Reporting 
 
 ## Compatibility
 
-Both are accepted, so scripts that mention them still load, but neither does what it did in TinyFugue.
+Both are accepted, so scripts that mention them still load. `/core` does not do what it did in TinyFugue; `/reboot` does only in wpmu.
 
 ## See also
 
