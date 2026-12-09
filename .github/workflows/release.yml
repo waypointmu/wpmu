@@ -54,7 +54,7 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
         run: |
           mkdir -p dist
-          for target in linux/amd64 linux/arm64 linux/386 linux/arm/7 freebsd/amd64 freebsd/arm64 darwin/amd64 darwin/arm64; do
+          for target in linux/amd64 linux/arm64 freebsd/amd64 freebsd/arm64 darwin/amd64 darwin/arm64; do
             IFS=/ read -r os arch arm <<< "$target"
             ./scripts/dist.sh "$VERSION" "$os" "$arch" "$arm"
           done
@@ -65,7 +65,7 @@ jobs:
         env:
           VERSION: ${{ steps.v.outputs.version }}
         run: |
-          for target in amd64 arm64 386 arm/7; do
+          for target in amd64 arm64; do
             IFS=/ read -r arch arm <<< "$target"
             ./scripts/package.sh "$VERSION" "$arch" "$arm"
           done

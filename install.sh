@@ -228,8 +228,7 @@ esac
 case "$(uname -m)" in
   x86_64|amd64) arch=amd64 ;;
   aarch64|arm64) arch=arm64 ;;
-  i386|i686) arch=386 ;;
-  armv7*|armv8l) arch=armv7 ;;
+  i386|i686|armv7*|armv8l) die "there is no 32-bit build of wpmu (this machine says $(uname -m)); build it from source with Go" ;;
   *) die "unsupported CPU: $(uname -m)" ;;
 esac
 label="$os-$arch"
