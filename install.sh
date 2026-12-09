@@ -215,6 +215,7 @@ if [ "$uninstall" = y ]; then
     [ "$ANS" = y ] || { say "Nothing removed."; exit 0; }
   fi
   run rm -f "$bindir/wpmu" "$bindir/wpmu.old" "$bindir/wpmu.new"
+  run rm -rf "$(dirname "$bindir")/share/waypointmu/libs"
   ! ours "$bindir/gtf" || run rm -f "$bindir/gtf"
   ! ours "$bindir/tf" || run rm -f "$bindir/tf"
   run rm -f "$bindir/gtf.old"
@@ -335,6 +336,12 @@ run cp "$src/bin/wpmu" "$bindir/wpmu.new"
 run chmod 755 "$bindir/wpmu.new"
 [ ! -f "$bindir/wpmu" ] || run cp -p "$bindir/wpmu" "$bindir/wpmu.old"
 run mv "$bindir/wpmu.new" "$bindir/wpmu"
+# the signed base libraries that ride beside the program (the program installs them at its first start)
+shipped="$(dirname "$bindir")/share/waypointmu/libs"
+if [ -d "$src/share/waypointmu/libs" ]; then
+  run mkdir -p "$shipped"
+  run cp "$src"/share/waypointmu/libs/*.mudcpk "$shipped/"
+fi
 drop_old_gtf
 link_gtf
 link_tf

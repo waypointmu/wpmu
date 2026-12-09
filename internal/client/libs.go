@@ -95,6 +95,28 @@ func missingNeeds(cfg Config) []pkg.Need {
 	return out
 }
 
+// seedShippedLibs installs the libraries that came with the program (the .mudcpk files in its libs
+// folder, waypointmu/pkg's shipped.go) into the data folder when it has none, or an older one, so a
+// fresh install has nothing to download. What the user downloaded is never replaced.
+func seedShippedLibs(cfg Config) {
+	var archives [][]byte
+	for _, sp := range pkg.ReadShipped() {
+		for _, n := range libNeeds {
+			if sp.ID == pkg.LibNamespace+n.ID {
+				archives = append(archives, sp.Data)
+			}
+		}
+	}
+	if len(archives) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if _, err := newLibs(cfg.HomeDir).InstallShipped(ctx, archives); err != nil {
+		fmt.Fprintln(os.Stderr, "wpmu: the libraries that came with it could not be installed:", err)
+	}
+}
+
 // wpmuHome is the data folder (~/.wpmu; %APPDATA%\WaypointMU on Windows; $WPMU_HOME).
 func wpmuHome(home string) string { return dataDirFor(home) }
 

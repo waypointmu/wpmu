@@ -11,6 +11,7 @@
 #                                 gtf/ is a copy of wpmu/ for scripts that /load %{GTFLIBDIR}/gtf/... from before the rename
 # Transition: it also writes dist/gtf-VERSION-<label>.tar.gz in the old layout (bin/gtf, lib/gtf), so gtf
 # binaries from before the rename can still update themselves; drop it once no gtf release is in use.
+#   share/waypointmu/libs   the signed base libraries (.mudcpk) the program installs at its first start (scripts/shipped.sh)
 #   install.sh README.md LICENSE
 # The Windows zip unpacks to the same layout with bin/wpmu.exe, no install.sh and no gtf archive, and
 # with lib/wpmu/install.json, so the unpacked folder uses the libraries it bundles; without them
@@ -61,12 +62,15 @@ else
   ln -s wpmu "$stage/$d/bin/gtf"
 fi
 
-# Libraries are never compiled into the binary nor put in the archive (waypointmu ruling R6): wpmu
-# downloads the signed releases into its data folder. The archive has only wpmu's own scripts.
+# Libraries are never compiled into the binary (waypointmu ruling R6). The archive carries wpmu's own
+# scripts, and the signed base libraries as files beside the program (below).
 cp -R gtflib/wpmu "$stage/$d/lib/wpmu/wpmu"
 chmod -R u+w "$stage/$d/lib/wpmu"
 mkdir -p "$stage/$d/lib/wpmu/docs"
 cp docs/*.md "$stage/$d/lib/wpmu/docs/"
+# the signed base libraries ride beside the program, in share/waypointmu/libs: a first start installs them with
+# no download, and what the user downloaded or updated in ~/.wpmu overrides them (waypointmu/pkg shipped.go)
+./scripts/shipped.sh "$stage/$d/share/waypointmu/libs" tf-lib cairn-tf help wpmu-ui mudlet-lua
 if [ "$os" = windows ]; then
   cp README.md LICENSE "$stage/$d/"
   # the unpacked folder is the install: lib/wpmu next to bin/ is found

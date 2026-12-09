@@ -199,6 +199,7 @@ func Main(args []string) int {
 	if note := migrateInstallDir(home, exePath()); note != "" {
 		cfg.MigrateNote = strings.TrimPrefix(cfg.MigrateNote+"\n"+note, "\n")
 	}
+	seedShippedLibs(cfg) // the libraries that came with the program, before anything looks for them
 	libsAsked := false
 	// the ordinary start is split in two (internal/detach): the client in the background, and this
 	// command as the doorway that shows it here

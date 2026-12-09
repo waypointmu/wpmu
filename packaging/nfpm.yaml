@@ -36,6 +36,9 @@ contents:
   - src: dist/.pkg-root/lib/wpmu
     dst: /usr/lib/wpmu
     type: tree
+  - src: dist/.pkg-root/share/waypointmu/libs
+    dst: /usr/share/waypointmu/libs
+    type: tree
   - src: dist/.pkg-root/doc
     dst: /usr/share/doc/wpmu
     type: tree
