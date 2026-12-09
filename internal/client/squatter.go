@@ -275,6 +275,13 @@ func (c *Client) addLine(scr *ui.Screen, cells []layout.Cell) bool {
 // persistent scrollback. (A device's tf.exec still gets the output of the command it ran.)
 func (c *Client) termNote(text string) { c.termNoteTo(c.screenFor(), text) }
 
+// keepLocal marks what is printed until the returned func runs as termNote is: this terminal only.
+func (c *Client) keepLocal() func() {
+	was := c.localOnly
+	c.localOnly = true
+	return func() { c.localOnly = was }
+}
+
 // termNoteTo is termNote on a given screen.
 func (c *Client) termNoteTo(scr *ui.Screen, text string) {
 	c.localOnly = true

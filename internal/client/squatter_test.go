@@ -645,9 +645,13 @@ func TestSquatterDoesNotForwardTheClientsOwnText(t *testing.T) {
 	c.Do(func(in *gtfparser.Interp) {
 		in.Exec("/set squatter_local=on")
 		c.squatCheck()
+		in.Exec("/help") // stays on this terminal even so
 		in.Exec("/echo local note two")
 	})
 	got = readUntil(t, pc, func(l string) bool { return strings.HasSuffix(l, "local note two") })
+	if n := len(got); n > 1 {
+		t.Fatalf("/help reached the remote client: %q", got)
+	}
 	if !contains(got, "system:local note two") {
 		t.Fatalf("%q", got)
 	}
