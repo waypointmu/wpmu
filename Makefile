@@ -78,7 +78,7 @@ dist-windows:
 # Every platform the release has (the installer covers all but Windows, which is a zip).
 dist-all:
 	@mkdir -p dist
-	@set -e; for t in linux/amd64 linux/arm64 linux/386 linux/arm/7 freebsd/amd64 freebsd/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do \
+	@set -e; for t in linux/amd64 linux/arm64 freebsd/amd64 freebsd/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do \
 	  os=$${t%%/*}; rest=$${t#*/}; arch=$${rest%%/*}; arm=""; case "$$rest" in */*) arm=$${rest#*/};; esac; \
 	  ./scripts/dist.sh "$(VERSION)" "$$os" "$$arch" "$$arm"; \
 	done

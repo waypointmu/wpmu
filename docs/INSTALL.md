@@ -19,7 +19,7 @@ even when piped from curl). Every question has a switch, so it also runs unatten
 `--user|--global`, `--prefix DIR`, `--bindir DIR`, `--libdir DIR`, `--update-check|--no-update-check`,
 `--channel stable|prerelease`, `--version 0.0.2`, `--yes`, `--uninstall`.
 
-It downloads the release tarball for your OS and CPU (Linux, FreeBSD, macOS; amd64, arm64, 386, armv7), verifies
+It downloads the release tarball for your OS and CPU (Linux, FreeBSD, macOS; amd64 or arm64; there are no 32-bit builds), verifies
 its SHA-256 against the release's `SHA256SUMS` (it refuses to install anything it cannot verify), and replaces the
 program atomically, so it is safe to run while an old wpmu is running. Re-running it upgrades; an up-to-date
 install is left alone. `--uninstall` removes the program and library (never `~/.wpmu`).
@@ -54,7 +54,7 @@ reinstalls; a `local.tf` at the top of `<libdir>` is kept too).
 
 ### Debian/Ubuntu and RedHat/Fedora packages
 
-Each release also publishes `wpmu_VERSION_ARCH.deb` and `wpmu-VERSION-1.ARCH.rpm` (amd64, arm64, 386, armv7; a pre-release such as `0.0.2-alpha1` is packaged as `0.0.2~alpha1`, which sorts before `0.0.2`):
+Each release also publishes `wpmu_VERSION_ARCH.deb` and `wpmu-VERSION-1.ARCH.rpm` (amd64, arm64; a pre-release such as `0.0.2-alpha1` is packaged as `0.0.2~alpha1`, which sorts before `0.0.2`):
 
 ```
 sudo apt install ./wpmu_0.0.2_amd64.deb          # or: sudo dpkg -i ...

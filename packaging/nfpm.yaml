@@ -1,5 +1,5 @@
 # Builds the .deb and .rpm of wpmu with nfpm (https://nfpm.goreleaser.com); driven by scripts/package.sh,
-# which sets WPMU_VERSION and WPMU_ARCH (amd64 arm64 386 arm7) and stages the files to package in dist/.pkg-root
+# which sets WPMU_VERSION and WPMU_ARCH (amd64 arm64) and stages the files to package in dist/.pkg-root
 # (nfpm does not expand environment variables in the contents paths).
 #
 # A package-managed wpmu is owned by the system package manager: /update only reports new versions there
