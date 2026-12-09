@@ -20,7 +20,7 @@ func TestRestartAsksForANewGNextSession(t *testing.T) {
 	g.srv.Send(nettest.IAC(telnet.WILL, telnet.OptGMCP))
 	g.wait(`"GNext 1"`)
 	g.send("GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{}})
-	g.wait(`Player.Place`)
+	g.wait(`GNext.Core.Client`) // the client answers a welcome; it asks for no Player.Place (the server pushes it, ADR 0017)
 	if err := r.restart(false); err != nil {
 		t.Fatal(err)
 	}
@@ -29,5 +29,5 @@ func TestRestartAsksForANewGNextSession(t *testing.T) {
 	g.wait(`Core.Supports.Set [`)
 	g.wait(`"GNext 1"`)
 	g.send("GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{}})
-	g.wait(`Player.Place`)
+	g.wait(`GNext.Core.Client`)
 }
