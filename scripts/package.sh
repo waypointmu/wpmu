@@ -23,13 +23,14 @@ fi
 ver="${1#v}"; ver="${ver%-rel}"
 goarch="$2"; arm="${3:-}"
 [ -n "$ver" ] && [ -n "$goarch" ] || { echo "version and GOARCH must not be empty" >&2; exit 2; }
-# the version is the VERSION file (embedded at compile time); a release must be built from a tree whose
-# VERSION matches the tag. WPMU_VERSION_OVERRIDE=1 builds the tree as another version (packaging tests only).
-vflag=""
-if [ "$ver" != "$(tr -d '[:space:]' < VERSION)" ]; then
-  [ -n "${WPMU_VERSION_OVERRIDE:-}" ] || { echo "version $ver does not match the VERSION file ($(tr -d '[:space:]' < VERSION)); bump VERSION first" >&2; exit 2; }
-  vflag="-X github.com/waypointmu/wpmu/internal/client.versionOverride=$ver"
+# a release must be built from the tree that counts to this version (scripts/version.sh).
+# WPMU_VERSION_OVERRIDE=1 builds the tree as another version (packaging tests only).
+if [ -z "${WPMU_VERSION_OVERRIDE:-}" ]; then
+  here=$(./scripts/version.sh)
+  [ "$ver" = "$here" ] || { echo "version $ver does not match this tree ($here); see scripts/version.sh" >&2; exit 2; }
 fi
+pkg=github.com/waypointmu/wpmu/internal/client
+vflag="-X $pkg.versionOverride=$ver -X $pkg.buildSource=$(./scripts/version.sh source)"
 
 nfarch="$goarch"; [ "$goarch" = arm ] && nfarch="arm${arm:-7}"
 

@@ -56,8 +56,9 @@ func (v Version) String() string {
 	return s
 }
 
-// IsPrerelease reports whether v has a pre-release part.
-func (v Version) IsPrerelease() bool { return len(v.Pre) > 0 }
+// IsPrerelease reports whether v is not a release: it has a pre-release part other than "r"
+// (0.2.0-r.3 is a release; alpha, beta and r sort in that order).
+func (v Version) IsPrerelease() bool { return len(v.Pre) > 0 && v.Pre[0] != "r" }
 
 // Compare returns -1, 0 or 1 following semver precedence (a pre-release sorts before its release;
 // numeric identifiers sort numerically and before alphanumeric ones).

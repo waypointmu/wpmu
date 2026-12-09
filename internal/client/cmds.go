@@ -66,10 +66,11 @@ func (c *Client) install() {
 // names TinyFugue's author; credit to him is in the startup banner, /help copyright and the README.)
 // The two lines keep the shape the tf library's /ver parses: "% <version>." then "% Copyright ...".
 func (c *Client) cmdVersion(in *gtfparser.Interp, args string) gtfparser.Value {
-	in.Host.Echo("% " + VersionVar() + ".")
+	in.Host.Echo("% " + versionDetail() + ".")
 	in.Host.Echo("% Copyright (C) " + Year + " " + Holder + ".")
-	if ev := EngineVersion(); ev != "" {
-		in.Host.Echo("% Scripting engine: gtfparser " + ev + ".") // after the two lines the library's /ver parses
+	// after the two lines the library's /ver parses
+	if v := coreVersion(); v != "" {
+		in.Host.Echo("% Engine: waypointmu " + v + ", gtfparser " + EngineVersion() + ".")
 	}
 	return gtfparser.Int(1)
 }

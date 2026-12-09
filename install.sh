@@ -252,7 +252,7 @@ if [ -z "$tag" ]; then
     # the API allows only 60 calls an hour per IP address; the release feed is not rate limited
     tags=$(get "$WEB_BASE/$REPO/releases.atom" 2>/dev/null | sed -n 's#.*<id>tag:github.com,2008:Repository/[0-9]*/\(v[^<]*\)</id>.*#\1#p') || tags=""
     if [ "$want_pre" = y ]; then tag=$(printf '%s\n' "$tags" | head -n1)
-    else tag=$(printf '%s\n' "$tags" | grep -e '-rel$' | head -n1) || tag=""; fi
+    else tag=$(printf '%s\n' "$tags" | grep -E -e '-(rel|r\.[0-9]+)$' | head -n1) || tag=""; fi
   fi
   [ -n "$tag" ] || die "could not find a release; see https://github.com/$REPO/releases"
 fi

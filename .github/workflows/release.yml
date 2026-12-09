@@ -2,15 +2,17 @@
 # packages for Linux, and publishes them,
 # with checksums, as a GitHub Release when a version tag is pushed:
 #
-#   git tag v0.0.2-rel && git push origin v0.0.2-rel           final release (files and version are 0.0.2)
-#   git tag v0.0.2-alpha1 && git push origin v0.0.2-alpha1     pre-release (also -beta1)
+#   v=$(./scripts/version.sh) && git tag v$v && git push origin v$v
+#
+# The tag is the tree's version (scripts/version.sh): 0.2.0-alpha.12 and -beta.N are pre-releases,
+# 0.2.0-r.N is a release.
 #
 # It can also be run by hand from the Actions tab to try the build; the files are then kept as artifacts.
 name: release
 
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+-rel', 'v[0-9]+.[0-9]+.[0-9]+-alpha*', 'v[0-9]+.[0-9]+.[0-9]+-beta*']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+-rel', 'v[0-9]+.[0-9]+.[0-9]+-alpha*', 'v[0-9]+.[0-9]+.[0-9]+-beta*', 'v[0-9]+.[0-9]+.[0-9]+-r.*']
   workflow_dispatch:
 
 # no build here may put the builder's folder names into a binary
@@ -29,6 +31,8 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # scripts/version.sh counts commits
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -39,10 +43,11 @@ jobs:
       - name: Version
         id: v
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; v="${v%-rel}"; else v="0.0.0-${GITHUB_SHA::7}"; fi
+          here="$(./scripts/version.sh)"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; else v="$here"; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
-          if [[ "$GITHUB_REF" == refs/tags/v* && "$v" != "$(tr -d '[:space:]' < VERSION)" ]]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match the VERSION file ($(cat VERSION)); bump VERSION, commit, and tag again"; exit 1
+          if [[ "$v" != "$here" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match this tree ($here); see scripts/version.sh"; exit 1
           fi
       - name: Build every platform
         env:
@@ -91,4 +96,4 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
-          prerelease: ${{ !endsWith(github.ref_name, '-rel') }}
+          prerelease: ${{ !contains(github.ref_name, '-r.') }}

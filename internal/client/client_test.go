@@ -201,7 +201,7 @@ func TestIdentityBannerVersionAndCopyright(t *testing.T) {
 	})
 	c.Flush()
 	txt = scr.Text()
-	for _, w := range []string{"% WaypointMU version " + Version + " (wpmu), compatible with", "\n5.0 beta 8\n"} {
+	for _, w := range []string{"% " + versionDetail() + ".", "\n5.0 beta 8\n"} {
 		if !strings.Contains(txt, w) {
 			t.Errorf("missing %q:\n%s", w, scr.Dump())
 		}
@@ -277,7 +277,7 @@ func TestVersionCommandHasNoKenKeys(t *testing.T) {
 	waitScreen(t, c, scr, "Copyright (C) "+Year+" "+Holder)
 	var text string
 	c.Do(func(*gtfparser.Interp) { text = scr.Text() })
-	i := strings.Index(text, "% "+VersionVar()+".")
+	i := strings.Index(text, "% "+versionDetail()+".")
 	if i < 0 {
 		t.Fatalf("version line missing:\n%s", text)
 	}
@@ -287,13 +287,13 @@ func TestVersionCommandHasNoKenKeys(t *testing.T) {
 	}
 }
 
-// The version is the VERSION file's content, compiled in: a plain build says the right number.
-func TestVersionComesFromVersionFile(t *testing.T) {
+// A build without the scripts says what version/ declares.
+func TestVersionComesFromVersionDir(t *testing.T) {
 	if versionOverride == "" && Version != wpmu.Version() {
-		t.Fatalf("Version = %q, VERSION file = %q", Version, wpmu.Version())
+		t.Fatalf("Version = %q, declared = %q", Version, wpmu.Version())
 	}
 	if _, err := update.ParseVersion(Version); err != nil {
-		t.Fatalf("the VERSION file must hold a semantic version: %v", err)
+		t.Fatalf("version/ must declare a version: %v", err)
 	}
 	if !strings.Contains(VersionLine(), Version) {
 		t.Fatalf("VersionLine %q lacks %q", VersionLine(), Version)
