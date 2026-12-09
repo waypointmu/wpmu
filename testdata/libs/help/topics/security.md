@@ -95,7 +95,7 @@ It stops scripts, packages and extensions; your TinyFugue macros keep running. S
 
 ## What is checked before code arrives
 
-* **Libraries** (tf-lib, mudlet-lua, cmcp-0.2, wpmu-ui) are signed releases; their checksums are recorded when they are downloaded and checked at every start. See [[Libraries]].
+* **Libraries** (tf-lib, cairn-tf, help, mudlet-lua) are signed releases; their checksums are recorded when they are downloaded and checked at every start. See [[Libraries]].
 * **WaypointMU packages** (`.wpk`) install only when the package registry vouches for that exact release.
 * **Mudlet packages** carry no signature, so wpmu shows what one contains and asks before installing it. A package a game offers is ignored unless you change `mudlet_push`. See [[Packages]].
 * **CMCP layout packs** are data, not programs. They are fetched only from the game's own address (or places you list), checked against the checksum the game announced, and the key that signed them is remembered the first time. See [[CMCP layout packs]].

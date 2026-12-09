@@ -1,12 +1,12 @@
 ---
 title: /devtools
-topics: /devtools, devtools, developer tools, debug console, protocol inspector
+topics: /devtools, /developertools, devtools, developer tools, debug console, protocol inspector
 section: Commands
 order: 100
 ---
 # /devtools
 
-Open the Developer Tools: a console that runs TF, Lua or JavaScript in a world's live scripts and shows the results as trees you can open, a protocol inspector that shows everything the game and the client say to each other, and a log of every event scripts can see. Both clients have them.
+Open the Developer Tools: a console that runs TF, Lua or JavaScript in a world's live scripts and shows the results as trees you can open, a protocol inspector that shows everything the game and the client say to each other, and a log of every event scripts can see. Both clients have them. `/developertools` is another name for `/devtools`.
 
 ## Usage
 

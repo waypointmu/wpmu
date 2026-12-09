@@ -17,8 +17,8 @@ wpmu puts your terminal in raw mode, so the keys that would normally send a sign
 * **Ctrl-C** does not interrupt or quit wpmu. It is a key like any other, unbound by default, so a stray Ctrl-C never drops your
   connections. Bind it if you want it to do something: `/bind ^C = /dokey dline` clears the input line.
 * **Ctrl-Z** does not stop wpmu either. To get back to your shell for a moment, use `/suspend`, or bind the key yourself:
-  `/bind ^Z = /suspend`. Type `fg` in the shell to come back; wpmu redraws and carries on, and your connections stay open while it is
-  stopped (though a game may disconnect you if you are gone too long).
+  `/bind ^Z = /suspend`. Type `fg` in the shell to come back; wpmu redraws. Your connections stay open meanwhile, and a wpmu that can detach
+  keeps running while you are away (wpmu: `/help reattach`).
 * **Ctrl-\\** is also just a key.
 
 On Windows, Ctrl-C is likewise a key; Ctrl-Break and closing the console window end wpmu.
@@ -39,11 +39,11 @@ current size at any time (see [[Screen and status functions]]).
 
 ## Hangup and terminate (SIGHUP, SIGTERM)
 
-A hangup arrives when the terminal wpmu runs in is closed, or the network connection to a remote shell drops. A terminate signal is the
-polite "please stop" from `kill` or from the system shutting down. In both cases wpmu ends at once and its connections to games close.
+A hangup arrives when the terminal wpmu runs in is closed, or the network connection to a remote shell drops. wpmu then goes to the
+background and keeps your connections: come back with `wpmu -r` (wpmu: `/help reattach`). A terminate signal is the polite "please
+stop" from `kill` or from the system shutting down; wpmu quits.
 
-If you want to keep playing through a lost terminal, run wpmu inside a terminal multiplexer such as tmux or screen, or use its own way of
-leaving the game running (see [[client]]). When wpmu runs without a screen (`wpmu --headless`), SIGINT and SIGTERM stop it
+A wpmu that cannot detach (`--single`, or started with `-c`) ends at once on either signal, and its connections to games close. When wpmu runs without a screen (`wpmu --headless`), SIGINT and SIGTERM stop it
 cleanly, as `/quit` does.
 
 The hook events `SIGHUP`, `SIGTERM`, `SIGUSR1` and `SIGUSR2` exist so that scripts which define them still load, but neither client fires
@@ -58,7 +58,8 @@ tf-lib's `/signal name` sends a signal to the client's own process, using the sh
 | `/signal` | lists the signal names the system knows |
 | `/signal HUP` | sends SIGHUP to the client itself |
 
-Because the clients do not catch these signals, `/signal HUP`, `/signal TERM`, `/signal USR1` and the like end the program. `/signal` is
+In a wpmu that can detach, `/signal HUP` does nothing and `/signal TERM` quits. In one that cannot, and for `/signal USR1` and the like,
+the signal ends the program. `/signal` is
 kept for TinyFugue scripts; you will rarely want it. See [[/signal]].
 
 ## The WaypointMU Client

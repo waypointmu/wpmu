@@ -20,14 +20,19 @@ What wpmu itself provides, with a pointer to the topic that explains it. Everyth
 | `/cmcp` | console protocol screens and settings | [[CMCP keys and commands]] |
 | `/worldset` | per-world settings (script limits, game type and more); `/addworld` takes them too | [[/worldset]] |
 | `/gametype` | the kind of game a world is (detected, or chosen) | [[Game type]] |
-| `/restart` | replace wpmu, keep connections | [[Restarting without dropping connections]] |
+| `/restart`, `/reboot` | replace wpmu, keep connections | [[Restarting without dropping connections]] |
 | `/scrollback` | the scrollback kept on disk: status, clear, export | [[Kept scrollback]] |
 | `/update` | check for and install a new version | [[Updating wpmu]] |
 | `/version` | wpmu's version and copyright | [[Versions and update checks]] |
 | `/squatter` | the remote-access server | [[Squatter]] |
 | `/pair` | pair a device with the squatter | [[Pairing devices]] |
-| `/attach`, `/detach` | be a display of a headless wpmu | [[Attaching to a headless wpmu]] |
-| `/devtools` | the Developer Tools panel: console, protocol inspector, events | [[/devtools]] |
+| `/detach` | put wpmu in the background; `wpmu -r` comes back | [[/detach and wpmu -r]] |
+| `/attach` | be a display of a headless wpmu | [[Attaching to a headless wpmu]] |
+| `/widget`, `/widgets` | arrange the widgets a game offers | [[/widget]] |
+| `/inputsize` | the height of the input window | [[/inputsize]] |
+| `/emojitype` | turn typed faces into emoji | [[/emojitype]] |
+| `/remote` | let a tool on this computer look into wpmu | [[/remote]] |
+| `/devtools`, `/developertools` | the Developer Tools panel: console, protocol inspector, events | [[/devtools]] |
 | `/winnav` | move between panels; the keys Ctrl-O and Ctrl-X ... call it | [[Moving between panels]] |
 
 ## Macros that come with wpmu

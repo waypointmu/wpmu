@@ -77,7 +77,8 @@ These are on the list to be fixed:
 
 * The Python and Lua bridges of some patched TinyFugue builds (`/python`, `/calllua` and the rest) answer "not supported by this
   client". WaypointMU has its own Lua and JavaScript instead. See [[Commands that are not supported]].
-* `/reboot` is not supported. In wpmu, `/restart` replaces the program without dropping your connections ([[client]]).
+* `/reboot` is not supported by the WaypointMU Client. In wpmu it is the same as `/restart`, which replaces the program without dropping
+  your connections ([[client]]).
 * wpmu always keeps one window per world; TinyFugue's single shared window is not available.
 * MCCP version 1 compression; version 2, which games use today, is supported.
 * wpmu reads keys as an xterm sends them and does not use your terminal's termcap entry ([[keys]]).

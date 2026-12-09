@@ -50,7 +50,7 @@ Mudlet interfaces have their own limits, so a broken script cannot swamp wpmu: `
 
 | command | does |
 |---|---|
-| `/extensions` | the client extensions (cmcp-0.2, wpmu-ui): version, where they load from, signed or not, running here, their grants |
+| `/extensions` | the client extensions: version, where they load from, signed or not, running here, their grants |
 | `/extensions off cmcp-0.2` | no CMCP in the current world (`-g`: in every world); `on` turns it back on, `default` follows the global switch again |
 | `/extensions reload <id>` | stop and start it |
 | `/extensions dev <id> <folder>` | load it from a development folder instead (unsigned; `/extensions dev <id> off` goes back) |

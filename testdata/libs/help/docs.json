@@ -1,0 +1,3288 @@
+{
+  "format": 1,
+  "title": "WaypointMU help",
+  "pages": [
+    {
+      "name": "attach",
+      "title": "Attaching to a headless wpmu",
+      "file": "topics/attach.md",
+      "section": "Remote access",
+      "order": 15,
+      "keywords": [
+        "attach",
+        "/attach",
+        "attach-suspend",
+        "headless-heads",
+        "headless_display",
+        "ext.head"
+      ]
+    },
+    {
+      "name": "boot",
+      "title": "How the clients start",
+      "file": "topics/boot.md",
+      "section": "Start here",
+      "order": 61,
+      "keywords": [
+        "boot",
+        "boot order",
+        "boot sequence",
+        "start-up order",
+        "startup order",
+        "load order",
+        "cairn-tf",
+        "stdlib.wpmu.tf",
+        "stdlib.wpmu-tui.tf",
+        "stdlib.wpmu-gui.tf",
+        "safe mode",
+        "--safe",
+        "--no-stdlib",
+        "--no-rc",
+        "--no-ext",
+        "--stdlib",
+        "WPMU_BOOTMODE",
+        "WPMU_STDLIB",
+        "wpmu_bootmode",
+        "wpmu_stdlib",
+        "wpmu_cairn",
+        "state.json",
+        "ledger",
+        "wpstate",
+        "decisions",
+        "repair"
+      ]
+    },
+    {
+      "name": "canvases",
+      "title": "Canvases and sprites",
+      "file": "topics/canvases.md",
+      "section": "Layouts and graphics",
+      "order": 30,
+      "keywords": [
+        "canvas",
+        "/canvas",
+        "sprite",
+        "/sprite",
+        "graphics",
+        "gtf-graphics",
+        "wpmu-graphics"
+      ]
+    },
+    {
+      "name": "cmcp-keys",
+      "title": "CMCP keys and commands",
+      "file": "topics/cmcp-keys.md",
+      "section": "Console protocol",
+      "order": 20,
+      "keywords": [
+        "cmcp-keys",
+        "/cmcp",
+        "cmcp-commands"
+      ]
+    },
+    {
+      "name": "cmcp-packs",
+      "title": "CMCP layout packs",
+      "file": "topics/cmcp-packs.md",
+      "section": "Console protocol",
+      "order": 40,
+      "keywords": [
+        "cmcp-packs",
+        "packs"
+      ]
+    },
+    {
+      "name": "cmcp-settings",
+      "title": "CMCP settings",
+      "file": "topics/cmcp-settings.md",
+      "section": "Console protocol",
+      "order": 30,
+      "keywords": [
+        "cmcp-settings",
+        "cmcp-themes",
+        "themes",
+        "cmcp-variables"
+      ]
+    },
+    {
+      "name": "cmcp",
+      "title": "CMCP console protocol",
+      "file": "topics/cmcp.md",
+      "section": "Console protocol",
+      "order": 10,
+      "keywords": [
+        "cmcp",
+        "console-protocol",
+        "consoles",
+        "cobra"
+      ]
+    },
+    {
+      "name": "cmd-addtiny",
+      "title": "/addtiny and the other world shortcuts",
+      "file": "topics/cmd-addtiny.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/addtiny",
+        "/addlp",
+        "/addlpp",
+        "/adddiku",
+        "/addtelnet"
+      ]
+    },
+    {
+      "name": "cmd-addworld",
+      "title": "/addworld",
+      "file": "topics/cmd-addworld.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/addworld"
+      ]
+    },
+    {
+      "name": "cmd-beep",
+      "title": "/beep",
+      "file": "topics/cmd-beep.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/beep"
+      ]
+    },
+    {
+      "name": "cmd-bind",
+      "title": "/bind and /unbind",
+      "file": "topics/cmd-bind.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/bind",
+        "/unbind"
+      ]
+    },
+    {
+      "name": "cmd-break",
+      "title": "/break",
+      "file": "topics/cmd-break.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/break"
+      ]
+    },
+    {
+      "name": "cmd-bugreport",
+      "title": "/bugreport",
+      "file": "topics/cmd-bugreport.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/bugreport",
+        "bugreport",
+        "bug report",
+        "report a bug",
+        "issue",
+        "diagnostics"
+      ]
+    },
+    {
+      "name": "cmd-cat",
+      "title": "/cat",
+      "file": "topics/cmd-cat.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/cat"
+      ]
+    },
+    {
+      "name": "cmd-command",
+      "title": "/command",
+      "file": "topics/cmd-command.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/command",
+        "/commands",
+        "addon commands"
+      ]
+    },
+    {
+      "name": "cmd-connect",
+      "title": "/connect",
+      "file": "topics/cmd-connect.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/connect",
+        "/rconnect",
+        "/lconnect",
+        "relays"
+      ]
+    },
+    {
+      "name": "cmd-copy",
+      "title": "/copy",
+      "file": "topics/cmd-copy.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/copy",
+        "clipboard",
+        "selecting text",
+        "mouse selection"
+      ]
+    },
+    {
+      "name": "cmd-core",
+      "title": "/core and /reboot",
+      "file": "topics/cmd-core.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/core",
+        "/reboot"
+      ]
+    },
+    {
+      "name": "cmd-dc",
+      "title": "/dc",
+      "file": "topics/cmd-dc.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/dc",
+        "disconnect",
+        "close"
+      ]
+    },
+    {
+      "name": "cmd-def",
+      "title": "/def",
+      "file": "topics/cmd-def.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/def",
+        "define"
+      ]
+    },
+    {
+      "name": "cmd-devtools",
+      "title": "/devtools",
+      "file": "topics/cmd-devtools.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/devtools",
+        "/developertools",
+        "devtools",
+        "developer tools",
+        "debug console",
+        "protocol inspector"
+      ]
+    },
+    {
+      "name": "cmd-diaglog",
+      "title": "/diaglog",
+      "file": "topics/cmd-diaglog.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/diaglog",
+        "diaglog",
+        "diagnostics log",
+        "diagnostic log",
+        "wpstate_diaglog"
+      ]
+    },
+    {
+      "name": "cmd-dokey",
+      "title": "/dokey",
+      "file": "topics/cmd-dokey.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/dokey"
+      ]
+    },
+    {
+      "name": "cmd-echo",
+      "title": "/echo",
+      "file": "topics/cmd-echo.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/echo",
+        "/_echo"
+      ]
+    },
+    {
+      "name": "cmd-edit",
+      "title": "/edit",
+      "file": "topics/cmd-edit.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/edit"
+      ]
+    },
+    {
+      "name": "cmd-emoji",
+      "title": "/emoji",
+      "file": "topics/cmd-emoji.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/emoji"
+      ]
+    },
+    {
+      "name": "cmd-emojitype",
+      "title": "/emojitype",
+      "file": "topics/cmd-emojitype.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/emojitype"
+      ]
+    },
+    {
+      "name": "cmd-escape",
+      "title": "/escape",
+      "file": "topics/cmd-escape.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/escape"
+      ]
+    },
+    {
+      "name": "cmd-eval",
+      "title": "/eval",
+      "file": "topics/cmd-eval.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/eval",
+        "eval"
+      ]
+    },
+    {
+      "name": "cmd-exit",
+      "title": "/exit",
+      "file": "topics/cmd-exit.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/exit"
+      ]
+    },
+    {
+      "name": "cmd-expr",
+      "title": "/expr",
+      "file": "topics/cmd-expr.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/expr"
+      ]
+    },
+    {
+      "name": "cmd-extensions",
+      "title": "/extensions",
+      "file": "topics/cmd-extensions.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/extensions"
+      ]
+    },
+    {
+      "name": "cmd-features",
+      "title": "/features",
+      "file": "topics/cmd-features.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/features"
+      ]
+    },
+    {
+      "name": "cmd-fetch-libs",
+      "title": "/fetch_libs",
+      "file": "topics/cmd-fetch-libs.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/fetch_libs"
+      ]
+    },
+    {
+      "name": "cmd-fg",
+      "title": "/fg and /bg",
+      "file": "topics/cmd-fg.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/fg",
+        "/bg"
+      ]
+    },
+    {
+      "name": "cmd-for",
+      "title": "/for",
+      "file": "topics/cmd-for.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/for"
+      ]
+    },
+    {
+      "name": "cmd-gag",
+      "title": "/gag and /nogag",
+      "file": "topics/cmd-gag.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/gag",
+        "/nogag"
+      ]
+    },
+    {
+      "name": "cmd-gametype",
+      "title": "Game type",
+      "file": "topics/cmd-gametype.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/gametype",
+        "gametype()",
+        "gametype_info()",
+        "game type",
+        "game types",
+        "game_type"
+      ]
+    },
+    {
+      "name": "cmd-help",
+      "title": "/help",
+      "file": "topics/cmd-help.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/help",
+        "help",
+        "/man"
+      ]
+    },
+    {
+      "name": "cmd-hilite",
+      "title": "/hilite and /nohilite",
+      "file": "topics/cmd-hilite.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/hilite",
+        "/highlight",
+        "/nohilite",
+        "/partial",
+        "/hilite_page",
+        "/hilite_whisper",
+        "/nohilite_page",
+        "/nohilite_whisper"
+      ]
+    },
+    {
+      "name": "cmd-histsize",
+      "title": "/histsize",
+      "file": "topics/cmd-histsize.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/histsize"
+      ]
+    },
+    {
+      "name": "cmd-hook",
+      "title": "/hook",
+      "file": "topics/cmd-hook.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/hook"
+      ]
+    },
+    {
+      "name": "cmd-if",
+      "title": "/if",
+      "file": "topics/cmd-if.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/if",
+        "/then",
+        "/elseif",
+        "/else",
+        "/endif"
+      ]
+    },
+    {
+      "name": "cmd-input",
+      "title": "/input and /grab",
+      "file": "topics/cmd-input.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/input",
+        "/grab"
+      ]
+    },
+    {
+      "name": "cmd-inputsize",
+      "title": "/inputsize",
+      "file": "topics/cmd-inputsize.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/inputsize",
+        "input size",
+        "input height"
+      ]
+    },
+    {
+      "name": "cmd-ismacro",
+      "title": "/ismacro and /isvar",
+      "file": "topics/cmd-ismacro.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/ismacro",
+        "/isvar"
+      ]
+    },
+    {
+      "name": "cmd-js",
+      "title": "/js and /loadjs",
+      "file": "topics/cmd-js.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/js",
+        "/loadjs"
+      ]
+    },
+    {
+      "name": "cmd-kill",
+      "title": "/kill",
+      "file": "topics/cmd-kill.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/kill"
+      ]
+    },
+    {
+      "name": "cmd-lcd",
+      "title": "/lcd, /cd and /pwd",
+      "file": "topics/cmd-lcd.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/lcd",
+        "/cd",
+        "/pwd"
+      ]
+    },
+    {
+      "name": "cmd-let",
+      "title": "/let",
+      "file": "topics/cmd-let.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/let"
+      ]
+    },
+    {
+      "name": "cmd-lib",
+      "title": "/lib",
+      "file": "topics/cmd-lib.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/lib",
+        "lib_needs()",
+        "lib_missing()",
+        "lib_state()",
+        "lib_dir()",
+        "lib_version()",
+        "lib_decision()",
+        "lib_autoupdate()",
+        "lib_check_due()"
+      ]
+    },
+    {
+      "name": "cmd-limit",
+      "title": "/limit and /unlimit",
+      "file": "topics/cmd-limit.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/limit",
+        "/relimit",
+        "/unlimit"
+      ]
+    },
+    {
+      "name": "cmd-list",
+      "title": "/list",
+      "file": "topics/cmd-list.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/list"
+      ]
+    },
+    {
+      "name": "cmd-listdef",
+      "title": "/listdef and the other lists",
+      "file": "topics/cmd-listdef.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/listdef",
+        "/listtrig",
+        "/listhook",
+        "/listgag",
+        "/listhilite",
+        "/listpartial",
+        "/listfullhilite",
+        "/listbind"
+      ]
+    },
+    {
+      "name": "cmd-listsockets",
+      "title": "/listsockets",
+      "file": "topics/cmd-listsockets.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/listsockets"
+      ]
+    },
+    {
+      "name": "cmd-liststreams",
+      "title": "/liststreams",
+      "file": "topics/cmd-liststreams.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/liststreams"
+      ]
+    },
+    {
+      "name": "cmd-listvar",
+      "title": "/listvar",
+      "file": "topics/cmd-listvar.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/listvar"
+      ]
+    },
+    {
+      "name": "cmd-listworlds",
+      "title": "/listworlds",
+      "file": "topics/cmd-listworlds.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/listworlds"
+      ]
+    },
+    {
+      "name": "cmd-load",
+      "title": "/load and related",
+      "file": "topics/cmd-load.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/load",
+        "/require",
+        "/loaded",
+        "/loaddef",
+        "/loadtrig",
+        "/loadhook",
+        "/loadgag",
+        "/loadhilite",
+        "/loadbind",
+        "/loadworld"
+      ]
+    },
+    {
+      "name": "cmd-localecho",
+      "title": "/localecho",
+      "file": "topics/cmd-localecho.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/localecho"
+      ]
+    },
+    {
+      "name": "cmd-log",
+      "title": "/log",
+      "file": "topics/cmd-log.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/log",
+        "/logme"
+      ]
+    },
+    {
+      "name": "cmd-lua",
+      "title": "/lua",
+      "file": "topics/cmd-lua.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/lua",
+        "/loadlua",
+        "/lua_reload"
+      ]
+    },
+    {
+      "name": "cmd-mudletrepo",
+      "title": "/mudletrepo",
+      "file": "topics/cmd-mudletrepo.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/mudletrepo"
+      ]
+    },
+    {
+      "name": "cmd-not",
+      "title": "/not",
+      "file": "topics/cmd-not.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/not"
+      ]
+    },
+    {
+      "name": "cmd-package",
+      "title": "/package",
+      "file": "topics/cmd-package.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/package",
+        "/pkg"
+      ]
+    },
+    {
+      "name": "cmd-paste",
+      "title": "/paste",
+      "file": "topics/cmd-paste.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/paste",
+        "/endpaste",
+        "/_paste"
+      ]
+    },
+    {
+      "name": "cmd-prompt",
+      "title": "/prompt",
+      "file": "topics/cmd-prompt.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/prompt"
+      ]
+    },
+    {
+      "name": "cmd-proxy",
+      "title": "Connecting through a proxy",
+      "file": "topics/cmd-proxy.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/proxy_connect",
+        "/proxy_command",
+        "proxy",
+        "proxy server",
+        "firewall"
+      ]
+    },
+    {
+      "name": "cmd-ps",
+      "title": "/ps",
+      "file": "topics/cmd-ps.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/ps"
+      ]
+    },
+    {
+      "name": "cmd-purge",
+      "title": "/purge and related",
+      "file": "topics/cmd-purge.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/purge",
+        "/purgedef",
+        "/purgedeft",
+        "/purgetrig",
+        "/purgehook",
+        "/purgegag",
+        "/purgehilite",
+        "/purgebind"
+      ]
+    },
+    {
+      "name": "cmd-quit",
+      "title": "/quit",
+      "file": "topics/cmd-quit.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/quit"
+      ]
+    },
+    {
+      "name": "cmd-quote",
+      "title": "/quote",
+      "file": "topics/cmd-quote.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/quote"
+      ]
+    },
+    {
+      "name": "cmd-rand",
+      "title": "/rand",
+      "file": "topics/cmd-rand.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/rand"
+      ]
+    },
+    {
+      "name": "cmd-recall",
+      "title": "/recall",
+      "file": "topics/cmd-recall.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/recall"
+      ]
+    },
+    {
+      "name": "cmd-reconnect",
+      "title": "/reconnect",
+      "file": "topics/cmd-reconnect.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/reconnect",
+        "reconnect"
+      ]
+    },
+    {
+      "name": "cmd-recordline",
+      "title": "/recordline",
+      "file": "topics/cmd-recordline.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/recordline"
+      ]
+    },
+    {
+      "name": "cmd-remote",
+      "title": "/remote",
+      "file": "topics/cmd-remote.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/remote",
+        "remote control",
+        "remote inspection"
+      ]
+    },
+    {
+      "name": "cmd-renameworld",
+      "title": "/renameworld",
+      "file": "topics/cmd-renameworld.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/renameworld"
+      ]
+    },
+    {
+      "name": "cmd-repeat",
+      "title": "/repeat",
+      "file": "topics/cmd-repeat.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/repeat"
+      ]
+    },
+    {
+      "name": "cmd-replace",
+      "title": "/replace",
+      "file": "topics/cmd-replace.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/replace"
+      ]
+    },
+    {
+      "name": "cmd-reply",
+      "title": "/reply and /retry",
+      "file": "topics/cmd-reply.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/reply",
+        "/retry",
+        "/retry_off"
+      ]
+    },
+    {
+      "name": "cmd-restrict",
+      "title": "/restrict",
+      "file": "topics/cmd-restrict.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/restrict"
+      ]
+    },
+    {
+      "name": "cmd-return",
+      "title": "/return and /result",
+      "file": "topics/cmd-return.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/return",
+        "/result"
+      ]
+    },
+    {
+      "name": "cmd-save",
+      "title": "/save and related",
+      "file": "topics/cmd-save.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/save",
+        "/savedef",
+        "/savetrig",
+        "/savehook",
+        "/savegag",
+        "/savehilite",
+        "/savebind"
+      ]
+    },
+    {
+      "name": "cmd-saveworld",
+      "title": "/saveworld",
+      "file": "topics/cmd-saveworld.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/saveworld"
+      ]
+    },
+    {
+      "name": "cmd-scripts",
+      "title": "/scripts",
+      "file": "topics/cmd-scripts.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/scripts"
+      ]
+    },
+    {
+      "name": "cmd-send",
+      "title": "/send",
+      "file": "topics/cmd-send.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/send"
+      ]
+    },
+    {
+      "name": "cmd-set",
+      "title": "/set and /unset",
+      "file": "topics/cmd-set.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/set",
+        "/unset",
+        "/setenv",
+        "/export"
+      ]
+    },
+    {
+      "name": "cmd-sh",
+      "title": "/sh and /sys",
+      "file": "topics/cmd-sh.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/sh",
+        "/sys"
+      ]
+    },
+    {
+      "name": "cmd-shift",
+      "title": "/shift",
+      "file": "topics/cmd-shift.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/shift"
+      ]
+    },
+    {
+      "name": "cmd-shortcuts",
+      "title": "Setting shortcuts",
+      "file": "topics/cmd-shortcuts.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/bamf",
+        "/borg",
+        "/background",
+        "/cleardone",
+        "/clearfull",
+        "/insert",
+        "/isize",
+        "/login",
+        "/lp",
+        "/lpquote",
+        "/more",
+        "/nolog",
+        "/nologin",
+        "/quiet",
+        "/noquiet",
+        "/nowrap",
+        "/quitdone",
+        "/redef",
+        "/sockmload",
+        "/sub",
+        "/wrap",
+        "/wrapspace",
+        "/kecho",
+        "/mecho",
+        "/qecho",
+        "/visual",
+        "/gpri",
+        "/hpri",
+        "/shpause",
+        "setting shortcuts",
+        "flag commands"
+      ]
+    },
+    {
+      "name": "cmd-signal",
+      "title": "/signal",
+      "file": "topics/cmd-signal.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/signal"
+      ]
+    },
+    {
+      "name": "cmd-speech",
+      "title": "/speech",
+      "file": "topics/cmd-speech.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/speech"
+      ]
+    },
+    {
+      "name": "cmd-split",
+      "title": "/split",
+      "file": "topics/cmd-split.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/split"
+      ]
+    },
+    {
+      "name": "cmd-status",
+      "title": "/status_add and the status commands",
+      "file": "topics/cmd-status.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/status_add",
+        "/status_rm",
+        "/status_edit",
+        "/status_clear"
+      ]
+    },
+    {
+      "name": "cmd-substitute",
+      "title": "/substitute",
+      "file": "topics/cmd-substitute.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/substitute"
+      ]
+    },
+    {
+      "name": "cmd-suspend",
+      "title": "/suspend",
+      "file": "topics/cmd-suspend.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/suspend"
+      ]
+    },
+    {
+      "name": "cmd-telnet",
+      "title": "/telnet",
+      "file": "topics/cmd-telnet.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/telnet"
+      ]
+    },
+    {
+      "name": "cmd-test",
+      "title": "/test",
+      "file": "topics/cmd-test.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/test"
+      ]
+    },
+    {
+      "name": "cmd-time",
+      "title": "/time and /runtime",
+      "file": "topics/cmd-time.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/time",
+        "/runtime",
+        "/ptime"
+      ]
+    },
+    {
+      "name": "cmd-toggle",
+      "title": "/toggle",
+      "file": "topics/cmd-toggle.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/toggle"
+      ]
+    },
+    {
+      "name": "cmd-trig",
+      "title": "/trig and its shortcuts",
+      "file": "topics/cmd-trig.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/trig",
+        "/trigp",
+        "/trigc",
+        "/trigpc",
+        "/act"
+      ]
+    },
+    {
+      "name": "cmd-trigger",
+      "title": "/trigger",
+      "file": "topics/cmd-trigger.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/trigger"
+      ]
+    },
+    {
+      "name": "cmd-true",
+      "title": "/true, /false and /:",
+      "file": "topics/cmd-true.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/true",
+        "/false",
+        "/:"
+      ]
+    },
+    {
+      "name": "cmd-undef",
+      "title": "/undef and related",
+      "file": "topics/cmd-undef.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/undef",
+        "/undefn",
+        "/undeft",
+        "/unhook",
+        "/untrig"
+      ]
+    },
+    {
+      "name": "cmd-unsupported",
+      "title": "Commands that are not supported",
+      "file": "topics/cmd-unsupported.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/python",
+        "/python_call",
+        "/python_kill",
+        "/python_load",
+        "/calllua",
+        "/purgelua",
+        "/control",
+        "/squat",
+        "python",
+        "tf module",
+        "tf python",
+        "tf.err",
+        "tf.eval",
+        "tf.getvar",
+        "tf.out",
+        "tf.send",
+        "tf.tfrc",
+        "tf.world",
+        "unsupported commands"
+      ]
+    },
+    {
+      "name": "cmd-unworld",
+      "title": "/unworld and /purgeworld",
+      "file": "topics/cmd-unworld.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/unworld",
+        "/purgeworld"
+      ]
+    },
+    {
+      "name": "cmd-version",
+      "title": "/version and /ver",
+      "file": "topics/cmd-version.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/version",
+        "/ver",
+        "/vercmp"
+      ]
+    },
+    {
+      "name": "cmd-watchdog",
+      "title": "/watchdog and /watchname",
+      "file": "topics/cmd-watchdog.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/watchdog",
+        "/watchname"
+      ]
+    },
+    {
+      "name": "cmd-while",
+      "title": "/while",
+      "file": "topics/cmd-while.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/while",
+        "/do",
+        "/done"
+      ]
+    },
+    {
+      "name": "cmd-widget",
+      "title": "/widget",
+      "file": "topics/cmd-widget.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/widget",
+        "/widgets",
+        "widget command",
+        "widget picker"
+      ]
+    },
+    {
+      "name": "cmd-words",
+      "title": "/first, /last, /nth and /rest",
+      "file": "topics/cmd-words.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/first",
+        "/last",
+        "/nth",
+        "/rest"
+      ]
+    },
+    {
+      "name": "cmd-world",
+      "title": "/world",
+      "file": "topics/cmd-world.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/world"
+      ]
+    },
+    {
+      "name": "cmd-worldset",
+      "title": "/worldset",
+      "file": "topics/cmd-worldset.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/worldset"
+      ]
+    },
+    {
+      "name": "cmd-wpask",
+      "title": "/wpask",
+      "file": "topics/cmd-wpask.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/wpask"
+      ]
+    },
+    {
+      "name": "cmd-wpmu-boot",
+      "title": "/wpmu_boot and /ext",
+      "file": "topics/cmd-wpmu-boot.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/wpmu_boot",
+        "/ext",
+        "activate-enabled"
+      ]
+    },
+    {
+      "name": "cmd-wpmu-dialog",
+      "title": "/wpmu_dialog",
+      "file": "topics/cmd-wpmu-dialog.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/wpmu_dialog",
+        "wpmu_dialog()",
+        "wpmu_typed()",
+        "wpmu_dialogs",
+        "cairn-worlds.tf"
+      ]
+    },
+    {
+      "name": "cmd-wpstate",
+      "title": "/wpstate",
+      "file": "topics/cmd-wpstate.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/wpstate"
+      ]
+    },
+    {
+      "name": "command-reference",
+      "title": "Command reference",
+      "file": "topics/command-reference.md",
+      "section": "Commands",
+      "order": 1,
+      "keywords": [
+        "commands",
+        "builtins",
+        "command index",
+        "list commands",
+        "command-list"
+      ]
+    },
+    {
+      "name": "commands-index",
+      "title": "Commands and variables index",
+      "file": "topics/commands-index.md",
+      "section": "Reference",
+      "order": 10,
+      "keywords": [
+        "gtf-commands",
+        "gtf-index",
+        "command-index",
+        "wpmu-commands",
+        "wpmu-index"
+      ]
+    },
+    {
+      "name": "compat",
+      "title": "TinyFugue compatibility",
+      "file": "topics/compat.md",
+      "section": "Reference",
+      "order": 40,
+      "keywords": [
+        "tinyfugue",
+        "tf",
+        "compat",
+        "compatibility",
+        "differences",
+        "tf-compat",
+        "tf-differences"
+      ]
+    },
+    {
+      "name": "config-startup",
+      "title": "Configuration and startup files",
+      "file": "topics/config-startup.md",
+      "section": "Using the client",
+      "order": 80,
+      "keywords": [
+        "gtf-config",
+        "gtf-configuration",
+        "tfrc-gtf",
+        "wpmu-config",
+        "wpmu-configuration"
+      ]
+    },
+    {
+      "name": "connecting",
+      "title": "Connecting to a game",
+      "file": "topics/connecting.md",
+      "section": "Start here",
+      "order": 50,
+      "keywords": [
+        "connecting",
+        "connect-to-world",
+        "login",
+        "autologin",
+        "tls",
+        "ssl connections"
+      ]
+    },
+    {
+      "name": "copyright",
+      "title": "Copyright and licence",
+      "file": "topics/copyright.md",
+      "section": "About",
+      "order": 20,
+      "keywords": [
+        "copyright",
+        "copying",
+        "warranty",
+        "copy",
+        "hawkeye",
+        "kkeys",
+        "kenkeys",
+        "author"
+      ]
+    },
+    {
+      "name": "detach",
+      "title": "/detach and wpmu -r",
+      "file": "topics/detach.md",
+      "section": "Using the client",
+      "order": 65,
+      "keywords": [
+        "/detach",
+        "detach",
+        "reattach",
+        "wpmu -r",
+        "background",
+        "instances"
+      ]
+    },
+    {
+      "name": "emoji",
+      "title": "Emoji",
+      "file": "topics/emoji.md",
+      "section": "Reference",
+      "order": 45,
+      "keywords": [
+        "emoji",
+        "shortcodes",
+        "emoji picker",
+        ":shortcode:"
+      ]
+    },
+    {
+      "name": "extensions",
+      "title": "Extensions",
+      "file": "topics/extensions.md",
+      "section": "Lua and JavaScript",
+      "order": 80,
+      "keywords": [
+        "extensions",
+        "extension",
+        "built-in extensions"
+      ]
+    },
+    {
+      "name": "files-folders",
+      "title": "Files and folders",
+      "file": "topics/files-folders.md",
+      "section": "Reference",
+      "order": 20,
+      "keywords": [
+        "gtf-files",
+        "folders",
+        "file-locations",
+        "wpmu-files"
+      ]
+    },
+    {
+      "name": "first-run",
+      "title": "First run",
+      "file": "topics/first-run.md",
+      "section": "Start here",
+      "order": 30,
+      "keywords": [
+        "first-run",
+        "firstrun",
+        "getting-started"
+      ]
+    },
+    {
+      "name": "fn-attrs",
+      "title": "Attribute functions",
+      "file": "topics/fn-attrs.md",
+      "section": "Functions",
+      "order": 40,
+      "keywords": [
+        "attribute functions",
+        "decode_ansi()",
+        "encode_ansi()",
+        "decode_attr()",
+        "encode_attr()",
+        "strip_attr()",
+        "strcmpattr()"
+      ]
+    },
+    {
+      "name": "fn-display",
+      "title": "Screen and status functions",
+      "file": "topics/fn-display.md",
+      "section": "Functions",
+      "order": 90,
+      "keywords": [
+        "display functions",
+        "columns()",
+        "lines()",
+        "winlines()",
+        "morepaused()",
+        "morescroll()",
+        "moresize()",
+        "status_fields()",
+        "status_width()",
+        "isatty()",
+        "term_width()",
+        "term_height()",
+        "prompt()"
+      ]
+    },
+    {
+      "name": "fn-files",
+      "title": "File and stream functions",
+      "file": "topics/fn-files.md",
+      "section": "Functions",
+      "order": 70,
+      "keywords": [
+        "file functions",
+        "tfopen()",
+        "tfclose()",
+        "tfread()",
+        "tfwrite()",
+        "tfflush()",
+        "tfreadable()",
+        "fwrite()",
+        "filename()"
+      ]
+    },
+    {
+      "name": "fn-index",
+      "title": "Functions",
+      "file": "topics/fn-index.md",
+      "section": "Functions",
+      "order": 1,
+      "keywords": [
+        "functions",
+        "function",
+        "builtin functions",
+        "function list"
+      ]
+    },
+    {
+      "name": "fn-input",
+      "title": "Input line functions",
+      "file": "topics/fn-input.md",
+      "section": "Functions",
+      "order": 60,
+      "keywords": [
+        "input functions",
+        "kbcharback()",
+        "kbcharfwd()",
+        "kbdel()",
+        "kbgoto()",
+        "kbhead()",
+        "kblen()",
+        "kbmatch()",
+        "kbpoint()",
+        "kbtail()",
+        "kbwordleft()",
+        "kbwordright()",
+        "keycode()",
+        "read()"
+      ]
+    },
+    {
+      "name": "fn-math",
+      "title": "Math functions",
+      "file": "topics/fn-math.md",
+      "section": "Functions",
+      "order": 20,
+      "keywords": [
+        "math functions",
+        "abs()",
+        "acos()",
+        "asin()",
+        "atan()",
+        "cos()",
+        "exp()",
+        "ln()",
+        "log()",
+        "log10()",
+        "mod()",
+        "pow()",
+        "rand()",
+        "sin()",
+        "sqrt()",
+        "tan()",
+        "trunc()"
+      ]
+    },
+    {
+      "name": "fn-protocol",
+      "title": "Protocol functions",
+      "file": "topics/fn-protocol.md",
+      "section": "Functions",
+      "order": 100,
+      "keywords": [
+        "protocol functions",
+        "gmcp()",
+        "msdp()",
+        "atcp()",
+        "option102()",
+        "gmcp_get()",
+        "gmcp_json()",
+        "gmcp_has()",
+        "gmcp_send()",
+        "msdp_get()",
+        "msdp_send()",
+        "mssp_get()",
+        "gmcp-functions"
+      ]
+    },
+    {
+      "name": "fn-regex",
+      "title": "Matching and evaluation functions",
+      "file": "topics/fn-regex.md",
+      "section": "Functions",
+      "order": 50,
+      "keywords": [
+        "regmatch()",
+        "replace()",
+        "substitute()",
+        "eval()",
+        "echo()",
+        "test()",
+        "whatis()",
+        "send()"
+      ]
+    },
+    {
+      "name": "fn-strings",
+      "title": "String functions",
+      "file": "topics/fn-strings.md",
+      "section": "Functions",
+      "order": 10,
+      "keywords": [
+        "string functions",
+        "ascii()",
+        "char()",
+        "pad()",
+        "strcat()",
+        "strchr()",
+        "strcmp()",
+        "strlen()",
+        "strncmp()",
+        "strrchr()",
+        "strrep()",
+        "strstr()",
+        "substr()",
+        "tolower()",
+        "toupper()"
+      ]
+    },
+    {
+      "name": "fn-system",
+      "title": "System functions",
+      "file": "topics/fn-system.md",
+      "section": "Functions",
+      "order": 110,
+      "keywords": [
+        "system functions",
+        "getpid()",
+        "gethostname()",
+        "systype()",
+        "nmail()",
+        "nlog()"
+      ]
+    },
+    {
+      "name": "fn-time",
+      "title": "Time functions",
+      "file": "topics/fn-time.md",
+      "section": "Functions",
+      "order": 30,
+      "keywords": [
+        "time functions",
+        "ftime",
+        "ftime()",
+        "mktime()",
+        "time()",
+        "cputime()",
+        "idle()",
+        "sidle()"
+      ]
+    },
+    {
+      "name": "fn-worlds",
+      "title": "World and connection functions",
+      "file": "topics/fn-worlds.md",
+      "section": "Functions",
+      "order": 80,
+      "keywords": [
+        "world functions",
+        "addworld()",
+        "fg_world()",
+        "is_connected()",
+        "is_open()",
+        "nactive()",
+        "nread()",
+        "world_info()",
+        "fake_recv()",
+        "worldfile()"
+      ]
+    },
+    {
+      "name": "getting-around",
+      "title": "Getting around",
+      "file": "topics/getting-around.md",
+      "section": "Start here",
+      "order": 50,
+      "keywords": [
+        "getting-around",
+        "navigation"
+      ]
+    },
+    {
+      "name": "glossary",
+      "title": "Glossary",
+      "file": "topics/glossary.md",
+      "section": "Reference",
+      "order": 30,
+      "keywords": [
+        "glossary",
+        "terms"
+      ]
+    },
+    {
+      "name": "gtf-variables",
+      "title": "wpmu variables",
+      "file": "topics/gtf-variables.md",
+      "section": "Reference",
+      "order": 50,
+      "keywords": [
+        "gtf-variables",
+        "variables-gtf",
+        "wpmu-variables"
+      ]
+    },
+    {
+      "name": "hints",
+      "title": "The hint bar",
+      "file": "topics/hints.md",
+      "section": "Start here",
+      "order": 61,
+      "keywords": [
+        "/hints",
+        "hints",
+        "hint bar",
+        "key hints"
+      ]
+    },
+    {
+      "name": "history-recall",
+      "title": "History and recall",
+      "file": "topics/history-recall.md",
+      "section": "Using the client",
+      "order": 30,
+      "keywords": [
+        "gtf-history",
+        "recall-history",
+        "wpmu-history"
+      ]
+    },
+    {
+      "name": "home",
+      "title": "Home",
+      "file": "topics/home.md",
+      "section": "Start here",
+      "order": 0,
+      "keywords": [
+        "wiki-home"
+      ]
+    },
+    {
+      "name": "install-gtf",
+      "title": "Installing wpmu",
+      "file": "topics/install-gtf.md",
+      "section": "Start here",
+      "order": 20,
+      "keywords": [
+        "install",
+        "installing",
+        "install-gtf"
+      ]
+    },
+    {
+      "name": "intro",
+      "title": "Welcome to WaypointMU",
+      "file": "topics/intro.md",
+      "section": "Start here",
+      "order": 10,
+      "keywords": [
+        "intro",
+        "introduction",
+        "welcome",
+        "me",
+        "newbie",
+        "user",
+        "interface",
+        "typing"
+      ]
+    },
+    {
+      "name": "javascript",
+      "title": "JavaScript scripting",
+      "file": "topics/javascript.md",
+      "section": "Lua and JavaScript",
+      "order": 40,
+      "keywords": [
+        "javascript",
+        "js scripting"
+      ]
+    },
+    {
+      "name": "js-api",
+      "title": "The JavaScript API",
+      "file": "topics/js-api.md",
+      "section": "Lua and JavaScript",
+      "order": 50,
+      "keywords": [
+        "js api",
+        "javascript api",
+        "wpmu javascript api"
+      ]
+    },
+    {
+      "name": "key-bindings",
+      "title": "Key bindings",
+      "file": "topics/key-bindings.md",
+      "section": "Using the client",
+      "order": 90,
+      "keywords": [
+        "keys",
+        "gtf-keys",
+        "key-bindings",
+        "keybindings-gtf",
+        "wpmu-keys"
+      ]
+    },
+    {
+      "name": "lang-attributes",
+      "title": "Display attributes and colours",
+      "file": "topics/lang-attributes.md",
+      "section": "Scripting language",
+      "order": 140,
+      "keywords": [
+        "attributes",
+        "attrs",
+        "attribute",
+        "display attributes",
+        "hilites",
+        "gags",
+        "underline",
+        "reverse",
+        "flash",
+        "dim",
+        "bell",
+        "bold",
+        "color",
+        "colour",
+        "colors",
+        "colours",
+        "256colors"
+      ]
+    },
+    {
+      "name": "lang-charset",
+      "title": "Characters and encodings",
+      "file": "topics/lang-charset.md",
+      "section": "Scripting language",
+      "order": 220,
+      "keywords": [
+        "8-bit",
+        "8 bit",
+        "characters",
+        "character set",
+        "iso-8859-1",
+        "iso-8859",
+        "iso 8859",
+        "latin1",
+        "international",
+        "i18n",
+        "internationalization",
+        "internationalisation",
+        "locale",
+        "utf-8",
+        "charset",
+        "encoding"
+      ]
+    },
+    {
+      "name": "lang-debugging",
+      "title": "Debugging scripts",
+      "file": "topics/lang-debugging.md",
+      "section": "Scripting language",
+      "order": 270,
+      "keywords": [
+        "debug",
+        "debugger",
+        "debugging"
+      ]
+    },
+    {
+      "name": "lang-display",
+      "title": "Screen, paging and scrolling",
+      "file": "topics/lang-display.md",
+      "section": "Scripting language",
+      "order": 180,
+      "keywords": [
+        "visual",
+        "visual mode",
+        "nonvisual",
+        "non-visual",
+        "screen",
+        "mode",
+        "scroll",
+        "scrolling",
+        "scrollback",
+        "pager",
+        "--more--",
+        "more prompt",
+        "windows",
+        "window",
+        "virtual window",
+        "virtual windows",
+        "expnonvis",
+        "expnonvisusal",
+        "experimental non-visual mode"
+      ]
+    },
+    {
+      "name": "lang-expansion",
+      "title": "How a macro body runs",
+      "file": "topics/lang-expansion.md",
+      "section": "Scripting language",
+      "order": 40,
+      "keywords": [
+        "body",
+        "macro body",
+        "expansion",
+        "evaluation",
+        "execution",
+        "reentrance"
+      ]
+    },
+    {
+      "name": "lang-expressions",
+      "title": "Expressions",
+      "file": "topics/lang-expressions.md",
+      "section": "Scripting language",
+      "order": 60,
+      "keywords": [
+        "expressions",
+        "expression",
+        "math",
+        "arithmetic",
+        "logic",
+        "strings",
+        "operators"
+      ]
+    },
+    {
+      "name": "lang-getopts",
+      "title": "Option parsing with getopts()",
+      "file": "topics/lang-getopts.md",
+      "section": "Scripting language",
+      "order": 210,
+      "keywords": [
+        "getopts",
+        "getopts()"
+      ]
+    },
+    {
+      "name": "lang-history",
+      "title": "History",
+      "file": "topics/lang-history.md",
+      "section": "Scripting language",
+      "order": 160,
+      "keywords": [
+        "history"
+      ]
+    },
+    {
+      "name": "lang-hooks",
+      "title": "Hooks",
+      "file": "topics/lang-hooks.md",
+      "section": "Scripting language",
+      "order": 130,
+      "keywords": [
+        "hooks",
+        "hook",
+        "hook events"
+      ]
+    },
+    {
+      "name": "lang-keys",
+      "title": "Key bindings in scripts",
+      "file": "topics/lang-keys.md",
+      "section": "Scripting language",
+      "order": 150,
+      "keywords": [
+        "key",
+        "keybindings",
+        "kbbind",
+        "kbfunc",
+        "kbbind.tf",
+        "kbfunc.tf",
+        "key sequences"
+      ]
+    },
+    {
+      "name": "lang-macros",
+      "title": "Macros",
+      "file": "topics/lang-macros.md",
+      "section": "Scripting language",
+      "order": 30,
+      "keywords": [
+        "macros",
+        "macro"
+      ]
+    },
+    {
+      "name": "lang-mail",
+      "title": "Mail checking",
+      "file": "topics/lang-mail.md",
+      "section": "Scripting language",
+      "order": 260,
+      "keywords": [
+        "mail",
+        "mail check",
+        "mail checking"
+      ]
+    },
+    {
+      "name": "lang-options",
+      "title": "Command options",
+      "file": "topics/lang-options.md",
+      "section": "Scripting language",
+      "order": 25,
+      "keywords": [
+        "options",
+        "-",
+        "--",
+        "command options"
+      ]
+    },
+    {
+      "name": "lang-overview",
+      "title": "The scripting language",
+      "file": "topics/lang-overview.md",
+      "section": "Scripting language",
+      "order": 10,
+      "keywords": [
+        "scripting",
+        "scripting language",
+        "tf scripting",
+        "tinyfugue language",
+        "language"
+      ]
+    },
+    {
+      "name": "lang-patterns",
+      "title": "Patterns",
+      "file": "topics/lang-patterns.md",
+      "section": "Scripting language",
+      "order": 110,
+      "keywords": [
+        "patterns",
+        "pattern",
+        "glob",
+        "regexp",
+        "regexps",
+        "regular expressions",
+        "pcre",
+        "pcre syntax",
+        "simple patterns"
+      ]
+    },
+    {
+      "name": "lang-priority",
+      "title": "Priority and fall-through",
+      "file": "topics/lang-priority.md",
+      "section": "Scripting language",
+      "order": 120,
+      "keywords": [
+        "priorities",
+        "priority",
+        "priority rules",
+        "fallthru",
+        "fall-thru",
+        "selection"
+      ]
+    },
+    {
+      "name": "lang-processes",
+      "title": "Timers and processes",
+      "file": "topics/lang-processes.md",
+      "section": "Scripting language",
+      "order": 190,
+      "keywords": [
+        "processes",
+        "process",
+        "proc",
+        "tinyprocesses",
+        "timer",
+        "timers",
+        "timing",
+        "delay"
+      ]
+    },
+    {
+      "name": "lang-prompts",
+      "title": "Prompts",
+      "file": "topics/lang-prompts.md",
+      "section": "Scripting language",
+      "order": 240,
+      "keywords": [
+        "prompts",
+        "prompt",
+        "lp",
+        "diku",
+        "lp prompts"
+      ]
+    },
+    {
+      "name": "lang-protocols",
+      "title": "Telnet and game protocols",
+      "file": "topics/lang-protocols.md",
+      "section": "Scripting language",
+      "order": 230,
+      "keywords": [
+        "protocols",
+        "protocol",
+        "rfc",
+        "rfcs",
+        "telnet protocol",
+        "goahead",
+        "eor",
+        "end-of-record",
+        "prompt protocol",
+        "mccp",
+        "mccpv1",
+        "mccpv2",
+        "gmcp",
+        "msdp",
+        "mssp",
+        "ip",
+        "ipv4",
+        "ipv6",
+        "ssl",
+        "network protocols",
+        "gtf-protocols",
+        "wpmu-protocols"
+      ]
+    },
+    {
+      "name": "lang-signals",
+      "title": "Signals",
+      "file": "topics/lang-signals.md",
+      "section": "Scripting language",
+      "order": 250,
+      "keywords": [
+        "signals",
+        "interrupt",
+        "hangup",
+        "sigwinch"
+      ]
+    },
+    {
+      "name": "lang-special-vars",
+      "title": "Special variables",
+      "file": "topics/lang-special-vars.md",
+      "section": "Scripting language",
+      "order": 80,
+      "keywords": [
+        "special",
+        "special variable",
+        "special variables",
+        "enumerated variable",
+        "enumerated variables",
+        "flags",
+        "%always_echo",
+        "always_echo",
+        "%catch_ctrls",
+        "catch_ctrls",
+        "%paste_prefix",
+        "paste_prefix"
+      ]
+    },
+    {
+      "name": "lang-status",
+      "title": "The status line",
+      "file": "topics/lang-status.md",
+      "section": "Scripting language",
+      "order": 170,
+      "keywords": [
+        "status",
+        "status fields",
+        "%status_fields",
+        "status_fields",
+        "visual bar",
+        "visual line",
+        "status bar",
+        "status line",
+        "status_line",
+        "status area"
+      ]
+    },
+    {
+      "name": "lang-streams",
+      "title": "Files and streams",
+      "file": "topics/lang-streams.md",
+      "section": "Scripting language",
+      "order": 200,
+      "keywords": [
+        "streams",
+        "tfio",
+        "tfout",
+        "tferr",
+        "alert",
+        "file",
+        "files",
+        "filenames",
+        "filename expansion",
+        "redirection"
+      ]
+    },
+    {
+      "name": "lang-substitution",
+      "title": "Substitution",
+      "file": "topics/lang-substitution.md",
+      "section": "Scripting language",
+      "order": 50,
+      "keywords": [
+        "substitution",
+        "subs",
+        "summary",
+        "positional parameters",
+        "%-substitution"
+      ]
+    },
+    {
+      "name": "lang-syntax",
+      "title": "Lines, commands and statements",
+      "file": "topics/lang-syntax.md",
+      "section": "Scripting language",
+      "order": 20,
+      "keywords": [
+        "syntax",
+        "statements",
+        "statement",
+        "%;",
+        "separator"
+      ]
+    },
+    {
+      "name": "lang-tips",
+      "title": "Tips and style",
+      "file": "topics/lang-tips.md",
+      "section": "Scripting language",
+      "order": 280,
+      "keywords": [
+        "tips",
+        "scripting tips",
+        "style"
+      ]
+    },
+    {
+      "name": "lang-triggers",
+      "title": "Triggers",
+      "file": "topics/lang-triggers.md",
+      "section": "Scripting language",
+      "order": 100,
+      "keywords": [
+        "triggers",
+        "trigger matching"
+      ]
+    },
+    {
+      "name": "lang-variables",
+      "title": "Variables",
+      "file": "topics/lang-variables.md",
+      "section": "Scripting language",
+      "order": 70,
+      "keywords": [
+        "variables",
+        "variable",
+        "globals",
+        "global variables",
+        "local variables",
+        "environment",
+        "environment variables"
+      ]
+    },
+    {
+      "name": "layout-templates",
+      "title": "Panel templates",
+      "file": "topics/layout-templates.md",
+      "section": "Layouts and graphics",
+      "order": 20,
+      "keywords": [
+        "templates",
+        "panel-templates",
+        "gtf-templates",
+        "wpmu-templates"
+      ]
+    },
+    {
+      "name": "layouts",
+      "title": "Panels and layouts",
+      "file": "topics/layouts.md",
+      "section": "Layouts and graphics",
+      "order": 10,
+      "keywords": [
+        "layouts",
+        "layout",
+        "/layout",
+        "/panel",
+        "panels",
+        "gtf-layouts",
+        "wpmu-layouts"
+      ]
+    },
+    {
+      "name": "lib-alias",
+      "title": "Aliases",
+      "file": "topics/lib-alias.md",
+      "section": "Library",
+      "order": 30,
+      "keywords": [
+        "alias.tf",
+        "/alias",
+        "/unalias",
+        "/purgealias",
+        "aliases"
+      ]
+    },
+    {
+      "name": "lib-at",
+      "title": "Running commands at a time",
+      "file": "topics/lib-at.md",
+      "section": "Library",
+      "order": 50,
+      "keywords": [
+        "at.tf",
+        "/at"
+      ]
+    },
+    {
+      "name": "lib-complete",
+      "title": "Word completion",
+      "file": "topics/lib-complete.md",
+      "section": "Library",
+      "order": 130,
+      "keywords": [
+        "complete.tf",
+        "completion",
+        "/complete"
+      ]
+    },
+    {
+      "name": "lib-filexfer",
+      "title": "File transfer",
+      "file": "topics/lib-filexfer.md",
+      "section": "Library",
+      "order": 100,
+      "keywords": [
+        "download",
+        "upload",
+        "filexfer.tf",
+        "/getfile",
+        "/getfile_muck",
+        "/getfile_lp",
+        "/getfile_unix",
+        "/putfile",
+        "/putfile_muck",
+        "/putfile_lp",
+        "/putfile_unix"
+      ]
+    },
+    {
+      "name": "lib-lisp",
+      "title": "List utilities",
+      "file": "topics/lib-lisp.md",
+      "section": "Library",
+      "order": 20,
+      "keywords": [
+        "lisp",
+        "lisp.tf",
+        "list",
+        "/car",
+        "/cdr",
+        "/cadr",
+        "/cddr",
+        "/caddr",
+        "/cdddr",
+        "/length",
+        "/reverse",
+        "/mapcar",
+        "/maplist",
+        "/remove",
+        "/unique"
+      ]
+    },
+    {
+      "name": "lib-map",
+      "title": "Mapping and speedwalking",
+      "file": "topics/lib-map.md",
+      "section": "Library",
+      "order": 70,
+      "keywords": [
+        "map",
+        "mapping",
+        "map.tf",
+        "/map",
+        "/mark",
+        "/path",
+        "/revert",
+        "/savepath",
+        "/unpath",
+        "/unmark",
+        "/dopath",
+        "spedwalk.tf",
+        "/speedwalk"
+      ]
+    },
+    {
+      "name": "lib-misc",
+      "title": "Other library files",
+      "file": "topics/lib-misc.md",
+      "section": "Library",
+      "order": 200,
+      "keywords": [
+        "/psh",
+        "psh.tf",
+        "/watch",
+        "/unwatch",
+        "watch.tf",
+        "space_page",
+        "spc-page.tf",
+        "/changes",
+        "changes.tf",
+        "/color_off",
+        "/color_on",
+        "color.tf",
+        "/textencode",
+        "/textdecode",
+        "textencode.tf",
+        "kbstack.tf",
+        "kbregion.tf",
+        "world-q.tf",
+        "stack-q.tf",
+        "savehist.tf",
+        "relog.tf",
+        "/relog",
+        "/loadhist",
+        "self.tf",
+        "pcmd.tf",
+        "/pcmd",
+        "/pfxon",
+        "/pfxoff",
+        "/push",
+        "/pop",
+        "/enqueue",
+        "/dequeue",
+        "/save_histories",
+        "/load_histories",
+        "/save_history",
+        "/load_history"
+      ]
+    },
+    {
+      "name": "lib-overview",
+      "title": "The TinyFugue library",
+      "file": "topics/lib-overview.md",
+      "section": "Library",
+      "order": 1,
+      "keywords": [
+        "library",
+        "lib",
+        "stdlib",
+        "stdlib.tf",
+        "standard library",
+        "local.tf",
+        "library files"
+      ]
+    },
+    {
+      "name": "lib-quoter",
+      "title": "Quoting helpers",
+      "file": "topics/lib-quoter.md",
+      "section": "Library",
+      "order": 60,
+      "keywords": [
+        "quoter",
+        "quoter.tf",
+        "/qdef",
+        "/qmac",
+        "/qworld",
+        "/qtf",
+        "/qsh",
+        "/qmud",
+        "/qfile"
+      ]
+    },
+    {
+      "name": "lib-rwho",
+      "title": "Who lists and finger",
+      "file": "topics/lib-rwho.md",
+      "section": "Library",
+      "order": 110,
+      "keywords": [
+        "mudwho",
+        "rwho.tf",
+        "/rwho",
+        "finger.tf",
+        "/finger"
+      ]
+    },
+    {
+      "name": "lib-spell",
+      "title": "Spell checking",
+      "file": "topics/lib-spell.md",
+      "section": "Library",
+      "order": 120,
+      "keywords": [
+        "spell",
+        "spelling",
+        "spell.tf",
+        "/spell_line"
+      ]
+    },
+    {
+      "name": "lib-textutil",
+      "title": "Text utilities",
+      "file": "topics/lib-textutil.md",
+      "section": "Library",
+      "order": 10,
+      "keywords": [
+        "textutil",
+        "textutil.tf",
+        "/fgrep",
+        "/grep",
+        "/egrep",
+        "/readfile",
+        "/writefile",
+        "/head",
+        "/wc",
+        "/tee",
+        "/copyio",
+        "/fmt",
+        "/uniq",
+        "/randline",
+        "grep.tf",
+        "oldgrep",
+        "/tr",
+        "tr.tf"
+      ]
+    },
+    {
+      "name": "lib-tick",
+      "title": "Tick timers",
+      "file": "topics/lib-tick.md",
+      "section": "Library",
+      "order": 40,
+      "keywords": [
+        "tick.tf",
+        "/tick",
+        "/tickon",
+        "/tickoff",
+        "/tickset",
+        "/ticksize"
+      ]
+    },
+    {
+      "name": "lib-tintin",
+      "title": "TinTin-style commands",
+      "file": "topics/lib-tintin.md",
+      "section": "Library",
+      "order": 80,
+      "keywords": [
+        "tintin",
+        "tintin.tf",
+        "/action",
+        "/unaction",
+        "/session",
+        "/snoop",
+        "/showme",
+        "/math"
+      ]
+    },
+    {
+      "name": "lib-tools",
+      "title": "Editing tools",
+      "file": "topics/lib-tools.md",
+      "section": "Library",
+      "order": 90,
+      "keywords": [
+        "tools",
+        "tools.tf",
+        "/reedit",
+        "/edmac",
+        "/edvar",
+        "/edworld",
+        "/name",
+        "/getline",
+        "/xtitle",
+        "xterm",
+        "util",
+        "utils",
+        "utilities",
+        "/shl"
+      ]
+    },
+    {
+      "name": "libraries",
+      "title": "Libraries",
+      "file": "topics/libraries.md",
+      "section": "Start here",
+      "order": 30,
+      "keywords": [
+        "libraries",
+        "libs",
+        "tf-lib",
+        "mudlet-lua",
+        "cmcp-0.2",
+        "library download",
+        "--fetch-libs",
+        "tf_lib_dir",
+        "libs.declined"
+      ]
+    },
+    {
+      "name": "license",
+      "title": "License and credits",
+      "file": "topics/license.md",
+      "section": "About",
+      "order": 20,
+      "keywords": [
+        "license",
+        "credits",
+        "licence",
+        "authors"
+      ]
+    },
+    {
+      "name": "logging",
+      "title": "Logging",
+      "file": "topics/logging.md",
+      "section": "Using the client",
+      "order": 40,
+      "keywords": [
+        "gtf-logging",
+        "logging",
+        "wpmu-logging"
+      ]
+    },
+    {
+      "name": "lua-api",
+      "title": "The Lua API",
+      "file": "topics/lua-api.md",
+      "section": "Lua and JavaScript",
+      "order": 20,
+      "keywords": [
+        "lua api",
+        "wpmu lua api"
+      ]
+    },
+    {
+      "name": "lua",
+      "title": "Lua scripting",
+      "file": "topics/lua.md",
+      "section": "Lua and JavaScript",
+      "order": 10,
+      "keywords": [
+        "lua",
+        "lua scripting"
+      ]
+    },
+    {
+      "name": "mouse-tmux",
+      "title": "Mouse, copying and tmux",
+      "file": "topics/mouse-tmux.md",
+      "section": "Start here",
+      "order": 55,
+      "keywords": [
+        "mouse",
+        "tmux",
+        "copying in tmux",
+        "mouse wheel"
+      ]
+    },
+    {
+      "name": "mudlet",
+      "title": "Mudlet compatibility",
+      "file": "topics/mudlet.md",
+      "section": "Lua and JavaScript",
+      "order": 30,
+      "keywords": [
+        "mudlet",
+        "mudlet mode",
+        "mudlet packages"
+      ]
+    },
+    {
+      "name": "options-env",
+      "title": "Command line and environment",
+      "file": "topics/options-env.md",
+      "section": "Reference",
+      "order": 30,
+      "keywords": [
+        "gtf-options",
+        "gtf-environment",
+        "gtf-command-line",
+        "environment-gtf",
+        "wpmu-options",
+        "wpmu-environment",
+        "wpmu-command-line"
+      ]
+    },
+    {
+      "name": "packages-wpmu",
+      "title": "Packages in wpmu",
+      "file": "topics/packages-wpmu.md",
+      "section": "Using the client",
+      "order": 25,
+      "keywords": [
+        "wpmu-packages",
+        "mudlet_push",
+        "mudlet_max_windows",
+        "mudlet_max_nodes",
+        "mudlet_ui_rate"
+      ]
+    },
+    {
+      "name": "packages",
+      "title": "Packages",
+      "file": "topics/packages.md",
+      "section": "Lua and JavaScript",
+      "order": 70,
+      "keywords": [
+        "packages",
+        "package manager",
+        "wpk"
+      ]
+    },
+    {
+      "name": "panels-focus",
+      "title": "Moving between panels",
+      "file": "topics/panels-focus.md",
+      "section": "Start here",
+      "order": 60,
+      "keywords": [
+        "panel focus",
+        "moving between panels",
+        "/winnav",
+        "winnav",
+        "focus mode",
+        "window mode",
+        "ctrl-o",
+        "^O",
+        "panel layout",
+        "docks",
+        "tab groups",
+        "resizing panels"
+      ]
+    },
+    {
+      "name": "report-problem",
+      "title": "Reporting a problem",
+      "file": "topics/report-problem.md",
+      "section": "About",
+      "order": 10,
+      "keywords": [
+        "bug",
+        "bugs",
+        "report",
+        "support",
+        "crash",
+        "error",
+        "bug-report",
+        "report-problem",
+        "majordomo",
+        "listserv",
+        "mail list",
+        "mailing list"
+      ]
+    },
+    {
+      "name": "restart",
+      "title": "Restarting without dropping connections",
+      "file": "topics/restart.md",
+      "section": "Using the client",
+      "order": 60,
+      "keywords": [
+        "gtf-restart",
+        "restart",
+        "/restart",
+        "wpmu-restart"
+      ]
+    },
+    {
+      "name": "scrollback-store",
+      "title": "Kept scrollback",
+      "file": "topics/scrollback-store.md",
+      "section": "Using the client",
+      "order": 61,
+      "keywords": [
+        "/scrollback",
+        "scrollback_store",
+        "scrollback_restore",
+        "scrollback_store_mb",
+        "buffer",
+        "persistent-scrollback"
+      ]
+    },
+    {
+      "name": "security",
+      "title": "Security and permissions",
+      "file": "topics/security.md",
+      "section": "Reference",
+      "order": 10,
+      "keywords": [
+        "security",
+        "permissions",
+        "perm",
+        "sandbox"
+      ]
+    },
+    {
+      "name": "speech",
+      "title": "Speech to text",
+      "file": "topics/speech.md",
+      "section": "Reference",
+      "order": 46,
+      "keywords": [
+        "speech",
+        "speech to text",
+        "voice",
+        "voice commands",
+        "microphone",
+        "dictation",
+        "wpmu.speech",
+        "stt"
+      ]
+    },
+    {
+      "name": "squatter-address",
+      "title": "Squatter address and port",
+      "file": "topics/squatter-address.md",
+      "section": "Remote access",
+      "order": 30,
+      "keywords": [
+        "squatter-address",
+        "squatter-bind",
+        "squatter-port"
+      ]
+    },
+    {
+      "name": "squatter-control",
+      "title": "Who types",
+      "file": "topics/squatter-control.md",
+      "section": "Remote access",
+      "order": 60,
+      "keywords": [
+        "squatter-control",
+        "control",
+        "remotecontrol"
+      ]
+    },
+    {
+      "name": "squatter-forwarding",
+      "title": "What remote clients see",
+      "file": "topics/squatter-forwarding.md",
+      "section": "Remote access",
+      "order": 50,
+      "keywords": [
+        "squatter-forwarding",
+        "squatter-output",
+        "squatter-local"
+      ]
+    },
+    {
+      "name": "squatter-hooks",
+      "title": "Squatter hooks",
+      "file": "topics/squatter-hooks.md",
+      "section": "Remote access",
+      "order": 90,
+      "keywords": [
+        "squatter-hooks"
+      ]
+    },
+    {
+      "name": "squatter-pairing",
+      "title": "Pairing devices",
+      "file": "topics/squatter-pairing.md",
+      "section": "Remote access",
+      "order": 40,
+      "keywords": [
+        "squatter-pairing",
+        "pair",
+        "/pair",
+        "pairing"
+      ]
+    },
+    {
+      "name": "squatter-quickstart",
+      "title": "Squatter quick start",
+      "file": "topics/squatter-quickstart.md",
+      "section": "Remote access",
+      "order": 20,
+      "keywords": [
+        "squatter-quickstart"
+      ]
+    },
+    {
+      "name": "squatter-security",
+      "title": "Squatter security",
+      "file": "topics/squatter-security.md",
+      "section": "Remote access",
+      "order": 80,
+      "keywords": [
+        "squatter-security"
+      ]
+    },
+    {
+      "name": "squatter-trouble",
+      "title": "Squatter troubleshooting",
+      "file": "topics/squatter-trouble.md",
+      "section": "Remote access",
+      "order": 100,
+      "keywords": [
+        "squatter-trouble",
+        "squatter-troubleshooting"
+      ]
+    },
+    {
+      "name": "squatter-variables",
+      "title": "Squatter settings",
+      "file": "topics/squatter-variables.md",
+      "section": "Remote access",
+      "order": 70,
+      "keywords": [
+        "squatter-variables",
+        "squatter-settings"
+      ]
+    },
+    {
+      "name": "squatter",
+      "title": "Squatter",
+      "file": "topics/squatter.md",
+      "section": "Remote access",
+      "order": 10,
+      "keywords": [
+        "squatter",
+        "/squatter"
+      ]
+    },
+    {
+      "name": "startup",
+      "title": "Startup files",
+      "file": "topics/startup.md",
+      "section": "Start here",
+      "order": 60,
+      "keywords": [
+        "startup",
+        "initialization",
+        "invocation",
+        "command line",
+        "commandline",
+        "config",
+        "configuration",
+        "customization",
+        "customizing",
+        "tfrc",
+        ".tfrc",
+        "tinytalk",
+        ".tinytalk",
+        "rc-files",
+        "wpmurc"
+      ]
+    },
+    {
+      "name": "storage",
+      "title": "Storing data",
+      "file": "topics/storage.md",
+      "section": "Lua and JavaScript",
+      "order": 60,
+      "keywords": [
+        "storage",
+        "localstorage",
+        "wpmu.store",
+        "store"
+      ]
+    },
+    {
+      "name": "troubleshooting",
+      "title": "Troubleshooting",
+      "file": "topics/troubleshooting.md",
+      "section": "Reference",
+      "order": 20,
+      "keywords": [
+        "troubleshooting",
+        "trouble",
+        "faq",
+        "problems"
+      ]
+    },
+    {
+      "name": "tui-help",
+      "title": "WaypointMU help",
+      "file": "topics/tui-help.md",
+      "section": "Start here",
+      "order": 1,
+      "keywords": [
+        "help-main",
+        "main help",
+        "contents"
+      ]
+    },
+    {
+      "name": "tui-newbie",
+      "title": "Getting started",
+      "file": "topics/tui-newbie.md",
+      "section": "Start here",
+      "order": 2,
+      "keywords": [
+        "newbie",
+        "getting started",
+        "first steps"
+      ]
+    },
+    {
+      "name": "updating",
+      "title": "Updating wpmu",
+      "file": "topics/updating.md",
+      "section": "Using the client",
+      "order": 70,
+      "keywords": [
+        "update",
+        "updating",
+        "upgrade",
+        "/update",
+        "wpmu-update"
+      ]
+    },
+    {
+      "name": "using-help",
+      "title": "Using the help",
+      "file": "topics/using-help.md",
+      "section": "Start here",
+      "order": 20,
+      "keywords": [
+        "topics",
+        "index",
+        "help-help",
+        "help system",
+        "searching help"
+      ]
+    },
+    {
+      "name": "versions",
+      "title": "Versions and update checks",
+      "file": "topics/versions.md",
+      "section": "About",
+      "order": 40,
+      "keywords": [
+        "versions",
+        "versioning",
+        "gtf-version",
+        "release-channels",
+        "wpmu-version"
+      ]
+    },
+    {
+      "name": "waiting",
+      "title": "Waiting in scripts",
+      "file": "topics/waiting.md",
+      "section": "Lua and JavaScript",
+      "order": 25,
+      "keywords": [
+        "waiting",
+        "wait()",
+        "wpmu.sleep",
+        "sleep()",
+        "waitForEvent()",
+        "wpmu.http.fetch"
+      ]
+    },
+    {
+      "name": "what-is-wpmu",
+      "title": "What is wpmu",
+      "file": "topics/what-is-wpmu.md",
+      "section": "Start here",
+      "order": 15,
+      "keywords": [
+        "client",
+        "wpmu",
+        "about",
+        "what is wpmu"
+      ]
+    },
+    {
+      "name": "whats-new",
+      "title": "What's new",
+      "file": "topics/whats-new.md",
+      "section": "Start here",
+      "order": 12,
+      "keywords": [
+        "news",
+        "whats-new",
+        "what's new",
+        "changes"
+      ]
+    },
+    {
+      "name": "windows-status",
+      "title": "Windows and the status line",
+      "file": "topics/windows-status.md",
+      "section": "Using the client",
+      "order": 50,
+      "keywords": [
+        "gtf-windows",
+        "gtf-status",
+        "panels-screen",
+        "wpmu-windows",
+        "wpmu-status"
+      ]
+    },
+    {
+      "name": "world-manager",
+      "title": "The World manager",
+      "file": "topics/world-manager.md",
+      "section": "Start here",
+      "order": 41,
+      "keywords": [
+        "relay group",
+        "relay groups",
+        "local groups",
+        "relay worlds",
+        "shortcut",
+        "shortcuts"
+      ]
+    },
+    {
+      "name": "worlds-dialogs",
+      "title": "The world form and manager",
+      "file": "topics/worlds-dialogs.md",
+      "section": "Commands",
+      "order": 110,
+      "keywords": [
+        "world manager",
+        "world form",
+        "addworld form",
+        "/listworlds -g"
+      ]
+    },
+    {
+      "name": "worlds",
+      "title": "Worlds",
+      "file": "topics/worlds.md",
+      "section": "Start here",
+      "order": 40,
+      "keywords": [
+        "worlds",
+        "sockets",
+        "socket",
+        "worlds.tf",
+        "world-files",
+        "world file",
+        "worldfile",
+        "world definitions"
+      ]
+    }
+  ]
+}

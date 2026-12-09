@@ -29,6 +29,7 @@ wpmu's keys come from a script, the TinyFugue key library, which runs unchanged.
 | Esc p, Esc n | search backward and forward through typed lines |
 | Esc <, Esc > | oldest and newest typed line |
 | Page Up, Page Down | scroll the output window back and forward |
+| Alt-Up, Alt-Down | input window one line taller or shorter |
 | Tab | show the next page when output is held by the pager |
 | Esc h | half a page forward |
 | Esc j | throw away the text held by the pager |
@@ -43,6 +44,8 @@ wpmu's keys come from a script, the TinyFugue key library, which runs unchanged.
 | F1 | `/help` |
 
 Esc means the Escape key pressed before the next key. Many terminals can be set to send Escape for their Alt or Option key, which makes Esc b the same as Alt-B. The exact sequences wpmu understands for arrow keys, Home, End and the function keys are xterm's, together with the VT220 and application-mode forms; wpmu does not read your terminal's termcap entry.
+
+Page Up and Page Down keep the view where you put it, with the pager off too. They scroll even without the key library, and a binding of your own for them always wins. Alt-Up and Alt-Down belong to wpmu itself, not to the library ([[/inputsize]]).
 
 A number typed with Esc and a digit (Esc 5) repeats the next command that many times for keys that support it.
 

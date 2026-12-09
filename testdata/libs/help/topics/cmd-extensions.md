@@ -6,7 +6,7 @@ order: 100
 ---
 # /extensions
 
-See and switch the client extensions: the parts of WaypointMU written as scripts and installed as libraries, such as the CMCP screen (`cmcp-0.2`) and the widget toolkit it draws with (`wpmu-ui`). Both clients have it; the WaypointMU Client also shows the extensions in Preferences, Extensions.
+See and switch the client extensions: the parts of WaypointMU written as scripts and installed as libraries. Both clients have it; the WaypointMU Client also shows the extensions in Preferences, Extensions.
 
 ## Usage
 

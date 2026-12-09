@@ -1,6 +1,6 @@
 ---
 title: Attaching to a headless wpmu
-topics: attach, /attach, detach, /detach, attach-suspend, headless-heads, headless_display, ext.head
+topics: attach, /attach, attach-suspend, headless-heads, headless_display, ext.head
 section: Remote access
 order: 15
 only: tui
@@ -86,6 +86,8 @@ the engine to close that game connection.
 | `/attach resume` | attach again; what you missed is replayed |
 | `/attach status` | the link: attached, detached or unreachable, and why |
 | `/detach` (or `/attach detach`) | leave; the sessions keep running in the engine |
+
+`/detach` does this only while you are attached. Otherwise it puts your own wpmu in the background: [[/detach and wpmu -r]].
 
 A link that is lost becomes unreachable and is retried by itself; `/attach resume` retries at once.
 

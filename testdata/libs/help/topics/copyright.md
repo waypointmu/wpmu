@@ -37,7 +37,6 @@ archive or a package) and keeps its own licence and copyright notice:
 | tf-lib | TinyFugue's standard library, unmodified | TinyFugue's own licence, the GNU GPL |
 | mudlet-lua | Mudlet's Lua library, unmodified | Mudlet's, GPL-2.0-or-later; some third-party files are MIT |
 | cmcp-0.2 | WaypointMU's | GPL-3.0-or-later |
-| wpmu-ui | WaypointMU's | GPL-3.0-or-later |
 
 **tf-lib** is TinyFugue's own work, distributed separately from WaypointMU under TinyFugue's licence and with TinyFugue's original
 copyright notice, which is kept in the library's folder with the licence text (`COPYING`). In wpmu, `/help copyright` prints that
