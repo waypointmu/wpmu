@@ -10,13 +10,12 @@ package client
 // stage, so TF behaves byte for byte as gtf did when no JS runs. JS joins the engine's
 // trigger dispatch after Lua (decision C14), and /scripts off stops it with Lua.
 //
-// Script libraries (wpmu-ui) are never compiled into the binary (ruling R6): they are
+// Script libraries are never compiled into the binary (ruling R6): they are
 // found, in order, in $WPMU_SCRIPTLIBS/<id>, the library folder an installer put next to this binary
 // (<prefix>/lib/wpmu/<id>), <exe>/../share/waypointmu/libs/<id>, and ~/.wpmu/lib (libs.lock).
 
 import (
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -118,13 +117,6 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 		Log:  func(level, pkg, text string) { c.jsLog(level, pkg, text) },
 		TF:   func(world, code string) error { return (&luaHost{c: c}).RunTF(world, code) },
 		WM:   func(world string) *wm.WM { return c.jsWM(st, world) },
-		Libraries: func(id string) (fs.FS, bool) {
-			d, ok := c.scriptLib(id)
-			if !ok {
-				return nil, false
-			}
-			return os.DirFS(d), true
-		},
 	})
 	if err != nil {
 		st.stores.Close()
@@ -456,7 +448,7 @@ func (c *Client) loadJSFile(w, name string) bool {
 	}
 	base := filepath.Base(path)
 	owner := perm.Principal{Kind: perm.User, ID: "loadjs:" + base, World: w}
-	c.loadJSRealm(st, w, owner, base, name, path, src) // wpmu-ui is not offered here (25 4.5): a script that needs it is told how to install it
+	c.loadJSRealm(st, w, owner, base, name, path, src)
 	return true
 }
 

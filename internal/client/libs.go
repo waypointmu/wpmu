@@ -35,7 +35,7 @@ import (
 )
 
 // libNeeds are the libraries this wpmu works with (tf-lib first: findTFLib reads libNeeds[0]):
-// the TinyFugue library, the UI API JavaScript draws with, and Mudlet's Lua library for lua_mode=mudlet. Each is a signed release
+// the TinyFugue library, WaypointMU's TF layer and the help, and Mudlet's Lua library for lua_mode=mudlet. Each is a signed release
 // of waypointmu-libs listed in the registry. tf-lib, cairn-tf and the help are offered at start;
 // the others are on demand (onDemandLibs).
 var libNeeds = []pkg.Need{
@@ -44,13 +44,11 @@ var libNeeds = []pkg.Need{
 	// help: the help topics (help.go). A floor, never a ceiling: the first help that documents every wpmu command; any newer is
 	// accepted. Raise it when a command is added (testdata/libs/help is that version: TestEveryCommandHasAHelpPage).
 	{ID: helpLibID, Range: ">=" + helpMinVersion},
-	{ID: "wpmu-ui", Range: "^0.1.0", OnDemand: true},
 	{ID: mudletLuaID, Range: "^5.1.2", OnDemand: true}, // 5.1.2: Mudlet 5.1.2 with its translations
 }
 
 // onDemandLibs are fetched only when a feature first needs them, never offered at start
-// (waypointmu docs/design/25 4.5): wpmu-ui comes only as a dependency of a package that declares
-// it, never on a bare /js; mudlet-lua when a Mudlet package or lua_mode=mudlet needs it.
+// (waypointmu docs/design/25 4.5): mudlet-lua, when a Mudlet package or lua_mode=mudlet needs it.
 // Nothing in wpmu's core needs them at every start.
 var onDemandLibs = func() map[string]bool {
 	m := map[string]bool{}
@@ -276,7 +274,7 @@ func libMissingWhy(home, id string) string {
 const fetchLibsUsage = "usage: wpmu --fetch-libs [--yes] [--all | <library>...]   (no library: what wpmu needs to start, tf-lib and cairn-tf)"
 
 // FetchLibsMain is `wpmu --fetch-libs [--yes] [--all | <id>...]`: with no library named, the start
-// needs (tf-lib, cairn-tf); the on-demand ones (wpmu-ui, mudlet-lua) by name or --all.
+// needs (tf-lib, cairn-tf); the on-demand one (mudlet-lua) by name or --all.
 func FetchLibsMain(args []string, in io.Reader, out io.Writer) int {
 	yes, all := false, false
 	var ids []string

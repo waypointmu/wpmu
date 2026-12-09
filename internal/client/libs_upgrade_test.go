@@ -47,27 +47,21 @@ func noBundledLibs(t *testing.T) {
 	t.Setenv("WPMU_HOME", "")
 }
 
-// An installed library outside wpmu's range (wpmu-ui ^0.1.0) counts as missing and says why; with
-// one in range installed too, that one is used.
-func TestScriptLibOutsideRangeIsMissing(t *testing.T) {
+// An installed library outside wpmu's range (mudlet-lua ^5.1.2) counts as missing and says why; once a
+// version in range is recorded, nothing outdated is left to report.
+func TestLibOutsideRangeIsMissing(t *testing.T) {
 	noBundledLibs(t)
 	home := t.TempDir()
-	installFake(t, home, "wpmu-ui", "0.0.9")
-	if d, ok := findScriptLib(home, "wpmu-ui"); ok {
-		t.Fatalf("0.0.9 used from %s; wpmu needs %s", d, needFor("wpmu-ui").Range)
-	}
-	if got, want := libMissingWhy(home, "wpmu-ui"), "wpmu-ui 0.0.9 is installed; this wpmu needs ^0.1.0"; got != want {
+	installFake(t, home, "mudlet-lua", "5.0.9")
+	if got, want := libMissingWhy(home, "mudlet-lua"), "mudlet-lua 5.0.9 is installed; this wpmu needs ^5.1.2"; got != want {
 		t.Fatalf("why %q, want %q", got, want)
 	}
-	if n := missingNeeds(Config{HomeDir: home, LibDir: t.TempDir()}); !needsHave(n, "wpmu-ui") {
-		t.Fatalf("missing needs %v: wpmu-ui 0.0.9 should count as missing", n)
+	if n := missingNeeds(Config{HomeDir: home, LibDir: t.TempDir()}); !needsHave(n, "mudlet-lua") {
+		t.Fatalf("missing needs %v: mudlet-lua 5.0.9 should count as missing", n)
 	}
-	// both old and new installed: the lock names 0.1.0, the 0.0.9 folder is still there
-	want := installFake(t, home, "wpmu-ui", "0.1.0")
-	if d, ok := findScriptLib(home, "wpmu-ui"); !ok || d != want {
-		t.Fatalf("found %q %v, want %q", d, ok, want)
-	}
-	if got := libMissingWhy(home, "wpmu-ui"); got != "wpmu-ui is not installed" {
+	// the lock now names a version in range (the 5.0.9 folder is still there)
+	installFake(t, home, "mudlet-lua", "5.1.2")
+	if got := libMissingWhy(home, "mudlet-lua"); got != "mudlet-lua is not installed" {
 		t.Fatalf("why %q", got) // nothing outdated any more
 	}
 }
