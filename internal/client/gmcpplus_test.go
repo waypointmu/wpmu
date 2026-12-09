@@ -110,11 +110,10 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	run("/connect w")
 	g := &gpGame{t: t, srv: <-d.srv}
 	g.srv.Send(nettest.IAC(telnet.WILL, telnet.OptGMCP))
-	g.wait(`"GNext.Package 1"`)
+	g.wait(`"GNext 1"`)
 
 	archive, sha := gpPackage(t)
 	g.send("GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{},
-		"commands": []any{map[string]any{"name": "hud.go", "mutating": true, "text": "jump"}},
 		"packages": []any{map[string]any{"id": "game/hud", "version": "1.0.0", "manifest_sha256": sha,
 			"sha256": gmcpkg.Hash(archive), "size": len(archive)}}})
 	g.send("GNext.Package.Chunk", map[string]any{"id": "game/hud", "version": "1.0.0", "n": 1, "of": 1,
@@ -124,10 +123,14 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	waitScreen(t, c, scr, "Install it?")
 	keys("y")
 	g.wait(`"state":"running"`)
-	g.send("Player.Place", map[string]any{"f": map[string]any{"places": []any{map[string]any{"kind": "room", "id": "bar"}}}})
-	g.wait(`"Char.Vitals"`)
-	g.send("GNext.Subscribed", map[string]any{"subs": []any{map[string]any{"pkg": "Char.Vitals", "ok": true}}})
-	g.send("Char.Vitals", map[string]any{"f": map[string]any{"hp": 40}})
+	g.send("Player.Place", map[string]any{"places": []any{map[string]any{"kind": "room", "id": "bar"}}})
+	// Char.Vitals is another specification's package: asked for with Core.Supports, never GNext.Subscribe,
+	// and its document is the message body (ADR 0009)
+	g.wait(`"Char.Vitals 1"`)
+	if strings.Contains(string(g.sent), "GNext.Subscribe {\"subs\":[{\"pkg\":\"Char.Vitals\"") {
+		t.Error("Char.Vitals was subscribed with GNext.Subscribe")
+	}
+	g.send("Char.Vitals", map[string]any{"hp": 40})
 	waitScreen(t, c, scr, "SCRIPTED TITLE")
 	waitScreen(t, c, scr, "40/100")
 	waitScreen(t, c, scr, "▐ Jump ▌")
@@ -147,14 +150,16 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	waitScreen(t, c, scr, "Esc: type")
 	keys("j")
 	g.wait(`"cmd":"hud.go"`)
-	waitScreen(t, c, scr, "> jump")
+	if strings.Contains(scr.Text(), "> jump") {
+		t.Error("the client printed a command no catalogue marked")
+	}
 	keys("\x1b")
 	gone(t, c, scr, "Esc: type")
 
 	// not available: greyed with the game's words until the place changes
 	g.send("GNext.Cmd.Reply", map[string]any{"id": 1, "ok": false, "err": "not_available", "hint": "Not from the bar.\u001b[2J"})
 	waitScreen(t, c, scr, "▐ Jump ▌ (Not from the bar. [2J)")
-	g.send("GNext.Subscribed", map[string]any{"subs": []any{map[string]any{"pkg": "Char.Vitals", "ok": false, "err": "not_available"}}})
+	g.send("Char.Vitals", map[string]any{"unavailable": "not available here"}) // a bare document, ADR 0009
 	waitScreen(t, c, scr, "(not available here)")
 	gone(t, c, scr, "40/100")
 

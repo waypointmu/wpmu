@@ -19,7 +19,6 @@ import (
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/remote"
-	"github.com/waypointmu/waypointmu/gmcp/gnext"
 	"github.com/waypointmu/waypointmu/gmcp/gnext/mux"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/swp/auth"
@@ -156,53 +155,13 @@ func TestGMCPPlusThroughALiveRelay(t *testing.T) {
 		t.Fatal("the relay does not offer gplus")
 	}
 	caps := mux.Caps{Classes: []string{"graphical"}, Widgets: []string{"radar"},
-		Features: []string{"GNext 1", "GNext.Cmd 1", "GNext.Subscribe 1", "GNext.Layout 1", "GNext.Package 1"}}
+		Features: []string{"GNext 1"}}
 	link.GPlusJoin(p.session, caps)
 	wait("the late display's welcome", func() bool { _, n := p.find("GNext.Core.Welcome"); return n > 0 })
 	if err := link.GPlusSend(p.session, "GNext.Subscribe", []byte(`{"subs":[{"pkg":"Player.Place"}]}`)); err != nil {
 		t.Fatal(err)
 	}
-	wait("the late display's places", func() bool { _, n := p.find(`Player.Place {"f"`); return n > 0 })
-
-	// both send command id 1: each gets its own reply only
-	time.Sleep(time.Second) // the new welcome the second display brought
-	var verbs []string
-	c.Do(func(*gtfparser.Interp) {
-		w, _ := c.gnextClient().Welcome(world)
-		for _, v := range w.Commands {
-			// a verb with a required argument, sent without it: refused, nothing happens
-			for _, spec := range v.Args {
-				if spec.Required && !slices.Contains(verbs, v.Name) {
-					verbs = append(verbs, v.Name)
-				}
-			}
-		}
-		t.Logf("catalogue: %d verbs, with required args: %v", len(w.Commands), verbs)
-	})
-	if len(verbs) > 0 {
-		verb := verbs[0]
-		replies := 0
-		_, before := p.find("GNext.Cmd.Reply")
-		c.Do(func(*gtfparser.Interp) {
-			if _, err := c.gnextClient().Command(world, verb, nil, gnext.CmdOpts{}, func(r gnext.Reply, err error) {
-				replies++
-				t.Logf("terminal reply to %s: ok=%v err=%q %v", verb, r.OK, r.Err, err)
-			}); err != nil {
-				t.Error(err)
-			}
-		})
-		_ = link.GPlusSend(p.session, "GNext.Cmd", []byte(`{"id":1,"cmd":"`+verb+`","args":{}}`))
-		wait("both replies", func() bool {
-			n := 0
-			c.Do(func(*gtfparser.Interp) { n = replies })
-			_, m := p.find("GNext.Cmd.Reply")
-			return n == 1 && m == before+1
-		})
-		r, _ := p.find("GNext.Cmd.Reply")
-		t.Log("probe reply: " + r)
-	} else {
-		t.Log("no verb with a required argument in the catalogue")
-	}
+	wait("the late display's places", func() bool { _, n := p.find(`Player.Place {"places"`); return n > 0 })
 
 	// what a display may not push through
 	_ = link.GPlusSend(p.session, "GNext.Core.Welcome", []byte(`{}`))

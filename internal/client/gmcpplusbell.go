@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 	"time"
-)
 
-const gpSoundSupport, gpSoundOwner = "GNext.Sound 1", "gplus.sound"
+	"github.com/waypointmu/waypointmu/gmcp/gnext"
+)
 
 func (c *Client) gpBellOn() bool {
 	switch c.gpVar("gmcpplus_bell") {
@@ -54,14 +54,15 @@ func (c *Client) gpSoundListen(s *Session, name string) {
 	c.gpSoundAsk(s, name)
 }
 
-// gpSoundAsk tells a world this connection wants sound, or no longer does. An attached world's
-// GMCP is its relay's: gpAttachedCaps asks there.
+// gpSoundAsk tells a world whether this connection has sound: with the bell off the terminal names
+// GNext.Sound in the "unsupported" parts of GNext.Core.Client (SPEC.2 2.2.1), so the game is not asked
+// to send sound it would only waste; with it on the part is not named. An attached world's GMCP is
+// its relay's: gpAttachedCaps says it there.
 func (c *Client) gpSoundAsk(s *Session, name string) {
-	switch {
-	case s.remote != nil:
-	case c.gpBellOn():
-		_ = c.gm.AddSupportsAs(name, gpSoundOwner, gpSoundSupport)
-	default:
-		_ = c.gm.RemoveSupportsAs(name, gpSoundOwner, gpSoundSupport)
+	if s.remote != nil {
+		return
+	}
+	if err := c.gnextClient().SetPart(name, gnext.PartSound, c.gpBellOn()); err != nil {
+		c.devtoolsLog("warn", "gmcp+", name, err.Error())
 	}
 }

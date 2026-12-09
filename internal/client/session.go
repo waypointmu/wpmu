@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/waypointmu/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/gmcp/gnext"
 	"github.com/waypointmu/waypointmu/line"
 	"io"
 	"strings"
@@ -411,6 +412,9 @@ func (s *Session) write(f func(*gnet.Conn) error) error {
 // sendProto queues structured data for proto ("gmcp", "msdp"); it fails at once when the protocol
 // is not available, as a direct send did.
 func (s *Session) sendProto(proto, name string, value any) error {
+	if proto == "gmcp" && gnext.IsRelayName(name) { // the game's wire: reserved for a relay and its displays (SPEC.2 2.1.4)
+		return gnext.ErrRelayName
+	}
 	if s.conn == nil || !s.open() {
 		return fmt.Errorf("not connected")
 	}
