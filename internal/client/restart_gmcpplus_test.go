@@ -18,7 +18,7 @@ func TestRestartAsksForANewGNextSession(t *testing.T) {
 	r := newRig(t)
 	g := &gpGame{t: t, srv: r.connect("w", "4000")}
 	g.srv.Send(nettest.IAC(telnet.WILL, telnet.OptGMCP))
-	g.wait(`"GNext.Package 1"`)
+	g.wait(`"GNext 1"`)
 	g.send("GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{}})
 	g.wait(`Player.Place`)
 	if err := r.restart(false); err != nil {

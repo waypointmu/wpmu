@@ -65,7 +65,7 @@ func TestPackFrameTimes(t *testing.T) {
 	})
 	g := &gpGame{t: t, srv: <-d.srv}
 	g.srv.Send(nettest.IAC(telnet.WILL, telnet.OptGMCP))
-	g.wait(`"GNext.Package 1"`)
+	g.wait(`"GNext 1"`)
 	read := func(name string) map[string]any {
 		b, err := os.ReadFile(filepath.Join(samples, name))
 		if err != nil {
@@ -164,7 +164,7 @@ func TestPackFrameTimes(t *testing.T) {
 			case "concourse":
 				places = []any{map[string]any{"kind": "concourse", "id": "spacedock", "theme": theme}}
 			}
-			g.send("Player.Place", map[string]any{"f": map[string]any{"places": places}})
+			g.send("Player.Place", map[string]any{"places": places})
 			time.Sleep(150 * time.Millisecond)
 			c.Flush()
 			data()

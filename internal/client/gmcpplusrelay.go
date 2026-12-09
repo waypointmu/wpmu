@@ -123,11 +123,7 @@ func (c *Client) gpLocalScreen(world string) bool {
 
 // gpAttachedCaps is what this terminal tells a relay it draws.
 func (c *Client) gpAttachedCaps() mux.Caps {
-	var extra []string
-	if c.gpBellOn() {
-		extra = []string{gpSoundSupport}
-	}
-	return gplus.RelayCaps(c.gpCaps(), gnext.Options{MaxBody: mux.MaxMessage}, extra...)
+	return gplus.RelayCaps(c.gpCaps(), gnext.Options{MaxBody: mux.MaxMessage, Sound: c.gpBellOn()})
 }
 
 // gpAttachedJoin asks the relay for an attached world's GMCP+, once its session is there.

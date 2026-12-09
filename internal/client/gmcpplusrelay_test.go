@@ -28,9 +28,9 @@ func TestGMCPPlusRelayWithItsOwnScreen(t *testing.T) {
 	})
 	g := &gpGame{t: t, srv: <-d.srv}
 	g.srv.Send(nettest.IAC(telnet.WILL, telnet.OptGMCP))
-	g.wait(`"GNext.Package 1"`)
+	g.wait(`"GNext 1"`)
 	g.send("GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{}})
-	g.wait(`GNext.Core.Client {"classes":["cell","text"],"max_body":262144}`)
+	g.wait(`GNext.Core.Client {"classes":["cell","text"],"max_body":262144,"unsupported":["GNext.Package.Upload","GNext.Frame","GNext.Sound"]}`)
 
 	p := &gpProbe{}
 	key, _ := auth.GenerateKey()
@@ -44,9 +44,9 @@ func TestGMCPPlusRelayWithItsOwnScreen(t *testing.T) {
 	}
 	waitFor(t, "the session", 5*time.Second, func() bool { p.mu.Lock(); defer p.mu.Unlock(); return p.session != "" })
 	link.GPlusJoin(p.session, mux.Caps{Classes: []string{"graphical"},
-		Features: []string{"GNext 1", "GNext.Cmd 1", "GNext.Subscribe 1", "GNext.Package 1"}})
+		Features: []string{"GNext 1"}})
 	g.wait(`GNext.Core.Client {"classes":["graphical","cell","text"]}`)
-	g.wait(`Core.Supports.Add ["GNext.Package 1"]`)
+	g.wait(`Core.Supports.Add ["GNext 1"]`)
 	waitFor(t, "the welcome at the display", 5*time.Second, func() bool { _, n := p.find("GNext.Core.Welcome"); return n > 0 })
 
 	// a package the display runs is the display's: the game hears of it, nothing happens here
@@ -87,14 +87,14 @@ func TestGMCPPlusRelayWithItsOwnScreen(t *testing.T) {
 	waitFor(t, "the new session", 5*time.Second, func() bool { p.mu.Lock(); defer p.mu.Unlock(); return p.session != old })
 	_, opened := p.find("open")
 	link.GPlusJoin(p.session, mux.Caps{Classes: []string{"graphical"},
-		Features: []string{"GNext 1", "GNext.Subscribe 1", "GNext.Package 1"}})
+		Features: []string{"GNext 1"}})
 	g.srv.Send(nettest.IAC(telnet.WILL, telnet.OptGMCP))
-	g.wait(`"GNext.Package 1"`)
+	g.wait(`"GNext 1"`)
 	g.send("GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{}})
 	waitFor(t, "opened again", 5*time.Second, func() bool { _, n := p.find("open"); return n > opened })
 
 	// the display leaves: this screen's session goes on as before
 	g.sent = nil
 	link.Close()
-	g.wait(`GNext.Core.Client {"classes":["cell","text"],"max_body":262144}`)
+	g.wait(`GNext.Core.Client {"classes":["cell","text"],"max_body":262144,"unsupported":["GNext.Package.Upload","GNext.Frame","GNext.Sound"]}`)
 }

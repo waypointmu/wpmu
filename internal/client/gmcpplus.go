@@ -172,6 +172,7 @@ func (c *Client) gpClient() *gplus.Client {
 		// a headless wpmu installs nothing a game offers: its displays do
 		NoOffers:   func(string) bool { return c.cfg.Headless },
 		PlayerSend: c.gpPlayerSend,
+		SendLine:   func(session, text string) { c.Send(session, text) },
 		Sound:      func(_ string, ref gplus.SoundRef) { c.gpBell(ref.Cue) },
 		// runs inside the engine: only note it
 		Changed: func(session string) {

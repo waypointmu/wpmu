@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,7 +21,14 @@ func TestGNextSoundRingsTheBell(t *testing.T) {
 	run("/connect w")
 	g := &gpGame{t: t, srv: <-d.srv}
 	g.srv.Send(nettest.IAC(telnet.WILL, telnet.OptGMCP))
-	g.wait(`"GNext.Sound 1"`)
+	// GNext.Sound is a part of the standard (ADR 0011): with the bell on it is not named unsupported
+	g.wait(`"GNext 1"`)
+	g.send("GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{}})
+	g.wait(`GNext.Core.Client`)
+	g.wait(`"unsupported":["GNext.Package.Upload","GNext.Frame"]`)
+	if strings.Contains(string(g.sent), "GNext.Sound") {
+		t.Fatalf("sound named unsupported with the bell on: %s", g.sent)
+	}
 
 	n := 0
 	rings := func(event string) int {
@@ -40,8 +48,9 @@ func TestGNextSoundRingsTheBell(t *testing.T) {
 			t.Errorf("%s rang %d times, want %d", event, got, want)
 		}
 	}
+	g.sent = nil
 	run("/set gmcpplus_bell=off")
-	g.wait("Core.Supports.Remove")
+	g.wait(`"unsupported":["GNext.Package.Upload","GNext.Frame","GNext.Sound"]`) // a change: Core.Client again
 	if got := rings("alarm"); got != 0 {
 		t.Errorf("bell off rang %d times", got)
 	}
