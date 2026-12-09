@@ -18,7 +18,7 @@ import (
 
 const (
 	emojiVar     = "emoji"
-	emojitypeVar = "emojitype" // typed emoticons become emoji (off by default)
+	emojitypeVar = "emojitype" // typed emoticons become emoji (on unless set off)
 )
 
 // emojiState is the client's emoji input state (Client.emo).
@@ -178,7 +178,7 @@ func (c *Client) cmdEmojitype(in *gtfparser.Interp, args string) gtfparser.Value
 		state = "on"
 	}
 	note := ""
-	if v := strings.TrimSpace(c.in.Var(emojitypeVar)); isOn(v) != c.emojitypeOn() {
+	if c.emojitypeVarOn() != c.emojitypeOn() {
 		note = " (set for this world with /worldset)"
 	}
 	c.echoLine("% emojitype is " + state + note + ".")
@@ -190,7 +190,7 @@ func (c *Client) cmdEmojitype(in *gtfparser.Interp, args string) gtfparser.Value
 
 // emojitypeOn reports whether typed emoticons are converted in the foreground world.
 func (c *Client) emojitypeOn() bool {
-	on := isOn(c.in.Var(emojitypeVar))
+	on := c.emojitypeVarOn()
 	if c.fg != nil {
 		if v, set := c.ws.book.SettingBool(c.fg.World.Name, emojitypeVar); set {
 			on = v
@@ -198,6 +198,14 @@ func (c *Client) emojitypeOn() bool {
 	}
 	return on
 }
+
+func (c *Client) emojitypeVarOn() bool {
+	v := strings.TrimSpace(c.in.Var(emojitypeVar))
+	return v == "" || isOn(v)
+}
+
+// codeLines start a command or MUSH building code (&attr, @desc): what is typed there stays as typed.
+var codeLines = []string{"/", "&", "@"}
 
 func isOn(v string) bool {
 	switch strings.ToLower(strings.TrimSpace(v)) {
@@ -247,7 +255,7 @@ func (c *Client) emoticonTyped(s string) {
 	if !c.emojitypeOn() {
 		return
 	}
-	start, e, ok := emoji.EmoticonAt(text, cur-1, "/")
+	start, e, ok := emoji.EmoticonAt(text, cur-1, codeLines...)
 	if !ok {
 		return
 	}
@@ -270,7 +278,7 @@ func (c *Client) shortcodeTyped() {
 	}
 	ib := c.in.Input()
 	text, cur := ib.Text(), ib.Cursor()
-	start, e, ok := emoji.ShortcodeAt(text, cur, "/")
+	start, e, ok := emoji.ShortcodeAt(text, cur, codeLines...)
 	if !ok {
 		return
 	}

@@ -17,8 +17,24 @@ func TestEmojitype(t *testing.T) {
 	}
 	c.Do(func(in *gtfparser.Interp) { in.Input().Set("hi :)", -1) })
 	typeKeys(" ")
+	if got := inputText(c); got != "hi 🙂 " {
+		t.Fatalf("emojitype is on by default, got %q", got)
+	}
+	// MUSH building code and /commands stay as typed
+	for _, line := range []string{"@desc me=hi :)", "&greet me=hi :)", "/echo hi :)"} {
+		c.Do(func(in *gtfparser.Interp) { in.Input().Set(line, -1) })
+		typeKeys(" ")
+		if got := inputText(c); got != line+" " {
+			t.Fatalf("%q was changed to %q", line, got)
+		}
+	}
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/set emojitype=off")
+		in.Input().Set("hi :)", -1)
+	})
+	typeKeys(" ")
 	if got := inputText(c); got != "hi :) " {
-		t.Fatalf("emojitype is off by default, got %q", got)
+		t.Fatalf("emojitype off, got %q", got)
 	}
 	c.Do(func(in *gtfparser.Interp) {
 		in.Exec("/set emojitype=on")

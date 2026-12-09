@@ -19,7 +19,8 @@ func typed(c *Client, keys ...string) {
 func TestEmojiSuggestions(t *testing.T) {
 	c := sizedClient(t, 100, 30)
 	c.Do(func(in *gtfparser.Interp) {
-		// off by default: nothing appears
+		// switched off: nothing appears
+		in.Exec("/set emojitype=off")
 		typed(c, "say :gri")
 		if c.emo.sug != nil {
 			t.Fatal("a list with emojitype off")
