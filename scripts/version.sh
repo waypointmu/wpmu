@@ -27,7 +27,7 @@ source)
   b=$(git -C "$d" branch --show-current)
   m=""
   [ -z "$(git -C "$d" status --porcelain)" ] || m="*"
-  echo "${b:-detached}:$(git -C "$d" rev-parse --short=7 HEAD)$m"
+  echo "${b:+$b:}$(git -C "$d" rev-parse --short=7 HEAD)$m"
   ;;
 "")
   best=""

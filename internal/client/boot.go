@@ -28,7 +28,7 @@ const cairnProbe = boot.Common
 
 // findCairn finds cairn-tf: $WPMU_SCRIPTLIBS (<dir>/cairn-tf or a waypointmu-libs checkout's
 // <dir>/cairn-tf/files), the library an installer put next to the binary, a bundled copy, then
-// ~/.wpmu/libs.
+// ~/.wpmu/lib.
 func findCairn(home string) (string, bool) {
 	var dirs []string
 	if d := override(home, "WPMU_SCRIPTLIBS"); d != "" {
@@ -118,6 +118,9 @@ func (h bootHost) Installed(f pkg.Found, during bool) {
 }
 
 func (h bootHost) Step(name string) { h.c.bootStep(name) }
+
+// UsedNow: /help reads an updated help library at once (Installed); the others load at start.
+func (h bootHost) UsedNow(id string) bool { return id == helpLibID }
 
 // newBootSource is the boot's library source for a home folder: the WaypointMU registry
 // (tests replace it, so that no test reaches the network).

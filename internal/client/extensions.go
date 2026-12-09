@@ -49,7 +49,7 @@ func (h extHost) Extensions(world string) []mpkg.ExtInfo {
 		} else if d, ok := findScriptLib(c.cfg.HomeDir, id); ok {
 			e.Dir, e.Source = d, "library folder"
 			if le, ok := lock.Libs[id]; ok && sameDir(le.Dir, d) {
-				e.Version, e.Signed, e.Signer, e.Source = le.Version, true, "WaypointMU registry", "~/.wpmu/libs"
+				e.Version, e.Signed, e.Signer, e.Source = le.Version, true, "WaypointMU registry", "~/.wpmu/lib"
 			}
 		} else {
 			e.Source = "not installed (wpmu --fetch-libs " + id + ")"

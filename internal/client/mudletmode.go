@@ -11,7 +11,7 @@ package client
 //
 // mudlet-lua is found, in order: /set mudlet_lua_dir, $WPMU_MUDLET_LUA, $WPMU_SCRIPTLIBS/mudlet-lua,
 // the installed library directory's mudlet-lua, <exe>/../share/waypointmu/libs/mudlet-lua, then a
-// copy fetched under ~/.wpmu/libs. When none is there, Mudlet mode stays off for the world with a
+// copy fetched under ~/.wpmu/lib. When none is there, Mudlet mode stays off for the world with a
 // notice and its Lua runs as native wpmu Lua. The world's Mudlet files (getMudletHomeDir, io,
 // table.save) live in ~/.wpmu/mudlet/<world>.
 

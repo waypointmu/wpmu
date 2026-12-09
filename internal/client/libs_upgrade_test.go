@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -21,7 +22,7 @@ import (
 // `wpmu --fetch-libs` leaves it (the lock names one version per library; an older folder stays).
 func installFake(t *testing.T, home, id, version string) string {
 	t.Helper()
-	dir := filepath.Join(wpmuHome(home), "libs", id, version)
+	dir := filepath.Join(wpmuHome(home), "lib", id, version)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -100,6 +101,12 @@ func (f *fakeSource) Resolve(_ context.Context, needs []pkg.Need) ([]pkg.Missing
 	return out, nil
 }
 
+func (f *fakeSource) Lock() (pkg.LockFile, error) { return newLibs(f.home).Lock() }
+
+func (f *fakeSource) Newest(ctx context.Context, needs []pkg.Need) ([]pkg.Missing, error) {
+	return f.Resolve(ctx, needs)
+}
+
 func (f *fakeSource) Install(_ context.Context, m pkg.Missing) (pkg.Found, error) {
 	dir := installFake(f.t, f.home, m.Need.ID, m.Release.Version)
 	f.installed = append(f.installed, m.Need.ID+" "+m.Release.Version)
@@ -168,5 +175,21 @@ func TestFirstRunCairnOffline(t *testing.T) {
 	}
 	if ledger.Open(wpmuHome(cfg.HomeDir)).Exists() {
 		t.Fatal("an offline start recorded a decision")
+	}
+}
+
+// `wpmu --fetch-libs` (the installer's step) also brings installed libraries up to date, so the
+// first start after an install has nothing left to update.
+func TestFetchLibsUpdatesWhatIsInstalled(t *testing.T) {
+	cfg, src := firstRunHome(t)
+	t.Setenv("HOME", cfg.HomeDir)
+	t.Setenv("WPMU_HOME", "")
+	installFake(t, cfg.HomeDir, helpLibID, "0.2.0")
+	var out bytes.Buffer
+	if code := FetchLibsMain([]string{"--yes"}, strings.NewReader(""), &out); code != 0 {
+		t.Fatalf("exit %d\n%s", code, out.String())
+	}
+	if !slices.Contains(src.installed, helpLibID+" 0.4.0") {
+		t.Fatalf("help was not updated: %v\n%s", src.installed, out.String())
 	}
 }

@@ -109,8 +109,11 @@ prefix=$(expand "$prefix")
 if [ -z "$bindir" ]; then
   [ "$have_tty" = y ] && [ "$yes" = n ] && [ "$uninstall" = n ] && { prompt "Install the wpmu program into which folder?" "$prefix/bin"; bindir="$ANS"; } || bindir="$prefix/bin"
 fi
+# your own install keeps wpmu's files with the rest of its things, in ~/.wpmu/lib/wpmu
+def_libdir="$prefix/lib/wpmu"
+if [ "$scope" != global ] && [ "$prefix" = "$HOME" ]; then def_libdir="$HOME/.wpmu/lib/wpmu"; fi
 if [ -z "$libdir" ]; then
-  [ "$have_tty" = y ] && [ "$yes" = n ] && [ "$uninstall" = n ] && { prompt "Install the wpmu library into which folder?" "$prefix/lib/wpmu"; libdir="$ANS"; } || libdir="$prefix/lib/wpmu"
+  [ "$have_tty" = y ] && [ "$yes" = n ] && [ "$uninstall" = n ] && { prompt "Install the wpmu library into which folder?" "$def_libdir"; libdir="$ANS"; } || libdir="$def_libdir"
 fi
 bindir=$(expand "$bindir"); libdir=$(expand "$libdir")
 case "$bindir" in /*) ;; *) bindir="$PWD/$bindir" ;; esac
@@ -172,6 +175,19 @@ choose_tf() {
 
 record="$libdir/install.json"
 
+# an install from before has its files in ~/lib/wpmu: move them here, once
+homelib="$HOME/lib/wpmu"
+if [ "$libdir" = "$HOME/.wpmu/lib/wpmu" ] && [ ! -d "$libdir" ] && [ -f "$homelib/install.json" ]; then
+  mkdir -p "$(dirname "$libdir")"
+  run mv "$homelib" "$libdir"
+  sed "s#\"libdir\": *\"[^\"]*\"#\"libdir\": \"$libdir\"#" "$libdir/install.json" > "$libdir/install.json.new" && run mv "$libdir/install.json.new" "$libdir/install.json"
+  [ ! -s "$libdir/tf/local.tf" ] || [ -f "$libdir/local.tf" ] || run cp "$libdir/tf/local.tf" "$libdir/local.tf"
+  for d in tf cairn-tf help wpmu-ui mudlet-lua gtf TF-NOTICE.md; do run rm -rf "$libdir/$d"; done
+  [ ! -d "$homelib.old" ] || run rm -r "$homelib.old"
+  rmdir "$HOME/lib" 2>/dev/null || true
+  say "Moved wpmu's files from $homelib to $libdir."
+fi
+
 # --- an install from before the rename (gtf) ------------------------------------------------------------
 oldlib="$(dirname "$libdir")/gtf"
 # old_gtf: the old library is there, written by the old installer, and is not the folder in use
@@ -180,7 +196,7 @@ old_gtf() { [ "$oldlib" != "$libdir" ] && [ -f "$oldlib/install.json" ]; }
 drop_old_gtf() {
   old_gtf || return 0
   for f in local.tf tf/local.tf; do
-    if [ -f "$oldlib/$f" ] && [ -d "$libdir/$(dirname "$f")" ] && [ ! -f "$libdir/$f" ]; then run cp "$oldlib/$f" "$libdir/$f"; fi
+    if [ -s "$oldlib/$f" ] && [ ! -f "$libdir/$f" ]; then run mkdir -p "$libdir/$(dirname "$f")"; run cp "$oldlib/$f" "$libdir/$f"; fi
   done
   # the program, only when the record says it was installed into this folder
   if grep -q "\"bindir\": *\"$bindir\"" "$oldlib/install.json"; then
@@ -304,7 +320,7 @@ run mkdir -p "$bindir" "$(dirname "$libdir")"
 run cp -R "$src/lib/wpmu" "$libdir.new"
 # the client loads local.tf from the tf/ library folder; one at the library root is kept as well
 [ ! -f "$libdir/local.tf" ] || run cp "$libdir/local.tf" "$libdir.new/local.tf"
-[ ! -f "$libdir/tf/local.tf" ] || run cp "$libdir/tf/local.tf" "$libdir.new/tf/local.tf"
+if [ -s "$libdir/tf/local.tf" ]; then run mkdir -p "$libdir.new/tf"; run cp "$libdir/tf/local.tf" "$libdir.new/tf/local.tf"; fi
 printf '{\n  "scope": "%s",\n  "bindir": "%s",\n  "libdir": "%s",\n  "version": "%s",\n  "repo": "%s",\n  "tf": %s\n}\n' \
   "$scope" "$bindir" "$libdir" "$num" "$REPO" "$tf_json" > "$tmp/install.json"
 run cp "$tmp/install.json" "$libdir.new/install.json"
