@@ -53,7 +53,7 @@ for x in cairn-tf help wpmu-ui mudlet-lua; do cp -R "testdata/libs/$x" "$stage/l
 chmod -R u+w "$stage/lib/wpmu"
 mkdir -p "$stage/lib/wpmu/docs" "$stage/share/waypointmu/libs"
 # the signed base libraries, beside the program (/usr/share/waypointmu/libs): installed at the first start
-./scripts/shipped.sh "$stage/share/waypointmu/libs" tf-lib cairn-tf help wpmu-ui mudlet-lua
+./scripts/shipped.sh "$stage/share/waypointmu/libs" tf-lib cairn-tf help
 cp docs/*.md "$stage/lib/wpmu/docs/"
 cp README.md LICENSE "$stage/doc/"
 printf '{\n  "scope": "package",\n  "managed_by": "package",\n  "bindir": "/usr/bin",\n  "libdir": "/usr/lib/wpmu",\n  "version": "%s"\n}\n' "$ver" > "$stage/lib/wpmu/install.json"
