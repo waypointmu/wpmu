@@ -35,7 +35,7 @@ const helpMinVersion = "0.2.0"
 const helpNotInstalled = "% Help is not installed: /lib install help"
 
 // findHelp locates the help package: $WPMU_HELP, the -L style script library folder ($WPMU_SCRIPTLIBS/help), the installer's library
-// folder, the folder beside the program (share/waypointmu/libs/help), else the shared libraries folder (~/.wpmu/libs).
+// folder, the folder beside the program (share/waypointmu/libs/help), else the shared libraries folder (~/.wpmu/lib).
 func findHelp(home string) (string, bool) {
 	var dirs []string
 	if d := override(home, "WPMU_HELP"); d != "" {
@@ -90,6 +90,8 @@ const helpSearchLimit = 20
 // ones (each fits a 24-line terminal), "topics", "commands" and "entries" are indexes, "copyright" adds the copyright notices, and
 // anything else is searched for in all the topics.
 func (c *Client) showHelp(topic string) {
+	// help is for whoever is at this terminal: never sent to attached displays (as termNote)
+	defer c.keepLocal()()
 	// ahead of the help library, whose page knows /detach only for /attach
 	if k := strings.ToLower(strings.TrimSpace(topic)); k == "detach" || k == "/detach" {
 		c.pageLines(detachHelp)
@@ -179,6 +181,7 @@ func (c *Client) helpRoom() int {
 
 // helpPage shows the next n held lines and keeps the prompt up while more are held.
 func (c *Client) helpPage(n int) {
+	defer c.keepLocal()()
 	c.ui.Scr.ResetCount(c.ui.Winlines()) // the help's own pages do not trip %more
 	k := min(n, len(c.helpRest))
 	for _, l := range c.helpRest[:k] {
