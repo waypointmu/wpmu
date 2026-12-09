@@ -12,6 +12,8 @@ import (
 
 // bundledCopies are what releases once put beside wpmu's own scripts. The libraries are the signed
 // downloads in the data folder's lib/ now; gtf/ was a second copy of wpmu/.
+// bundledCopies are the library folders an install from before had inside wpmu's own folder (wpmu-ui is gone: cairn replaced it; its old copy is cleaned away with the rest).
+// bundledCopies are the library folders an install from before had inside wpmu's own folder (wpmu-ui is gone, replaced by cairn; an old copy is cleaned away with the rest).
 var bundledCopies = []string{"tf", "cairn-tf", "help", "wpmu-ui", "mudlet-lua", "gtf", "TF-NOTICE.md"}
 
 // migrateInstallDir moves a personal install's files from ~/lib/wpmu to ~/.wpmu/lib/wpmu (an

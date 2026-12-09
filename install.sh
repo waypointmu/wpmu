@@ -182,6 +182,8 @@ if [ "$libdir" = "$HOME/.wpmu/lib/wpmu" ] && [ ! -d "$libdir" ] && [ -f "$homeli
   run mv "$homelib" "$libdir"
   sed "s#\"libdir\": *\"[^\"]*\"#\"libdir\": \"$libdir\"#" "$libdir/install.json" > "$libdir/install.json.new" && run mv "$libdir/install.json.new" "$libdir/install.json"
   [ ! -s "$libdir/tf/local.tf" ] || [ -f "$libdir/local.tf" ] || run cp "$libdir/tf/local.tf" "$libdir/local.tf"
+  # (wpmu-ui is gone, replaced by cairn; an old install's copy is cleaned away with the rest)
+  # (wpmu-ui is gone, replaced by cairn; an old install's copy is cleaned away with the rest)
   for d in tf cairn-tf help wpmu-ui mudlet-lua gtf TF-NOTICE.md; do run rm -rf "$libdir/$d"; done
   [ ! -d "$homelib.old" ] || run rm -r "$homelib.old"
   rmdir "$HOME/lib" 2>/dev/null || true

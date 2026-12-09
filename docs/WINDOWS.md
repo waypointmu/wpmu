@@ -46,8 +46,9 @@ amd64 and arm64. This page records how, what differs from Unix, and what has bee
 
 `scripts/dist.sh VERSION windows amd64|arm64` (also `scripts/package.sh --windows VERSION GOARCH`,
 `make dist-windows`, and `make dist-all`) writes `dist/wpmu-VERSION-windows-<arch>.zip`:
-`bin\wpmu.exe`, `lib\wpmu\` with the pinned libraries (tf-lib, wpmu-lib, wpmu-ui, mudlet-lua;
-never compiled in), `lib\wpmu\install.json` so the unpacked folder uses them, `README.md`, `LICENSE`.
+`bin\wpmu.exe`, `lib\wpmu\` with wpmu's own scripts, `share\waypointmu\libs\` with the signed base libraries
+(tf-lib, cairn-tf, help; the first start installs them, nothing is compiled in), `lib\wpmu\install.json`,
+`README.md`, `LICENSE`.
 `SHA256SUMS` lists the zips too.
 
 MSI (ruling R6: "the Windows MSI installs or fetches them during setup"): not built. The zip is the

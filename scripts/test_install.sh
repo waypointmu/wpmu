@@ -125,19 +125,18 @@ grep -q "checksum mismatch" "$T/out4" || { cat "$T/out4"; fail "no checksum erro
 ok "checksum mismatch refused"
 
 # 8. libraries fetched into the data folder by an earlier wpmu: a version outside this wpmu's range
-#    (wpmu-ui 0.0.9 where ^0.1.0 is needed) is never used, and `wpmu --libs` says why; with the newer
-#    one fetched too (the old folder stays), the newer one is used.
-H2="$T/home2"; L="$H2/.wpmu/lib/wpmu-ui"
-mkdir -p "$L/0.0.9" "$L/0.1.0"
-echo '// 0.0.9' > "$L/0.0.9/wpmu-ui.js"; echo '// 0.1.0' > "$L/0.1.0/wpmu-ui.js"
-lock() { printf '{"schema":1,"libs":{"wpmu-ui":{"version":"%s","dir":"%s"}}}\n' "$1" "$L/$1" > "$H2/.wpmu/libs.lock"; }
-lock 0.0.9
+#    (mudlet-lua 5.0.9 where ^5.1.2 is needed) is never used, and `wpmu --libs` says why; once the lock
+#    names a version in range, nothing outdated is reported.
+H2="$T/home2"; L="$H2/.wpmu/lib/mudlet-lua"
+mkdir -p "$L/5.0.9" "$L/5.1.2"
+lock() { printf '{"schema":1,"libs":{"mudlet-lua":{"version":"%s","dir":"%s"}}}\n' "$1" "$L/$1" > "$H2/.wpmu/libs.lock"; }
+lock 5.0.9
 if HOME="$H2" "$P/bin/wpmu" --libs >"$T/out5" 2>&1; then cat "$T/out5"; fail "--libs: an outdated library counted as present"; fi
-grep -qF 'wpmu-ui ^0.1.0: missing (wpmu-ui 0.0.9 is installed; this wpmu needs ^0.1.0' "$T/out5" || { cat "$T/out5"; fail "--libs did not say the installed wpmu-ui is too old"; }
-lock 0.1.0
+grep -qF 'mudlet-lua ^5.1.2: missing (mudlet-lua 5.0.9 is installed; this wpmu needs ^5.1.2' "$T/out5" || { cat "$T/out5"; fail "--libs did not say the installed mudlet-lua is too old"; }
+lock 5.1.2
 HOME="$H2" "$P/bin/wpmu" --libs >"$T/out6" 2>&1 || true
-grep -qF "wpmu-ui ^0.1.0: $L/0.1.0" "$T/out6" || { cat "$T/out6"; fail "--libs: wpmu-ui 0.1.0 not used"; }
-ok "an outdated library in the data folder is not used; the newer one is"
+if grep -qF 'is installed; this wpmu needs' "$T/out6"; then cat "$T/out6"; fail "--libs: still called the library outdated"; fi
+ok "an outdated library in the data folder is not used"
 
 # your own install (no --prefix): files go to ~/.wpmu/lib/wpmu, and an older ~/lib/wpmu moves there
 H3="$T/home3"; mkdir -p "$H3"

@@ -4,7 +4,7 @@
 package client
 
 // extensions.go: /extensions (waypointmu pkg/mpkg, the same command and switches file the
-// WaypointMU Client uses): the client extensions wpmu loads (wpmu-ui), switched on or
+// WaypointMU Client uses): the client extensions wpmu loads (none today), switched on or
 // off globally or per world, reloaded, or loaded from a development folder.
 
 import (
@@ -17,11 +17,9 @@ import (
 )
 
 // extensionIDs are the client extensions wpmu knows how to run.
-var extensionIDs = []string{"wpmu-ui"}
+var extensionIDs []string
 
-var extensionAbout = map[string]string{
-	"wpmu-ui": "The widget toolkit JavaScript draws with",
-}
+var extensionAbout = map[string]string{}
 
 func (c *Client) extSwitches() *mpkg.ExtSwitches {
 	if c.exts == nil {
@@ -53,9 +51,6 @@ func (h extHost) Extensions(world string) []mpkg.ExtInfo {
 			}
 		} else {
 			e.Source = "not installed (wpmu --fetch-libs " + id + ")"
-		}
-		if id == "wpmu-ui" {
-			e.Running = c.js != nil && e.Dir != ""
 		}
 		out = append(out, e)
 	}

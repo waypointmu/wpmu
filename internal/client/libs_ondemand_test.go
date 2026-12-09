@@ -71,9 +71,9 @@ func answerAsk(t *testing.T, c *Client, yes bool) boot.Question {
 	return q
 }
 
-// JavaScript is never offered wpmu-ui (waypointmu docs/design/25 4.5: it comes as a dependency of
-// a package that declares it): /js runs at once, nothing is asked or downloaded.
-func TestJavaScriptDoesNotOfferWpmuUI(t *testing.T) {
+// JavaScript is offered no library (cairn is compiled in): /js runs at once, nothing is asked or
+// downloaded.
+func TestJavaScriptOffersNoLibrary(t *testing.T) {
 	noBundledLibs(t)
 	home := t.TempDir()
 	src := fakeBootRegistry(t, home)
@@ -100,7 +100,7 @@ func needIDs(ns []pkg.Need) string {
 	return strings.Join(ids, " ")
 }
 
-// tf-lib, cairn-tf and the help are offered at start; wpmu-ui and mudlet-lua are on demand.
+// tf-lib, cairn-tf and the help are offered at start; mudlet-lua is on demand.
 func TestStartNeedsAreTFLibCairnAndHelp(t *testing.T) {
 	if got := needIDs(startNeeds()); got != "tf-lib cairn-tf help" {
 		t.Fatalf("start needs %q", got)
@@ -112,7 +112,7 @@ func TestStartNeedsAreTFLibCairnAndHelp(t *testing.T) {
 	}
 }
 
-// wpmu-ui and mudlet-lua are marked on demand for the boot (pkg.Need.OnDemand).
+// mudlet-lua is marked on demand for the boot (pkg.Need.OnDemand).
 func TestOnDemandNeedsMarked(t *testing.T) {
 	var ids []string
 	for _, n := range libNeeds {
@@ -120,7 +120,7 @@ func TestOnDemandNeedsMarked(t *testing.T) {
 			ids = append(ids, n.ID)
 		}
 	}
-	if strings.Join(ids, " ") != "wpmu-ui mudlet-lua" || !onDemandLibs["mudlet-lua"] || onDemandLibs["tf-lib"] {
+	if strings.Join(ids, " ") != "mudlet-lua" || !onDemandLibs["mudlet-lua"] || onDemandLibs["tf-lib"] {
 		t.Fatalf("on demand %v", ids)
 	}
 }
@@ -139,7 +139,7 @@ func cairnOnly(t *testing.T) string {
 	return dev
 }
 
-// The owner's case: a first start with tf-lib and cairn-tf in place and wpmu-ui and
+// The owner's case: a first start with tf-lib and cairn-tf in place and
 // mudlet-lua missing asks nothing; cairn-tf's real entry point runs to the end.
 func TestStartAsksNothingForOnDemandLibraries(t *testing.T) {
 	t.Setenv("WPMU_SCRIPTLIBS", cairnOnly(t))
@@ -159,7 +159,7 @@ func TestStartAsksNothingForOnDemandLibraries(t *testing.T) {
 	if asks != 0 || missing != "" {
 		t.Fatalf("asked at start: %d questions, lib_missing() %q", asks, missing)
 	}
-	if needs != "tf-lib cairn-tf help wpmu-ui mudlet-lua" {
+	if needs != "tf-lib cairn-tf help mudlet-lua" {
 		t.Fatalf("lib_needs() %q", needs) // every library is the boot's; only the start needs are offered at start
 	}
 }
@@ -172,8 +172,7 @@ func TestFetchLibsStartNeedsByDefault(t *testing.T) {
 	}{
 		{[]string{"--yes"}, "cairn-tf help tf-lib"},
 		{[]string{"--yes", mudletLuaID}, "mudlet-lua"},
-		{[]string{"-y", mudletLuaID, "wpmu-ui"}, "mudlet-lua wpmu-ui"},
-		{[]string{"--yes", "--all"}, "cairn-tf help mudlet-lua tf-lib wpmu-ui"},
+		{[]string{"--yes", "--all"}, "cairn-tf help mudlet-lua tf-lib"},
 	} {
 		_, src := firstRunHome(t)
 		var out bytes.Buffer
