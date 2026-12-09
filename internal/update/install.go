@@ -69,8 +69,13 @@ func (r Record) Save(libDir string) error {
 
 // validLib reports whether dir looks like a wpmu library directory.
 func validLib(dir string) bool {
-	st, err := os.Stat(filepath.Join(dir, "tf", "stdlib.tf"))
-	return err == nil && !st.IsDir()
+	// wpmu's own scripts; releases before the signed library downloads also had tf/
+	for _, f := range []string{filepath.Join("wpmu", "startup.tf"), filepath.Join("tf", "stdlib.tf")} {
+		if st, err := os.Stat(filepath.Join(dir, f)); err == nil && !st.IsDir() {
+			return true
+		}
+	}
+	return false
 }
 
 // FindLibDir finds the installed library directory, in this order: $WPMU_LIBDIR (or the older
@@ -91,7 +96,7 @@ func FindLibDir(exe, home string, getenv func(string) string) string {
 		cands = append(cands, filepath.Join(filepath.Dir(exe), "..", "lib", "wpmu"), filepath.Join(filepath.Dir(exe), "..", "lib", "gtf"))
 	}
 	if home != "" {
-		cands = append(cands, filepath.Join(home, "lib", "wpmu"), filepath.Join(home, "lib", "gtf"))
+		cands = append(cands, filepath.Join(home, ".wpmu", "lib", "wpmu"), filepath.Join(home, "lib", "wpmu"), filepath.Join(home, "lib", "gtf"))
 	}
 	cands = append(cands, "/usr/local/lib/wpmu", "/usr/local/lib/gtf", "/usr/lib/wpmu", "/usr/lib/gtf")
 	for _, c := range cands {

@@ -389,8 +389,8 @@ func (c *Client) setupLibDir() error {
 		return nil
 	}
 	// The library's local.tf is the user's own, normally absent: provide it empty, but only in a
-	// library wpmu downloaded itself (~/.wpmu/libs); never in -L, $TFLIBDIR or a packaged copy.
-	if rel, err := filepath.Rel(filepath.Join(wpmuHome(c.cfg.HomeDir), "libs"), dir); err == nil && !strings.HasPrefix(rel, "..") {
+	// library wpmu downloaded itself (~/.wpmu/lib); never in -L, $TFLIBDIR or a packaged copy.
+	if rel, err := filepath.Rel(filepath.Join(wpmuHome(c.cfg.HomeDir), "lib"), dir); err == nil && !strings.HasPrefix(rel, "..") {
 		if lt := filepath.Join(dir, "local.tf"); fileMissing(lt) {
 			os.WriteFile(lt, nil, 0o644)
 		}

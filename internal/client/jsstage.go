@@ -12,7 +12,7 @@ package client
 //
 // Script libraries (wpmu-ui) are never compiled into the binary (ruling R6): they are
 // found, in order, in $WPMU_SCRIPTLIBS/<id>, the library folder an installer put next to this binary
-// (<prefix>/lib/wpmu/<id>), <exe>/../share/waypointmu/libs/<id>, and ~/.wpmu/libs (libs.lock).
+// (<prefix>/lib/wpmu/<id>), <exe>/../share/waypointmu/libs/<id>, and ~/.wpmu/lib (libs.lock).
 
 import (
 	"fmt"

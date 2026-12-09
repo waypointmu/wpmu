@@ -50,7 +50,8 @@ P="$T/prefix"
 
 # 1. install the older release into a user prefix
 sh install.sh --yes --prefix "$P" --version 0.0.2-alpha1 --no-update-check >"$T/out1" 2>&1 || { cat "$T/out1"; fail "install"; }
-[ -x "$P/bin/wpmu" ] && [ -f "$P/lib/wpmu/tf/stdlib.tf" ] && [ -f "$P/lib/wpmu/wpmu/examples/lcars.tf" ] && [ -f "$P/lib/wpmu/wpmu-ui/wpmu-ui.js" ] && [ -f "$P/lib/wpmu/mudlet-lua/lua/LuaGlobal.lua" ] && [ -f "$P/lib/wpmu/cairn-tf/stdlib.wpmu-tui.tf" ] && [ -f "$P/lib/wpmu/help/topics/cmd-def.md" ] || fail "files missing after install"
+[ -x "$P/bin/wpmu" ] && [ -f "$P/lib/wpmu/wpmu/startup.tf" ] && [ -f "$P/lib/wpmu/wpmu/examples/lcars.tf" ] || fail "files missing after install"
+[ ! -e "$P/lib/wpmu/tf" ] && [ ! -e "$P/lib/wpmu/help" ] || fail "libraries were put in the install folder"
 grep -q '"version": "0.0.2-alpha1"' "$P/lib/wpmu/install.json" || fail "install.json version"
 "$P/bin/wpmu" --version | grep -q "0.0.2-alpha1" || fail "installed binary version"
 [ -L "$P/bin/gtf" ] && [ "$(readlink "$P/bin/gtf")" = wpmu ] || fail "gtf alias not installed"
@@ -126,7 +127,7 @@ ok "checksum mismatch refused"
 # 8. libraries fetched into the data folder by an earlier wpmu: a version outside this wpmu's range
 #    (wpmu-ui 0.0.9 where ^0.1.0 is needed) is never used, and `wpmu --libs` says why; with the newer
 #    one fetched too (the old folder stays), the newer one is used.
-H2="$T/home2"; L="$H2/.wpmu/libs/wpmu-ui"
+H2="$T/home2"; L="$H2/.wpmu/lib/wpmu-ui"
 mkdir -p "$L/0.0.9" "$L/0.1.0"
 echo '// 0.0.9' > "$L/0.0.9/wpmu-ui.js"; echo '// 0.1.0' > "$L/0.1.0/wpmu-ui.js"
 lock() { printf '{"schema":1,"libs":{"wpmu-ui":{"version":"%s","dir":"%s"}}}\n' "$1" "$L/$1" > "$H2/.wpmu/libs.lock"; }
@@ -137,6 +138,18 @@ lock 0.1.0
 HOME="$H2" "$P/bin/wpmu" --libs >"$T/out6" 2>&1 || true
 grep -qF "wpmu-ui ^0.1.0: $L/0.1.0" "$T/out6" || { cat "$T/out6"; fail "--libs: wpmu-ui 0.1.0 not used"; }
 ok "an outdated library in the data folder is not used; the newer one is"
+
+# your own install (no --prefix): files go to ~/.wpmu/lib/wpmu, and an older ~/lib/wpmu moves there
+H3="$T/home3"; mkdir -p "$H3"
+HOME="$H3" sh install.sh --yes --prefix "$H3" --libdir "$H3/lib/wpmu" --version 0.0.3-alpha1 --no-update-check >"$T/out7" 2>&1 || { cat "$T/out7"; fail "install into ~/lib"; }
+mkdir -p "$H3/lib/wpmu/tf" "$H3/lib/wpmu/help"; echo '/echo mine' > "$H3/lib/wpmu/tf/local.tf"
+HOME="$H3" sh install.sh --yes --version 0.0.3-alpha1 --no-update-check >"$T/out8" 2>&1 || { cat "$T/out8"; fail "upgrade of a ~/lib install"; }
+[ -f "$H3/.wpmu/lib/wpmu/wpmu/startup.tf" ] || { cat "$T/out8"; fail "files not in ~/.wpmu/lib/wpmu"; }
+[ ! -e "$H3/lib" ] || fail "~/lib left behind"
+[ ! -e "$H3/.wpmu/lib/wpmu/help" ] || fail "old library copies kept"
+grep -q mine "$H3/.wpmu/lib/wpmu/local.tf" "$H3/.wpmu/lib/wpmu/tf/local.tf" 2>/dev/null || fail "local.tf lost in the move"
+grep -q "\"libdir\": *\"$H3/.wpmu/lib/wpmu\"" "$H3/.wpmu/lib/wpmu/install.json" || fail "record names the wrong folder"
+ok "a ~/lib install moves to ~/.wpmu/lib/wpmu"
 
 # 9. uninstall
 sh install.sh --yes --prefix "$P" --uninstall >/dev/null 2>&1 || fail "uninstall"

@@ -10,7 +10,7 @@ package client
 //  2. $TFLIBDIR (as TinyFugue)
 //  3. the library an installer put next to this binary (<prefix>/lib/wpmu/tf, from the release archive)
 //  4. <exe>/../share/waypointmu/libs/tf-lib (bundled by a package manager)
-//  5. ~/.wpmu/libs/tf-lib/<version>/, downloaded by `wpmu --fetch-libs` or the first-run prompt
+//  5. ~/.wpmu/lib/tf-lib/<version>/, downloaded by `wpmu --fetch-libs` or the first-run prompt
 //     and recorded in ~/.wpmu/libs.lock
 //
 // wpmu's own scripts (wpmu-lib: identity.tf, layout.tf, squatcap.tf, startup.tf) are versioned
@@ -27,6 +27,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -63,7 +64,7 @@ var onDemandLibs = func() map[string]bool {
 func startNeeds() []pkg.Need { return pkg.StartNeeds(libNeeds) }
 
 // libPresent reports whether a needed library is already reachable by the lookup wpmu uses for it
-// (an -L or environment override, the installer's library folder, a bundled copy or ~/.wpmu/libs).
+// (an -L or environment override, the installer's library folder, a bundled copy or ~/.wpmu/lib).
 func libPresent(cfg Config, id string) bool {
 	switch id {
 	case "tf-lib":
@@ -147,7 +148,7 @@ func describe(w io.Writer, miss []pkg.Missing) {
 	for _, m := range miss {
 		describeOne(w, m)
 	}
-	fmt.Fprintln(w, "Each is checked against the repository's signatures before it is installed under "+filepath.Join(wpmuHome(""), "libs")+".")
+	fmt.Fprintln(w, "Each is checked against the repository's signatures before it is installed under "+filepath.Join(wpmuHome(""), "lib")+".")
 }
 
 func describeOne(w io.Writer, m pkg.Missing) {
@@ -288,6 +289,8 @@ func FetchLibsMain(args []string, in io.Reader, out io.Writer) int {
 		fmt.Fprintln(out, "wpmu: cannot fetch libraries:", err)
 		return 1
 	}
+	// and newer releases of what is installed, so that a start after this has nothing to update
+	miss = append(miss, newerLibs(ctx, l, needs, miss)...)
 	if len(miss) == 0 {
 		if all || len(ids) > 0 {
 			fmt.Fprintln(out, "wpmu: every library named is installed")
@@ -306,6 +309,43 @@ func FetchLibsMain(args []string, in io.Reader, out io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// newerLibs are the newer releases of installed libraries: those of needs, and (a plain
+// --fetch-libs) the others installed. A source that cannot list them, or an error, gives none.
+func newerLibs(ctx context.Context, l libSource, needs []pkg.Need, missing []pkg.Missing) []pkg.Missing {
+	n, ok := l.(interface {
+		Newest(context.Context, []pkg.Need) ([]pkg.Missing, error)
+		Lock() (pkg.LockFile, error)
+	})
+	if !ok {
+		return nil
+	}
+	lock, err := n.Lock()
+	if err != nil {
+		return nil
+	}
+	var have []pkg.Need
+	for _, x := range libNeeds {
+		wanted := needsID(needs, x.ID) || len(needs) == len(startNeeds())
+		gone := slices.ContainsFunc(missing, func(m pkg.Missing) bool { return m.Need.ID == x.ID })
+		if wanted && !gone && lock.Libs[x.ID].Version != "" {
+			have = append(have, x)
+		}
+	}
+	got, err := n.Newest(ctx, have)
+	if err != nil {
+		return nil
+	}
+	return slices.DeleteFunc(got, func(m pkg.Missing) bool {
+		a, aerr := pkg.ParseVersion(m.Release.Version)
+		b, berr := pkg.ParseVersion(lock.Libs[m.Need.ID].Version)
+		return aerr != nil || berr != nil || a.Compare(b) <= 0
+	})
+}
+
+func needsID(needs []pkg.Need, id string) bool {
+	return slices.ContainsFunc(needs, func(n pkg.Need) bool { return n.ID == id })
 }
 
 // LibsMain is `wpmu --libs`: each library wpmu needs, with the folder it is used from or why it
@@ -410,7 +450,7 @@ func firstRunLibs(cfg Config, in io.Reader, out io.Writer) {
 	}
 	fmt.Fprintln(out, "wpmu starts from its TF library, cairn-tf, which is not part of the program:")
 	describeOne(out, miss[0])
-	fmt.Fprintln(out, "It is checked against the repository's signatures before it is installed under "+filepath.Join(wpmuHome(""), "libs")+".")
+	fmt.Fprintln(out, "It is checked against the repository's signatures before it is installed under "+filepath.Join(wpmuHome(""), "lib")+".")
 	fmt.Fprintln(out, "It then offers tf-lib from inside wpmu; the other libraries are offered only when something first needs them.")
 	if !askYes(in, out, "Download now? [Y/n] ") {
 		_ = led.SetLib(boot.LibID, func(x *ledger.Lib) { x.Decision = ledger.Declined; x.LastOffered = time.Now().Unix() })
@@ -432,7 +472,7 @@ func checkLibs(home string) []string {
 	}
 	var out []string
 	for _, p := range probs {
-		out = append(out, fmt.Sprintf("%% Library %s: %s is %s; run `wpmu --fetch-libs %s` after removing ~/.wpmu/libs/%s to reinstall it.", p.ID, p.Path, p.Why, p.ID, p.ID))
+		out = append(out, fmt.Sprintf("%% Library %s: %s is %s; run `wpmu --fetch-libs %s` after removing ~/.wpmu/lib/%s to reinstall it.", p.ID, p.Path, p.Why, p.ID, p.ID))
 	}
 	return out
 }

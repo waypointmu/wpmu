@@ -7,7 +7,7 @@
 # The tarball unpacks to wpmu-VERSION-<label>/ with
 #   bin/wpmu             the static client binary
 #   bin/gtf              the same program under its name from before the rename (a symlink; gtf.exe on Windows)
-#   lib/wpmu/{tf,wpmu,gtf,docs}   (the demos are in wpmu/examples)   the library directory (what install.sh puts in <prefix>/lib/wpmu)
+#   lib/wpmu/{wpmu,docs}   (the demos are in wpmu/examples)   the library directory (what install.sh puts in <prefix>/lib/wpmu)
 #                                 gtf/ is a copy of wpmu/ for scripts that /load %{GTFLIBDIR}/gtf/... from before the rename
 # Transition: it also writes dist/gtf-VERSION-<label>.tar.gz in the old layout (bin/gtf, lib/gtf), so gtf
 # binaries from before the rename can still update themselves; drop it once no gtf release is in use.
@@ -61,23 +61,15 @@ else
   ln -s wpmu "$stage/$d/bin/gtf"
 fi
 
-# Libraries are never compiled into the binary (waypointmu ruling R6); the archive bundles them so an
-# offline install works: tf-lib is the pinned copy of the signed tf-lib release (testdata/libs, checked
-# by TestPinnedLibsMatchReleases), wpmu-lib is wpmu's own scripts.
-cp -R testdata/libs/tf-lib "$stage/$d/lib/wpmu/tf"
+# Libraries are never compiled into the binary nor put in the archive (waypointmu ruling R6): wpmu
+# downloads the signed releases into its data folder. The archive has only wpmu's own scripts.
 cp -R gtflib/wpmu "$stage/$d/lib/wpmu/wpmu"
-cp -R gtflib/wpmu "$stage/$d/lib/wpmu/gtf"
-cp testdata/libs/tf-lib/TF-NOTICE.md "$stage/$d/lib/wpmu/TF-NOTICE.md"
-# The other libraries (wpmu-ui, mudlet-lua): pinned copies of their signed waypointmu-libs
-# releases (testdata/libs/<id>-<version>.manifest.json, checked by TestPinnedLibsMatchReleases).
-for x in cairn-tf help wpmu-ui mudlet-lua; do cp -R "testdata/libs/$x" "$stage/$d/lib/wpmu/$x"; done
-: > "$stage/$d/lib/wpmu/tf/local.tf"  # the site file stdlib.tf loads; install.sh keeps an existing one
 chmod -R u+w "$stage/$d/lib/wpmu"
 mkdir -p "$stage/$d/lib/wpmu/docs"
 cp docs/*.md "$stage/$d/lib/wpmu/docs/"
 if [ "$os" = windows ]; then
   cp README.md LICENSE "$stage/$d/"
-  # the unpacked folder is the install: lib/wpmu next to bin/ is found and its libraries used
+  # the unpacked folder is the install: lib/wpmu next to bin/ is found
   printf '{\n  "scope": "user",\n  "bindir": "",\n  "libdir": "",\n  "version": "%s"\n}\n' "$ver" > "$stage/$d/lib/wpmu/install.json"
   rm -f "dist/$d.zip"
   ( cd "$stage" && python3 -m zipfile -c "../$d.zip" "$d" )

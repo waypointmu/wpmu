@@ -41,7 +41,7 @@ func splitWhy(cfg Config, single, detachable bool) string {
 func reattaching(args []string) bool {
 	for i, a := range args {
 		switch a {
-		case "-r", "--reattach", "-rd", "-dr":
+		case "-r", "--reattach", "-rd", "-dr", "-rl", "--list":
 			return true
 		case "-d", "--take":
 			if i == 0 {
@@ -81,6 +81,7 @@ const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--s
                                    (wpmu --headless has no screen for /pair; see wpmu --pair --help)
        wpmu -r [-d] [pid|name]     come back to a wpmu in the background (/detach, or its window was
                                    closed); -d takes it over from the terminal that has it
+       wpmu --list                 list the running wpmus and nothing else (also: -rl)
        wpmu --remote-inspect|--remote-act|--remote-off [--remote-port N] instance=<pid|name>
                                    switch remote control in a running wpmu; you confirm it
 The data folder is ~/.wpmu (Windows: %APPDATA%\WaypointMU); $WPMU_HOME overrides it.`
@@ -195,6 +196,9 @@ func Main(args []string) int {
 		home, _ = os.UserHomeDir()
 	}
 	cfg.MigrateNote = migrateDataDir(home)
+	if note := migrateInstallDir(home, exePath()); note != "" {
+		cfg.MigrateNote = strings.TrimPrefix(cfg.MigrateNote+"\n"+note, "\n")
+	}
 	libsAsked := false
 	// the ordinary start is split in two (internal/detach): the client in the background, and this
 	// command as the doorway that shows it here
