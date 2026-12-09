@@ -30,9 +30,9 @@ func TestGMCPPlusRemoveWidget(t *testing.T) {
 	run("/connect w")
 	g := &gpGame{t: t, srv: <-d.srv}
 	g.srv.Send(nettest.IAC(telnet.WILL, telnet.OptGMCP))
-	g.wait(`"GNext.Package 1"`)
+	g.wait(`"GNext 1"`)
 	archive, sha := gpPackage(t)
-	g.send("GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{}, "commands": []any{},
+	g.send("GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{},
 		"packages": []any{map[string]any{"id": "game/hud", "version": "1.0.0", "manifest_sha256": sha,
 			"sha256": gmcpkg.Hash(archive), "size": len(archive)}}})
 	g.send("GNext.Package.Chunk", map[string]any{"id": "game/hud", "version": "1.0.0", "n": 1, "of": 1,
@@ -42,8 +42,8 @@ func TestGMCPPlusRemoveWidget(t *testing.T) {
 	waitScreen(t, c, scr, "Install it?")
 	keys("y")
 	g.wait(`"state":"running"`)
-	g.send("Player.Place", map[string]any{"f": map[string]any{"places": []any{map[string]any{"kind": "room", "id": "bar"}}}})
-	g.wait(`"Char.Vitals"`)
+	g.send("Player.Place", map[string]any{"places": []any{map[string]any{"kind": "room", "id": "bar"}}})
+	g.wait(`"Char.Vitals 1"`)
 	run("/widget view widgets")
 	run("/widget add where")
 	run("/widget pin where")
