@@ -457,8 +457,10 @@ func (c *Client) setWorldFile() {
 		c.in.Exec("/def -i WORLDFILE=" + filepath.ToSlash(shared))
 		return
 	}
-	// /edit keeps the library's macro and its number, so /list output stays TinyFugue's
-	c.in.Exec("/edit WORLDFILE=" + filepath.ToSlash(shared))
+	// /undef and /def -i: the library's macro is invisible (/def -i) too, so nothing shows in /list, and
+	// /edit would print "% Redefined macro WORLDFILE" at every start
+	c.in.Exec("/undef WORLDFILE")
+	c.in.Exec("/def -i WORLDFILE=" + filepath.ToSlash(shared))
 }
 
 // runStartupMacro runs the gtf_startup macro (gtflib/gtf/startup.tf) if it is still defined: gtf's own startup steps, written in the language so a
