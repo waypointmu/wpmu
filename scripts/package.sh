@@ -51,7 +51,9 @@ cp -R gtflib/wpmu "$stage/lib/wpmu/wpmu"
 cp testdata/libs/tf-lib/TF-NOTICE.md "$stage/lib/wpmu/TF-NOTICE.md"
 for x in cairn-tf help wpmu-ui mudlet-lua; do cp -R "testdata/libs/$x" "$stage/lib/wpmu/$x"; done
 chmod -R u+w "$stage/lib/wpmu"
-mkdir -p "$stage/lib/wpmu/docs"
+mkdir -p "$stage/lib/wpmu/docs" "$stage/share/waypointmu/libs"
+# the signed base libraries, beside the program (/usr/share/waypointmu/libs): installed at the first start
+./scripts/shipped.sh "$stage/share/waypointmu/libs" tf-lib cairn-tf help wpmu-ui mudlet-lua
 cp docs/*.md "$stage/lib/wpmu/docs/"
 cp README.md LICENSE "$stage/doc/"
 printf '{\n  "scope": "package",\n  "managed_by": "package",\n  "bindir": "/usr/bin",\n  "libdir": "/usr/lib/wpmu",\n  "version": "%s"\n}\n' "$ver" > "$stage/lib/wpmu/install.json"
