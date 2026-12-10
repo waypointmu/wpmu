@@ -934,3 +934,33 @@ func TestRenameSessionKeepsDisplayAttached(t *testing.T) {
 		t.Fatalf("welcome after the rename %+v", ss)
 	}
 }
+
+// SetGameType puts the game type in SessionInfo (welcome and session.state), tells an attached display
+// when it changes, and says nothing when it does not.
+func TestSetGameTypeIsInInfoAndBroadcast(t *testing.T) {
+	r := newRig(t, nil)
+	id := r.open("mud")
+	c, _ := r.paired("operator", "laptop")
+	if ss := c.Sessions(); len(ss) != 1 || ss[0].GameType != "" || ss[0].GameTypeSource != "" {
+		t.Fatalf("unknown: %+v", ss)
+	}
+	ctx := tctx(t)
+	if err := c.Attach(ctx, id, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	collect(t, c, isBacklogDone)
+	r.sq.SetGameType(id, "cobramush", "banner")
+	evs := collect(t, c, func(ev wire.Event) bool {
+		st, ok := ev.(wire.SessionState)
+		return ok && st.Info.GameType == "cobramush"
+	})
+	if in := evs[len(evs)-1].(wire.SessionState).Info; in.GameTypeSource != "banner" {
+		t.Fatalf("%+v", in)
+	}
+	r.sq.SetGameType(id, "cobramush", "banner") // unchanged: no broadcast
+	r.sq.SetGameType(id, "", "")                // back to unknown
+	evs = collect(t, c, func(ev wire.Event) bool { st, ok := ev.(wire.SessionState); return ok && st.Info.GameType == "" })
+	if n := len(evs); n != 1 {
+		t.Fatalf("%d events, want only the clearing session.state", n)
+	}
+}

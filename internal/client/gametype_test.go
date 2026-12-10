@@ -3,6 +3,7 @@
 package client
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +12,8 @@ import (
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
 	wsess "github.com/waypointmu/waypointmu/session"
+	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/wire"
 )
 
 func gameTypeOf(c *Client, w string) (g wsess.GameType) {
@@ -144,5 +147,58 @@ func TestSplitAddworld(t *testing.T) {
 		if tf != c.tf || name != c.name || strings.Join(pairs, " ") != c.pairs {
 			t.Errorf("%q: %q %q %q", c.in, tf, name, pairs)
 		}
+	}
+}
+
+// waitSessionGameType reads a peer's events until a session.state of id carries want as gameType.
+func waitSessionGameType(t *testing.T, pc *wire.Client, id, want string) proto.SessionInfo {
+	t.Helper()
+	deadline := time.After(5 * time.Second)
+	for {
+		select {
+		case ev := <-pc.Events():
+			if st, ok := ev.(wire.SessionState); ok && st.Info.ID == id && st.Info.GameType == want {
+				return st.Info
+			}
+		case <-deadline:
+			t.Fatalf("no session.state with gameType %q", want)
+		}
+	}
+}
+
+// The relay's detection is reported in SessionInfo: empty before anything is known, re-broadcast to an
+// attached display when detection finds a type or a saved override replaces it.
+func TestRelaySessionInfoCarriesGameType(t *testing.T) {
+	c, _, d := squatClient(t)
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/addworld w localhost 4000")
+		in.Exec("/connect w")
+	})
+	srv := <-d.srv
+	pc, _ := pairPeer(t, c, "operator", "phone")
+	ss := pc.Sessions()
+	if len(ss) != 1 || ss[0].GameType != "" || ss[0].GameTypeSource != "" {
+		t.Fatalf("before detection: %+v", ss)
+	}
+	id := ss[0].ID
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := pc.Attach(ctx, id, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	srv.Send(nettest.IAC(telnet.WILL, telnet.OptMSSP))
+	srv.Expect(nettest.IAC(telnet.DO, telnet.OptMSSP))
+	srv.Send(nettest.SB(telnet.OptMSSP, []byte("\x01NAME\x02Test\x01CODEBASE\x02PennMUSH 1.8.8p0")...))
+	if in := waitSessionGameType(t, pc, id, "pennmush"); in.GameTypeSource != wsess.GameSourceMSSP {
+		t.Fatalf("%+v", in)
+	}
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/worldset w game_type=cobramush") })
+	if in := waitSessionGameType(t, pc, id, "cobramush"); in.GameTypeSource != wsess.GameSourceWorld {
+		t.Fatalf("%+v", in)
+	}
+	// a display that connects later is welcomed with it
+	pc2, _ := pairPeer(t, c, "viewer", "tablet")
+	if ss := pc2.Sessions(); len(ss) != 1 || ss[0].GameType != "cobramush" || ss[0].GameTypeSource != wsess.GameSourceWorld {
+		t.Fatalf("welcome: %+v", ss)
 	}
 }

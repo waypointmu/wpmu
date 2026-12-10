@@ -150,6 +150,9 @@ func (c *Client) squatOpen(s *Session) {
 	s.squatID = c.sq.sq.SessionOpened(squatter.SessionMeta{World: s.World.Name, Host: s.World.Host, Port: port, TLS: s.World.SSL,
 		StartedAt: c.cfg.Now().UnixMilli()})
 	c.lastSquatID = s.squatID
+	if s.gt != nil {
+		c.squatGameType(s, s.gt.Result())
+	}
 	c.bufSeedSquatter(s)
 }
 

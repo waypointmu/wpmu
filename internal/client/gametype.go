@@ -42,6 +42,7 @@ func (c *Client) gameTypeChanged(s *Session) {
 		return
 	}
 	s.gtLast = g
+	c.squatGameType(s, g)
 	c.devtoolsEvent(s.World.Name, "session.gametype", "engine", g.Fields())
 	c.luaEvent(s.World.Name, "gametype", g.Fields())
 }
@@ -151,3 +152,10 @@ func (j jsSessions) GameType(w string) wsess.GameType {
 	return g
 }
 func (j jsSessions) SetGameType(w, t string) error { return j.c.SetGameType(w, t) }
+
+// squatGameType tells the relay's session (and so every attached display) the game type.
+func (c *Client) squatGameType(s *Session, g wsess.GameType) {
+	if s.squatID != "" && c.sq.active() {
+		c.sq.sq.SetGameType(s.squatID, g.Type, g.Source)
+	}
+}

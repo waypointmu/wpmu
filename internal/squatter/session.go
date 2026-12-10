@@ -32,23 +32,25 @@ type session struct {
 	id    string
 	store *scrollback.Store
 
-	mu         sync.Mutex
-	world      string
-	host       string
-	port       int
-	tls        bool
-	state      string
-	startedAt  int64
-	endedAt    int64
-	endReason  string
-	endDetail  string
-	lastText   string
-	remoteEcho bool
-	acks       map[string]uint64
-	attached   map[uint64]wire.Peer
-	gmcpLatest map[string]json.RawMessage
-	msdpLatest map[string]any
-	closed     bool
+	mu          sync.Mutex
+	world       string
+	host        string
+	port        int
+	tls         bool
+	state       string
+	startedAt   int64
+	endedAt     int64
+	endReason   string
+	endDetail   string
+	lastText    string
+	remoteEcho  bool
+	gameType    string // the holder's game type for this connection (client/gametype.go) and its source
+	gameTypeSrc string
+	acks        map[string]uint64
+	attached    map[uint64]wire.Peer
+	gmcpLatest  map[string]json.RawMessage
+	msdpLatest  map[string]any
+	closed      bool
 }
 
 // SessionMeta describes a connection when the squatter first hears of it.
@@ -195,6 +197,20 @@ func (s *Squatter) SetRemoteEcho(id string, on bool) {
 	}
 }
 
+// SetGameType tells a session its connection's game type and what decided it (session.GameType's Type
+// and Source; "" for none). Attached displays learn a change at once with session.state.
+func (s *Squatter) SetGameType(id, typ, source string) {
+	if ss := s.session(id); ss != nil {
+		ss.mu.Lock()
+		defer ss.mu.Unlock()
+		if ss.closed || (ss.gameType == typ && ss.gameTypeSrc == source) {
+			return
+		}
+		ss.gameType, ss.gameTypeSrc = typ, source
+		ss.broadcastLocked()
+	}
+}
+
 // RenameSession gives a session its world's new name (the world was renamed while connected):
 // every attached display is told at once with session.state, keeping its attachment, and later
 // infos, handoffs and reconnects use the new name.
@@ -240,6 +256,7 @@ func (ss *session) infoLocked(device string) proto.SessionInfo {
 	return proto.SessionInfo{ID: ss.id, Name: ss.world, Host: ss.host, Port: ss.port, TLS: ss.tls, State: ss.state,
 		StartedAt: ss.startedAt, FirstSeq: first, LastSeq: last, Unread: unread, Attached: len(ss.attached),
 		RemoteEcho: ss.remoteEcho, EndedAt: ss.endedAt, EndReason: ss.endReason, EndDetail: ss.endDetail, LastText: ss.lastText,
+		GameType: ss.gameType, GameTypeSource: ss.gameTypeSrc,
 		TF: &proto.TFInfo{World: ss.world, Fg: ss.s.isLocalView(ss.id), Input: wire.ModeBoth, Automation: wire.ModeTF}}
 }
 
