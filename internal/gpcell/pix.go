@@ -244,7 +244,12 @@ func (c *composer) imageFor(f pixFrame) func(string) (image.Image, error) {
 		return nil
 	}
 	base := path.Dir(f.art)
-	return func(href string) (image.Image, error) { return c.r.o.Image(f.pkg, path.Join(base, href)) }
+	return func(href string) (image.Image, error) {
+		if strings.HasPrefix(href, "data:") { // an inline picture in the drawing, not a file
+			return c.r.o.Image(f.pkg, href)
+		}
+		return c.r.o.Image(f.pkg, path.Join(base, href))
+	}
 }
 
 // vector is a layer's art, read once and kept.
