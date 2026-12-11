@@ -4,10 +4,10 @@ go 1.27
 
 require (
 	github.com/modelcontextprotocol/go-sdk v1.9.0
-	github.com/waypointmu/gmcpkg v0.1.0-beta1.0.20261209204738-5911aab87924
+	github.com/waypointmu/gmcpkg v0.1.0-beta1.0.20261210234552-7a9b72d3c146
 	github.com/waypointmu/gtfparser v0.0.22
-	github.com/waypointmu/waypointmu v0.0.89
-	github.com/waypointmu/waypointmu/help v0.0.29
+	github.com/waypointmu/waypointmu v0.0.0-20261210234552-3994c941c9eb
+	github.com/waypointmu/waypointmu/help v0.0.0-20261210234552-3994c941c9eb
 	golang.org/x/image v0.48.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.48.0
