@@ -79,6 +79,14 @@ type element struct {
 	kids      []*element
 	pos       bool // the group a caller places (mudart's data-mudart="pos")
 	text      *textRun
+	img       *imageEl
+}
+
+// imageEl is a raster <image>: its box in the document's units and what it names. The bytes are
+// read by the caller (Options.Image); the document itself never reads a file.
+type imageEl struct {
+	x, y, w, h float64
+	href       string
 }
 
 type textRun struct {
@@ -108,6 +116,9 @@ type Doc struct {
 
 var errLimit = errors.New("svgpix: the drawing is too large")
 
+// maxImages bounds the raster pictures one document may name.
+const maxImages = 64
+
 // Parse reads a document. Unknown elements and attributes are left out.
 func Parse(src string) (*Doc, error) {
 	if len(src) > MaxBytes {
@@ -119,6 +130,7 @@ func Parse(src string) (*Doc, error) {
 	var grad *gradient
 	var text *element
 	elements, segments, skip := 0, 0, 0
+	images := 0
 	for {
 		t, err := dec.Token()
 		if err == io.EOF {
@@ -177,9 +189,9 @@ func Parse(src string) (*Doc, error) {
 				}
 				skip = 1
 				continue
-			case "g", "a", "svg", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text":
+			case "g", "a", "svg", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "image":
 			default:
-				skip = 1 // images, scripts, styles, foreign content: not drawn
+				skip = 1 // scripts, styles, foreign content: not drawn
 				continue
 			}
 			e := &element{props: presentation(a), pos: a["data-mudart"] == "pos"}
@@ -215,6 +227,11 @@ func Parse(src string) (*Doc, error) {
 			case "text":
 				e.text = &textRun{x: num("x"), y: num("y")}
 				text = e
+			case "image":
+				if images < maxImages {
+					images++
+					e.img = &imageEl{x: num("x"), y: num("y"), w: num("width"), h: num("height"), href: a["href"]}
+				}
 			}
 			if segments += len(e.path); segments > maxSegments {
 				return nil, errLimit

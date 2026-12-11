@@ -10,6 +10,7 @@ package gpcell
 // everything else gives way, down to one line.
 
 import (
+	"image"
 	"slices"
 	"strings"
 	"time"
@@ -56,7 +57,9 @@ type Options struct {
 	Motion bool
 	Clock  int64
 	// Art reads a drawing of a package; nil or a nil result: no art.
-	Art   func(pkg, name string) *mudart.Doc
+	Art func(pkg, name string) *mudart.Doc
+	// Image reads a raster picture a drawing names (a package file); nil or an error: left out.
+	Image func(pkg, name string) (image.Image, error)
 	State *State
 	// Budget is what the frame may take; 0: Budget.
 	Budget time.Duration

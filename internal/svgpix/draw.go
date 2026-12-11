@@ -3,6 +3,7 @@
 package svgpix
 
 import (
+	"image"
 	"math"
 	"strings"
 )
@@ -34,6 +35,9 @@ type Options struct {
 	Text  func(Text)
 	// TextOnly paints nothing: only Text is told.
 	TextOnly bool
+	// Image reads a raster <image> the document names; nil, or an error, leaves such pictures out.
+	// The document itself never reads a file: the caller supplies the pixels.
+	Image func(href string) (image.Image, error)
 }
 
 type inherited struct {
@@ -114,8 +118,61 @@ func (d *Doc) walk(im *Image, o *Options, e *element, in inherited, depth int) {
 	if len(e.path) > 0 && !o.TextOnly {
 		d.shape(im, o, e.path, in)
 	}
+	if e.img != nil && !o.TextOnly {
+		d.image(im, o, e.img, in)
+	}
 	for _, k := range e.kids {
 		d.walk(im, o, k, in, depth+1)
+	}
+}
+
+// image paints a raster <image> into its box: scaled by the transform, faded by the inherited
+// opacity, clipped to the image's clip, and bounded by the work budget. The caller supplies the
+// pixels (Options.Image).
+func (d *Doc) image(im *Image, o *Options, ig *imageEl, in inherited) {
+	if o.Image == nil || ig.w <= 0 || ig.h <= 0 || in.opacity <= 0.001 {
+		return
+	}
+	src, err := o.Image(ig.href)
+	if err != nil || src == nil {
+		return
+	}
+	inv, ok := inverse(in.m)
+	if !ok {
+		return
+	}
+	p0 := in.m.Apply(ig.x, ig.y)
+	p1 := in.m.Apply(ig.x+ig.w, ig.y)
+	p2 := in.m.Apply(ig.x, ig.y+ig.h)
+	p3 := in.m.Apply(ig.x+ig.w, ig.y+ig.h)
+	minX := math.Min(math.Min(p0.X, p1.X), math.Min(p2.X, p3.X))
+	maxX := math.Max(math.Max(p0.X, p1.X), math.Max(p2.X, p3.X))
+	minY := math.Min(math.Min(p0.Y, p1.Y), math.Min(p2.Y, p3.Y))
+	maxY := math.Max(math.Max(p0.Y, p1.Y), math.Max(p2.Y, p3.Y))
+	bx0, by0 := max(int(math.Floor(minX)), im.x0), max(int(math.Floor(minY)), im.y0)
+	bx1, by1 := min(int(math.Ceil(maxX)), im.x1), min(int(math.Ceil(maxY)), im.y1)
+	if bx1 <= bx0 || by1 <= by0 {
+		return
+	}
+	sb := src.Bounds()
+	fw, fh := float64(ig.w), float64(ig.h)
+	for y := by0; y < by1; y++ {
+		for x := bx0; x < bx1; x++ {
+			if im.Work <= 0 {
+				return
+			}
+			im.Work--
+			lp := inv.Apply(float64(x)+0.5, float64(y)+0.5)
+			u, v := (lp.X-ig.x)/fw, (lp.Y-ig.y)/fh
+			if u < 0 || u >= 1 || v < 0 || v >= 1 {
+				continue
+			}
+			sx := sb.Min.X + int(u*float64(sb.Dx()))
+			sy := sb.Min.Y + int(v*float64(sb.Dy()))
+			sx, sy = min(sx, sb.Max.X-1), min(sy, sb.Max.Y-1)
+			r, g, b, _ := src.At(sx, sy).RGBA()
+			blend(&im.Pix[y*im.W+x], RGB{uint8(r >> 8), uint8(g >> 8), uint8(b >> 8)}, in.opacity)
+		}
 	}
 }
 

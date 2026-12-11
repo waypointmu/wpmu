@@ -17,6 +17,7 @@ import (
 	"hash/maphash"
 	"image"
 	"math"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -90,7 +91,8 @@ type pixKey struct {
 
 type pixFrame struct {
 	mudart.Frame
-	ok bool
+	pkg, art string // the drawing's package and file, to resolve the raster pictures it names
+	ok       bool
 }
 
 type itemKey struct {
@@ -228,9 +230,21 @@ func (c *composer) frame(d *gplus.Drawing) pixFrame {
 		return pixFrame{}
 	}
 	if k := c.r.resolve(d, true); k != nil {
-		return k.pix
+		f := k.pix
+		f.pkg, f.art = d.Package, d.Art
+		return f
 	}
 	return pixFrame{}
+}
+
+// imageFor reads the raster pictures a drawing names, relative to the drawing's own file. nil
+// when the client has no image reader: such pictures are left out.
+func (c *composer) imageFor(f pixFrame) func(string) (image.Image, error) {
+	if c.r.o.Image == nil || f.art == "" {
+		return nil
+	}
+	base := path.Dir(f.art)
+	return func(href string) (image.Image, error) { return c.r.o.Image(f.pkg, path.Join(base, href)) }
 }
 
 // vector is a layer's art, read once and kept.
@@ -308,6 +322,7 @@ func (c *composer) drawing(f pixFrame, b bands, box layout.Rect, listable bool) 
 		selected := repeated && chosenRows[row]
 		for _, s := range b.list {
 			o := options(l, b, s)
+			o.Image = c.imageFor(f)
 			if o.Alpha == 1e-9 {
 				continue
 			}
@@ -369,6 +384,7 @@ func (c *composer) drawing(f pixFrame, b bands, box layout.Rect, listable bool) 
 			im.Clip(left, max(top, y0), right, min(bottom, y1))
 			for j, d := range docs {
 				o := options(layers[j], b, s)
+				o.Image = c.imageFor(f)
 				if o.Alpha != 1e-9 {
 					d.Draw(im, o)
 				}

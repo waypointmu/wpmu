@@ -20,6 +20,7 @@ package client
 
 import (
 	"cmp"
+	"image"
 	"slices"
 	"strconv"
 	"strings"
@@ -79,6 +80,7 @@ type gpView struct {
 	next     time.Time // of a moving drawing's frames
 	raised   bool      // as the screen last had it
 	art      map[string]*mudart.Doc
+	imgs     map[string]image.Image // raster pictures a drawing names, read once
 	versions map[string]string // package -> the release presented
 	removed  *gpRemoved        // for /widget undo
 	// the game's packages that were not installed: the last reason, and that it was explained
@@ -315,7 +317,7 @@ func (c *Client) gpPresent(s *Session, name, host string, port int) {
 		c.gpSay(name, "% GMCP+: "+err.Error())
 		return
 	}
-	s.gpv = &gpView{world: w, dirty: true, state: gpcell.NewState(), art: map[string]*mudart.Doc{}, versions: map[string]string{}}
+	s.gpv = &gpView{world: w, dirty: true, state: gpcell.NewState(), art: map[string]*mudart.Doc{}, imgs: map[string]image.Image{}, versions: map[string]string{}}
 	s.gpv.off = c.gp.kept[name]
 	c.gpSoundListen(s, name)
 	if err := w.ChoicesError(); err != nil {

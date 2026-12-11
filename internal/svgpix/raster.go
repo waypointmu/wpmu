@@ -5,10 +5,11 @@
 // <text> is not painted; it is handed to the caller, which writes it in the terminal's own
 // characters.
 //
-// The SVG comes from a package and is not trusted. Nothing is ever read from outside the document
-// (the only references followed are "#id" to a gradient of the same document), there is no script,
-// style sheet, image or foreign content, and size, element count, nesting, path length and the
-// work of painting are all bounded.
+// The SVG comes from a package and is not trusted. The document never reads a file: the only
+// references it follows are "#id" to a gradient of the same document, and a raster <image> is
+// painted only from pixels the caller supplies (Options.Image). There is no script, style sheet or
+// foreign content, and size, element count, nesting, path length and the work of painting are all
+// bounded.
 //
 // The package uses only the standard library. The scan conversion is the usual signed-area
 // accumulation (as in golang.org/x/image/vector), written here because the art asks for the
