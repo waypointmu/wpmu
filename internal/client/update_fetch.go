@@ -101,6 +101,7 @@ func (c *Client) cmdUpdate(in *gtfparser.Interp, args string) gtfparser.Value {
 					c.echoLine("% Quit wpmu and start it again to use " + res.Latest + ".")
 				}
 			}
+			c.announceLibs() // a new client may come with newer libraries: say so, do not download
 			c.afterTask()
 		}
 	})

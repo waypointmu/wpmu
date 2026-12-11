@@ -4,7 +4,9 @@ package client
 
 import (
 	"bytes"
+	"context"
 	"strings"
+	"time"
 
 	"github.com/waypointmu/gtfparser"
 )
@@ -43,4 +45,28 @@ func (c *Client) cmdFetchLibs(in *gtfparser.Interp, args string) gtfparser.Value
 		})
 	}()
 	return gtfparser.Int(1)
+}
+
+// libsWanted counts the libraries a start needs that are missing or have a newer release, without downloading anything.
+func libsWanted(ctx context.Context) (int, error) {
+	needs := startNeeds()
+	l := newLibSource("")
+	miss, err := l.Resolve(ctx, needs)
+	if err != nil {
+		return 0, err
+	}
+	return len(miss) + len(newerLibs(ctx, l, needs, miss)), nil
+}
+
+// announceLibs says, after an update, whether libraries have newer releases, and how to get them.
+func (c *Client) announceLibs() {
+	asyncNet(c.run, func(ctx context.Context) (int, error) {
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		defer cancel()
+		return libsWanted(ctx)
+	}, func(n int, err error) {
+		if err == nil && n > 0 {
+			c.echoLine("% New or updated libraries are available: run /fetch_libs -y to install them.")
+		}
+	})
 }
