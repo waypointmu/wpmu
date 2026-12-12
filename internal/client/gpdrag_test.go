@@ -80,6 +80,8 @@ func TestGMCPPlusDragWidget(t *testing.T) {
 	keys(fmt.Sprintf("\x1b[<0;%d;%dM", tx+1, ty+1))
 	keys(fmt.Sprintf("\x1b[<32;%d;%dM", tx+5, ty+1))
 	keys(fmt.Sprintf("\x1b[<32;%d;%dM", w-2, ty+1))
+	// while it goes, a chip with its name is under the pointer
+	waitScreen(t, c, scr, "⠿ Where am I")
 	keys(fmt.Sprintf("\x1b[<0;%d;%dm", w-2, ty+1))
 	if z := zone(); z != "right" {
 		t.Fatalf("dropped at the right edge: it is in %q (was %q)\n%s", z, from, scr.Text())

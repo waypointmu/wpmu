@@ -259,7 +259,7 @@ func (c *Client) hostSyncSurface() {
 	pre := c.ui.Surf // a GMCP+ screen or the Mudlet layer, drawn this frame
 	hl := c.hostLayout()
 	c.hl = hl
-	if len(hl.panels) == 0 && !hl.bar {
+	if len(hl.panels) == 0 && !hl.bar && c.gpDrag == nil {
 		c.edges = c.edges[:0]
 		c.addPopupHits()
 		c.setMouse(c.mouseWant || c.popupOpen())
@@ -306,6 +306,7 @@ func (c *Client) hostSyncSurface() {
 	}
 	c.addResizeHits(hl)
 	c.drawDragFeedback(g, over)
+	c.drawGpDragFeedback(g, over)
 	if hl.bar {
 		c.drawHintBar(g, over, hl.h)
 	}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/waypointmu/waypointmu/gplus"
 	"github.com/waypointmu/wpmu/internal/gpcell"
+	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 // gpDragState is a widget being carried.
@@ -22,6 +23,7 @@ type gpDragState struct {
 	k      gpcell.Control // the title that was pressed
 	x0, y0 int
 	moved  bool
+	px, py int    // the pointer now
 	noDock bool   // Ctrl or Alt: it floats where it is let go, whatever it is near
 	zone   string // where it would land now
 	text   string // for the hint bar
@@ -77,7 +79,7 @@ func (c *Client) gpMouse(b, x, y int, release bool) bool {
 			if abs(x-d.x0)+abs(y-d.y0) > 0 {
 				d.moved = true
 			}
-			d.noDock = b&(8|16) != 0 // Alt (8) or Ctrl (16)
+			d.noDock, d.px, d.py = b&(8|16) != 0, x, y // Alt (8) or Ctrl (16)
 			if d.moved {
 				d.zone = c.gpZoneAt(x, y)
 				if d.noDock {
@@ -156,4 +158,76 @@ func (c *Client) gpDragEnd(x, y int) {
 	c.gpError(d.s, v.world.Move(d.id, zone, fx, fy, index))
 	v.dirty = true
 	c.scheduleRender()
+}
+
+// gpDragLabel is the widget being carried, as the chip that follows the pointer says it.
+func (c *Client) gpDragLabel(d *gpDragState) string {
+	if d.s != nil && d.s.gpv != nil {
+		for _, p := range c.gpModel(d.s.gpv).Widgets {
+			if p.ID == d.id {
+				return p.Name
+			}
+		}
+	}
+	return d.id
+}
+
+// drawGpDragFeedback shows the carried widget as it goes: a chip with its name under the pointer, and
+// a dashed outline of the zone (or of the float's box) where letting go would put it.
+func (c *Client) drawGpDragFeedback(g *layout.Grid, over []bool) {
+	d := c.gpDrag
+	if d == nil || !d.moved {
+		return
+	}
+	w, h := g.W, g.H
+	var r layout.Rect
+	switch d.zone {
+	case gplus.ZoneLeft:
+		r = layout.Rect{W: max(w/5, 6), H: h}
+	case gplus.ZoneRight:
+		r = layout.Rect{X: w - max(w/5, 6), W: max(w/5, 6), H: h}
+	case gplus.ZoneTop:
+		r = layout.Rect{W: w, H: max(h/6, 3)}
+	case gplus.ZoneBottom:
+		r = layout.Rect{Y: h - max(h/6, 3), W: w, H: max(h/6, 3)}
+	default:
+		fw, fh := 30, 8
+		if d.s != nil && d.s.gpv != nil {
+			for _, p := range c.gpModel(d.s.gpv).Widgets {
+				if p.ID == d.id {
+					if p.W > 0 {
+						fw = int(p.W)
+					}
+					if p.H > 0 {
+						fh = int(p.H) + 2
+					}
+				}
+			}
+		}
+		fw, fh = min(fw, w), min(fh, h)
+		r = layout.Rect{X: min(max(d.px-d.k.Rect.W/2, 0), w-fw), Y: min(max(d.py, 0), h-fh), W: fw, H: fh}
+	}
+	put := func(x, y int, ch rune, a layout.Attr) {
+		if x >= 0 && y >= 0 && x < w && y < h {
+			g.Set(x, y, layout.Cell{R: ch, A: a})
+			over[y*w+x] = true
+		}
+	}
+	line := layout.Attr{FG: dtWarn, BG: dtBg, Bold: true}
+	for x := r.X; x < r.X+r.W; x++ {
+		put(x, r.Y, '┄', line)
+		put(x, r.Y+r.H-1, '┄', line)
+	}
+	for y := r.Y; y < r.Y+r.H; y++ {
+		put(r.X, y, '┆', line)
+		put(r.X+r.W-1, y, '┆', line)
+	}
+	// the chip, with the pointer at its left end
+	chip := layout.Attr{FG: dtBg, BG: dtWarn, Bold: true}
+	text := " ⠿ " + c.gpDragLabel(d) + " "
+	x := max(min(d.px, w-len([]rune(text))), 0) // all of it shows, at the edge too
+	for _, ch := range text {
+		put(x, d.py, ch, chip)
+		x++
+	}
 }
