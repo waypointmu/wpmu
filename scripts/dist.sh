@@ -9,9 +9,11 @@
 #   bin/gtf              the same program under its name from before the rename (a symlink; gtf.exe on Windows)
 #   lib/wpmu/{wpmu,docs}   (the demos are in wpmu/examples)   the library directory (what install.sh puts in <prefix>/lib/wpmu)
 #                                 gtf/ is a copy of wpmu/ for scripts that /load %{GTFLIBDIR}/gtf/... from before the rename
+# Transition: it also writes dist/gtf-VERSION-<label>.tar.gz in the old layout (bin/gtf, lib/gtf), so gtf
+# binaries from before the rename can still update themselves; drop it once no gtf release is in use.
 #   share/waypointmu/libs   the signed base libraries (.mudcpk) the program installs at its first start (scripts/shipped.sh)
 #   install.sh README.md LICENSE
-# The Windows zip unpacks to the same layout with bin/wpmu.exe, no install.sh, and
+# The Windows zip unpacks to the same layout with bin/wpmu.exe, no install.sh and no gtf archive, and
 # with lib/wpmu/install.json, so the unpacked folder uses the libraries it bundles; without them
 # (or with the zip's lib/ removed) the first start offers to fetch them into %APPDATA%\WaypointMU\libs.
 # and `scripts/dist.sh --sums` writes dist/SHA256SUMS for everything in dist/.
@@ -20,7 +22,7 @@ cd "$(dirname "$0")/.."
 
 if [ "${1:-}" = "--sums" ]; then
   cd dist
-  files=$(ls wpmu-*.tar.gz wpmu-*.zip wpmu_*.deb wpmu-*.rpm 2>/dev/null || true)
+  files=$(ls wpmu-*.tar.gz wpmu-*.zip gtf-*.tar.gz wpmu_*.deb wpmu-*.rpm 2>/dev/null || true)
   # shellcheck disable=SC2086
   if command -v sha256sum >/dev/null 2>&1; then sha256sum $files > SHA256SUMS
   else shasum -a 256 $files > SHA256SUMS; fi
@@ -85,4 +87,12 @@ chmod 755 "$stage/$d/bin/wpmu" "$stage/$d/install.sh"
 tar -C "$stage" -czf "dist/$d.tar.gz" "$d"
 echo "dist/$d.tar.gz"
 
+# the same release in the layout gtf binaries from before the rename expect
+old="gtf-$ver-$label"
+mv "$stage/$d" "$stage/$old"
+rm -f "$stage/$old/bin/gtf"
+mv "$stage/$old/bin/wpmu" "$stage/$old/bin/gtf"
+mv "$stage/$old/lib/wpmu" "$stage/$old/lib/gtf"
+tar -C "$stage" -czf "dist/$old.tar.gz" "$old"
 rm -r "$stage"
+echo "dist/$old.tar.gz"
