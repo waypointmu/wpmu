@@ -1,6 +1,23 @@
 # Installing and updating wpmu
 
-## Install
+## The installer (WayPointMU-Setup)
+
+`WayPointMU-Setup` is one file that installs wpmu, the desktop client and the signed libraries, with a graphical wizard
+(double-click it), a full-screen text wizard (run it in a terminal), or no questions (`--yes`). It is built from the
+releases of this repository and of the client by [waypointmu-installer](https://github.com/waypointmu/waypointmu-installer).
+
+| | for you (default) | for everyone (`sudo`, `--scope global`) |
+|---|---|---|
+| programs | `~/.local/bin` (you may choose another folder) | `/usr/local/bin` |
+| wpmu's own scripts | `~/.local/lib/wpmu` | `/usr/local/lib/wpmu` |
+| signed libraries | `~/.wpmu/pkgs/<id>/<version>` | `/usr/local/share/waypointmu/pkgs/<id>/<version>`, read in place by every account |
+| settings for everyone | | `/etc/wpmu/common.rc` (a file you may edit; it is kept when you uninstall) |
+| your files | `~/.wpmu` (also where the wizard installs by default) | `~/.wpmu` per user |
+
+`wpmu --paths` lists every place wpmu looks, which one it uses, and why it skips the others; `wpmu --libs` says where
+each library it needs is found.
+
+## Install with the shell script
 
 ```
 curl -fsSL https://raw.githubusercontent.com/waypointmu/wpmu/main/install.sh | sh              # just you
@@ -29,7 +46,7 @@ program's name from before the rename), `lib/wpmu/`, `install.sh`, `README.md`, 
 The demos (`/layoutdemo`, `/lcars`) are part of the library and load themselves when you type their names.
 Libraries are never compiled into the binary (waypointmu ruling R6). The TinyFugue library, wpmu's TF library, the help
 and the optional script libraries come from the signed WaypointMU package repository
-([waypointmu-packages](https://github.com/waypointmu/waypointmu-packages)) into `~/.wpmu/libs`. The installer offers to
+([waypointmu-packages](https://github.com/waypointmu/waypointmu-packages)) into `~/.wpmu/pkgs`. The installer offers to
 download them (`--no-fetch-libs` skips that); otherwise wpmu offers at its first start. `wpmu --fetch-libs [--yes]` does
 the same from the command line, and `wpmu --headless` refuses to start without `tf-lib`.
 
@@ -40,14 +57,25 @@ gtf was wpmu's name before. Run the installer: once wpmu is in place it removes 
 `~/.gtfrc` is still read, `~/.gtf` is moved or copied to `~/.wpmu` when wpmu first runs and is left for you to delete,
 and TinyFugue's files (`~/.tfrc`, `~/tiny.world`) are as they were.
 
-### Where wpmu finds its library
+### Where wpmu finds its scripts and libraries
 
-The TinyFugue library (`tf-lib`), in order: `-L<dir>`; `$TFLIBDIR` (as TinyFugue); an installed library next to the
-binary (`../lib/wpmu/tf`, also `~/lib/wpmu`, `/usr/local/lib/wpmu`, `/usr/lib/wpmu`; only when its `install.json` says it
-is the same version as the program); `../share/waypointmu/libs/tf-lib` (package managers); `~/.wpmu/libs/tf-lib/<version>/`
-(downloaded, recorded in `~/.wpmu/libs.lock`, checked against the lock at every start).
-wpmu's own scripts: `$WPMU_LIBDIR` (a folder holding `wpmu/`), the installed library, or `../share/waypointmu/libs/wpmu-lib`.
-They are versioned with wpmu itself, so they ship in wpmu's archive rather than as a separate download.
+`wpmu --paths` prints all of this for your machine. In short:
+
+- **wpmu's own scripts** are one copy that matches the program's version: `$WPMU_LIBDIR`, or the folder beside the
+  program (`../lib/wpmu`, marked by its `VERSION` or `install.json` file), then `~/.wpmu/lib/wpmu`, `~/lib/wpmu`,
+  `/usr/local/lib/wpmu`, `/usr/lib/wpmu`. A folder that says it is another version is skipped.
+- **Signed libraries** (`tf-lib`, `cairn-tf`, `help`, and others) are packages in `<folder>/<id>/<version>`, looked for in
+  `~/.wpmu/pkgs`, `/usr/local/share/waypointmu/pkgs` and `/usr/share/waypointmu/pkgs`. The newest version that fits wins;
+  on a tie yours wins. Global ones are read where they are, never copied into your home.
+- **Your own copies**: a file in `~/.wpmu/lib/<id>/` replaces the same file of the package, file by file.
+- **Startup files** run in this order, later ones changing what earlier ones set: `/etc/wpmu/common.rc` (and `/etc/wpmurc`),
+  `/etc/wpmu/tui.rc`, then yours (`~/.tfrc`, `~/.wpmurc` or `~/.wpmu/common.rc`, `~/.wpmu/tui.rc`) and `./.tfrc`. The
+  system files are ignored unless root owns them and nobody else can write them; `--no-system-rc` skips them (for root, or
+  while developing). A site that must keep a setting fixed uses `/restrict`, which can only be made stricter.
+- **Library download**: `wpmu --fetch-libs` puts libraries in `~/.wpmu/pkgs`; `wpmu --install-libs [--system] [folder|file.mudcpk]`
+  installs signed files you already have (what the installer does).
+- **Update** of a root-owned wpmu asks before it elevates (pkexec on a desktop, sudo in a terminal) and only then.
+
 Put your own startup commands in `~/.tfrc` (wpmu also reads `~/tfrc`, `./.tfrc` and `./tfrc`; the file name is TinyFugue's), and
 anything meant for every user of a global install in `<libdir>/tf/local.tf`, the file the library loads (it survives updates and
 reinstalls; a `local.tf` at the top of `<libdir>` is kept too).
