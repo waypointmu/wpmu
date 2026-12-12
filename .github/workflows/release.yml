@@ -2,10 +2,10 @@
 # packages for Linux, and publishes them,
 # with checksums, as a GitHub Release when a version tag is pushed:
 #
-#   v=$(./scripts/version.sh) && git tag v$v && git push origin v$v
+#   v=$(./scripts/version.sh next) && git tag v$v && git push origin v$v
 #
-# The tag is the tree's version (scripts/version.sh): 0.2.0-alpha.12 and -beta.N are pre-releases,
-# 0.2.0-r.N is a release.
+# The tag is the next release number of its stage (scripts/version.sh next: after v0.3.0-beta.1, beta.2), and the tagged
+# tree's version is that tag's, so the build agrees with it. 0.2.0-alphaN and -betaN are pre-releases, 0.2.0-r.N is a release.
 #
 # It can also be run by hand from the Actions tab to try the build; the files are then kept as artifacts.
 name: release
@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # scripts/version.sh counts commits
+          fetch-depth: 0 # scripts/version.sh reads the tags
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod

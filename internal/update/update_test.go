@@ -495,3 +495,21 @@ func TestFindLibDirNames(t *testing.T) {
 		t.Fatalf("lib/wpmu first: %q", got)
 	}
 }
+
+// The versions scripts/version.sh gives builds after a release sort between it and the next one.
+func TestDevVersionsSortBetweenReleases(t *testing.T) {
+	order := []string{"0.3.0-beta.0.4", "0.3.0-beta.1", "0.3.0-beta.1.3", "0.3.0-beta.2", "0.3.0-beta.2.1", "0.3.0-beta.10", "0.3.0"}
+	for i := 1; i < len(order); i++ {
+		a, err := ParseVersion(order[i-1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := ParseVersion(order[i])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a.Compare(b) >= 0 {
+			t.Errorf("%s should sort before %s", order[i-1], order[i])
+		}
+	}
+}
