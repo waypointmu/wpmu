@@ -30,6 +30,7 @@ type wmState struct {
 	surfOwn         bool                   // the host layer drew the surface this frame
 	hover           hoverState             // the resize edge under the pointer
 	drag            *dragState             // a mouse resize or move in progress
+	gpDrag          *gpDragState           // a widget being carried between zones (gpdrag.go)
 	hintSvc         *hints.Service         // the hint bar's service
 	hintsAliasNoted bool                   // the /winnav hints rename note was shown
 	firstUse        map[string]bool        // one-time hint contexts active now
@@ -239,6 +240,10 @@ func (c *Client) drawHintBar(g *layout.Grid, over []bool, y int) {
 	if d := c.drag; d != nil && d.sizeText != "" {
 		x = max(w-len(d.sizeText)-1, x)
 		dtPut(g, x, y, w, d.sizeText, key)
+	}
+	if d := c.gpDrag; d != nil && d.text != "" {
+		x = max(w-len(d.text)-1, x)
+		dtPut(g, x, y, w, d.text, key)
 	}
 }
 

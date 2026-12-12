@@ -38,6 +38,10 @@ func (c *Client) mouseHit(b, x, y int) bool {
 	if c.wmMouse(b, x, y, false) { // panel edges and titles (wmmouse.go)
 		return true
 	}
+	if c.gpMouse(b, x, y, false) { // a GMCP+ widget carried between zones (gpdrag.go)
+		c.afterTask()
+		return true
+	}
 	if c.elMouse(b, x, y, false) { // scripts' element windows (wmel.go)
 		return true
 	}
@@ -104,7 +108,7 @@ func (c *Client) mouseRelease(x, y int) {
 	if c.dlg != nil {
 		return // presses act at once in a dialog
 	}
-	if c.wmMouse(0, x, y, true) || c.elMouse(0, x, y, true) {
+	if c.wmMouse(0, x, y, true) || c.gpMouse(0, x, y, true) || c.elMouse(0, x, y, true) {
 		return
 	}
 	if c.dragging {
