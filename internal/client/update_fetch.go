@@ -8,12 +8,13 @@ package client
 import (
 	"context"
 	"fmt"
-	"github.com/waypointmu/waypointmu/ledger"
 	"net/http"
 	"os"
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/waypointmu/waypointmu/ledger"
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/wpmu/internal/update"
@@ -178,6 +179,9 @@ func RunUpdateCLI(args []string) int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "wpmu --update:", err)
 		if update.IsPermission(err) || strings.Contains(err.Error(), "permission denied") {
+			if code, did := offerElevation("Updating wpmu", u.ExePath, append([]string{"--update"}, args...), os.Stdin, os.Stdout); did {
+				return code
+			}
 			fmt.Fprintln(os.Stderr, update.PermissionHint(u.ExePath))
 		}
 		return 1

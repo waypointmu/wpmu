@@ -154,6 +154,12 @@ func InstallLibsMain(cfg Config, args []string, out io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(out, "wpmu: the libraries could not be installed:", err)
 		if os.IsPermission(err) {
+			elevArgs := append([]string{"--install-libs", "--system"}, dirs...)
+			if system {
+				if code, did := offerElevation("Installing the libraries for everyone", exePath(), elevArgs, os.Stdin, out); did {
+					return code
+				}
+			}
 			fmt.Fprintln(out, "wpmu: no permission to write "+target+"; run it as root (sudo wpmu --install-libs --system)")
 		}
 		return 1
