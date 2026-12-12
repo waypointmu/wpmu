@@ -76,3 +76,24 @@ func TestInstallLibsTakesAnyPlatform(t *testing.T) {
 		t.Fatalf("%d %q", code, out.String())
 	}
 }
+
+func TestUninstallLibsRemoves(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("WPMU_HOME", "")
+	data := wpmuHome(home)
+	dir := filepath.Join(data, "pkgs", "tf-lib", "5.0.8")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if code := UninstallLibsMain(Config{HomeDir: home}, nil, &out); code != 2 {
+		t.Fatalf("%d", code)
+	}
+	if code := UninstallLibsMain(Config{HomeDir: home}, []string{"tf-lib"}, &out); code != 0 || !strings.Contains(out.String(), "removed tf-lib") {
+		t.Fatalf("%d %q", code, out.String())
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatal("still there")
+	}
+}

@@ -190,3 +190,44 @@ func InstallLibsMain(cfg Config, args []string, out io.Writer) int {
 	}
 	return 0
 }
+
+// UninstallLibsMain is `wpmu --uninstall-libs [--system] name...`: the packages are removed from your
+// data folder, or with --system from the administrator's, files and index entries, whatever program each
+// is for. It is what an uninstaller runs. Accounts that had taken a package drop it the next time they start.
+func UninstallLibsMain(cfg Config, args []string, out io.Writer) int {
+	system := false
+	var names []string
+	for _, a := range args {
+		switch a {
+		case "--system":
+			system = true
+		case "-h", "--help":
+			fmt.Fprintln(out, "usage: wpmu --uninstall-libs [--system] name...")
+			return 0
+		default:
+			names = append(names, a)
+		}
+	}
+	if len(names) == 0 {
+		fmt.Fprintln(out, "usage: wpmu --uninstall-libs [--system] name...")
+		return 2
+	}
+	l := newLibs(cfg.HomeDir)
+	if system {
+		shares := programEnv(cfg.HomeDir).SystemShares()
+		if len(shares) == 0 {
+			fmt.Fprintln(out, "wpmu: no system folder on this platform")
+			return 1
+		}
+		l = &pkg.Libs{Home: shares[0].Dir}
+	}
+	gone, err := l.Retire(names...)
+	if err != nil {
+		fmt.Fprintln(out, "wpmu: the packages could not be removed:", err)
+		return 1
+	}
+	for _, g := range gone {
+		fmt.Fprintf(out, "removed %s from %s\n", g, l.Home)
+	}
+	return 0
+}
