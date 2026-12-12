@@ -168,7 +168,7 @@ func (c *Client) gpSyncSurface() {
 		Textport: c.gpVar("gmcpplus_textport"), Size: c.gpVar("gmcpplus_textport_size"), MaxCols: cols,
 		Hidden: v.off && m.Presentation != gplus.TextOnly, Raised: m.Textport.Expanded && !v.off, Step: step, Focused: v.focus, Developer: c.gpDeveloper(),
 		Widgets: len(v.world.Catalogue()) > 0,
-		OffKey:  c.gpKeySetting("gmcpplus_key_screen", "F4"), Art: v.drawing, Image: v.image, Viewscreen: viewscreen, State: v.state, Pixels: pixels,
+		OffKey:  c.gpKeySetting("gmcpplus_key_screen", "F4"), Art: v.drawing, Image: v.image, Viewscreen: viewscreen, Carry: c.gpCarry(s, area), State: v.state, Pixels: pixels,
 		Motion: c.gpMotion(), Clock: v.clock}
 	if c.gpKeysShown() {
 		o.Keys = c.gpWidgetKeys(s)
@@ -237,9 +237,9 @@ func gpDrawKey(m *gplus.Model, o gpcell.Options, area layout.Rect, beside bool, 
 	if v.last.Animating {
 		clock = o.Clock
 	}
-	return fmt.Sprintf("%p %d %+v %t %d %d %t %s %q %s %t %t %t %g %t %t %t %q %t %d %x %s %v %s", m, m.Rev, area, beside, o.Depth, o.MaxCols,
+	return fmt.Sprintf("%p %d %+v %t %d %d %t %s %q %s %t %t %t %g %t %t %t %q %t %d %x %s %v %s %+v", m, m.Rev, area, beside, o.Depth, o.MaxCols,
 		o.ASCII, o.Textport, o.Size, o.NoRoom, o.Hidden, o.Raised, o.Focused, o.Step, o.Developer, o.Widgets, o.Motion, o.OffKey,
-		o.Keys != nil, clock, v.state.Fingerprint(), pix, o.Keys, v.vs.stamp())
+		o.Keys != nil, clock, v.state.Fingerprint(), pix, o.Keys, v.vs.stamp(), o.Carry)
 }
 
 func gpIndex(list []gpcell.Control, id string) int {

@@ -179,6 +179,9 @@ func (c *Client) drawGpDragFeedback(g *layout.Grid, over []bool) {
 	if d == nil || !d.moved {
 		return
 	}
+	if d.zone == gplus.ZoneFloat {
+		return // the widget itself is where it would land
+	}
 	w, h := g.W, g.H
 	var r layout.Rect
 	switch d.zone {
@@ -208,7 +211,8 @@ func (c *Client) drawGpDragFeedback(g *layout.Grid, over []bool) {
 		r = layout.Rect{X: min(max(d.px-d.k.Rect.W/2, 0), w-fw), Y: min(max(d.py, 0), h-fh), W: fw, H: fh}
 	}
 	put := func(x, y int, ch rune, a layout.Attr) {
-		if x >= 0 && y >= 0 && x < w && y < h {
+		// the outline goes only where nothing is written: the widget in hand stays whole
+		if x >= 0 && y >= 0 && x < w && y < h && !over[y*w+x] && (g.At(x, y).R == ' ' || g.At(x, y).R == 0) {
 			g.Set(x, y, layout.Cell{R: ch, A: a})
 			over[y*w+x] = true
 		}
@@ -222,12 +226,16 @@ func (c *Client) drawGpDragFeedback(g *layout.Grid, over []bool) {
 		put(r.X, y, '┆', line)
 		put(r.X+r.W-1, y, '┆', line)
 	}
-	// the chip, with the pointer at its left end
-	chip := layout.Attr{FG: dtBg, BG: dtWarn, Bold: true}
-	text := " ⠿ " + c.gpDragLabel(d) + " "
-	x := max(min(d.px, w-len([]rune(text))), 0) // all of it shows, at the edge too
-	for _, ch := range text {
-		put(x, d.py, ch, chip)
-		x++
+
+}
+
+// gpCarry is where the widget being carried is drawn: the pointer holds it by the place it was taken,
+// in the cells of the area the screen is drawn in. nil when nothing is carried (or not yet moved).
+func (c *Client) gpCarry(s *Session, area layout.Rect) *gpcell.Carry {
+	d := c.gpDrag
+	if d == nil || !d.moved || d.s != s {
+		return nil
 	}
+	// the float's frame is a cell around its title: the title stays under the pointer
+	return &gpcell.Carry{ID: d.id, X: d.px - (d.x0 - d.k.Rect.X) - 1 - area.X, Y: d.py - 1 - area.Y}
 }

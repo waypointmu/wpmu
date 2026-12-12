@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/waypointmu/gmcpkg"
 	"github.com/waypointmu/gtfparser"
@@ -80,8 +81,17 @@ func TestGMCPPlusDragWidget(t *testing.T) {
 	keys(fmt.Sprintf("\x1b[<0;%d;%dM", tx+1, ty+1))
 	keys(fmt.Sprintf("\x1b[<32;%d;%dM", tx+5, ty+1))
 	keys(fmt.Sprintf("\x1b[<32;%d;%dM", w-2, ty+1))
-	// while it goes, a chip with its name is under the pointer
-	waitScreen(t, c, scr, "⠿ Where am I")
+	// while it goes, the widget itself is where the pointer has it
+	for range 100 {
+		c.Flush()
+		if x, _ := title(); x > w/2 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if x, _ := title(); x < w/2 {
+		t.Fatalf("the widget did not follow the pointer to the right: its title is at column %d\n%s", x, scr.Text())
+	}
 	keys(fmt.Sprintf("\x1b[<0;%d;%dm", w-2, ty+1))
 	if z := zone(); z != "right" {
 		t.Fatalf("dropped at the right edge: it is in %q (was %q)\n%s", z, from, scr.Text())

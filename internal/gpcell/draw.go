@@ -65,10 +65,19 @@ type Options struct {
 	// nil, or a nil picture (none yet): the widget's fallback is shown.
 	Viewscreen func(hosts []string, w, h int) (image.Image, uint64)
 	State      *State
+	// Carry is a widget the player is moving with the mouse: it is drawn floating where the pointer has
+	// it (in the cells of this area), and the zone it came from closes up around the gap.
+	Carry *Carry
 	// Budget is what the frame may take; 0: Budget.
 	Budget time.Duration
 	// Pixels, when set, draws a screen that is art in sub-cell pixels (pix.go).
 	Pixels *Pixels
+}
+
+// Carry is where a widget being dragged is drawn: its top left, in cells of Options' W x H.
+type Carry struct {
+	ID   string
+	X, Y int
 }
 
 // State is what the player did to the view that is not the arrangement: it lasts as long as the
@@ -220,6 +229,11 @@ func Draw(m *gplus.Model, o Options) Result {
 	var floats []*gplus.PlacedWidget
 	docked := map[string][]*gplus.PlacedWidget{}
 	for _, p := range m.Widgets {
+		if c := o.Carry; c != nil && p.ID == c.ID {
+			q := *p
+			q.Zone, q.X, q.Y = gplus.ZoneFloat, float64(max(c.X-area.X, 1)), float64(max(c.Y-area.Y, 0))
+			p = &q
+		}
 		if p.Zone == gplus.ZoneFloat {
 			floats = append(floats, p)
 		} else {
