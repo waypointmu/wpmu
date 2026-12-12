@@ -11,7 +11,7 @@ package client
 //  3. the library an installer put next to this binary (<prefix>/lib/wpmu/tf, from the release archive)
 //  4. <exe>/../share/waypointmu/libs/tf-lib (bundled by a package manager)
 //  5. ~/.wpmu/lib/tf-lib/<version>/, downloaded by `wpmu --fetch-libs` or the first-run prompt
-//     and recorded in ~/.wpmu/libs.lock
+//     and recorded in ~/.wpmu/packages.json
 //
 // wpmu's own scripts (wpmu-lib: identity.tf, layout.tf, squatcap.tf, startup.tf) are versioned
 // with wpmu itself, so they ship in wpmu's release archive (<prefix>/lib/wpmu/wpmu) rather than as
@@ -245,7 +245,7 @@ func needFor(id string) pkg.Need {
 	return pkg.Need{ID: id, Range: "*"}
 }
 
-// outdatedLib reports the version of a library installed under the data folder (libs.lock) that
+// outdatedLib reports the version of a library installed under the data folder (packages.json) that
 // the need's range does not allow: it is there, but too old (or too new) for this wpmu, so it
 // counts as missing.
 func outdatedLib(home string, n pkg.Need) (string, bool) {
@@ -489,7 +489,7 @@ func firstRunLibs(cfg Config, in io.Reader, out io.Writer) {
 	_ = led.SetLib(boot.LibID, func(x *ledger.Lib) { x.Decision = ledger.Installed; x.LastOffered = time.Now().Unix() })
 }
 
-// checkLibs reports installed libraries whose files no longer match libs.lock.
+// checkLibs reports installed libraries whose files no longer match packages.json.
 func checkLibs(home string) []string {
 	probs, err := newLibs(home).Check()
 	if err != nil {

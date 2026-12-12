@@ -6,13 +6,17 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/waypointmu/gmcpkg"
+	"github.com/waypointmu/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/pkg/stdtest"
 )
 
 func TestInstallLibsWithNothingToInstallSaysSo(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	var out bytes.Buffer
-	if code := InstallLibsMain(Config{HomeDir: home}, []string{filepath.Join(home, "nothing-here")}, &out); code != 1 || !strings.Contains(out.String(), "no library files found") {
+	if code := InstallLibsMain(Config{HomeDir: home}, []string{filepath.Join(home, "nothing-here")}, &out); code != 1 || !strings.Contains(out.String(), "no package files found") {
 		t.Fatalf("%d %q", code, out.String())
 	}
 	// a file that is not a package is not mistaken for one
@@ -20,6 +24,55 @@ func TestInstallLibsWithNothingToInstallSaysSo(t *testing.T) {
 	os.WriteFile(junk, []byte("not a package"), 0o644)
 	out.Reset()
 	if code := InstallLibsMain(Config{HomeDir: home}, []string{junk}, &out); code != 1 {
+		t.Fatalf("%d %q", code, out.String())
+	}
+}
+
+// An installer hands over every file the person chose; the one for the desktop client goes in with the
+// libraries wpmu uses, and wpmu's own view of its libraries leaves it out.
+func TestInstallLibsTakesAnyPlatform(t *testing.T) {
+	t.Setenv("WPMU_REPOSITORY", "")
+	t.Setenv("WPMU_REPOSITORY_ROOT", "")
+	t.Setenv("WPMU_HOME", "")
+	repo := stdtest.New(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	data := wpmuHome(home)
+	if err := os.MkdirAll(data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(filepath.Join(repo.DataDir(), pkg.RepositoryFile))
+	if err := os.WriteFile(filepath.Join(data, pkg.RepositoryFile), b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	put := func(name string, archive []byte) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, archive, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	lib := put("tf-lib.mudcpk", repo.Archive(`{"format":1,"id":"waypointmu/tf-lib","kind":"library","version":"5.0.8","title":"tf",
+		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"none"},{"platform":"waypointmu-client","versions":"*","sandbox":"none"}],
+		"provides":[{"id":"tf-lib","lang":"tf","module":"stdlib.tf","version":"5.0.8"}]}`, map[string]string{"stdlib.tf": "/def v = 1\n"}))
+	editor := put("editor.mudcpk", repo.Archive(`{"format":1,"id":"waypointmu/object-editor-client","kind":"library","version":"1.1.5","title":"editor",
+		"targets":[{"platform":"waypointmu-client","versions":"*","sandbox":"enforced"}],
+		"provides":[{"id":"editor","lang":"lua","module":"e.lua","version":"1.1.5"}]}`, map[string]string{"e.lua": "return 1\n"}))
+	var out bytes.Buffer
+	if code := InstallLibsMain(Config{HomeDir: home}, []string{lib, editor}, &out); code != 0 || strings.Count(out.String(), "installed") != 2 {
+		t.Fatalf("%d %q", code, out.String())
+	}
+	idx, _ := gmcpkg.ReadShared(data)
+	if len(idx.Packages) != 2 {
+		t.Fatalf("%+v", idx)
+	}
+	lf, _ := newLibs(home).Lock()
+	if len(lf.Libs) != 1 || lf.Libs["tf-lib"].Version != "5.0.8" {
+		t.Fatalf("wpmu's libraries: %+v", lf.Libs)
+	}
+	out.Reset()
+	if code := InstallLibsMain(Config{HomeDir: home}, []string{lib, editor}, &out); code != 0 || !strings.Contains(out.String(), "already installed") {
 		t.Fatalf("%d %q", code, out.String())
 	}
 }

@@ -77,6 +77,16 @@ func (c *Client) pkgManager() *mpkg.Manager {
 	if c.boot != nil {
 		c.pkgs.SetLibraries(c.boot) // which Lua library a Mudlet package runs on; mudlet-lua on demand
 	}
+	// what an installer put in the shared folders (the administrator's, or your own data folder) and is for
+	// this program is its to use, read where it is
+	c.pkgs.AdoptShared(func(msg string, err error) {
+		switch {
+		case err != nil:
+			c.pkgOutput("", "% "+err.Error())
+		case msg != "":
+			c.pkgOutput("", msg)
+		}
+	})
 	return c.pkgs
 }
 

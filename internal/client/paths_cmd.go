@@ -3,13 +3,12 @@
 package client
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
-	"time"
 
 	"github.com/waypointmu/gmcpkg"
 	"github.com/waypointmu/gtfparser"
@@ -100,12 +99,16 @@ func (c *Client) shadowNotes() {
 	}
 }
 
-// InstallLibsMain is `wpmu --install-libs [--system] [dir...]`: the signed library files found in
-// the given folders (default: where wpmu looks for the packages that came with it) are installed,
-// checked against the repository's signatures, with no network. It is what an installer runs.
-// By default they go into your own data folder (~/.wpmu/pkgs); with --system into the
-// administrator's /usr/local/share/waypointmu/pkgs (%ProgramData%\WaypointMU\pkgs on
-// Windows), which every user then reads in place; that needs the rights to write there.
+// InstallLibsMain is `wpmu --install-libs [--system] [dir|file...]`: the signed package files named
+// (or found in the folders named) are installed for everyone who reads the folder, checked against the
+// built-in root's signatures, with no network. It is what an installer runs. A package is installed
+// whatever platform it is for: the index (packages.json) records that, and each program uses only the
+// packages that name it (the desktop client's object editor is installed with the libraries wpmu uses,
+// and is not wpmu's). With no argument, the libraries wpmu needs among those that came with it.
+//
+// By default they go into your own data folder (~/.wpmu: packages.json and pkgs/); with --system into the
+// administrator's /usr/local/share/waypointmu (%ProgramData%\WaypointMU on Windows), which every
+// user then reads in place; that needs the rights to write there.
 func InstallLibsMain(cfg Config, args []string, out io.Writer) int {
 	system := false
 	var dirs []string
@@ -121,7 +124,8 @@ func InstallLibsMain(cfg Config, args []string, out io.Writer) int {
 		}
 	}
 	env := programEnv(cfg.HomeDir)
-	if len(dirs) == 0 {
+	named := len(dirs) > 0
+	if !named {
 		dirs = env.ShippedDirs()
 	}
 	l := newLibs(cfg.HomeDir)
@@ -133,56 +137,44 @@ func InstallLibsMain(cfg Config, args []string, out io.Writer) int {
 			return 1
 		}
 		target = shares[0].Dir
-		// every user reads this folder in place: it must be readable by all. The package manager
-		// makes the folders it needs private, so the shared one is made (and kept) 0755 first.
+		// every user reads this folder in place: it must be readable by all
 		if err := os.MkdirAll(target, 0o755); err == nil {
 			_ = os.Chmod(target, 0o755)
 		}
 		l = &pkg.Libs{Home: target}
 	}
-	var archives [][]byte
-	var names []string
-	// a file named on the command line is one library release; a folder is searched for them
+	// a file named on the command line is one release; a folder is searched for them
 	var folders []string
-	var files []pkg.ShippedPackage
+	var found []pkg.ShippedPackage
 	for _, d := range dirs {
 		if st, err := os.Stat(d); err == nil && !st.IsDir() {
 			if b, err := os.ReadFile(d); err == nil {
-				files = append(files, pkg.ShippedPackage{Name: filepath.Base(d), Data: b})
+				if p, err := gmcpkg.Open(b); err == nil {
+					found = append(found, pkg.ShippedPackage{ID: p.Manifest.ID, Version: p.Manifest.Version, Name: filepath.Base(d), Data: b})
+				}
 				continue
 			}
 		}
 		folders = append(folders, d)
 	}
-	var found []pkg.ShippedPackage
-	for _, f := range files {
-		if p, err := gmcpkg.Open(f.Data); err == nil {
-			f.ID, f.Version = p.Manifest.ID, p.Manifest.Version
-			found = append(found, f)
-		}
-	}
 	found = append(found, pkg.ReadShippedFrom(folders)...)
+	var archives [][]byte
 	for _, sp := range found {
-		for _, n := range libNeeds {
-			if sp.ID == pkg.LibNamespace+n.ID {
-				archives = append(archives, sp.Data)
-				names = append(names, sp.Name)
-			}
+		if named || slices.ContainsFunc(libNeeds, func(n pkg.Need) bool { return sp.ID == pkg.LibNamespace+n.ID }) {
+			archives = append(archives, sp.Data)
 		}
 	}
 	if len(archives) == 0 {
-		fmt.Fprintln(out, "wpmu: no library files found in "+strings.Join(dirs, ", "))
+		fmt.Fprintln(out, "wpmu: no package files found in "+strings.Join(dirs, ", "))
 		return 1
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-	done, err := l.InstallShipped(ctx, archives)
+	done, err := l.InstallSigned(archives)
 	if err != nil {
-		fmt.Fprintln(out, "wpmu: the libraries could not be installed:", err)
+		fmt.Fprintln(out, "wpmu: the packages could not be installed:", err)
 		if os.IsPermission(err) {
 			elevArgs := append([]string{"--install-libs", "--system"}, dirs...)
 			if system {
-				if code, did := offerElevation("Installing the libraries for everyone", exePath(), elevArgs, os.Stdin, out); did {
+				if code, did := offerElevation("Installing the packages for everyone", exePath(), elevArgs, os.Stdin, out); did {
 					return code
 				}
 			}
@@ -190,15 +182,11 @@ func InstallLibsMain(cfg Config, args []string, out io.Writer) int {
 		}
 		return 1
 	}
-	if system {
-		// the package manager's own store under it stays private; what is read in place does not
-		_ = os.Chmod(target, 0o755)
-	}
 	for _, d := range done {
-		fmt.Fprintf(out, "installed %s in %s\n", d, pkg.PkgsDirOf(target))
+		fmt.Fprintf(out, "installed %s in %s\n", d, target)
 	}
 	if len(done) == 0 {
-		fmt.Fprintln(out, "the libraries are already installed (the same or newer versions)")
+		fmt.Fprintln(out, "the packages are already installed")
 	}
 	return 0
 }
