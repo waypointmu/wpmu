@@ -30,6 +30,8 @@ github.com/segmentio/encoding v0.5.4 h1:OW1VRern8Nw6ITAtwSZ7Idrl3MXCFwXHPgqESYfv
 github.com/segmentio/encoding v0.5.4/go.mod h1:HS1ZKa3kSN32ZHVZ7ZLPLXWvOVIiZtyJnO1gPH1sKt0=
 github.com/waypointmu/gmcpkg v0.1.0-beta1.0.20261210234552-7a9b72d3c146 h1:WD52dyTq6id8xh1i1z7su4TRphe9iG3/qol4IQPjg08=
 github.com/waypointmu/gmcpkg v0.1.0-beta1.0.20261210234552-7a9b72d3c146/go.mod h1:jU6mKR3fU5bOGX9Oub3NHv365COxX+Y0XtnaO+jWQGg=
+github.com/waypointmu/gmcpkg v0.1.0-beta1.0.20261212034310-856bf311de97 h1:MW6eT3YzlJPuqvLFuMUAInpUZlj8i3rE7dRpwV+KIww=
+github.com/waypointmu/gmcpkg v0.1.0-beta1.0.20261212034310-856bf311de97/go.mod h1:jU6mKR3fU5bOGX9Oub3NHv365COxX+Y0XtnaO+jWQGg=
 github.com/waypointmu/go-pcre v0.1.0 h1:GYwR8MZu0c2bDf1eu7f6ApNQaeRuLeXRcr5cTX7qz08=
 github.com/waypointmu/go-pcre v0.1.0/go.mod h1:MZgkU/rIF15sOFDcFOJrb2ZCIBjcV+JEN7Q4Ld/G82A=
 github.com/waypointmu/gopher-lua v1.1.3-0.20261205141719-200c4347cf5c h1:JzihbtmZO4WveSBCMarhLi0UQft0uos9cvH6rpWrSDg=
@@ -38,8 +40,12 @@ github.com/waypointmu/gtfparser v0.0.22 h1:n/q2bsGzqJ9a4gYQsl0MnOgJXVx55PITfJG+d
 github.com/waypointmu/gtfparser v0.0.22/go.mod h1:i13VXr3GDtOu4+Wrqmi3Wwc2uKkx2UtwwEevvdkpsLY=
 github.com/waypointmu/waypointmu v0.0.0-20261210234552-3994c941c9eb h1:2/PXv+8OUaiQSUFl9aF2ZBPQX/EJN6Hu16WTdZ+2tvo=
 github.com/waypointmu/waypointmu v0.0.0-20261210234552-3994c941c9eb/go.mod h1:i+yQCSkpPDWVTbNkXRkwLB5cCbq1fFO0o7TcksJQXgs=
+github.com/waypointmu/waypointmu v0.0.0-20261212042847-4325d8443e86 h1:rQDTKfUR/Ge3CaZDJkfAxPWBWRvBHez9GUQcEZH/6a0=
+github.com/waypointmu/waypointmu v0.0.0-20261212042847-4325d8443e86/go.mod h1:jnVArZtsKlUlil3Il271LiTdPNp6VwIEirt5Wy+oKoc=
 github.com/waypointmu/waypointmu/help v0.0.0-20261210234552-3994c941c9eb h1:EiXPBow9rdK68qmI3U4Azz7gPIxjv0Yx9RJ+LI8rarQ=
 github.com/waypointmu/waypointmu/help v0.0.0-20261210234552-3994c941c9eb/go.mod h1:NDKICE6YXDomdgIOCwRmQZ6gnk8Q33zdTM1g9RKsneI=
+github.com/waypointmu/waypointmu/help v0.0.0-20261212042847-4325d8443e86 h1:Z9/tTCbSZ0QG3Vem3h4IuIgU0ZIHjJvI2Up2l7mhJ+4=
+github.com/waypointmu/waypointmu/help v0.0.0-20261212042847-4325d8443e86/go.mod h1:NDKICE6YXDomdgIOCwRmQZ6gnk8Q33zdTM1g9RKsneI=
 github.com/yosida95/uritemplate/v3 v3.0.2 h1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=
 github.com/yosida95/uritemplate/v3 v3.0.2/go.mod h1:ILOh0sOhIJR3+L/8afwt/kE++YT040gmv5BQTMR2HP4=
 golang.org/x/crypto v0.59.0 h1:xS2jhqYbzNrpvkWP2YTDf4TJwBy3ykR03i8vFDxEc7c=

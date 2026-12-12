@@ -82,8 +82,8 @@ type gpView struct {
 	art      map[string]*mudart.Doc
 	imgs     map[string]image.Image // raster pictures a drawing names, read once
 	vs       *viewscreenFeed        // the pictures of the screen's viewscreens (viewscreen.go)
-	versions map[string]string // package -> the release presented
-	removed  *gpRemoved        // for /widget undo
+	versions map[string]string      // package -> the release presented
+	removed  *gpRemoved             // for /widget undo
 	// the game's packages that were not installed: the last reason, and that it was explained
 	refusal     string
 	refusalSaid bool
