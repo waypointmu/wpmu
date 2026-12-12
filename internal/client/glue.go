@@ -10,33 +10,40 @@ package client
 import (
 	"os"
 	"path/filepath"
+
+	"github.com/waypointmu/waypointmu/paths"
 )
 
 var cachedGtfLib string
 
-// gtfLibDir is the directory holding wpmu's own scripts (wpmu-lib, a wpmu/ folder): $WPMU_LIBDIR,
-// the library an installer put next to this binary, or <exe>/../share/waypointmu/libs/wpmu-lib.
-// "" when none is found (libs.go).
+// programEnv is the paths environment for finding the program's own files: the running binary,
+// and $WPMU_LIBDIR only in developer mode (the other overrides are ignored outside it).
+func programEnv(home string) paths.Env {
+	e := pathsEnv(home)
+	e.Exe = exePath()
+	if real, err := filepath.EvalSymlinks(e.Exe); err == nil {
+		e.Exe = real
+	}
+	get := e.Getenv
+	e.Getenv = func(k string) string {
+		if k == "WPMU_LIBDIR" {
+			return override(home, k)
+		}
+		if get == nil {
+			return ""
+		}
+		return get(k)
+	}
+	return e
+}
+
+// gtfLibDir is the directory holding wpmu's own scripts (a wpmu/ folder): the first of the places
+// paths.ProgramLibs lists that has them and is this program's version (beside the program, the
+// user's, the system's), "" when none is found (libs.go).
 func gtfLibDir() string {
 	if cachedGtfLib == "" {
-		var cands []string
-		if d := override(os.Getenv("HOME"), "WPMU_LIBDIR"); d != "" {
-			cands = append(cands, d)
-		}
-		if d, rec, ok := installedLib(os.Getenv("HOME")); ok && rec.Version == Version {
-			cands = append(cands, d)
-		}
-		if exe := exePath(); exe != "" {
-			if real, err := filepath.EvalSymlinks(exe); err == nil {
-				exe = real
-			}
-			cands = append(cands, filepath.Join(filepath.Dir(exe), "..", "share", "waypointmu", "libs", "wpmu-lib"))
-		}
-		for _, d := range cands {
-			if st, err := os.Stat(filepath.Join(d, "wpmu")); err == nil && st.IsDir() {
-				cachedGtfLib = d
-				break
-			}
+		if w, _ := programEnv(os.Getenv("HOME")).ProgramLib(Version); w != nil {
+			cachedGtfLib = w.Dir
 		}
 	}
 	return cachedGtfLib

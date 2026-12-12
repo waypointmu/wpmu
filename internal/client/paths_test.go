@@ -65,7 +65,7 @@ func TestSharedStartupStarter(t *testing.T) {
 
 // The owner's layout, from inputs that do not depend on the system the test runs on.
 func TestPathsLayout(t *testing.T) {
-	win := map[string]string{"APPDATA": `C:\Users\al\AppData\Roaming`, "USERPROFILE": `C:\Users\al`}
+	win := map[string]string{"APPDATA": `C:\Users\al\AppData\Roaming`, "USERPROFILE": `C:\Users\al`, "ProgramData": `C:\ProgramData`}
 	for _, c := range []struct {
 		name      string
 		goos      string
@@ -75,15 +75,15 @@ func TestPathsLayout(t *testing.T) {
 		rcs       [][]string
 	}{
 		{"macOS", "darwin", "/Users/al", "/Users/al", nil, "/Users/al/.wpmu",
-			[][]string{{"/Users/al/.tfrc", "/Users/al/tfrc"}, {"/Users/al/.wpmurc"}}},
+			[][]string{{"/etc/wpmu/common.rc", "/etc/wpmurc"}, {"/etc/wpmu/tui.rc"}, {"/Users/al/.tfrc", "/Users/al/tfrc", "./.tfrc", "./tfrc"}, {"/Users/al/.wpmurc", "/Users/al/.wpmu/common.rc"}, {"/Users/al/.wpmu/tui.rc"}}},
 		{"Linux, home not given", "linux", "", "/home/al", nil, "/home/al/.wpmu",
-			[][]string{{"/home/al/.tfrc", "/home/al/tfrc"}, {"/home/al/.wpmurc"}}},
+			[][]string{{"/etc/wpmu/common.rc", "/etc/wpmurc"}, {"/etc/wpmu/tui.rc"}, {"/home/al/.tfrc", "/home/al/tfrc", "./.tfrc", "./tfrc"}, {"/home/al/.wpmurc", "/home/al/.wpmu/common.rc"}, {"/home/al/.wpmu/tui.rc"}}},
 		{"Linux, WPMU_HOME", "linux", "/home/al", "/home/al", map[string]string{"WPMU_HOME": "/srv/wpmu"}, "/srv/wpmu",
-			[][]string{{"/home/al/.tfrc", "/home/al/tfrc"}, {"/home/al/.wpmurc"}}},
+			[][]string{{"/etc/wpmu/common.rc", "/etc/wpmurc"}, {"/etc/wpmu/tui.rc"}, {"/home/al/.tfrc", "/home/al/tfrc", "./.tfrc", "./tfrc"}, {"/home/al/.wpmurc", "/srv/wpmu/common.rc"}, {"/srv/wpmu/tui.rc"}}},
 		{"Windows", "windows", `C:\Users\al`, `C:\Users\al`, win, `C:\Users\al\AppData\Roaming\WaypointMU`,
-			[][]string{{`C:\Users\al\.tfrc`, `C:\Users\al\tfrc`}, {`C:\Users\al\AppData\Roaming\WaypointMU\wpmurc.tf`}}},
+			[][]string{{`C:\ProgramData\WaypointMU\common.tf`}, {`C:\ProgramData\WaypointMU\tui.tf`}, {`C:\Users\al\.tfrc`, `C:\Users\al\tfrc`, "./.tfrc", "./tfrc"}, {`C:\Users\al\AppData\Roaming\WaypointMU\wpmurc.tf`, `C:\Users\al\AppData\Roaming\WaypointMU\common.tf`}, {`C:\Users\al\AppData\Roaming\WaypointMU\tui.tf`}}},
 		{"Windows, another home stays inside it", "windows", `D:\t\h`, `C:\Users\al`, win, `D:\t\h\AppData\Roaming\WaypointMU`,
-			[][]string{{`D:\t\h\.tfrc`, `D:\t\h\tfrc`}, {`D:\t\h\AppData\Roaming\WaypointMU\wpmurc.tf`}}},
+			[][]string{{`C:\ProgramData\WaypointMU\common.tf`}, {`C:\ProgramData\WaypointMU\tui.tf`}, {`D:\t\h\.tfrc`, `D:\t\h\tfrc`, "./.tfrc", "./tfrc"}, {`D:\t\h\AppData\Roaming\WaypointMU\wpmurc.tf`, `D:\t\h\AppData\Roaming\WaypointMU\common.tf`}, {`D:\t\h\AppData\Roaming\WaypointMU\tui.tf`}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if c.goos != "windows" && runtime.GOOS == "windows" {
@@ -101,8 +101,10 @@ func TestPathsLayout(t *testing.T) {
 			if !reflect.DeepEqual(got, c.rcs) {
 				t.Errorf("startup files %q, want %q", got, c.rcs)
 			}
-			if rcs[0].Starter != "" || rcs[1].Starter != "shared" {
-				t.Errorf("starters %q %q: only the shared file gets one", rcs[0].Starter, rcs[1].Starter)
+			for _, rc := range rcs {
+				if (rc.Starter == "shared") != (rc.Name == "common" && !rc.System()) {
+					t.Errorf("%s/%s has starter %q: only the user's shared file gets one", rc.Layer, rc.Name, rc.Starter)
+				}
 			}
 		})
 	}

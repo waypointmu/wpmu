@@ -60,3 +60,10 @@ func dataDirFor(home string) string { return paths.DataDirFor(pathsEnv(home)) }
 // ~/tfrc; on Windows in %USERPROFILE%), then the startup file both clients share (~/.wpmurc;
 // on Windows wpmurc.tf in the data folder).
 func rcFiles(home string) []paths.RC { return paths.RCFilesFor(pathsEnv(home), paths.TUI) }
+
+// rcFiles of this client: the administrator's folder can be moved for tests (Config.SystemDir).
+func (c *Client) rcFiles() []paths.RC {
+	e := pathsEnv(c.cfg.HomeDir)
+	e.SystemDir = c.cfg.SystemDir
+	return paths.RCFilesFor(e, paths.TUI)
+}

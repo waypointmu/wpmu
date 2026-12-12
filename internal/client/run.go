@@ -5,14 +5,16 @@ package client
 
 import (
 	"fmt"
-	"github.com/waypointmu/waypointmu/defaultworlds"
-	"github.com/waypointmu/waypointmu/lang/tf/boot"
-	"github.com/waypointmu/waypointmu/remotecontrol"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/waypointmu/waypointmu/defaultworlds"
+	"github.com/waypointmu/waypointmu/lang/tf/boot"
+	"github.com/waypointmu/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/remotecontrol"
 
 	"github.com/waypointmu/wpmu/internal/detach"
 	"github.com/waypointmu/wpmu/internal/ui"
@@ -78,6 +80,10 @@ const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--s
        wpmu --update [-y] [-channel=stable|prerelease]   check for (or with -y install) a newer wpmu
        wpmu --fetch-libs [--yes] [--all|<library>...]   download the script libraries wpmu needs to start (tf-lib, cairn-tf) into the data folder; others by name or --all
        wpmu --libs                 list the libraries wpmu needs and where each is found, or why not
+       wpmu --paths                every place wpmu looks for startup files, its scripts and libraries (yours, the
+                                   administrator's, the distribution's), and which one is used
+       wpmu --install-libs [--system] [folder...]   install the signed library files found in folders (an installer's step)
+  --no-system-rc  skip the administrator's startup files (root or developer mode only)
        wpmu --pair [role]          a one-time pairing code for the squatter of the wpmu running here
                                    (wpmu --headless has no screen for /pair; see wpmu --pair --help)
        wpmu -r [-d] [pid|name]     come back to a wpmu in the background (/detach, or its window was
@@ -130,6 +136,10 @@ func Main(args []string) int {
 			return FetchLibsMain(args[i+1:], os.Stdin, os.Stdout)
 		case a == "--libs":
 			return LibsMain(cfg, os.Stdout)
+		case a == "--paths":
+			return PathsMain(cfg, os.Stdout)
+		case a == "--install-libs":
+			return InstallLibsMain(cfg, args[i+1:], os.Stdout)
 		case a == "--pair":
 			return PairMain(args[i+1:], os.Stdout, os.Stderr)
 		case a == "--update":
@@ -150,6 +160,12 @@ func Main(args []string) int {
 				v = args[i]
 			}
 			cfg.Commands = append(cfg.Commands, v)
+		case a == "--no-system-rc":
+			if os.Geteuid() != 0 && !pkg.Developer(wpmuHome("")) {
+				fmt.Fprintln(os.Stderr, "wpmu: --no-system-rc is for root or developer mode (/package developer on): the administrator's startup files may restrict what wpmu does")
+				return 2
+			}
+			cfg.NoSystemRC = true
 		case a == "--headless":
 			headless = true
 		case a == "--single":

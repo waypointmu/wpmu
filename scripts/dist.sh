@@ -68,6 +68,9 @@ cp -R gtflib/wpmu "$stage/$d/lib/wpmu/wpmu"
 chmod -R u+w "$stage/$d/lib/wpmu"
 mkdir -p "$stage/$d/lib/wpmu/docs"
 cp docs/*.md "$stage/$d/lib/wpmu/docs/"
+# VERSION says which program these scripts belong to: wpmu uses a scripts folder only when this matches,
+# whoever installed it (an installer, a package manager, an unpacked archive)
+printf '%s\n' "$ver" > "$stage/$d/lib/wpmu/VERSION"
 # the signed base libraries ride beside the program, in share/waypointmu/libs: a first start installs them with
 # no download, and what the user downloaded or updated in ~/.wpmu overrides them (waypointmu/pkg shipped.go)
 ./scripts/shipped.sh "$stage/$d/share/waypointmu/libs" tf-lib cairn-tf help

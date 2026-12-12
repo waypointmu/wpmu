@@ -14,13 +14,8 @@
 package client
 
 import (
-	"errors"
 	"fmt"
-	"github.com/waypointmu/waypointmu/devtools"
-	"github.com/waypointmu/waypointmu/diaglog"
-	"github.com/waypointmu/waypointmu/lang/tf/boot"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,12 +23,17 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/waypointmu/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/diaglog"
+	"github.com/waypointmu/waypointmu/lang/tf/boot"
+
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/paths"
+	"github.com/waypointmu/waypointmu/pkg"
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/remotecontrol"
@@ -59,6 +59,12 @@ type Config struct {
 	// Buffer keeps every world's scrollback on disk (buffer.go; Main sets it unless --no-buffer).
 	Buffer bool
 	NoRC   bool // -f: do not load the personal config
+	// NoSystemRC skips the administrator's startup files; only root or developer mode may ask for it
+	NoSystemRC bool
+	// SystemDir and SystemOwner move the administrator's folder and say who may own its files (tests);
+	// the defaults are /etc/wpmu and root
+	SystemDir   string
+	SystemOwner int
 	// Mode is the start mode: --safe, --no-stdlib, --no-rc, --no-ext, --stdlib=<path>, and
 	// $WPMU_BOOTMODE / $WPMU_STDLIB (boot.go; docs/design/08).
 	Mode     boot.Mode
@@ -215,6 +221,8 @@ type Client struct {
 	started       time.Time
 	done          chan struct{}
 	doneOnce      sync.Once
+	libFound      pkg.Found
+	libShadows    []pkg.Shadow
 	libDir        string
 	closed        atomic.Bool
 	// closeMu orders a dial result against Close: the dial goroutine holds it for reading while it
@@ -390,14 +398,23 @@ func (c *Client) setupLibDir() error {
 	if dir == "" {
 		return nil
 	}
-	// The library's local.tf is the user's own, normally absent: provide it empty, but only in a
-	// library wpmu downloaded itself (~/.wpmu/lib); never in -L, $TFLIBDIR or a packaged copy.
-	if rel, err := filepath.Rel(filepath.Join(wpmuHome(c.cfg.HomeDir), "lib"), dir); err == nil && !strings.HasPrefix(rel, "..") {
-		if lt := filepath.Join(dir, "local.tf"); fileMissing(lt) {
-			os.WriteFile(lt, nil, 0o644)
+	l := newLibs(c.cfg.HomeDir)
+	search := []string{dir}
+	if f, ok := l.Find(needFor("tf-lib")); ok && f.Dir == dir {
+		// the library's local.tf is the user's own, normally absent: provide it empty, but only in
+		// a library wpmu installed in the user's own account (~/.wpmu/pkgs); never in -L,
+		// $TFLIBDIR, an administrator's or a packaged copy
+		if f.Layer == paths.LayerUser {
+			if lt := filepath.Join(dir, "local.tf"); fileMissing(lt) {
+				os.WriteFile(lt, nil, 0o644)
+			}
 		}
+		// a person's own files shadow the installed library's, file by file
+		search = l.SearchDirs("tf-lib", f)
+		c.libFound, c.libShadows = f, l.Shadowed("tf-lib", f)
 	}
-	c.in.LibDirs = append([]string{dir}, c.in.LibDirs...)
+	c.in.LibDirs = append(search, c.in.LibDirs...)
+	c.in.LibHome = dir
 	return nil
 }
 
@@ -488,43 +505,79 @@ func (c *Client) banner() {
 	}
 }
 
-// loadRC loads the startup files (paths.go, waypointmu paths): TinyFugue's own first,
-// exactly as tf looks for it (the first of ~/.tfrc, ~/tfrc, ./.tfrc, ./tfrc; on Windows the home
-// ones are in %USERPROFILE%), then the startup file both WaypointMU clients share (~/.wpmurc;
-// %APPDATA%\WaypointMU\wpmurc.tf on Windows). A ~/.gtfrc from before the rename is read in place
-// of the shared file, with a note, while there is no ~/.wpmurc. When there is neither, the shared
-// file is created as a commented starter (examples only, so it changes nothing) and loaded.
-func (c *Client) loadRC() {
-	load := func(path string) {
-		c.echoLine("% Loading commands from " + path + ".")
-		if err := c.in.LoadFile(path); err != nil {
-			c.echoLine("% " + err.Error())
+// existingRC are the files of a startup slot that run: with All every one that exists, else the
+// first.
+func existingRC(rc paths.RC) []string {
+	var out []string
+	for _, p := range rc.Paths {
+		if _, err := os.Stat(p); err == nil {
+			out = append(out, p)
+			if !rc.All {
+				break
+			}
 		}
 	}
-	rcs := rcFiles(c.cfg.HomeDir)
-	tfrc := rcs[0].Paths
-	if c.cfg.HomeDir == "" {
-		tfrc = nil
+	return out
+}
+
+func (c *Client) loadFile(path string) {
+	c.echoLine("% Loading commands from " + path + ".")
+	if err := c.in.LoadFile(path); err != nil {
+		c.echoLine("% " + err.Error())
 	}
-	for _, path := range append(tfrc, "./.tfrc", "./tfrc") {
-		if _, err := os.Stat(path); err == nil {
-			load(path)
-			break
-		}
-	}
-	if c.cfg.HomeDir == "" {
+}
+
+// loadSystemRC runs the administrator's startup files (/etc/wpmu/common.rc, then tui.rc;
+// %ProgramData%\WaypointMU on Windows), which come before everything of the user's. They run
+// whatever the user's own start options say (-f, --no-rc, --safe): an administrator's /restrict
+// there stays in force, since a restriction can be raised but never lowered. Only root, or
+// developer mode, may skip them (--no-system-rc). A file anyone but root could have changed is
+// not run, and says so.
+func (c *Client) loadSystemRC() {
+	if c.cfg.NoSystemRC {
 		return
 	}
-	shared := rcs[1]
-	own, old := shared.Paths[0], filepath.Join(c.cfg.HomeDir, ".gtfrc")
-	if _, err := os.Stat(own); err == nil {
-		load(own)
-	} else if _, err := os.Stat(old); err == nil {
-		load(old)
-		c.echoLine("% " + old + " is from before wpmu became wpmu; rename it to " + own + ".")
-	} else if errors.Is(err, fs.ErrNotExist) && writeStarter(own, shared.Starter) {
-		c.echoLine("% Created " + own + ", the startup file wpmu and the WaypointMU Client share (examples only, in comments).")
-		load(own)
+	for _, rc := range c.rcFiles() {
+		if !rc.System() {
+			continue
+		}
+		for _, p := range existingRC(rc) {
+			if err := paths.SafeSystemFileOwnedBy(p, c.cfg.SystemOwner); err != nil {
+				c.echoLine("% " + p + " is not run: " + err.Error() + ".")
+				continue
+			}
+			c.loadFile(p)
+		}
+	}
+}
+
+// loadRC loads the user's startup files in the order paths.RCFilesFor gives: TinyFugue's own
+// first, exactly as tf looks for it (the first of ~/.tfrc, ~/tfrc, ./.tfrc, ./tfrc; on Windows the
+// home ones are in %USERPROFILE%), then the startup files both WaypointMU clients share
+// (~/.wpmurc and ~/.wpmu/common.rc; on Windows in the data folder), then wpmu's own
+// (~/.wpmu/tui.rc). A ~/.gtfrc from before the rename is read in place of the shared files, with a
+// note, while there are none. When there is nothing, ~/.wpmurc is created as a commented starter
+// (examples only, so it changes nothing) and loaded.
+func (c *Client) loadRC() {
+	for _, rc := range c.rcFiles() {
+		if rc.System() {
+			continue
+		}
+		files := existingRC(rc)
+		if rc.Starter == "shared" && len(files) == 0 && c.cfg.HomeDir != "" {
+			own, old := rc.Paths[0], filepath.Join(c.cfg.HomeDir, ".gtfrc")
+			if _, err := os.Stat(old); err == nil {
+				c.loadFile(old)
+				c.echoLine("% " + old + " is from before wpmu became wpmu; rename it to " + own + ".")
+			} else if writeStarter(own, rc.Starter) {
+				c.echoLine("% Created " + own + ", the startup file wpmu and the WaypointMU Client share (examples only, in comments).")
+				c.loadFile(own)
+			}
+			continue
+		}
+		for _, p := range files {
+			c.loadFile(p)
+		}
 	}
 }
 

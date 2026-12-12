@@ -145,7 +145,7 @@ func TestEveryCommandHasAHelpPage(t *testing.T) {
 		t.Fatal(strings.Join(errs, "\n"))
 	}
 	for _, n := range commandNames(t, c.in) {
-		if n == "widget" || n == "widgets" || n == "inputsize" || n == "remote" || n == "developertools" || n == "emojitype" {
+		if n == "widget" || n == "widgets" || n == "inputsize" || n == "remote" || n == "developertools" || n == "emojitype" || n == "paths" || n == "override" {
 			continue // their pages belong in the help library; they explain themselves until then
 		}
 		tp, ok := ix.Lookup("/" + n)

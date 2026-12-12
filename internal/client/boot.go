@@ -144,6 +144,13 @@ func (c *Client) newBoot() {
 		},
 		Now:  c.cfg.Now,
 		Diag: c.cfg.DiagLog,
+		CairnSearch: func(dir string) []string {
+			l := newLibs(home)
+			if f, ok := l.Find(needFor(boot.LibID)); ok && f.Dir == dir {
+				return l.SearchDirs(boot.LibID, f)
+			}
+			return []string{dir}
+		},
 	})
 }
 
@@ -152,6 +159,7 @@ func (c *Client) startBoot() {
 	for _, n := range pkg.OverrideNotes(wpmuHome(c.cfg.HomeDir)) {
 		c.echoLine(n)
 	}
+	c.shadowNotes()
 	cairn, _ := findCairn(c.cfg.HomeDir)
 	c.boot.Start(cairn)
 }
@@ -193,6 +201,7 @@ func (c *Client) bootStep(name string) {
 			c.echoLine(libsMissingNote)
 		}
 		c.ownStartup = true
+		c.loadSystemRC()
 		switch {
 		case mode.NoRC:
 		case c.cfg.RCFile != "":

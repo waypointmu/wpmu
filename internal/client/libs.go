@@ -127,7 +127,12 @@ func newLibs(home string) *pkg.Libs {
 		bundled = append(bundled, filepath.Join(filepath.Dir(exe), "..", "share", "waypointmu", "libs"))
 	}
 	h := wpmuHome(home)
-	return &pkg.Libs{Home: h, Bundled: bundled}
+	return &pkg.Libs{Home: h, Bundled: bundled, Layers: pathsEnv(home).SystemShares()}
+}
+
+// libFound is the installed copy of a library that is in use, for finding its overrides.
+func libFound(home, id string) (pkg.Found, bool) {
+	return newLibs(home).Find(needFor(id))
 }
 
 // findTFLib returns the tf library directory, or "" when none is installed.
@@ -168,7 +173,7 @@ func describe(w io.Writer, miss []pkg.Missing) {
 	for _, m := range miss {
 		describeOne(w, m)
 	}
-	fmt.Fprintln(w, "Each is checked against the repository's signatures before it is installed under "+filepath.Join(wpmuHome(""), "lib")+".")
+	fmt.Fprintln(w, "Each is checked against the repository's signatures before it is installed under "+filepath.Join(wpmuHome(""), "pkgs")+".")
 }
 
 func describeOne(w io.Writer, m pkg.Missing) {
@@ -470,7 +475,7 @@ func firstRunLibs(cfg Config, in io.Reader, out io.Writer) {
 	}
 	fmt.Fprintln(out, "wpmu starts from its TF library, cairn-tf, which is not part of the program:")
 	describeOne(out, miss[0])
-	fmt.Fprintln(out, "It is checked against the repository's signatures before it is installed under "+filepath.Join(wpmuHome(""), "lib")+".")
+	fmt.Fprintln(out, "It is checked against the repository's signatures before it is installed under "+filepath.Join(wpmuHome(""), "pkgs")+".")
 	fmt.Fprintln(out, "It then offers tf-lib from inside wpmu; the other libraries are offered only when something first needs them.")
 	if !askYes(in, out, "Download now? [Y/n] ") {
 		_ = led.SetLib(boot.LibID, func(x *ledger.Lib) { x.Decision = ledger.Declined; x.LastOffered = time.Now().Unix() })
