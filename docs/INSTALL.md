@@ -10,7 +10,7 @@ releases of this repository and of the client by [waypointmu-installer](https://
 |---|---|---|
 | programs | `~/.local/bin` (you may choose another folder) | `/usr/local/bin` |
 | wpmu's own scripts | `~/.local/lib/wpmu` | `/usr/local/lib/wpmu` |
-| signed libraries | `~/.wpmu/pkgs/<id>/<version>` | `/usr/local/share/waypointmu/pkgs/<id>/<version>`, read in place by every account |
+| signed packages | `~/.wpmu/pkgs/<name>/<version>/`, with `~/.wpmu/packages.json` beside `pkgs/` | `/usr/local/share/waypointmu/pkgs/<name>/<version>/`, with `/usr/local/share/waypointmu/packages.json`, read in place by every account |
 | settings for everyone | | `/etc/wpmu/common.rc` (a file you may edit; it is kept when you uninstall) |
 | your files | `~/.wpmu` (also where the wizard installs by default) | `~/.wpmu` per user |
 
@@ -64,16 +64,20 @@ and TinyFugue's files (`~/.tfrc`, `~/tiny.world`) are as they were.
 - **wpmu's own scripts** are one copy that matches the program's version: `$WPMU_LIBDIR`, or the folder beside the
   program (`../lib/wpmu`, marked by its `VERSION` or `install.json` file), then `~/.wpmu/lib/wpmu`, `~/lib/wpmu`,
   `/usr/local/lib/wpmu`, `/usr/lib/wpmu`. A folder that says it is another version is skipped.
-- **Signed libraries** (`tf-lib`, `cairn-tf`, `help`, and others) are packages in `<folder>/<id>/<version>`, looked for in
-  `~/.wpmu/pkgs`, `/usr/local/share/waypointmu/pkgs` and `/usr/share/waypointmu/pkgs`. The newest version that fits wins;
-  on a tie yours wins. Global ones are read where they are, never copied into your home.
+- **Signed packages** (`tf-lib`, `cairn-tf`, `help`, the desktop client's object editor, and others) are in
+  `<folder>/pkgs/<name>/<version>/`, with `<folder>/packages.json` beside `pkgs/`: the index of what is installed there and
+  what each package is for (its signed manifest, its platforms, who signed it). The folders are `~/.wpmu`,
+  `/usr/local/share/waypointmu` and `/usr/share/waypointmu`. Each program uses only the packages that name it: wpmu the
+  libraries, the desktop client those and its own packages. The newest version that fits wins; on a tie yours wins.
+  Global ones are read where they are, never copied into your home. What is switched on, the permissions granted and the
+  settings are your own, kept in `~/.wpmu/gmcpkg`; a package can be on in the desktop client and off in wpmu.
 - **Your own copies**: a file in `~/.wpmu/lib/<id>/` replaces the same file of the package, file by file.
 - **Startup files** run in this order, later ones changing what earlier ones set: `/etc/wpmu/common.rc` (and `/etc/wpmurc`),
   `/etc/wpmu/tui.rc`, then yours (`~/.tfrc`, `~/.wpmurc` or `~/.wpmu/common.rc`, `~/.wpmu/tui.rc`) and `./.tfrc`. The
   system files are ignored unless root owns them and nobody else can write them; `--no-system-rc` skips them (for root, or
   while developing). A site that must keep a setting fixed uses `/restrict`, which can only be made stricter.
-- **Library download**: `wpmu --fetch-libs` puts libraries in `~/.wpmu/pkgs`; `wpmu --install-libs [--system] [folder|file.mudcpk]`
-  installs signed files you already have (what the installer does).
+- **Library download**: `wpmu --fetch-libs` puts libraries in `~/.wpmu/pkgs`; `wpmu --install-libs [--system] [folder|file.mudcpk...]`
+  installs signed package files you already have, whatever program each is for (what the installer does).
 - **Update** of a root-owned wpmu asks before it elevates (pkexec on a desktop, sudo in a terminal) and only then.
 
 Put your own startup commands in `~/.tfrc` (wpmu also reads `~/tfrc`, `./.tfrc` and `./tfrc`; the file name is TinyFugue's), and
