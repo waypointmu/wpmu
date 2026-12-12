@@ -133,6 +133,11 @@ func InstallLibsMain(cfg Config, args []string, out io.Writer) int {
 			return 1
 		}
 		target = shares[0].Dir
+		// every user reads this folder in place: it must be readable by all. The package manager
+		// makes the folders it needs private, so the shared one is made (and kept) 0755 first.
+		if err := os.MkdirAll(target, 0o755); err == nil {
+			_ = os.Chmod(target, 0o755)
+		}
 		l = &pkg.Libs{Home: target}
 	}
 	var archives [][]byte
@@ -184,6 +189,10 @@ func InstallLibsMain(cfg Config, args []string, out io.Writer) int {
 			fmt.Fprintln(out, "wpmu: no permission to write "+target+"; run it as root (sudo wpmu --install-libs --system)")
 		}
 		return 1
+	}
+	if system {
+		// the package manager's own store under it stays private; what is read in place does not
+		_ = os.Chmod(target, 0o755)
 	}
 	for _, d := range done {
 		fmt.Fprintf(out, "installed %s in %s\n", d, pkg.PkgsDirOf(target))
