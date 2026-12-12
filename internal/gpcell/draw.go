@@ -688,7 +688,9 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 	if at.W <= 0 || at.H <= 0 {
 		return
 	}
-	r.sizes[p.ID] = [2]int{at.W, min(r.boxHeight(b, at.W), at.H)} // its own height, not the zone's
+	if r.sizes != nil {
+		r.sizes[p.ID] = [2]int{at.W, min(r.boxHeight(b, at.W), at.H)} // its own height, not the zone's
+	}
 	st := r.widgetCtx(p).s
 	title := layout.Attr{Bold: true, Underline: true}
 	if p.Unavailable != "" {
