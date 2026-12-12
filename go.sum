@@ -36,8 +36,12 @@ github.com/waypointmu/gopher-lua v1.1.3-0.20261205141719-200c4347cf5c h1:Jzihbtm
 github.com/waypointmu/gopher-lua v1.1.3-0.20261205141719-200c4347cf5c/go.mod h1:tL0buUP/XQ1MxJy6RYgkOS3UDdkEQKInjtktD9ty8So=
 github.com/waypointmu/gtfparser v0.0.23 h1:6TaY4tDmEcs8+gZ/VpcuY5Jn5w6XYbU4/d65CZObWtQ=
 github.com/waypointmu/gtfparser v0.0.23/go.mod h1:i13VXr3GDtOu4+Wrqmi3Wwc2uKkx2UtwwEevvdkpsLY=
+github.com/waypointmu/gtfparser v0.0.24 h1:FkRgQGKhZKpuncacm23iYmn1bciBWTz5ASzIYqcp3MY=
+github.com/waypointmu/gtfparser v0.0.24/go.mod h1:i13VXr3GDtOu4+Wrqmi3Wwc2uKkx2UtwwEevvdkpsLY=
 github.com/waypointmu/waypointmu v0.0.0-20261212181601-204853213322 h1:H0wadAIBufMJ8ThhkzD0smQ5BdEcr5WNShdwlN6Gi2k=
 github.com/waypointmu/waypointmu v0.0.0-20261212181601-204853213322/go.mod h1:jnVArZtsKlUlil3Il271LiTdPNp6VwIEirt5Wy+oKoc=
+github.com/waypointmu/waypointmu v0.0.0-20261212184016-2f0a8018a9eb h1:qEIrucTHWQVPjike2KcOm6i12Z1DGG46PhLu5fsbPec=
+github.com/waypointmu/waypointmu v0.0.0-20261212184016-2f0a8018a9eb/go.mod h1:uHAb4alXQtpokIvkcA454poPdsihb3TRRk6HtG8U6mQ=
 github.com/waypointmu/waypointmu/help v0.0.0-20261212042847-4325d8443e86 h1:Z9/tTCbSZ0QG3Vem3h4IuIgU0ZIHjJvI2Up2l7mhJ+4=
 github.com/waypointmu/waypointmu/help v0.0.0-20261212042847-4325d8443e86/go.mod h1:NDKICE6YXDomdgIOCwRmQZ6gnk8Q33zdTM1g9RKsneI=
 github.com/yosida95/uritemplate/v3 v3.0.2 h1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=
