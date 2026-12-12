@@ -146,7 +146,7 @@ func exePath() string {
 // installedLib is the library directory an installer put next to this binary, but only when it
 // belongs to this exact version (otherwise the library embedded in the binary is used).
 func installedLib(home string) (dir string, rec update.Record, ok bool) {
-	d := update.FindLibDir(exePath(), home, os.Getenv)
+	d := findLibDir(exePath(), home, os.Getenv)
 	if d == "" {
 		return "", rec, false
 	}

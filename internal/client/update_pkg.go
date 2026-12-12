@@ -29,7 +29,7 @@ const adminAdvice = "Newer releases are installed by your system administrator w
 
 // installedVersion is the gtf version the package manager has put on disk, "" when unknown.
 func installedVersion(home string) string {
-	d := update.FindLibDir(exePath(), home, os.Getenv)
+	d := findLibDir(exePath(), home, os.Getenv)
 	if d == "" {
 		return ""
 	}
