@@ -24,6 +24,7 @@ type gpDragState struct {
 	x0, y0 int
 	moved  bool
 	px, py int    // the pointer now
+	w, h   int    // the box it had where it was taken
 	noDock bool   // Ctrl or Alt: it floats where it is let go, whatever it is near
 	zone   string // where it would land now
 	text   string // for the hint bar
@@ -103,7 +104,8 @@ func (c *Client) gpMouse(b, x, y int, release bool) bool {
 	if !ok {
 		return false
 	}
-	c.gpDrag = &gpDragState{s: s, id: p.ID, k: k, x0: x, y0: y}
+	sz := s.gpv.result.Sizes[p.ID]
+	c.gpDrag = &gpDragState{s: s, id: p.ID, k: k, x0: x, y0: y, w: sz[0], h: sz[1]}
 	return true
 }
 
@@ -237,5 +239,5 @@ func (c *Client) gpCarry(s *Session, area layout.Rect) *gpcell.Carry {
 		return nil
 	}
 	// the float's frame is a cell around its title: the title stays under the pointer
-	return &gpcell.Carry{ID: d.id, X: d.px - (d.x0 - d.k.Rect.X) - 1 - area.X, Y: d.py - 1 - area.Y}
+	return &gpcell.Carry{ID: d.id, X: d.px - (d.x0 - d.k.Rect.X) - 1 - area.X, Y: d.py - 1 - area.Y, W: d.w, H: d.h}
 }

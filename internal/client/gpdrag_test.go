@@ -72,6 +72,12 @@ func TestGMCPPlusDragWidget(t *testing.T) {
 		return 0, 0
 	}
 	tx, ty := title()
+	size := func() [2]int {
+		var z [2]int
+		c.Do(func(*gtfparser.Interp) { z = c.fg.gpv.result.Sizes["where"] })
+		return z
+	}
+	before := size()
 	from := zone()
 	if from == "right" {
 		t.Fatal("the test needs the widget somewhere but the right", from)
@@ -88,6 +94,9 @@ func TestGMCPPlusDragWidget(t *testing.T) {
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+	if after := size(); before[0] == 0 || after != before {
+		t.Fatalf("the widget changed size as it was carried: %v -> %v", before, after)
 	}
 	if x, _ := title(); x < w/2 {
 		t.Fatalf("the widget did not follow the pointer to the right: its title is at column %d\n%s", x, scr.Text())

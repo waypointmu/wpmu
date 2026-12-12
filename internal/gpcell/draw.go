@@ -78,6 +78,8 @@ type Options struct {
 type Carry struct {
 	ID   string
 	X, Y int
+	// W and H are the box it had where it was taken (0: the usual float).
+	W, H int
 }
 
 // State is what the player did to the view that is not the arrangement: it lasts as long as the
@@ -163,12 +165,15 @@ type Result struct {
 	// InputAt, when positive, is the row of Grid before which the client shows its status line
 	// and input window: directly under the text, where the screen placed a full-width textport.
 	InputAt int
+	// Sizes are the width and height of each widget's box as drawn (a widget in hand keeps them).
+	Sizes map[string][2]int
 }
 
 type renderer struct {
-	o   Options
-	rev uint64
-	m   *gplus.Model
+	sizes map[string][2]int
+	o     Options
+	rev   uint64
+	m     *gplus.Model
 	// what the text keeps of the area: the player's chosen share, in cells
 	needH, needW int
 	honoured     bool // the text is where the screen placed its textport
@@ -192,7 +197,7 @@ func Draw(m *gplus.Model, o Options) Result {
 	if o.MaxCols < 60 || o.MaxCols > 120 {
 		o.MaxCols = 80
 	}
-	r := &renderer{o: o, rev: m.Rev, m: m, budget: o.Budget}
+	r := &renderer{o: o, rev: m.Rev, m: m, budget: o.Budget, sizes: map[string][2]int{}}
 	if r.budget <= 0 {
 		r.budget = Budget
 	}
@@ -232,6 +237,9 @@ func Draw(m *gplus.Model, o Options) Result {
 		if c := o.Carry; c != nil && p.ID == c.ID {
 			q := *p
 			q.Zone, q.X, q.Y = gplus.ZoneFloat, float64(max(c.X-area.X, 1)), float64(max(c.Y-area.Y, 0))
+			if c.W > 0 && c.H > 0 {
+				q.W, q.H = float64(c.W+2), float64(c.H) // a float's frame is a cell round it
+			}
 			p = &q
 		}
 		if p.Zone == gplus.ZoneFloat {
@@ -295,6 +303,7 @@ func Draw(m *gplus.Model, o Options) Result {
 			res.Controls = append(res.Controls, k)
 		}
 	}
+	res.Sizes = r.sizes
 	return res
 }
 
@@ -679,6 +688,7 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 	if at.W <= 0 || at.H <= 0 {
 		return
 	}
+	r.sizes[p.ID] = [2]int{at.W, min(r.boxHeight(b, at.W), at.H)} // its own height, not the zone's
 	st := r.widgetCtx(p).s
 	title := layout.Attr{Bold: true, Underline: true}
 	if p.Unavailable != "" {
