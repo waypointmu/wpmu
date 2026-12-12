@@ -81,6 +81,7 @@ type gpView struct {
 	raised   bool      // as the screen last had it
 	art      map[string]*mudart.Doc
 	imgs     map[string]image.Image // raster pictures a drawing names, read once
+	vs       *viewscreenFeed        // the pictures of the screen's viewscreens (viewscreen.go)
 	versions map[string]string // package -> the release presented
 	removed  *gpRemoved        // for /widget undo
 	// the game's packages that were not installed: the last reason, and that it was explained
@@ -120,8 +121,14 @@ func (c *Client) gpCaps() gplus.Caps {
 		// no character art: package widgets take their fallbacks
 		features = slices.DeleteFunc(features, func(f string) bool { return f == "widgetdefs" })
 	}
-	return gplus.Caps{Client: WireName, Surface: gplus.Terminal, Classes: []string{"cell", "text"}, Colour: colour,
+	caps := gplus.Caps{Client: WireName, Surface: gplus.Terminal, Classes: []string{"cell", "text"}, Colour: colour,
 		Cols: cmp.Or(c.gp.cols, c.ui.W), Features: features, ReducedMotion: !c.gpMotion()}
+	if c.ui.Depth >= layout.Depth256 && !c.asciiOnly() {
+		// the art is painted in sub-cell pixels, so what is anchored on it is placed there, and the
+		// viewscreen's 3D view is a picture painted into its place (viewscreen.go)
+		caps.Anchored, caps.Widgets = true, []string{"viewscreen"}
+	}
+	return caps
 }
 
 func (c *Client) gpVar(name string) string { return strings.ToLower(strings.TrimSpace(c.in.Var(name))) }
@@ -190,7 +197,8 @@ func (c *Client) gpClient() *gplus.Client {
 }
 
 func gpCapsKey(c gplus.Caps) string {
-	return c.Colour + " " + strconv.Itoa(c.Cols) + " " + strings.Join(c.Features, ",") + " " + strconv.FormatBool(c.ReducedMotion)
+	return c.Colour + " " + strconv.Itoa(c.Cols) + " " + strings.Join(c.Features, ",") + " " + strconv.FormatBool(c.ReducedMotion) +
+		" " + strings.Join(c.Widgets, ",") + " " + strconv.FormatBool(c.Anchored)
 }
 
 // gpSettings passes changed settings and the terminal's size on.
@@ -344,6 +352,7 @@ func (c *Client) gpClose(s *Session) {
 	}
 	c.gp.kept[name] = s.gpv.off
 	s.gpv.offSound()
+	s.gpv.vs.close()
 	c.gp.client.Detach(name)
 	c.gnextClient().Suspend(name)
 	s.gpv = nil

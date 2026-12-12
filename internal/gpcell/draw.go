@@ -60,7 +60,11 @@ type Options struct {
 	Art func(pkg, name string) *mudart.Doc
 	// Image reads a raster picture a drawing names (a package file); nil or an error: left out.
 	Image func(pkg, name string) (image.Image, error)
-	State *State
+	// Viewscreen gives the picture a package's viewscreen shows now, for the packages that may draw
+	// it, to be painted at about w x h pixels: the picture and a number that changes when it does.
+	// nil, or a nil picture (none yet): the widget's fallback is shown.
+	Viewscreen func(hosts []string, w, h int) (image.Image, uint64)
+	State      *State
 	// Budget is what the frame may take; 0: Budget.
 	Budget time.Duration
 	// Pixels, when set, draws a screen that is art in sub-cell pixels (pix.go).

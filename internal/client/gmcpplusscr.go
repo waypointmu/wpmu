@@ -162,11 +162,13 @@ func (c *Client) gpSyncSurface() {
 	if beside {
 		noRoom = "No room for the screen beside the open panels: close or shrink them."
 	}
+	pixels := c.gpPixels(v)
+	viewscreen := c.gpViewscreen(s, v)
 	o := gpcell.Options{W: area.W, H: area.H, NoRoom: noRoom, Depth: c.ui.Depth, ASCII: c.asciiOnly(),
 		Textport: c.gpVar("gmcpplus_textport"), Size: c.gpVar("gmcpplus_textport_size"), MaxCols: cols,
 		Hidden: v.off && m.Presentation != gplus.TextOnly, Raised: m.Textport.Expanded && !v.off, Step: step, Focused: v.focus, Developer: c.gpDeveloper(),
 		Widgets: len(v.world.Catalogue()) > 0,
-		OffKey:  c.gpKeySetting("gmcpplus_key_screen", "F4"), Art: v.drawing, Image: v.image, State: v.state, Pixels: c.gpPixels(v),
+		OffKey:  c.gpKeySetting("gmcpplus_key_screen", "F4"), Art: v.drawing, Image: v.image, Viewscreen: viewscreen, State: v.state, Pixels: pixels,
 		Motion: c.gpMotion(), Clock: v.clock}
 	if c.gpKeysShown() {
 		o.Keys = c.gpWidgetKeys(s)
@@ -235,9 +237,9 @@ func gpDrawKey(m *gplus.Model, o gpcell.Options, area layout.Rect, beside bool, 
 	if v.last.Animating {
 		clock = o.Clock
 	}
-	return fmt.Sprintf("%p %d %+v %t %d %d %t %s %q %s %t %t %t %g %t %t %t %q %t %d %x %s %v", m, m.Rev, area, beside, o.Depth, o.MaxCols,
+	return fmt.Sprintf("%p %d %+v %t %d %d %t %s %q %s %t %t %t %g %t %t %t %q %t %d %x %s %v %s", m, m.Rev, area, beside, o.Depth, o.MaxCols,
 		o.ASCII, o.Textport, o.Size, o.NoRoom, o.Hidden, o.Raised, o.Focused, o.Step, o.Developer, o.Widgets, o.Motion, o.OffKey,
-		o.Keys != nil, clock, v.state.Fingerprint(), pix, o.Keys)
+		o.Keys != nil, clock, v.state.Fingerprint(), pix, o.Keys, v.vs.stamp())
 }
 
 func gpIndex(list []gpcell.Control, id string) int {

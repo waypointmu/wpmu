@@ -447,6 +447,14 @@ func (r *renderer) measureNode(n *gplus.Node, w int, c ctx) (nat, least int) {
 		}
 		nat = r.drawingHeight(n, w, c)
 		least = nat
+	case "viewscreen":
+		if r.o.Viewscreen != nil {
+			// a 4:3 picture in cells that are twice as tall as wide; the column may give it less
+			nat = min(max(w*3/8, 4), 24)
+			least = min(nat, 4)
+			break
+		}
+		nat, least = 1, 1
 	default:
 		nat, least = 1, 1
 	}
@@ -716,6 +724,10 @@ func (r *renderer) node(cv *canvas, n *gplus.Node, at layout.Rect, c ctx) {
 		r.rows(cv, n, at, c, id)
 	case "drawing":
 		r.drawing(cv, n, at, c)
+	case "viewscreen":
+		if !r.viewscreen(cv, n, at) {
+			cv.text(at.X, at.Y, at.W, nz(label, n.Name), text)
+		}
 	default:
 		cv.text(at.X, at.Y, at.W, nz(label, n.Name), text)
 	}

@@ -3,6 +3,7 @@
 package gpcell
 
 import (
+	"image"
 	"strings"
 	"testing"
 
@@ -159,5 +160,53 @@ func TestPixelsHostilePlaces(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// A viewscreen anchored on a drawing that is itself anchored on the screen's art is painted with the
+// picture its package gave, in the place of the drawing's "viewport" layer.
+func TestPixelsViewscreen(t *testing.T) {
+	frame := pixArt(t, `{"format":1,"viewBox":[0,0,1600,900],"layers":[
+ {"id":"bg","box":[0,0,1600,900],"svg":"<rect width=\"1600\" height=\"900\" fill=\"#102030\"/>"},
+ {"id":"win","box":[200,100,800,450],"svg":""}]}`)
+	win := pixArt(t, `{"format":1,"viewBox":[0,0,800,450],"layers":[
+ {"id":"glass","box":[0,0,800,450],"svg":"<rect width=\"800\" height=\"450\" fill=\"#303030\"/>"},
+ {"id":"viewport","box":[100,50,600,350],"svg":""}]}`)
+	docs := map[string]*mudart.Doc{"frame": frame, "win": win}
+	vs := &gplus.Node{ID: "vs", Widget: "viewscreen", Anchor: "viewport", Hosts: []string{"p"}}
+	part := &gplus.Node{ID: "win", Widget: "drawing", Anchor: "win", Drawing: &gplus.Drawing{Art: "win", Target: "win"}, Children: []*gplus.Node{vs}}
+	s := &gplus.Screen{ID: "s", Art: &gplus.Drawing{Art: "frame", Target: "frame"}, Tokens: map[string]string{"color.bg": "#000000"},
+		Nodes: []*gplus.Node{part}}
+	m := &gplus.Model{Presentation: gplus.Immersive, Screens: []*gplus.Screen{s}}
+	img := image.NewNRGBA(image.Rect(0, 0, 64, 48))
+	for i := 0; i < len(img.Pix); i += 4 {
+		img.Pix[i], img.Pix[i+3] = 255, 255 // opaque red
+	}
+	var asked [][]string
+	o := Options{W: 160, H: 48, Depth: layout.DepthTrue, Pixels: &Pixels{}, Art: func(_, name string) *mudart.Doc { return docs[name] },
+		Viewscreen: func(hosts []string, w, h int) (image.Image, uint64) { asked = append(asked, hosts); return img, 1 }}
+	res := Draw(m, o)
+	if len(asked) == 0 || asked[0][0] != "p" {
+		t.Fatal("the viewscreen was not asked for its picture", asked)
+	}
+	red := 0
+	for y := 0; y < res.Grid.H; y++ {
+		for x := 0; x < res.Grid.W; x++ {
+			a := res.Grid.At(x, y).A
+			if c := a.BG; c.R > 200 && c.G < 40 && c.B < 40 {
+				red++
+			} else if c := a.FG; c.R > 200 && c.G < 40 && c.B < 40 {
+				red++
+			}
+		}
+	}
+	if red < 200 {
+		t.Fatalf("the picture was not painted: %d red cells", red)
+	}
+	// with no picture yet the glass is dark, not the room's colour
+	o.Viewscreen = func([]string, int, int) (image.Image, uint64) { return nil, 0 }
+	res = Draw(m, o)
+	if c := res.Grid.At(res.Grid.W/2, res.Grid.H/2).A.BG; c.R > 30 {
+		t.Error("glass", c)
 	}
 }

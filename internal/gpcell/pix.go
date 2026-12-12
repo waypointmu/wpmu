@@ -704,6 +704,8 @@ func (c *composer) node(n *gplus.Node, room frect, cx ctx, depth int) {
 		}
 	case "button", "toggle":
 		c.button(n, room, cx)
+	case "viewscreen":
+		c.viewscreen(n, room, cx)
 	case "drawing":
 		if f := c.frame(n.Drawing); f.ok {
 			b := fitArt(f.ViewBox, room, c.ay)
@@ -719,6 +721,12 @@ func (c *composer) node(n *gplus.Node, room frect, cx ctx, depth int) {
 				return
 			}
 			c.hits(cx.scope, n.Drawing, f.Frame, b)
+			// what is anchored to a layer of the drawing is placed over it (3.2.21): a viewscreen in its window
+			for _, k := range n.Children {
+				if q := f.Boxes[k.Anchor]; k.Anchor != "" && len(q) == 4 {
+					c.node(k, b.rect(q), cx, depth+1)
+				}
+			}
 			return
 		}
 		fallthrough
@@ -1456,4 +1464,54 @@ func (r *renderer) flowed(c *composer, cx ctx, texted bool, need int) bool {
 // String says what the last frame did.
 func (p *Pixels) String() string {
 	return strconv.Itoa(p.Painted) + " cells painted, " + strconv.Itoa(p.Dropped) + " words short of room"
+}
+
+// viewscreen paints the picture a package draws for its viewscreen (a 3D view of the ships about it)
+// into its room, filling it: what does not fit its shape is cut at the edges, not stretched. Until
+// there is a picture the widget's fallback stands in (a dark glass with its name).
+func (c *composer) viewscreen(n *gplus.Node, room frect, cx ctx) {
+	at := room.pixels()
+	if at.Dx() < 4 || at.Dy() < 4 {
+		return
+	}
+	var img image.Image
+	var id uint64
+	if f := c.r.o.Viewscreen; f != nil {
+		img, id = f(n.Hosts, at.Dx(), at.Dy())
+	}
+	glass := svgpix.RGB{R: 4, G: 5, B: 12}
+	if img == nil || img.Bounds().Dx() < 1 || img.Bounds().Dy() < 1 {
+		c.shape(room, glass, 0, 0)
+		if t := propText(n, "label"); t != "" {
+			q := room.cells()
+			c.after = append(c.after, func(cv *canvas) {
+				own := c.apart(cv)
+				own.text(c.area.X+q.X, c.area.Y+q.Y+q.H/2, q.W, t, cx.s.dim)
+				c.take(cv, own)
+			})
+		}
+		return
+	}
+	var h maphash.Hash
+	h.SetSeed(pixSeed)
+	maphash.WriteComparable(&h, at)
+	maphash.WriteComparable(&h, id)
+	c.items = append(c.items, paintItem{itemKey{at.Inset(-1), h.Sum64()}, func(im *svgpix.Image) {
+		sb := img.Bounds()
+		sw, sh := float64(sb.Dx()), float64(sb.Dy())
+		w, hh := float64(at.Dx()), float64(at.Dy())
+		k := math.Max(w/sw, hh/sh) // the picture covers the box
+		mx, my := float64(at.Min.X)+w/2, float64(at.Min.Y)+hh/2
+		poly := []svgpix.Point{{X: float64(at.Min.X), Y: float64(at.Min.Y)}, {X: float64(at.Max.X), Y: float64(at.Min.Y)},
+			{X: float64(at.Max.X), Y: float64(at.Max.Y)}, {X: float64(at.Min.X), Y: float64(at.Max.Y)}}
+		im.Polys([][]svgpix.Point{poly}, false, glass, 1, func(x, y float64) (svgpix.RGB, float64) {
+			u := sb.Min.X + int((x-mx)/k+sw/2)
+			v := sb.Min.Y + int((y-my)/k+sh/2)
+			if u < sb.Min.X || v < sb.Min.Y || u >= sb.Max.X || v >= sb.Max.Y {
+				return glass, 1
+			}
+			r, g, b, _ := img.At(u, v).RGBA()
+			return svgpix.RGB{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8)}, 1
+		})
+	}})
 }

@@ -109,9 +109,9 @@ type Config struct {
 
 // Client is the application.
 type Client struct {
-	progMu   sync.Mutex // guards prog
-	prog     string     // what a package install is doing now, "" when nothing (askbar.go)
-	migrateNote string // a line about moving ~/.gtf to ~/.wpmu, shown after the banner
+	progMu      sync.Mutex // guards prog
+	prog        string     // what a package install is doing now, "" when nothing (askbar.go)
+	migrateNote string     // a line about moving ~/.gtf to ~/.wpmu, shown after the banner
 	// Developer Tools (devtools.go): the hub every tap and bus reports to, the open view, and
 	// whether a DevTools evaluation is running (its errors go to its result, not the screen)
 	dt           *devtools.Hub
