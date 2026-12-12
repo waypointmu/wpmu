@@ -83,7 +83,7 @@ const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--s
        wpmu --remote-bridge        what Claude Code starts as its MCP server: connects it to the remote control of the wpmu running for you
        wpmu --paths                every place wpmu looks for startup files, its scripts and libraries (yours, the
                                    administrator's, the distribution's), and which one is used
-       wpmu --install-libs [--system] [folder...]   install the signed library files found in folders (an installer's step)
+       wpmu --install-libs [--system] [folder|file...]   install the signed library files in folders, or named (an installer's step)
   --no-system-rc  skip the administrator's startup files (root or developer mode only)
        wpmu --pair [role]          a one-time pairing code for the squatter of the wpmu running here
                                    (wpmu --headless has no screen for /pair; see wpmu --pair --help)

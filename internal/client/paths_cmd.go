@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/waypointmu/gmcpkg"
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/paths"
 	"github.com/waypointmu/waypointmu/pkg"
@@ -113,7 +114,7 @@ func InstallLibsMain(cfg Config, args []string, out io.Writer) int {
 		case "--system":
 			system = true
 		case "-h", "--help":
-			fmt.Fprintln(out, "usage: wpmu --install-libs [--system] [folder...]")
+			fmt.Fprintln(out, "usage: wpmu --install-libs [--system] [folder|file.mudcpk...]")
 			return 0
 		default:
 			dirs = append(dirs, a)
@@ -136,7 +137,27 @@ func InstallLibsMain(cfg Config, args []string, out io.Writer) int {
 	}
 	var archives [][]byte
 	var names []string
-	for _, sp := range pkg.ReadShippedFrom(dirs) {
+	// a file named on the command line is one library release; a folder is searched for them
+	var folders []string
+	var files []pkg.ShippedPackage
+	for _, d := range dirs {
+		if st, err := os.Stat(d); err == nil && !st.IsDir() {
+			if b, err := os.ReadFile(d); err == nil {
+				files = append(files, pkg.ShippedPackage{Name: filepath.Base(d), Data: b})
+				continue
+			}
+		}
+		folders = append(folders, d)
+	}
+	var found []pkg.ShippedPackage
+	for _, f := range files {
+		if p, err := gmcpkg.Open(f.Data); err == nil {
+			f.ID, f.Version = p.Manifest.ID, p.Manifest.Version
+			found = append(found, f)
+		}
+	}
+	found = append(found, pkg.ReadShippedFrom(folders)...)
+	for _, sp := range found {
 		for _, n := range libNeeds {
 			if sp.ID == pkg.LibNamespace+n.ID {
 				archives = append(archives, sp.Data)
