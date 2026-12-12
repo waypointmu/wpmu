@@ -68,6 +68,7 @@ func (c *Client) pkgManager() *mpkg.Manager {
 		Stopped:     c.scriptsDisabled,
 		Forget:      c.forgetPackageGrant,
 		Output:      c.pkgOutput,
+		Progress:    c.setProgress,
 		PushPolicy:  c.mudletPush,
 		MudletMode:  c.packageMudletMode,
 		Extensions:  extHost{c},       // /package install|-e|-d of a client extension

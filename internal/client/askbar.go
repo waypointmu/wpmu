@@ -227,10 +227,34 @@ func askRows(words []askWord, w int, rows [][]askWord) [][]askWord {
 	return append(rows, row)
 }
 
+// setProgress is what a package install says it is doing ("" when done). It may be called from
+// any goroutine: it keeps the latest text and asks for a repaint, which coalesces the rest.
+func (c *Client) setProgress(_, text string) {
+	c.progMu.Lock()
+	same := c.prog == text
+	c.prog = text
+	c.progMu.Unlock()
+	if !same {
+		c.scheduleRender()
+	}
+}
+
+func (c *Client) progress() string {
+	c.progMu.Lock()
+	defer c.progMu.Unlock()
+	return c.prog
+}
+
 // askSyncSurface draws the bar over the output area's last rows (or the rows above a status line
 // that a screen keeps higher up), and gives the text pane that much less.
 func (c *Client) askSyncSurface() {
 	n := c.askNotice()
+	if n == nil {
+		// an install's progress is one line above the input, with no buttons: it never takes focus
+		if t := c.progress(); t != "" {
+			n = &askNotice{title: t}
+		}
+	}
 	w, full := c.ui.W, c.ui.OutRows()
 	if n == nil || !c.ui.Visual || w < 20 || full < 5 {
 		return

@@ -395,7 +395,9 @@ func (c *Client) gpSyncPackages(s *Session) {
 	clear(v.art) // a package may have changed on disk
 	have := v.world.Packages()
 	want := map[string]bool{}
-	for _, l := range c.pkgManager().Presented(world) {
+	pres := c.pkgManager().Presented(world)
+	var specs []gplus.PackageSpec
+	for _, l := range pres {
 		id := l.Manifest.ID
 		want[id] = true
 		release := l.Manifest.Version + " " + l.Dir
@@ -404,10 +406,15 @@ func (c *Client) gpSyncPackages(s *Session) {
 			continue
 		}
 		v.versions[id] = release
-		spec := gplus.PackageSpec{ID: id, Version: l.Manifest.Version, Dir: l.Dir,
-			Profile: l.Manifest.Profiles["gmcp-plus"].File, Skin: l.Manifest.Kind == "skin"}
-		if err := v.world.AddPackage(spec); err != nil {
-			c.gpSay(world, "% "+err.Error())
+		specs = append(specs, gplus.PackageSpec{ID: id, Version: l.Manifest.Version, Dir: l.Dir,
+			Profile: l.Manifest.Profiles["gmcp-plus"].File, Skin: l.Manifest.Kind == "skin"})
+	}
+	// together, so the look is worked out once for the lot
+	if len(specs) > 0 {
+		for _, err := range v.world.AddPackages(specs) {
+			if err != nil {
+				c.gpSay(world, "% "+err.Error())
+			}
 		}
 	}
 	for _, id := range have {
