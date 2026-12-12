@@ -74,25 +74,29 @@ const (
 
 // Config is the effective configuration, read from the variables.
 type Config struct {
-	Enabled     bool
-	Port        int
-	Bind        string
-	Name        string
-	Dir         string
-	Kind        string
-	TLS         bool
-	CertFile    string
-	KeyFile     string
-	Scrollback  int
-	MaxClients  int
-	MaxSessions int
-	PairTTL     time.Duration
-	PairRole    string
-	Commands    bool
-	GTF         bool   // negotiate the gtf extension (docs/SWP-GTF.md)
-	NAWS        string // NAWSActive, NAWSMin, NAWSMax or NAWSLocal
-	WorldSave   bool   // save the world file after a peer changed a world
-	Local       bool   // opt-in: also forward the client's own text (messages, script errors, script output, /recall) as system lines (default off: relay-local output stays local; terminal notes never go)
+	Enabled bool
+	Port    int
+	// PortExplicit says squatter_port was set (by the user or an administrator): then exactly that
+	// port is used or the squatter does not start. Otherwise Port is only a default: when another
+	// account on the machine already has it, a free one is used, and remembered for next time.
+	PortExplicit bool
+	Bind         string
+	Name         string
+	Dir          string
+	Kind         string
+	TLS          bool
+	CertFile     string
+	KeyFile      string
+	Scrollback   int
+	MaxClients   int
+	MaxSessions  int
+	PairTTL      time.Duration
+	PairRole     string
+	Commands     bool
+	GTF          bool   // negotiate the gtf extension (docs/SWP-GTF.md)
+	NAWS         string // NAWSActive, NAWSMin, NAWSMax or NAWSLocal
+	WorldSave    bool   // save the world file after a peer changed a world
+	Local        bool   // opt-in: also forward the client's own text (messages, script errors, script output, /recall) as system lines (default off: relay-local output stays local; terminal notes never go)
 }
 
 // DataDir is wpmu's data folder for a home folder; the squatter keeps its state in squatter/ there.
@@ -152,6 +156,11 @@ func ConfigFromVars(get func(string) string, home string) (Config, []string) {
 	}
 	boolVar(VarEnabled, &c.Enabled)
 	intVar(VarPort, &c.Port, 0, 65535)
+	if v := strings.TrimSpace(get(VarPort)); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 && n <= 65535 {
+			c.PortExplicit = true
+		}
+	}
 	strVar(VarBind, &c.Bind)
 	strVar(VarName, &c.Name)
 	if v := strings.TrimSpace(get(VarDir)); v != "" {

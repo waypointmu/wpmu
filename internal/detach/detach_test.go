@@ -44,7 +44,7 @@ func TestRunFolder(t *testing.T) {
 	if st, _ := os.Stat(dir); st.Mode().Perm() != 0o700 {
 		t.Errorf("mode %v", st.Mode())
 	}
-	if EnsureDir(RunDir(filepath.Join(base, strings.Repeat("long", 30)))) == nil {
+	if EnsureDir(filepath.Join(base, strings.Repeat("long", 30), "run")) == nil {
 		t.Error("a path too long for a socket was accepted")
 	}
 	// a socket nobody answers is deleted with its files, whatever process has its number now
@@ -103,5 +103,59 @@ func TestPeerAndStartedBy(t *testing.T) {
 	}
 	if StartedBy(0, nil) == "" {
 		t.Error("an unknown process was let through")
+	}
+}
+
+// A data folder whose path is too long for a socket does not break /detach: the run folder moves to
+// a short private one under $XDG_RUNTIME_DIR.
+func TestRunDirFallsBackForALongHome(t *testing.T) {
+	xdg, err := os.MkdirTemp("/tmp", "xdg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(xdg)
+	t.Setenv("XDG_RUNTIME_DIR", xdg)
+	short, err := os.MkdirTemp("/tmp", "wps")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(short)
+	if got := RunDir(short); got != filepath.Join(short, "run") {
+		t.Errorf("a short home keeps run/ in the data folder: %s", got)
+	}
+	long := filepath.Join(short, strings.Repeat("long", 30))
+	got := RunDir(long)
+	if got != filepath.Join(xdg, "wpmu") {
+		t.Fatalf("long home: %s", got)
+	}
+	if err := EnsureDir(got); err != nil {
+		t.Fatalf("the fallback must be usable: %v", err)
+	}
+	if st, _ := os.Stat(got); st.Mode().Perm() != 0o700 {
+		t.Errorf("mode %v", st.Mode())
+	}
+	t.Setenv("XDG_RUNTIME_DIR", "")
+	if got := RunDir(long); !strings.HasPrefix(got, os.TempDir()) || !strings.Contains(got, "wpmu-") {
+		t.Errorf("no runtime dir: %s", got)
+	}
+}
+
+// Two accounts sharing one data folder (a shared $WPMU_HOME, or sudo keeping another user's HOME)
+// would share the sockets: a folder others can write to is refused.
+func TestRunFolderRefusesASharedDataFolder(t *testing.T) {
+	base, err := os.MkdirTemp("/tmp", "wpd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(base)
+	if err := os.Chmod(base, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if err := EnsureDir(RunDir(base)); err == nil || !strings.Contains(err.Error(), "written to by other users") {
+		t.Fatalf("a world-writable data folder was accepted: %v", err)
+	}
+	os.Chmod(base, 0o700)
+	if err := EnsureDir(RunDir(base)); err != nil {
+		t.Fatalf("a private one is fine: %v", err)
 	}
 }

@@ -27,11 +27,13 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/waypointmu/waypointmu/front/remote"
@@ -377,9 +379,9 @@ func (s *Squatter) start(cfg Config) (*running, error) {
 	}
 	if raw == nil {
 		var err error
-		raw, err = net.Listen("tcp", net.JoinHostPort(strings.Trim(cfg.Bind, "[]"), strconv.Itoa(cfg.Port)))
+		raw, err = listenPort(cfg)
 		if err != nil {
-			return nil, fmt.Errorf("listen on %s:%d: %w", cfg.Bind, cfg.Port, err)
+			return nil, err
 		}
 	}
 	nr := s.serve(cfg, as, tcfg, fp, raw)
@@ -743,4 +745,48 @@ func (s *Squatter) Wait(ctx context.Context) error {
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
+}
+
+// portFile remembers, per user, the port a squatter that had to leave the default was given.
+func portFile(cfg Config) string { return filepath.Join(cfg.Dir, "port") }
+
+// listenPort binds the squatter's port. A port that was asked for is the only one tried. The
+// default port is shared by everyone on a machine, so when another account has it (two people
+// running the same installed wpmu), the port this user had last time is tried, then any free
+// one, and the choice is kept in the user's own state folder so their devices find it again.
+func listenPort(cfg Config) (net.Listener, error) {
+	host := strings.Trim(cfg.Bind, "[]")
+	try := func(port int) (net.Listener, error) {
+		return net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+	}
+	if cfg.PortExplicit || cfg.Port == 0 {
+		l, err := try(cfg.Port)
+		if err != nil {
+			return nil, fmt.Errorf("listen on %s:%d: %w", cfg.Bind, cfg.Port, err)
+		}
+		return l, nil
+	}
+	if b, err := os.ReadFile(portFile(cfg)); err == nil {
+		if p, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil && p > 0 && p < 65536 {
+			if l, err := try(p); err == nil {
+				return l, nil
+			}
+		}
+	}
+	l, err := try(cfg.Port)
+	if err == nil {
+		_ = os.Remove(portFile(cfg))
+		return l, nil
+	}
+	if !errors.Is(err, syscall.EADDRINUSE) {
+		return nil, fmt.Errorf("listen on %s:%d: %w", cfg.Bind, cfg.Port, err)
+	}
+	l, err2 := try(0)
+	if err2 != nil {
+		return nil, fmt.Errorf("listen on %s:%d: %w", cfg.Bind, cfg.Port, err)
+	}
+	if a, ok := l.Addr().(*net.TCPAddr); ok {
+		_ = os.WriteFile(portFile(cfg), []byte(strconv.Itoa(a.Port)+"\n"), 0o600)
+	}
+	return l, nil
 }

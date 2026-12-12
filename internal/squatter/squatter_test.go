@@ -724,6 +724,7 @@ func TestListenErrorAndPlainWSRules(t *testing.T) {
 	cfg := r.cfg
 	_, port, _ := net.SplitHostPort(r.sq.Addr())
 	cfg.Port, _ = strconv.Atoi(port)
+	cfg.PortExplicit = true // a port that was asked for is never swapped for another
 	cfg.Dir = t.TempDir() + "/two"
 	h2.Do(func() { sq2.Apply(cfg, nil) })
 	st, e := sq2.State()

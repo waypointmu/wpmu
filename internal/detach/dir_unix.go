@@ -25,8 +25,40 @@ const Supported = true
 // maxSockPath is the longest socket path every supported system takes (macOS: 104 with the NUL).
 const maxSockPath = 103
 
-// RunDir is the folder of running instances under the data folder.
-func RunDir(data string) string { return filepath.Join(data, "run") }
+// RunDir is the folder of running instances: run/ under the data folder, so each user's are their
+// own whoever installed the program. When that path is too long for a Unix socket (a long or
+// networked home folder), a short private folder is used instead: wpmu/ under $XDG_RUNTIME_DIR
+// (/run/user/<uid>, private to the user and cleared at logout), else /tmp/wpmu-<uid>.
+func RunDir(data string) string {
+	dir := filepath.Join(data, "run")
+	if len(SockPath(dir, 9999999)) <= maxSockPath {
+		return dir
+	}
+	if x := os.Getenv("XDG_RUNTIME_DIR"); x != "" {
+		if st, err := os.Stat(x); err == nil && st.IsDir() {
+			if short := filepath.Join(x, "wpmu"); len(SockPath(short, 9999999)) <= maxSockPath {
+				return short
+			}
+		}
+	}
+	return filepath.Join(os.TempDir(), "wpmu-"+strconv.Itoa(os.Getuid()))
+}
+
+// ownedByMe reports whether path is a folder of this user's that no one else can write to.
+func ownedByMe(path string) error {
+	st, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	sys, ok := st.Sys().(*syscall.Stat_t)
+	if !st.IsDir() || !ok || int(sys.Uid) != os.Getuid() {
+		return fmt.Errorf("%s is not a folder of this user's", path)
+	}
+	if st.Mode().Perm()&0o022 != 0 {
+		return fmt.Errorf("%s can be written to by other users", path)
+	}
+	return nil
+}
 
 // SockPath, InfoPath and ErrPath are an instance's files.
 func SockPath(dir string, pid int) string { return filepath.Join(dir, strconv.Itoa(pid)+".sock") }
@@ -38,8 +70,17 @@ func EnsureDir(dir string) error {
 	if n := len(SockPath(dir, 9999999)); n > maxSockPath {
 		return fmt.Errorf("the path of %s is too long for a Unix socket (%d characters, %d allowed)", dir, n, maxSockPath)
 	}
-	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
+	parent := filepath.Dir(dir)
+	if err := os.MkdirAll(parent, 0o700); err != nil {
 		return err
+	}
+	// the folder the sockets are in must be this user's alone: a shared one (a home folder or
+	// $WPMU_HOME that two accounts use, `sudo` keeping another user's HOME) would let another
+	// account put a socket there, or read what runs
+	if parent != os.TempDir() {
+		if err := ownedByMe(parent); err != nil {
+			return fmt.Errorf("refusing to use it for running instances: %w", err)
+		}
 	}
 	if err := os.Mkdir(dir, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
 		return err
