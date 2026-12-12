@@ -209,3 +209,32 @@ func TestHintsCommandAndBar(t *testing.T) {
 		t.Fatal("a category off")
 	}
 }
+
+// A docked panel's title dropped near an edge docks there; with Ctrl held it floats where it is let go.
+func TestMouseTitleDropDocksUnlessCtrl(t *testing.T) {
+	c, _, _ := devtoolsClientWith(t, false)
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/devtools net") })
+	c.Flush()
+	drag := func(mod int) string {
+		var b layout.Rect
+		c.Do(func(*gtfparser.Interp) { b = c.dtPanelRect() })
+		c.Do(func(*gtfparser.Interp) {
+			c.onKeys(sgr(0, b.X+3, b.Y, "M"))
+			c.onKeys(sgr(32|mod, b.X-2, b.Y+3, "M"))
+			c.onKeys(sgr(32|mod, 1, b.Y+4, "M"))
+			c.onKeys(sgr(0, 1, b.Y+4, "m"))
+		})
+		c.Flush()
+		dock := ""
+		c.Do(func(*gtfparser.Interp) { dock = c.dtLay.Dock })
+		return dock
+	}
+	if d := drag(0); d != "left" {
+		t.Fatalf("dropped on the left edge: docked %q", d)
+	}
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/winnav right") })
+	c.Flush()
+	if d := drag(16); d != "float" {
+		t.Fatalf("dropped on the left edge with Ctrl: docked %q", d)
+	}
+}

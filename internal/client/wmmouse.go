@@ -45,6 +45,10 @@ type dragState struct {
 	drop     string      // a title drag on a dock: left | right | top | bottom | float | ""
 	sizeText string      // "38 cols · 42%" for the hint bar
 	moved    bool
+	// noDock: Ctrl or Alt was held at the last move: a docked panel is not docked to an edge, it floats
+	// where it is let go
+	noDock bool
+	px, py int // the pointer at the last move
 }
 
 // lastDividerClick is for double-clicks on a divider.
@@ -187,6 +191,7 @@ func (c *Client) wmMouse(b, x, y int, release bool) bool {
 			return true
 		}
 		if motion {
+			d.noDock, d.px, d.py = b&(8|16) != 0, x, y // Alt (8) or Ctrl (16)
 			c.dragTo(x, y)
 			return true
 		}
@@ -301,6 +306,12 @@ func (c *Client) dragTo(x, y int) {
 		}
 		d.drop = dropTarget(x, y, w, h)
 		d.sizeText = "drop: " + orStr(d.drop, "cancel")
+		if d.drop != "" && d.drop != "float" {
+			d.sizeText += " (Ctrl: no docking)"
+		}
+		if d.noDock {
+			d.drop, d.sizeText = "float", "drop: float (no docking)"
+		}
 	}
 	c.scheduleRender()
 }
@@ -336,11 +347,20 @@ func (c *Client) dragEnd(x, y int) {
 		if key == dtKey {
 			if d.drop == "float" {
 				c.dtLay.Dock = "float"
+				if d.noDock && c.dtLay.FW > 0 {
+					c.dtLay.FX, c.dtLay.FY = max(d.px-c.dtLay.FW/2, 1), max(d.py-1, 0)
+				}
 			} else {
 				c.dtLay.Dock, c.dtLay.Size = d.drop, 0
 			}
 		} else if d.drop == "float" {
-			c.hostProfile().FloatAt(key, wm.Rect{X: 0.25, Y: 0.25, W: 0.5, H: 0.5}, wm.Rect{})
+			box := wm.Rect{X: 0.25, Y: 0.25, W: 0.5, H: 0.5}
+			if d.noDock && c.hl != nil && c.hl.w > 0 && c.hl.h > 0 {
+				// where it was let go, not the middle
+				box.X = min(max(float64(d.px)/float64(c.hl.w)-box.W/2, 0), 1-box.W)
+				box.Y = min(max(float64(d.py)/float64(c.hl.h)-box.H/2, 0), 1-box.H)
+			}
+			c.hostProfile().FloatAt(key, box, wm.Rect{})
 		} else {
 			c.hostProfile().DockTo(key, d.drop, wm.Depth{})
 		}

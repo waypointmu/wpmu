@@ -22,6 +22,7 @@ type gpDragState struct {
 	k      gpcell.Control // the title that was pressed
 	x0, y0 int
 	moved  bool
+	noDock bool   // Ctrl or Alt: it floats where it is let go, whatever it is near
 	zone   string // where it would land now
 	text   string // for the hint bar
 }
@@ -76,9 +77,18 @@ func (c *Client) gpMouse(b, x, y int, release bool) bool {
 			if abs(x-d.x0)+abs(y-d.y0) > 0 {
 				d.moved = true
 			}
+			d.noDock = b&(8|16) != 0 // Alt (8) or Ctrl (16)
 			if d.moved {
 				d.zone = c.gpZoneAt(x, y)
+				if d.noDock {
+					d.zone = gplus.ZoneFloat
+				}
 				d.text = "move " + d.id + " to: " + d.zone
+				if d.noDock {
+					d.text += " (no docking)"
+				} else if d.zone != gplus.ZoneFloat {
+					d.text += " (Ctrl: no docking)"
+				}
 				c.scheduleRender()
 			}
 			return true
@@ -118,6 +128,9 @@ func (c *Client) gpDragEnd(x, y int) {
 	}
 	v := d.s.gpv
 	zone := c.gpZoneAt(x, y)
+	if d.noDock {
+		zone = gplus.ZoneFloat
+	}
 	fx, fy := float64(x), float64(y-1)
 	index := -1
 	if zone != gplus.ZoneFloat {

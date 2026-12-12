@@ -93,4 +93,13 @@ func TestGMCPPlusDragWidget(t *testing.T) {
 	if z := zone(); z != "right" {
 		t.Fatalf("after Esc: %q", z)
 	}
+	// with Ctrl held it is not docked, even at an edge: it floats where it is let go
+	tx, ty = title()
+	keys(fmt.Sprintf("\x1b[<0;%d;%dM", tx+1, ty+1))
+	keys(fmt.Sprintf("\x1b[<%d;%d;%dM", 32|16, 3, ty+1))
+	keys(fmt.Sprintf("\x1b[<%d;%d;%dM", 32|16, 2, ty+1))
+	keys(fmt.Sprintf("\x1b[<0;%d;%dm", 2, ty+1))
+	if z := zone(); z != "float" {
+		t.Fatalf("a Ctrl drop to the left edge: it is in %q\n%s", z, scr.Text())
+	}
 }
