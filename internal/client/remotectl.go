@@ -18,6 +18,7 @@ import (
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/lang/tf"
+	"github.com/waypointmu/waypointmu/paths"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/remotecontrol"
 
@@ -57,9 +58,17 @@ func (c *Client) rcStart() {
 	})
 }
 
+// remoteSocket is wpmu's remote-control socket: in this user's own run folder, so no other account can
+// reach it, and no port is taken. (With --remote-port the loopback port is used instead.)
+func remoteSocket(home string) string {
+	e := pathsEnv(home)
+	return remotecontrol.SocketPath(paths.RunDirFor(e, "remote-wpmu.sock"), "wpmu")
+}
+
 func (c *Client) rcConfig(o remotecontrol.Options) remotecontrol.Config {
 	return remotecontrol.Config{Options: o, App: "wpmu", Version: Version,
 		Dir: wpmuHome(c.cfg.HomeDir), DefaultPort: remotePort, Host: rcHost{c},
+		Socket: remoteSocket(c.cfg.HomeDir), Bridge: exePath() + " --remote-bridge",
 		Changed: func() { c.Post(func(*gtfparser.Interp) { c.scheduleRender() }) }}
 }
 

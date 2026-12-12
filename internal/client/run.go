@@ -80,6 +80,7 @@ const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--s
        wpmu --update [-y] [-channel=stable|prerelease]   check for (or with -y install) a newer wpmu
        wpmu --fetch-libs [--yes] [--all|<library>...]   download the script libraries wpmu needs to start (tf-lib, cairn-tf) into the data folder; others by name or --all
        wpmu --libs                 list the libraries wpmu needs and where each is found, or why not
+       wpmu --remote-bridge        what Claude Code starts as its MCP server: connects it to the remote control of the wpmu running for you
        wpmu --paths                every place wpmu looks for startup files, its scripts and libraries (yours, the
                                    administrator's, the distribution's), and which one is used
        wpmu --install-libs [--system] [folder...]   install the signed library files found in folders (an installer's step)
@@ -103,6 +104,9 @@ func Main(args []string) int {
 	single, detachable := false, false
 	if reattaching(args) {
 		return reattachMain(args)
+	}
+	if len(args) > 0 && args[0] == "--remote-bridge" {
+		return remotecontrol.BridgeMain(remoteSocket(""))
 	}
 	if instanceRemote(args) {
 		return remoteMain(args)

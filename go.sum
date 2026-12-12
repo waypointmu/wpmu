@@ -42,6 +42,10 @@ github.com/waypointmu/waypointmu v0.0.0-20261212181601-204853213322 h1:H0wadAIBu
 github.com/waypointmu/waypointmu v0.0.0-20261212181601-204853213322/go.mod h1:jnVArZtsKlUlil3Il271LiTdPNp6VwIEirt5Wy+oKoc=
 github.com/waypointmu/waypointmu v0.0.0-20261212184016-2f0a8018a9eb h1:qEIrucTHWQVPjike2KcOm6i12Z1DGG46PhLu5fsbPec=
 github.com/waypointmu/waypointmu v0.0.0-20261212184016-2f0a8018a9eb/go.mod h1:uHAb4alXQtpokIvkcA454poPdsihb3TRRk6HtG8U6mQ=
+github.com/waypointmu/waypointmu v0.0.0-20261212184452-fdbe8d116f88 h1:ZRyJkYh0OHTXB6nNdoSb6eGrUVjhSu+xXI8iEQFep/4=
+github.com/waypointmu/waypointmu v0.0.0-20261212184452-fdbe8d116f88/go.mod h1:uHAb4alXQtpokIvkcA454poPdsihb3TRRk6HtG8U6mQ=
+github.com/waypointmu/waypointmu v0.0.0-20261212184711-2bd2737e4e81 h1:2xGclq2KAyeD2YpoJWSrJI5Sn2Mvn0Zku+DYPx2NuWI=
+github.com/waypointmu/waypointmu v0.0.0-20261212184711-2bd2737e4e81/go.mod h1:uHAb4alXQtpokIvkcA454poPdsihb3TRRk6HtG8U6mQ=
 github.com/waypointmu/waypointmu/help v0.0.0-20261212042847-4325d8443e86 h1:Z9/tTCbSZ0QG3Vem3h4IuIgU0ZIHjJvI2Up2l7mhJ+4=
 github.com/waypointmu/waypointmu/help v0.0.0-20261212042847-4325d8443e86/go.mod h1:NDKICE6YXDomdgIOCwRmQZ6gnk8Q33zdTM1g9RKsneI=
 github.com/yosida95/uritemplate/v3 v3.0.2 h1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=
