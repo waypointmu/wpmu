@@ -10,10 +10,11 @@
 ;; Load the world definitions file (the WORLDFILE macro: ~/tiny.world by default) so worlds saved
 ;; with /saveworld are there without a /loadworld line in the config. It runs after the config, so
 ;; worlds the config defines come first and still win the "connect to the first world" rule.
+;; wpmu passes 0 when the file does not exist yet (a fresh install), so tfopen does not complain about it.
 ;; Turn it off with `/undef gtf_startup' in ~/.tfrc.
 /def -i gtf_startup = \
     /let _wf=$[worldfile()]%; \
-    /if ( _wf !~ "" ) \
+    /if ( _wf !~ "" & {1} !~ "0" ) \
         /let _fd=$[tfopen(_wf, "r")]%; \
         /if ( _fd >= 0 ) \
             /test tfclose(_fd)%; \

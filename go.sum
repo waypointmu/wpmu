@@ -34,6 +34,8 @@ github.com/waypointmu/gmcpkg v0.1.0-beta1.0.20261212210514-8f0c47b0d7c0 h1:qarJp
 github.com/waypointmu/gmcpkg v0.1.0-beta1.0.20261212210514-8f0c47b0d7c0/go.mod h1:jU6mKR3fU5bOGX9Oub3NHv365COxX+Y0XtnaO+jWQGg=
 github.com/waypointmu/gmcpkg v0.1.0-beta1.0.20261212211609-de7cd8d6a69e h1:n7nr5PezdnYUvEsvkoT8LOKanWEumhzLW6PscgxhG8k=
 github.com/waypointmu/gmcpkg v0.1.0-beta1.0.20261212211609-de7cd8d6a69e/go.mod h1:jU6mKR3fU5bOGX9Oub3NHv365COxX+Y0XtnaO+jWQGg=
+github.com/waypointmu/gmcpkg v0.1.0-beta2 h1:5BuqRfaAlNrEMqA0haTFmVYbhOhAHtEmTTXyMmlFK4E=
+github.com/waypointmu/gmcpkg v0.1.0-beta2/go.mod h1:jU6mKR3fU5bOGX9Oub3NHv365COxX+Y0XtnaO+jWQGg=
 github.com/waypointmu/go-pcre v0.1.0 h1:GYwR8MZu0c2bDf1eu7f6ApNQaeRuLeXRcr5cTX7qz08=
 github.com/waypointmu/go-pcre v0.1.0/go.mod h1:MZgkU/rIF15sOFDcFOJrb2ZCIBjcV+JEN7Q4Ld/G82A=
 github.com/waypointmu/gopher-lua v1.1.3-0.20261205141719-200c4347cf5c h1:JzihbtmZO4WveSBCMarhLi0UQft0uos9cvH6rpWrSDg=
@@ -58,8 +60,12 @@ github.com/waypointmu/waypointmu v0.0.0-20261212214059-fff501efcb19 h1:DdgiOSckn
 github.com/waypointmu/waypointmu v0.0.0-20261212214059-fff501efcb19/go.mod h1:pa7bBOApqylSYgHQKQGoyu/4ztOZiPBymifab42Z2w8=
 github.com/waypointmu/waypointmu v0.0.0-20261213153821-1509d6080b84 h1:UAK3aYHx25qbnqROXgMdtDvQRNVL2gjxa/3EbNNAUcQ=
 github.com/waypointmu/waypointmu v0.0.0-20261213153821-1509d6080b84/go.mod h1:pa7bBOApqylSYgHQKQGoyu/4ztOZiPBymifab42Z2w8=
+github.com/waypointmu/waypointmu v0.0.90 h1:k+ecgjj0sXdFaktATXLDwbD5YdOnoszDNvJmLJgkqRw=
+github.com/waypointmu/waypointmu v0.0.90/go.mod h1:wTLDTjWHPHeMt/gDwdoP81bo/g/yIZKZsiUwEPGg9Xk=
 github.com/waypointmu/waypointmu/help v0.0.0-20261212042847-4325d8443e86 h1:Z9/tTCbSZ0QG3Vem3h4IuIgU0ZIHjJvI2Up2l7mhJ+4=
 github.com/waypointmu/waypointmu/help v0.0.0-20261212042847-4325d8443e86/go.mod h1:NDKICE6YXDomdgIOCwRmQZ6gnk8Q33zdTM1g9RKsneI=
+github.com/waypointmu/waypointmu/help v0.0.29 h1:9El9HDxOv675dGaCeeJt8uS4wQ82IlYlcOeltf3csD0=
+github.com/waypointmu/waypointmu/help v0.0.29/go.mod h1:NDKICE6YXDomdgIOCwRmQZ6gnk8Q33zdTM1g9RKsneI=
 github.com/yosida95/uritemplate/v3 v3.0.2 h1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=
 github.com/yosida95/uritemplate/v3 v3.0.2/go.mod h1:ILOh0sOhIJR3+L/8afwt/kE++YT040gmv5BQTMR2HP4=
 golang.org/x/crypto v0.59.0 h1:xS2jhqYbzNrpvkWP2YTDf4TJwBy3ykR03i8vFDxEc7c=

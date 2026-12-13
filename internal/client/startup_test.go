@@ -119,6 +119,21 @@ func TestStartupWorldFileIsAMacroTheConfigCanRemove(t *testing.T) {
 	}
 }
 
+// A fresh install has no world file yet: the world file is named but missing, and starting says nothing about it.
+func TestStartupSaysNothingOfAMissingWorldFile(t *testing.T) {
+	home := t.TempDir()
+	c, scr := startClient(t, home, false)
+	c.Flush()
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/def -i WORLDFILE=" + filepath.ToSlash(filepath.Join(home, ".wpmu", "worlds.tf")))
+		c.runStartupMacro()
+	})
+	c.Flush()
+	if txt := scr.Text(); strings.Contains(txt, "tfopen") || strings.Contains(txt, "No such file") {
+		t.Fatalf("a missing world file was reported:\n%s", txt)
+	}
+}
+
 func TestWorldfileFunction(t *testing.T) {
 	home := t.TempDir()
 	c, _ := startClient(t, home, true)

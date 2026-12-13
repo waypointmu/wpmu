@@ -484,8 +484,15 @@ func (c *Client) setWorldFile() {
 
 // runStartupMacro runs the gtf_startup macro (gtflib/gtf/startup.tf) if it is still defined: gtf's own startup steps, written in the language so a
 // personal config can change or remove them. It runs after the personal config; -f skips it together with the config.
+//
+// It says whether the world file exists (the macro's argument: 0 or 1), since a /tfopen of a missing file is an
+// error the player would see on every start of a fresh install, before any world was saved.
 func (c *Client) runStartupMacro() {
-	c.in.Exec("/if ( ismacro(\"gtf_startup\") ) /gtf_startup%; /endif")
+	have := "0"
+	if p := worldFilePath(c); p != "" && fileExists(p) {
+		have = "1"
+	}
+	c.in.Exec("/if ( ismacro(\"gtf_startup\") ) /gtf_startup " + have + "%; /endif")
 }
 
 func (c *Client) banner() {
