@@ -265,6 +265,8 @@ type bridgeSession struct {
 	ws     *websocket.Conn
 	done   chan struct{} // closed when the attached WebSocket goes away; the handler waits on it
 	buf    []byte        // game output while no browser is attached
+	neg    negotiation   // the telnet options the game has turned on
+	served bool          // a browser has been attached before, so the next one is new to the game
 	hold   time.Duration
 	timer  *time.Timer
 	closed bool
@@ -309,6 +311,10 @@ func (s *bridgeSession) attach(conn *websocket.Conn, done chan struct{}) bool {
 	}
 	held := s.buf
 	s.buf = nil
+	if s.served {
+		held = append(s.neg.replay(), held...)
+	}
+	s.served = true
 	s.mu.Unlock()
 
 	if old != nil {
@@ -403,6 +409,7 @@ func (s *bridgeSession) send(p []byte) bool {
 		s.wmu.Unlock()
 		return false
 	}
+	s.neg.feed(p)
 	ws := s.ws
 	if ws == nil {
 		s.buf = append(s.buf, p...)

@@ -148,6 +148,24 @@ func TestFreshDialsAgain(t *testing.T) {
 	eventually(t, "one session", func() bool { return len(b.Sessions()) == 1 })
 }
 
+func TestResumeRepeatsTheGamesOffers(t *testing.T) {
+	b, games, dial := heldRelay(t)
+	first := dial("d1")
+	game := <-games
+	go game.Write([]byte{iac, will, 201})
+	if got := readText(t, first); got != string([]byte{iac, will, 201}) {
+		t.Fatalf("first read %v", []byte(got))
+	}
+	_ = first.CloseNow()
+	eventually(t, "the session to be held", func() bool {
+		s := b.Sessions()
+		return len(s) == 1 && !s[0].Attached
+	})
+	if got := readText(t, dial("d1")); got != string([]byte{iac, will, 201}) {
+		t.Fatalf("the new page was told %v", []byte(got))
+	}
+}
+
 func TestSetLimitsAppliesToNewConnections(t *testing.T) {
 	b := NewBridge(DefaultConfig(), nil)
 	l := b.Limits()
