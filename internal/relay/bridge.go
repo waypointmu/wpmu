@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -33,7 +32,9 @@ var (
 // /telnet?host=H&port=P&tls=1&device=ID with a mudstandards.org subprotocol, the bridge validates
 // the target, dials the game, and pipes bytes. A session is keyed by the browser's device id and
 // target: when the tab closes (or refreshes), the game connection is held for relay_hold_time and
-// a reconnect with the same device reattaches it, replaying what the game sent meanwhile.
+// a reconnect with the same device reattaches it, replaying what the game sent meanwhile. A browser
+// that closes with the normal status (the player disconnected) ends the game connection instead,
+// and a second attach for the same key takes the session over from the first.
 type Bridge struct {
 	cfg Config
 	log *slog.Logger
@@ -140,7 +141,7 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "relay bridge is off", http.StatusNotFound)
 		return
 	}
-	ip := clientIP(r)
+	ip := clientIP(r, b.cfg.TrustedProxies)
 	if !b.acquire(ip) {
 		http.Error(w, "too many connections", http.StatusTooManyRequests)
 		return
@@ -230,8 +231,12 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 
 	s = &bridgeSession{b: b, key: key, id: key, device: device, user: user, target: t, game: game, hold: hold, created: time.Now(), last: time.Now()}
 	b.mu.Lock()
+	prev := b.sessions[key]
 	b.sessions[key] = s
 	b.mu.Unlock()
+	if prev != nil {
+		prev.close("replaced by a newer connection") // never leave a session no one can list or kick
+	}
 	go s.readGame()
 	s.attach(conn, done)
 	b.log.Info("relay: connected", "ip", ip, "host", t.host, "port", t.port, "tls", t.tls)
@@ -262,13 +267,34 @@ type bridgeSession struct {
 
 const maxHoldBuffer = 512 << 10 // keep the last 512 KiB while detached
 
-// attach gives the session a new browser connection and replays what the game sent while detached.
+// statusTakenOver closes a socket whose session another window of the same browser attached to.
+const statusTakenOver = websocket.StatusCode(4001)
+
+const (
+	writeTimeout     = 30 * time.Second
+	maxClientMessage = 1 << 20
+)
+
+// write sends one frame. The caller holds wmu.
+func write(ws *websocket.Conn, p []byte) error {
+	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
+	defer cancel()
+	return ws.Write(ctx, websocket.MessageBinary, p)
+}
+
+// attach gives the session a browser connection and replays what the game sent while detached.
+// A socket already attached is closed: the newest window wins. It reports false when the session
+// has ended.
 func (s *bridgeSession) attach(conn *websocket.Conn, done chan struct{}) bool {
+	// wmu is taken before the socket is published, so held output is written before newer output.
+	s.wmu.Lock()
 	s.mu.Lock()
-	if s.closed || s.ws != nil {
+	if s.closed {
 		s.mu.Unlock()
+		s.wmu.Unlock()
 		return false
 	}
+	old, oldDone := s.ws, s.done
 	s.ws = conn
 	s.done = done
 	s.last = time.Now()
@@ -280,14 +306,20 @@ func (s *bridgeSession) attach(conn *websocket.Conn, done chan struct{}) bool {
 	s.buf = nil
 	s.mu.Unlock()
 
-	if len(held) > 0 {
-		s.wmu.Lock()
-		err := conn.Write(context.Background(), websocket.MessageBinary, held)
-		s.wmu.Unlock()
-		if err != nil {
-			s.detach(conn)
-			return true
+	if old != nil {
+		if oldDone != nil {
+			close(oldDone)
 		}
+		go old.Close(statusTakenOver, "opened in another window")
+	}
+	var err error
+	if len(held) > 0 {
+		err = write(conn, held)
+	}
+	s.wmu.Unlock()
+	if err != nil {
+		s.detach(conn)
+		return true
 	}
 	go s.readClient(conn)
 	return true
@@ -307,7 +339,7 @@ func (s *bridgeSession) detach(conn *websocket.Conn) {
 		close(done)
 	}
 	if s.hold > 0 {
-		s.timer = time.AfterFunc(s.hold, func() { s.close("held connection expired") })
+		s.timer = time.AfterFunc(s.hold, s.expire)
 		s.mu.Unlock()
 		return
 	}
@@ -318,11 +350,72 @@ func (s *bridgeSession) detach(conn *websocket.Conn) {
 	s.close("browser closed")
 }
 
+// expire ends a held session, unless a browser attached while the timer was firing.
+func (s *bridgeSession) expire() {
+	s.mu.Lock()
+	attached := s.ws != nil
+	s.mu.Unlock()
+	if !attached {
+		s.close("held connection expired")
+	}
+}
+
+// readClient copies the browser's bytes to the game. How the socket closes decides what happens to
+// the game: the normal status is the player disconnecting; anything else (a reload or closed tab
+// sends "going away", a lost network sends nothing) holds the session for a resume.
 func (s *bridgeSession) readClient(conn *websocket.Conn) {
-	nc := websocket.NetConn(context.Background(), conn, websocket.MessageBinary)
-	_, _ = io.Copy(s.game, nc)
-	nc.Close()
-	s.detach(conn)
+	conn.SetReadLimit(maxClientMessage)
+	for {
+		_, p, err := conn.Read(context.Background())
+		if err == nil {
+			_, err = s.game.Write(p)
+		}
+		if err == nil {
+			continue
+		}
+		if websocket.CloseStatus(err) == websocket.StatusNormalClosure {
+			s.mu.Lock()
+			current := s.ws == conn
+			s.mu.Unlock()
+			if current {
+				s.close("closed by the player")
+				return
+			}
+		}
+		_ = conn.CloseNow()
+		s.detach(conn)
+		return
+	}
+}
+
+// send writes game output to the attached browser, or keeps it while there is none. It reports
+// whether the session took it.
+func (s *bridgeSession) send(p []byte) bool {
+	s.wmu.Lock()
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		s.wmu.Unlock()
+		return false
+	}
+	ws := s.ws
+	if ws == nil {
+		s.buf = append(s.buf, p...)
+		if len(s.buf) > maxHoldBuffer {
+			s.buf = s.buf[len(s.buf)-maxHoldBuffer:]
+		}
+	}
+	s.mu.Unlock()
+	var err error
+	if ws != nil {
+		err = write(ws, p)
+	}
+	s.wmu.Unlock()
+	if err != nil {
+		s.detach(ws)
+		return false
+	}
+	return true
 }
 
 func (s *bridgeSession) readGame() {
@@ -331,27 +424,9 @@ func (s *bridgeSession) readGame() {
 		n, err := s.game.Read(buf)
 		if n > 0 {
 			s.mu.Lock()
-			if s.closed {
-				s.mu.Unlock()
-				return
-			}
-			ws := s.ws
 			s.last = time.Now()
-			if ws == nil {
-				s.buf = append(s.buf, buf[:n]...)
-				if len(s.buf) > maxHoldBuffer {
-					s.buf = s.buf[len(s.buf)-maxHoldBuffer:]
-				}
-				s.mu.Unlock()
-			} else {
-				s.mu.Unlock()
-				s.wmu.Lock()
-				werr := ws.Write(context.Background(), websocket.MessageBinary, buf[:n])
-				s.wmu.Unlock()
-				if werr != nil {
-					s.detach(ws)
-				}
-			}
+			s.mu.Unlock()
+			s.send(buf[:n])
 		}
 		if err != nil {
 			s.close("game closed: " + err.Error())
@@ -455,21 +530,33 @@ func (b *Bridge) originOK(r *http.Request) bool {
 	return false
 }
 
-// clientIP is the address used for the per-IP quota.
-func clientIP(r *http.Request) string {
+// clientIP is the address used for the per-IP limits: the peer, or, when the peer is a trusted
+// reverse proxy, the last address that proxy added to X-Forwarded-For.
+func clientIP(r *http.Request, trusted []*net.IPNet) string {
+	peer := r.RemoteAddr
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		return host
+		peer = host
 	}
-	return r.RemoteAddr
+	ip := net.ParseIP(peer)
+	for _, n := range trusted {
+		if ip != nil && n.Contains(ip) {
+			list := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+			if last := strings.TrimSpace(list[len(list)-1]); net.ParseIP(last) != nil {
+				return last
+			}
+			break
+		}
+	}
+	return peer
 }
 
 func (b *Bridge) acquire(ip string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.cfg.MaxClients > 0 && b.clients.Load() >= int64(b.cfg.MaxClients) {
+	if max := b.maxClients.Load(); max > 0 && b.clients.Load() >= max {
 		return false
 	}
-	if b.cfg.MaxPerIP > 0 && b.perIP[ip] >= b.cfg.MaxPerIP {
+	if max := b.maxPerIP.Load(); max > 0 && int64(b.perIP[ip]) >= max {
 		return false
 	}
 	b.clients.Add(1)
@@ -718,30 +805,9 @@ func (b *Bridge) Wall(text string) int {
 	b.mu.Unlock()
 	n := 0
 	for _, s := range list {
-		s.mu.Lock()
-		if s.closed {
-			s.mu.Unlock()
-			continue
-		}
-		ws := s.ws
-		if ws == nil {
-			s.buf = append(s.buf, line...)
-			if len(s.buf) > maxHoldBuffer {
-				s.buf = s.buf[len(s.buf)-maxHoldBuffer:]
-			}
-			s.mu.Unlock()
+		if s.send(line) {
 			n++
-			continue
 		}
-		s.mu.Unlock()
-		s.wmu.Lock()
-		err := ws.Write(context.Background(), websocket.MessageBinary, line)
-		s.wmu.Unlock()
-		if err != nil {
-			s.detach(ws)
-			continue
-		}
-		n++
 	}
 	return n
 }
