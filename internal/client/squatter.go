@@ -11,6 +11,7 @@ package client
 
 import (
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,6 +22,7 @@ import (
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/relay"
 	"github.com/waypointmu/wpmu/internal/squatter"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
@@ -94,6 +96,10 @@ func (c *Client) squatCheck() {
 		b.WriteString(c.in.Var(n))
 		b.WriteByte(0)
 	}
+	for _, n := range relay.ConfigVars {
+		b.WriteString(c.in.Var(n))
+		b.WriteByte(0)
+	}
 	sig := b.String()
 	if sig == c.sq.sig {
 		return
@@ -106,7 +112,72 @@ func (c *Client) squatCheck() {
 			c.privateLine("% squatter: " + w)
 		}
 	}
+	c.sq.relayApply()
 	c.sq.sq.Apply(cfg, c.squatSeed)
+}
+
+// relayApply reads the relay_* variables and serves the bridge (and later the admin API) on the
+// squatter's server. It is called before Apply so the next listen serves them. Changing relay
+// variables at run time needs a restart: the squatter only restarts its listener when a squatter_*
+// variable changed.
+func (st *squatState) relayApply() {
+	cfg, warns := relay.ConfigFromVars(st.c.in.Var, st.c.cfg.HomeDir)
+	for _, w := range warns {
+		if !st.warned[w] {
+			st.warned[w] = true
+			st.c.privateLine("% relay: " + w)
+		}
+	}
+	if !cfg.Enabled {
+		st.sq.SetExtra(nil)
+		return
+	}
+	if err := cfg.Validate(); err != nil {
+		st.c.privateLine("% relay: " + err.Error())
+		st.sq.SetExtra(nil)
+		return
+	}
+	extra := map[string]http.Handler{}
+	used := map[string]bool{"/swp": true, "/tfsp": true} // the squatter's own paths
+	var users *relay.Users
+	var tokens *relay.Tokens
+	if cfg.UsersFile != "" {
+		users = relay.NewUsers(cfg.UsersFile)
+		if err := users.Load(); err != nil {
+			st.c.privateLine("% relay: " + err.Error())
+		}
+		tokens = relay.NewTokens(cfg.TokenTTL)
+	}
+	var bridge *relay.Bridge
+	if cfg.Bridge {
+		if used[cfg.Path] {
+			st.c.privateLine("% relay: " + cfg.Path + " is the squatter's own path; the bridge is off")
+		} else {
+			bridge = relay.NewBridge(cfg, nil)
+			bridge.SetAuth(users, tokens)
+			extra[cfg.Path] = bridge.Handler()
+			used[cfg.Path] = true
+		}
+	}
+	extra["/health"] = relay.HealthHandler(bridge)
+	if cfg.AuthFile != "" {
+		if used[cfg.AdminPath] {
+			st.c.privateLine("% relay: " + cfg.AdminPath + " is already in use; the admin API is off")
+		} else {
+			admin := relay.NewAdmin(cfg, nil)
+			admin.SetBridge(bridge)
+			admin.SetPlayers(users, tokens)
+			admin.SetWall(func(text string) {
+				st.c.run.Do(func(*gtfparser.Interp) { st.c.privateLine("% RELAY: " + text) })
+			})
+			extra[cfg.AdminPath] = admin.Handler()
+			extra[cfg.AdminPath+"/"] = admin.Handler()
+			if users != nil {
+				extra["/auth"] = admin.AuthHandler()
+			}
+		}
+	}
+	st.sq.SetExtra(extra)
 }
 
 // squatSeed registers the connections that exist when the squatter is switched on, with the text

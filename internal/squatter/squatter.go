@@ -157,6 +157,8 @@ type Squatter struct {
 	heads     *remote.Server // ext.head (nil: not served)
 	localHead head.ID        // the local terminal's hub head (Options.LocalHead)
 
+	extra map[string]http.Handler // relay bridge and admin endpoints, served beside the SWP path
+
 	wmu     sync.Mutex // world edit bookkeeping (naws.go / worlds_x.go)
 	wlimits map[string]bool
 }
@@ -239,6 +241,14 @@ func (s *Squatter) Active() bool { return s.active.Load() }
 
 // Config returns the configuration last applied.
 func (s *Squatter) Config() Config { s.mu.Lock(); defer s.mu.Unlock(); return s.cfg }
+
+// SetExtra registers extra HTTP endpoints served beside the SWP path (the relay bridge and admin
+// API). Call before Apply so the next listen serves them; a nil or empty map serves only SWP.
+func (s *Squatter) SetExtra(extra map[string]http.Handler) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.extra = extra
+}
 
 // Apply makes the squatter match cfg: start, stop or restart the listener as needed.
 // Engine goroutine. Sessions survive a restart of the listener; they are dropped only when
@@ -423,7 +433,19 @@ func (s *Squatter) serve(cfg Config, as *auth.Store, tcfg *tls.Config, fp string
 // configuration it cannot express falls back to the standard library: such a client is simply dropped
 // by a restart and reconnects).
 func (s *Squatter) listen(r *running, raw net.Listener) {
-	hs := &http.Server{Handler: r.srv.Handler(), ReadHeaderTimeout: 10 * time.Second,
+	handler := r.srv.Handler()
+	s.mu.Lock()
+	extra := s.extra
+	s.mu.Unlock()
+	if len(extra) > 0 {
+		mux := http.NewServeMux()
+		mux.Handle(r.cfg.Path(), handler)
+		for p, h := range extra {
+			mux.Handle(p, h)
+		}
+		handler = mux
+	}
+	hs := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second,
 		ErrorLog: slog.NewLogLogger(s.log.Handler(), slog.LevelWarn)}
 	var l net.Listener = raw
 	if r.tcfg != nil {
