@@ -50,7 +50,6 @@ Save the session for a bug report, or to play it back in a test:
 ## The panels
 
 * **Console** runs what you type in the world you pick, in TF, Lua or JavaScript, as you: the same state `/lua` and `/js` use, with the same time limits. Lua and JavaScript results come back as trees: tables, objects and arrays open level by level. Errors show their message and where they happened (`file:line`). Script errors from triggers, timers and packages appear here too, with warnings and notes; filter them by text and level.
-* **Network** shows the game's bytes in both directions with the time: text, telnet negotiation (WILL, WONT, DO, DONT with each option's name), subnegotiations (GMCP, MSDP, MSSP, ATCP, TTYPE, NAWS, CHARSET, NEW-ENVIRON), prompts (GA and EOR), and where compression (MCCP) starts and stops. GMCP and the other out-of-band messages open as trees; game interface traffic (CMCP) is marked. Each entry can show its raw bytes. Filter by text or kind, pause, and export.
 * **Events** lists the events raised for scripts, from the client (connections, GMCP, telnet options, windows) and from scripts themselves, with their values.
 * **Elements**, **Sources**, **Storage** and **Performance** are coming: the window tree with what each piece belongs to; loaded packages, their files, triggers, aliases, timers and keys with how often each fired; each package's stored data; and where time goes.
 

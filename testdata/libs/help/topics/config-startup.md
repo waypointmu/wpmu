@@ -11,7 +11,6 @@ wpmu has no settings screen. You configure it with variables and commands, and y
 
 ## Variables
 
-A setting is a variable. `/set name=value` changes it at once (no spaces around the `=`), `/set name` shows it, and `/set` alone lists them all. In text and expressions a variable is written `%name`. wpmu re-reads its own settings (the `squatter_*` and `cmcp_*` families and the screen and wrapping variables) after every command, so a change takes effect immediately.
 
 ```
 /set more=on                  pause output a screenful at a time
@@ -54,7 +53,6 @@ The standard library ends by loading a file called `local.tf` from its own folde
 
 ## wpmu's own settings folder: ~/.wpmu
 
-Things wpmu writes itself live in its data folder, `~/.wpmu` (on Windows `%APPDATA%\WaypointMU`; the environment variable `WPMU_HOME` names another): `config.json` (update settings), the world list `worlds.tf`, saved layouts in `layouts/`, console protocol data in `cmcp/`, downloaded libraries in `libs/`, the squatter's certificate and paired devices in `squatter/`. The WaypointMU Client uses the same folder. The full list is in [[Files and folders]].
 
 ## Where settings come from, in order
 

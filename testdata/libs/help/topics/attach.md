@@ -37,12 +37,10 @@ with the one `wpmu --pair` printed before trusting it.
 
 A head that speaks SWP's `ext.head`
 extension gets everything a window in the same process would: the session text from the engine's
-scrollback (with what it missed replayed when it comes back), the CMCP screens and other widget
 trees, each world's window layout, and its keys, clicks and window size go back to the engine.
 
 A headless engine has no screen of its own, so scripts that ask what the display can do
 (`wpmu.display()`) are told about the attached head. Until one has attached, `%headless_display`
-decides: `gui` (the default: CMCP games get their graphical screens, ready for the first window),
 `tui`, or `headless` (no screens).
 
 ## What the game is told
@@ -50,7 +48,6 @@ decides: `gui` (the default: CMCP games get their graphical screens, ready for t
 The engine holds the one game connection for every display, so it describes the displays, not
 itself (any wpmu with `squatter=on` does the same, its own terminal counted as one display):
 
-- **CMCP**: the client announcement says `squatter` and lists each display; what the game may send
   is what the richest display can show (a GUI's graphical screens, its widgets, sound). It is
   announced again whenever a display attaches, leaves or changes. Each display draws what it can
   and simplifies the rest. With none attached, `%headless_display` is announced.
@@ -116,5 +113,4 @@ match is refused before anything is sent. This wpmu's device key is `~/.wpmu/att
 (readable by you only); it signs a fresh challenge on every connect and never leaves the machine.
 The pairing code is used once. Plain connections are refused except to this machine with `-l`.
 
-What wpmu shows of an attached session is its text; the CMCP screens of attached sessions are drawn
 by the WaypointMU Client.

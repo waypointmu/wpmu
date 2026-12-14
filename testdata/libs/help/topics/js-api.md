@@ -143,13 +143,9 @@ See [[Security and permissions]].
 | `wpmu.crypto.sha256(text)` | the SHA-256 of a string, in hex |
 | `wpmu.encoding.base64ToText(b64)` | decode base64 to text |
 
-## CMCP
-
-`wpmu.cmcp` gives the CMCP console protocol's state, data and commands to the CMCP console client (see [[CMCP console protocol]]). A script rarely needs it.
-
 ## Not available yet
 
-`wpmu.commands.add`, `wpmu.media`, `wpmu.session`, `wpmu.head`, `wpmu.pkg`, `wpmu.ui.notice` and `wpmu.cmcp.views.register` exist so scripts can test for them, but calling one throws an error.
+`wpmu.commands.add`, `wpmu.media`, `wpmu.session`, `wpmu.head`, `wpmu.pkg`, `wpmu.ui.notice` exist so scripts can test for them, but calling one throws an error.
 
 ## See also
 

@@ -53,7 +53,6 @@ world's text waits in its window while it is in the background. When you come ba
 unseen text starts. With `%virtscreen` off all worlds share one window and wpmu prints `---- World name ----` when you switch.
 
 There are no other windows in the scripting language. Lua's Mudlet windows and the console protocol draw extra areas in both
-clients: [[Mudlet compatibility]], [[CMCP console protocol]].
 
 ## The pager
 

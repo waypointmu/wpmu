@@ -56,7 +56,6 @@ a command (`/help /def`), a function (`/help strlen()`) or an idea
 | Scripting language | how macros, triggers, hooks, patterns, variables and expressions work |
 | Library | the commands TinyFugue's library adds: aliases, tick timers, text tools and more |
 | Lua and JavaScript | the other two scripting languages and their API |
-| Console protocol | CMCP, the protocol some games use to draw ship consoles |
 | Reference | troubleshooting, the glossary, TinyFugue compatibility |
 | About | reporting a problem, copyright and licences |
 

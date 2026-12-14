@@ -34,7 +34,6 @@ only: tui
 
 Scripts start afresh: the packages of the carried worlds run again, and so do the files you loaded with `/loadlua` or `/loadjs`, but what their Lua and JavaScript held in memory is gone.
 
-A game that supports the console protocol is told to start the exchange again afterwards; see [[CMCP console protocol]].
 
 ## What is not kept
 

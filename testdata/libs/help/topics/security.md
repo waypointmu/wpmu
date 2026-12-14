@@ -50,7 +50,6 @@ Remembered answers are kept in `client-grants.json` in the data folder and liste
 
 ### wpmu does not ask yet
 
-wpmu has no permission prompt yet: a request is refused with a line that says so. The `cmcp-0.2` extension gets the GMCP packages of its game automatically, for the world it runs in. For Mudlet packages, file access is granted by hand with `/package grant` (see [[Packages]]).
 
 ## Script limits
 
@@ -98,7 +97,6 @@ It stops scripts, packages and extensions; your TinyFugue macros keep running. S
 * **Libraries** (tf-lib, cairn-tf, help, mudlet-lua) are signed releases; their checksums are recorded when they are downloaded and checked at every start. See [[Libraries]].
 * **WaypointMU packages** (`.wpk`) install only when the package registry vouches for that exact release.
 * **Mudlet packages** carry no signature, so wpmu shows what one contains and asks before installing it. A package a game offers is ignored unless you change `mudlet_push`. See [[Packages]].
-* **CMCP layout packs** are data, not programs. They are fetched only from the game's own address (or places you list), checked against the checksum the game announced, and the key that signed them is remembered the first time. See [[CMCP layout packs]].
 * **Connections**: TLS certificates are checked by default (TinyFugue does not check them); a self-signed one can be pinned. See [[Connecting to a game]], "Certificates".
 
 ## See also

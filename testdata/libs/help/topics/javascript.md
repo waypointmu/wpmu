@@ -6,7 +6,6 @@ order: 40
 ---
 # JavaScript scripting
 
-Both clients run **JavaScript** (modern JavaScript, with modules, promises and `async` functions) next to the scripting language and Lua. It is the language the client's own extensions are written in, such as the CMCP console client, and your scripts use the same `wpmu` API they do.
 
 JavaScript is the same in wpmu and the WaypointMU Client.
 

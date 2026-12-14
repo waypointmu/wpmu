@@ -68,4 +68,3 @@ A layout file is an ordinary script made of `/layout new` and `/panel` lines, so
 
 Panels and layouts survive [[Restarting without dropping connections]]; the pixels of canvases do not — [[Canvases and sprites]].
 
-See also: [[Panel templates]], [[Canvases and sprites]], [[CMCP console protocol]].

@@ -32,9 +32,7 @@ When everything is there:
 
 ## Details
 
-* The libraries are the TinyFugue library (tf-lib), Mudlet's Lua library (mudlet-lua), and the CMCP extension and the widget toolkit it uses. Each is a signed release listed in the WaypointMU registry, checked before it is installed. See [[Libraries]].
 * They go into `libs` in your data folder (`~/.wpmu/libs`), shared with wpmu: a library either program downloaded serves both.
-* The download runs in the background; the client stays usable. When it is done, a newly installed TinyFugue library is loaded straight away, and CMCP starts in worlds that use it.
 * Running `/fetch_libs` also forgets an earlier "Not now" at the first-run library question. The same download is offered from the Tools menu (Libraries).
 * In wpmu, quit and run `wpmu --fetch-libs` in a shell (add `--yes` to skip the question); `wpmu --libs` lists what is installed.
 

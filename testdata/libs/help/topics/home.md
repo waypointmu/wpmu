@@ -38,7 +38,6 @@ The [[Squatter]] holds your connections even when you close the terminal and let
 
 ## The console protocol
 
-[[CMCP console protocol]] explains how a game can show consoles (helm, sensors, damage control) in your terminal, [[CMCP keys and commands]] how to operate them from the keyboard, and [[CMCP settings]] how to change the look.
 
 ## Reference
 

@@ -53,7 +53,6 @@ A number typed with Esc and a digit (Esc 5) repeats the next command that many t
 
 ```
 /bind ^Xh = /echo hello       bind Ctrl-X then h
-/bind ^[OS = /cmcp focus      bind a function key's escape sequence
 /listbind                     list your bindings
 /unbind ^Xh                   remove one
 /dokey recallb                run a built-in key action by name
@@ -65,7 +64,6 @@ If a key does nothing or types odd characters, your terminal probably sends a se
 
 ## Keys that belong to other features
 
-* CMCP console screens add their own keys (Tab and F2 into the screen, F3, F4, F5, F6, Alt-A): [[CMCP keys and commands]].
 * A remote client attached to the [[Squatter]] does not use these keys at all.
 
 See also: [[Getting around]].

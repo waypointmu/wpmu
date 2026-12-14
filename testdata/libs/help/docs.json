@@ -69,55 +69,6 @@
       ]
     },
     {
-      "name": "cmcp-keys",
-      "title": "CMCP keys and commands",
-      "file": "topics/cmcp-keys.md",
-      "section": "Console protocol",
-      "order": 20,
-      "keywords": [
-        "cmcp-keys",
-        "/cmcp",
-        "cmcp-commands"
-      ]
-    },
-    {
-      "name": "cmcp-packs",
-      "title": "CMCP layout packs",
-      "file": "topics/cmcp-packs.md",
-      "section": "Console protocol",
-      "order": 40,
-      "keywords": [
-        "cmcp-packs",
-        "packs"
-      ]
-    },
-    {
-      "name": "cmcp-settings",
-      "title": "CMCP settings",
-      "file": "topics/cmcp-settings.md",
-      "section": "Console protocol",
-      "order": 30,
-      "keywords": [
-        "cmcp-settings",
-        "cmcp-themes",
-        "themes",
-        "cmcp-variables"
-      ]
-    },
-    {
-      "name": "cmcp",
-      "title": "CMCP console protocol",
-      "file": "topics/cmcp.md",
-      "section": "Console protocol",
-      "order": 10,
-      "keywords": [
-        "cmcp",
-        "console-protocol",
-        "consoles",
-        "cobra"
-      ]
-    },
-    {
       "name": "cmd-addtiny",
       "title": "/addtiny and the other world shortcuts",
       "file": "topics/cmd-addtiny.md",
@@ -2722,24 +2673,6 @@
         "utils",
         "utilities",
         "/shl"
-      ]
-    },
-    {
-      "name": "libraries",
-      "title": "Libraries",
-      "file": "topics/libraries.md",
-      "section": "Start here",
-      "order": 30,
-      "keywords": [
-        "libraries",
-        "libs",
-        "tf-lib",
-        "mudlet-lua",
-        "cmcp-0.2",
-        "library download",
-        "--fetch-libs",
-        "tf_lib_dir",
-        "libs.declined"
       ]
     },
     {

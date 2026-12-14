@@ -43,7 +43,6 @@ Just one world:
 
 ## Details
 
-* `/scripts off` stops at once every Lua state and JavaScript runtime (or the one world's): their triggers, aliases, timers and windows go away, and so do the packages and extensions that run in them, such as a CMCP screen. Your TinyFugue-compatible macros, triggers and hooks are not touched.
 * While scripts are off, `/lua`, `/loadlua`, `/lua_reload`, `/js` and `/loadjs` print a note saying so and do nothing.
 * `/scripts on` allows scripts again. It does not restart what was stopped: the next `/lua` or `/js` starts a fresh state, and you load your scripts again (in wpmu, reconnecting a world also starts its packages again).
 * `/scripts on` without `-w` also clears every world's own switch.

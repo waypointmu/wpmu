@@ -32,18 +32,13 @@ See and switch the client extensions: the parts of WaypointMU written as scripts
 
 ## Examples
 
-No CMCP screen in one world:
 
 ```
-/extensions off cmcp-0.2
-% cmcp-0.2 is off in mymud. No CMCP screen there until it is on again.
 ```
 
 And back to the usual setting:
 
 ```
-/extensions default cmcp-0.2
-% cmcp-0.2 follows the global switch in mymud.
 ```
 
 ## Details
@@ -59,4 +54,3 @@ Not a TinyFugue command: a WaypointMU addition.
 
 ## See also
 
-[[Extensions]], [[CMCP console protocol]], [[Libraries]], [[/package]], [[/scripts]]

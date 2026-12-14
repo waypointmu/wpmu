@@ -7,7 +7,6 @@ only: tui
 ---
 # wpmu variables
 
-Variables are set with `/set name=value`, shown with `/set name`, and used as `%name` — [[Configuration and startup files]]. This page covers the variables that wpmu sets itself and the TinyFugue ones that shape wpmu's screen. The squatter and console protocol have settings of their own: [[Squatter settings]] and [[CMCP settings]]. The rest of the language's variables are in [[Variables]].
 
 ## Set by wpmu (read only for practical purposes)
 
@@ -49,7 +48,6 @@ wpmu finds out what your terminal can do: first from the environment (`TERM`, `C
 | variable | values | meaning |
 |---|---|---|
 | `color_depth` | auto, mono, 16, 256, 24 | colours wpmu draws with. 24 is true colour; 256 and 16 pick the nearest colour by eye (OKLab). mono draws attributes only. auto detects it; `NO_COLOR` means mono |
-| `mouse` | auto, on, off | wpmu takes the mouse: the wheel scrolls the history (and a panel under the pointer), a drag selects and copies, clicks work in panels and CMCP screens. auto takes it while panels, popups or console screens are up, and over plain output only on your own computer or inside tmux with tmux's `mouse` on, so the terminal's own selection keeps working elsewhere (see [[Mouse, copying and tmux]]). on takes it always; off never. While wpmu has it, Shift-drag (Option-drag in iTerm, Fn-drag in Terminal.app) still uses the terminal's own selection |
 | `images` | auto, kitty, sixel, halfblock, off | how pictures are drawn (for later use: wpmu draws none yet) |
 | `links` | auto, on, off | clickable links (OSC 8) where the terminal supports them (for later use) |
 | `term_probe` | on, off | ask the terminal what it supports. off uses the environment only |

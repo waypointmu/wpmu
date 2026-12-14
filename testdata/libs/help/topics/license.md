@@ -20,7 +20,6 @@ This help is wpmu's own: it does not use TinyFugue's manual.
 ## Other people's work in wpmu
 
 * **gtfparser**, the scripting engine that runs the language, is a separate project by the same author, shared with other programs. It follows the regular-expression behaviour of the [PCRE2](https://www.pcre.org/) project.
-* **The CMCP core**, a shared library that implements the console protocol, is also a separate project; wpmu only adds the terminal drawing and the keys.
 * **The squatter** is the remote-access server inside wpmu that [[Squatter]] describes. It speaks the protocol of the SquatClient apps.
 * wpmu includes a copy of Go's standard `crypto/tls` package with a small patch that lets a TLS connection be carried across a restart. That code is Copyright The Go Authors and is under the BSD license that comes with Go; its license, notice and patent grant files are kept with it. wpmu also uses the Go packages `golang.org/x/crypto`, `golang.org/x/image`, `golang.org/x/sys` and `golang.org/x/term` and the `github.com/coder/websocket` library, under their own licenses.
 

@@ -29,7 +29,6 @@ mudlet-lua. See [[Libraries]].
 
 **tf-lib**: TinyFugue's standard library, its `.tf` files, unchanged. See [[The TinyFugue library]].
 
-**Extension**: a script that adds a feature to the client, such as cmcp-0.2 for CMCP consoles. See [[Extensions]].
 
 **Package**: a bundle of scripts you install from a package source, for a game or a feature. See [[Packages]].
 
@@ -117,8 +116,6 @@ See [[Telnet and game protocols]].
 
 **MXP**, **Pueblo**: markup a game can send for links, colours and styles.
 
-**CMCP**: the console protocol some games use to describe ship consoles, drawn as gauges, radar and buttons. See
-[[CMCP console protocol]].
 
 **Mudlet**: another MU* client; WaypointMU can run Mudlet's Lua scripts and packages. See [[Mudlet compatibility]].
 

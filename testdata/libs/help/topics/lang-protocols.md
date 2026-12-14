@@ -49,7 +49,6 @@ Client reports `XTERM-256COLOR` with 256 colours and true colour.
 GMCP carries structured data (JSON) beside the text: your character's vitals, the room, channels. When the game turns it on, the
 client sends `Core.Hello` with its name and version and `Core.Supports.Set` with `Char 1`, `Room 1`, `Comm 1`, `Core 1`, `Group 1`
 and `Client.Media 1`. Packages and extensions can add more; while the console protocol is on, `Cobra` is added for it
-([[CMCP console protocol]]).
 
 Each message runs the GMCP hook with the package name and the JSON as its argument text:
 

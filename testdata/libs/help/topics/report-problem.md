@@ -32,7 +32,6 @@ there.
 * **Your system.** The operating system. For wpmu, also the terminal program, the value of `TERM`, whether you use tmux or screen,
   and whether the terminal does 24-bit colour.
 * **What happened.** What you did, what you expected, and what happened instead, step by step. If a game is involved, which one, and
-  whether it uses GMCP or CMCP consoles.
 * **For a script problem**, the smallest script that shows it. `/list name` shows a macro as the client has it.
 * **For a display problem**, the size of the window and a copy of the screen as text, or a picture.
 * **Whether your startup files matter.** Start wpmu with `wpmu -f` (no startup files) and say whether the problem is still there.

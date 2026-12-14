@@ -89,7 +89,6 @@ These are on the list to be fixed:
 ## What WaypointMU adds
 
 Lua and JavaScript ([[Lua scripting]], [[JavaScript scripting]]), Mudlet scripts ([[Mudlet compatibility]]), the data channels
-GMCP, MSDP and MSSP with functions to read them ([[Protocol functions]]), `/reconnect`, CMCP consoles ([[CMCP console protocol]]),
 [[Packages]] and [[Extensions]]. wpmu also has panels, layouts, a remote-access server and `/restart`; see [[client]].
 
 ## The manual

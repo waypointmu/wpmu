@@ -49,6 +49,4 @@ The status line is one row, normally with the world name, the pager state (`More
 
 ## Panels
 
-On top of this, wpmu can draw **panels** (sidebars, top and bottom bars) around the output window. They are off until you define them, and then they are driven by data the game sends or by your own variables. See [[Panels and layouts]]. When a game uses the console protocol, wpmu can replace the output area with a console screen: [[CMCP console protocol]].
 
-The mouse wheel scrolls the history while wpmu has the mouse, and the wheel over a console screen scrolls what is under it; see [[Mouse, copying and tmux]] and [[CMCP settings]].

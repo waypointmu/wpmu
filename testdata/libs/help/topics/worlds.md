@@ -72,7 +72,6 @@ macro file. Settings that have no place there are kept beside it, under the worl
 
 | client | where | what |
 |---|---|---|
-| wpmu | `worldsets.tf` in the data folder, written by [[/worldset]] | script limits, Lua mode, the CMCP presentation, the TLS certificate check and other per-world settings |
 | the WaypointMU Client | its settings file, `client.json` | group, notes, login template, layout, encoding, the TLS certificate check and the rest |
 
 Saving the world list in either client does not lose the other's fields.

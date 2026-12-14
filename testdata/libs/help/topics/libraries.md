@@ -1,12 +1,10 @@
 ---
 title: Libraries
-topics: libraries, libs, tf-lib, mudlet-lua, cmcp-0.2, library download, --fetch-libs, tf_lib_dir, libs.declined
 section: Start here
 order: 30
 ---
 # Libraries
 
-Some of what the clients run is not part of the program itself: TinyFugue's standard library, Mudlet's Lua library and the CMCP
 console client are separate **libraries**, installed next to the program and loaded when it starts. They are kept apart so that each
 keeps its own licence and can be updated without a new release of the clients.
 
@@ -17,7 +15,6 @@ keeps its own licence and can be updated without a new release of the clients.
 | cairn-tf | WaypointMU's own TF library: the start-up of both clients ([[How the clients start]]) and wpmu's panel keys | GPL-3.0-or-later (WaypointMU's) |
 | tf-lib | TinyFugue's standard library: the `.tf` files that define many everyday commands (`/alias`, `/tick`, `/grep`, the world shortcuts, the key bindings...) | TinyFugue's own licence, the GNU GPL |
 | help | these help pages, for both clients: `/help` and the help window read them from here | GPL-3.0-or-later (WaypointMU's) |
-| cmcp-0.2 | the CMCP console client that draws a game's ship consoles: [[CMCP console protocol]] | GPL-3.0-or-later (WaypointMU's) |
 | mudlet-lua | Mudlet's Lua library, for worlds that run Mudlet scripts: [[Mudlet compatibility]] | Mudlet's, the GNU GPL version 2 or later (a few files MIT) |
 
 tf-lib and mudlet-lua are the original projects' files, unchanged, with their own copyright notices: see
@@ -42,7 +39,6 @@ Client with a dialog.
 
 | library | asked for when |
 |---|---|
-| cmcp-0.2 | never by a game: it is a package you install, `/package install cmcp-0.2` (see [[CMCP console protocol]]). Until it is installed and active for a world, the client does not tell that game it speaks CMCP, so the game is shown as text. A world whose game is CobraMUSH says once that it may support CMCP |
 | mudlet-lua | you install a Mudlet package (a `.mpackage`, `.zip` or `.xml` file, or one from Mudlet's repository). The client asks which Lua library the package should run on: **Mudlet's own** (the download, with its size and licence; recommended for Mudlet packages) or **WaypointMU's own** (cairn and mudlet-compat). While WaypointMU's own cannot run Mudlet packages yet, the question says so; a package set to it stays installed and waits. The choice is kept with the package, for every world it runs in. A world whose packages need Mudlet's library and do not have it asks again when it loads |
 
 A no is remembered like the others (`/lib install <id>` downloads it later; `/lib decide <id> ask` lets the client ask again).
@@ -93,7 +89,6 @@ install it, the old one is not used. A no is remembered for that range of versio
 | cairn-tf | the client starts in TinyFugue's order (tf-lib, your startup files, the world file), without the panel keys, and asks about no other library: use `/lib` or `--fetch-libs` |
 | tf-lib | the client starts and says that TinyFugue compatibility is limited. The language and all built-in commands work; the commands the library defines (`/alias`, `/tick`, `/grep`, `/addtiny` and the rest of the Library section) and its key bindings are missing |
 | help | `/help` and the help window say `Help is not installed: /lib install help`; everything else works |
-| cmcp-0.2 | games that draw CMCP consoles stay text only, in both clients (wpmu's built-in console screens draw only for a world where cmcp-0.2 is active) |
 | mudlet-lua | Mudlet compatibility stays off: a world set to Mudlet mode says so once and its Lua runs as ordinary WaypointMU Lua |
 
 ## Using a copy somewhere else
