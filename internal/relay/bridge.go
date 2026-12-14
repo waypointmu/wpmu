@@ -1,0 +1,747 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Rick Bird
+
+package relay
+
+import (
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+var (
+	errNoHost  = errors.New("relay: missing host")
+	errBadPort = errors.New("relay: port must be a number from 1 to 65535")
+)
+
+// Bridge serves the raw telnet-over-WebSocket endpoint: the browser dials
+// /telnet?host=H&port=P&tls=1&device=ID with a mudstandards.org subprotocol, the bridge validates
+// the target, dials the game, and pipes bytes. A session is keyed by the browser's device id and
+// target: when the tab closes (or refreshes), the game connection is held for relay_hold_time and
+// a reconnect with the same device reattaches it, replaying what the game sent meanwhile.
+type Bridge struct {
+	cfg Config
+	log *slog.Logger
+
+	// dial opens the game connection; swapped in tests.
+	dial func(ctx context.Context, host string, port int, useTLS bool) (net.Conn, error)
+
+	allowed map[string]bool // host:port targets (cfg.Allow plus the allow file)
+
+	users  *Users
+	tokens *Tokens
+
+	clients                                         atomic.Int64
+	maxClients, maxPerIP, maxSessions, maxPerDevice atomic.Int64
+	holdTime                                        atomic.Int64   // seconds a detached session is kept (-1: forever)
+	caps                                            map[string]int // "u:<name>" / "d:<device>" → max sessions (0 = none)
+
+	mu       sync.Mutex
+	perIP    map[string]int
+	sessions map[string]*bridgeSession
+}
+
+// NewBridge builds the bridge from cfg, loading the allow list file if any.
+func NewBridge(cfg Config, log *slog.Logger) *Bridge {
+	if log == nil {
+		log = slog.Default()
+	}
+	b := &Bridge{cfg: cfg, log: log, allowed: map[string]bool{}, perIP: map[string]int{}, sessions: map[string]*bridgeSession{}, caps: map[string]int{}}
+	b.maxClients.Store(int64(cfg.MaxClients))
+	b.maxPerIP.Store(int64(cfg.MaxPerIP))
+	b.maxSessions.Store(int64(cfg.MaxSessions))
+	b.maxPerDevice.Store(int64(cfg.MaxPerDevice))
+	b.holdTime.Store(int64(cfg.HoldTime.Seconds()))
+	for _, a := range cfg.Allow {
+		b.allowed[a] = true
+	}
+	if cfg.AllowFile != "" {
+		if list, err := loadAllowFile(cfg.AllowFile); err != nil {
+			log.Warn("relay: allow list file not loaded", "path", cfg.AllowFile, "err", err)
+		} else {
+			for _, a := range list {
+				b.allowed[a] = true
+			}
+		}
+	}
+	return b
+}
+
+// SetAuth gives the bridge the player accounts and access tokens.
+func (b *Bridge) SetAuth(users *Users, tokens *Tokens) {
+	b.mu.Lock()
+	b.users, b.tokens = users, tokens
+	b.mu.Unlock()
+}
+
+// dialTarget is the real dialer: resolve and check, then TCP or TLS with the original host as SNI.
+func (b *Bridge) dialTarget(ctx context.Context, host string, port int, useTLS bool) (net.Conn, error) {
+	ip, err := CheckHost(ctx, host, b.cfg.Policy())
+	if err != nil {
+		return nil, err
+	}
+	addr := net.JoinHostPort(ip, strconv.Itoa(port))
+	d := &net.Dialer{Timeout: 10 * time.Second}
+	conn, err := d.DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+	if !useTLS {
+		return conn, nil
+	}
+	tc := tls.Client(conn, &tls.Config{ServerName: host})
+	if err := tc.HandshakeContext(ctx); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	return tc, nil
+}
+
+func loadAllowFile(path string) ([]string, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var list []string
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return nil, err
+	}
+	return list, nil
+}
+
+// Handler serves the bridge endpoint.
+func (b *Bridge) Handler() http.Handler {
+	return http.HandlerFunc(b.serve)
+}
+
+type target struct {
+	host string
+	port int
+	tls  bool
+}
+
+func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
+	if !b.cfg.Bridge {
+		http.Error(w, "relay bridge is off", http.StatusNotFound)
+		return
+	}
+	ip := clientIP(r)
+	if !b.acquire(ip) {
+		http.Error(w, "too many connections", http.StatusTooManyRequests)
+		return
+	}
+	defer b.release(ip)
+	if !b.originOK(r) {
+		http.Error(w, "forbidden origin", http.StatusForbidden)
+		return
+	}
+	t, err := b.target(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if !b.allowedTarget(t) {
+		http.Error(w, "target is not allowed", http.StatusForbidden)
+		return
+	}
+
+	device := strings.TrimSpace(r.URL.Query().Get("device"))
+	token := strings.TrimSpace(r.URL.Query().Get("access_token"))
+	user, userMax := "", 0
+	if token != "" {
+		b.mu.Lock()
+		tokens := b.tokens
+		b.mu.Unlock()
+		if tokens == nil {
+			http.Error(w, "access tokens are not configured", http.StatusUnauthorized)
+			return
+		}
+		name, ok := tokens.Lookup(token)
+		if !ok {
+			http.Error(w, "invalid or expired access token", http.StatusUnauthorized)
+			return
+		}
+		user = name
+		userMax = b.capFor(device, name)
+	} else if !b.cfg.Anonymous {
+		http.Error(w, "an access token is required", http.StatusUnauthorized)
+		return
+	}
+
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
+		Subprotocols:   b.cfg.Subprotocols,
+		OriginPatterns: b.originPatterns(),
+	})
+	if err != nil {
+		return
+	}
+
+	hold := b.holdFor(device, user)
+	if device == "" {
+		hold = 0
+	}
+	key := device + "|" + t.host + ":" + strconv.Itoa(t.port) + ":" + strconv.FormatBool(t.tls)
+	if device == "" {
+		key = fmt.Sprintf("anon|%d", time.Now().UnixNano())
+	}
+
+	done := make(chan struct{})
+	b.mu.Lock()
+	s := b.sessions[key]
+	b.mu.Unlock()
+	if s != nil && s.attach(conn, done) {
+		b.log.Info("relay: resumed", "ip", ip, "host", t.host, "port", t.port, "tls", t.tls)
+		<-done
+		return
+	}
+
+	if reason := b.limitReason(device, user, userMax); reason != "" {
+		conn.Close(websocket.StatusTryAgainLater, "relay limit: "+reason)
+		return
+	}
+
+	dial := b.dial
+	if dial == nil {
+		dial = b.dialTarget
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	game, err := dial(ctx, t.host, t.port, t.tls)
+	cancel()
+	if err != nil {
+		b.log.Warn("relay: dial failed", "host", t.host, "port", t.port, "tls", t.tls, "err", err)
+		conn.Close(websocket.StatusTryAgainLater, err.Error())
+		return
+	}
+
+	s = &bridgeSession{b: b, key: key, id: key, device: device, user: user, target: t, game: game, hold: hold, created: time.Now(), last: time.Now()}
+	b.mu.Lock()
+	b.sessions[key] = s
+	b.mu.Unlock()
+	go s.readGame()
+	s.attach(conn, done)
+	b.log.Info("relay: connected", "ip", ip, "host", t.host, "port", t.port, "tls", t.tls)
+	<-done
+}
+
+// bridgeSession is one game connection and the browser currently attached to it (nil while held).
+type bridgeSession struct {
+	b       *Bridge
+	key     string
+	id      string
+	device  string
+	user    string
+	target  target
+	game    net.Conn
+	created time.Time
+	last    time.Time
+
+	mu     sync.Mutex
+	wmu    sync.Mutex // serialises writes to the WebSocket
+	ws     *websocket.Conn
+	done   chan struct{} // closed when the attached WebSocket goes away; the handler waits on it
+	buf    []byte        // game output while no browser is attached
+	hold   time.Duration
+	timer  *time.Timer
+	closed bool
+}
+
+const maxHoldBuffer = 512 << 10 // keep the last 512 KiB while detached
+
+// attach gives the session a new browser connection and replays what the game sent while detached.
+func (s *bridgeSession) attach(conn *websocket.Conn, done chan struct{}) bool {
+	s.mu.Lock()
+	if s.closed || s.ws != nil {
+		s.mu.Unlock()
+		return false
+	}
+	s.ws = conn
+	s.done = done
+	s.last = time.Now()
+	if s.timer != nil {
+		s.timer.Stop()
+		s.timer = nil
+	}
+	held := s.buf
+	s.buf = nil
+	s.mu.Unlock()
+
+	if len(held) > 0 {
+		s.wmu.Lock()
+		err := conn.Write(context.Background(), websocket.MessageBinary, held)
+		s.wmu.Unlock()
+		if err != nil {
+			s.detach(conn)
+			return true
+		}
+	}
+	go s.readClient(conn)
+	return true
+}
+
+// detach drops the browser connection; the game is held for hold (or closed at once without a device).
+func (s *bridgeSession) detach(conn *websocket.Conn) {
+	s.mu.Lock()
+	if s.closed || s.ws != conn {
+		s.mu.Unlock()
+		return
+	}
+	s.ws = nil
+	done := s.done
+	s.done = nil
+	if done != nil {
+		close(done)
+	}
+	if s.hold > 0 {
+		s.timer = time.AfterFunc(s.hold, func() { s.close("held connection expired") })
+		s.mu.Unlock()
+		return
+	}
+	s.mu.Unlock()
+	if s.hold < 0 {
+		return // kept until it ends or an administrator closes it
+	}
+	s.close("browser closed")
+}
+
+func (s *bridgeSession) readClient(conn *websocket.Conn) {
+	nc := websocket.NetConn(context.Background(), conn, websocket.MessageBinary)
+	_, _ = io.Copy(s.game, nc)
+	nc.Close()
+	s.detach(conn)
+}
+
+func (s *bridgeSession) readGame() {
+	buf := make([]byte, 4096)
+	for {
+		n, err := s.game.Read(buf)
+		if n > 0 {
+			s.mu.Lock()
+			if s.closed {
+				s.mu.Unlock()
+				return
+			}
+			ws := s.ws
+			s.last = time.Now()
+			if ws == nil {
+				s.buf = append(s.buf, buf[:n]...)
+				if len(s.buf) > maxHoldBuffer {
+					s.buf = s.buf[len(s.buf)-maxHoldBuffer:]
+				}
+				s.mu.Unlock()
+			} else {
+				s.mu.Unlock()
+				s.wmu.Lock()
+				werr := ws.Write(context.Background(), websocket.MessageBinary, buf[:n])
+				s.wmu.Unlock()
+				if werr != nil {
+					s.detach(ws)
+				}
+			}
+		}
+		if err != nil {
+			s.close("game closed: " + err.Error())
+			return
+		}
+	}
+}
+
+func (s *bridgeSession) close(reason string) {
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return
+	}
+	s.closed = true
+	ws := s.ws
+	s.ws = nil
+	done := s.done
+	s.done = nil
+	if done != nil {
+		close(done)
+	}
+	if s.timer != nil {
+		s.timer.Stop()
+		s.timer = nil
+	}
+	s.mu.Unlock()
+
+	s.game.Close()
+	if ws != nil {
+		ws.Close(websocket.StatusGoingAway, reason)
+	}
+	s.b.mu.Lock()
+	if s.b.sessions[s.key] == s {
+		delete(s.b.sessions, s.key)
+	}
+	s.b.mu.Unlock()
+}
+
+func (b *Bridge) target(r *http.Request) (target, error) {
+	q := r.URL.Query()
+	host := strings.TrimSpace(q.Get("host"))
+	if host == "" {
+		return target{}, errNoHost
+	}
+	port := 0
+	if p := strings.TrimSpace(q.Get("port")); p != "" {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 1 || n > 65535 {
+			return target{}, errBadPort
+		}
+		port = n
+	}
+	tlsOn := false
+	if v := strings.ToLower(strings.TrimSpace(q.Get("tls"))); v == "1" || v == "true" || v == "on" {
+		tlsOn = true
+	}
+	return target{host: host, port: port, tls: tlsOn}, nil
+}
+
+func (b *Bridge) allowedTarget(t target) bool {
+	if b.cfg.AllowAny {
+		return true
+	}
+	return b.allowed[net.JoinHostPort(t.host, strconv.Itoa(t.port))]
+}
+
+// originPatterns converts the configured page origins to the host patterns the WebSocket
+// handshake checks. No configured origins (development) accepts any origin.
+func (b *Bridge) originPatterns() []string {
+	if len(b.cfg.Origins) == 0 {
+		return []string{"*"}
+	}
+	out := make([]string, 0, len(b.cfg.Origins))
+	for _, o := range b.cfg.Origins {
+		if o == "*" {
+			return []string{"*"}
+		}
+		if u, err := url.Parse(o); err == nil && u.Host != "" {
+			out = append(out, u.Host)
+		} else {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+func (b *Bridge) originOK(r *http.Request) bool {
+	if len(b.cfg.Origins) == 0 {
+		return true
+	}
+	o := r.Header.Get("Origin")
+	if o == "" {
+		return false
+	}
+	for _, allowed := range b.cfg.Origins {
+		if o == allowed {
+			return true
+		}
+	}
+	return false
+}
+
+// clientIP is the address used for the per-IP quota.
+func clientIP(r *http.Request) string {
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		return host
+	}
+	return r.RemoteAddr
+}
+
+func (b *Bridge) acquire(ip string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.cfg.MaxClients > 0 && b.clients.Load() >= int64(b.cfg.MaxClients) {
+		return false
+	}
+	if b.cfg.MaxPerIP > 0 && b.perIP[ip] >= b.cfg.MaxPerIP {
+		return false
+	}
+	b.clients.Add(1)
+	b.perIP[ip]++
+	return true
+}
+
+func (b *Bridge) release(ip string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.clients.Add(-1)
+	if b.perIP[ip] > 0 {
+		b.perIP[ip]--
+	}
+}
+
+func (b *Bridge) count() int { return int(b.clients.Load()) }
+
+// SessionInfo is one game session as an administrator sees it.
+type SessionInfo struct {
+	ID       string    `json:"id"`
+	Device   string    `json:"device,omitempty"`
+	User     string    `json:"user,omitempty"`
+	Host     string    `json:"host"`
+	Port     int       `json:"port"`
+	TLS      bool      `json:"tls"`
+	Attached bool      `json:"attached"`
+	Limit    int       `json:"limit"`
+	Created  time.Time `json:"created"`
+	Last     time.Time `json:"last"`
+}
+
+// Sessions returns a snapshot of every live game session.
+func (b *Bridge) Sessions() []SessionInfo {
+	b.mu.Lock()
+	list := make([]*bridgeSession, 0, len(b.sessions))
+	for _, s := range b.sessions {
+		list = append(list, s)
+	}
+	b.mu.Unlock()
+	out := make([]SessionInfo, 0, len(list))
+	for _, s := range list {
+		s.mu.Lock()
+		if !s.closed {
+			out = append(out, SessionInfo{
+				ID: s.id, Device: s.device, User: s.user, Host: s.target.host, Port: s.target.port,
+				TLS: s.target.tls, Attached: s.ws != nil, Limit: b.capFor(s.device, s.user), Created: s.created, Last: s.last,
+			})
+		}
+		s.mu.Unlock()
+	}
+	return out
+}
+
+// Limits are the relay's runtime caps.
+type Limits struct {
+	MaxClients   int `json:"maxClients"`
+	MaxPerIP     int `json:"maxPerIP"`
+	MaxSessions  int `json:"maxSessions"`
+	MaxPerDevice int `json:"maxPerDevice"`
+	HoldTime     int `json:"holdTime"` // seconds (-1: forever)
+}
+
+func (b *Bridge) Limits() Limits {
+	return Limits{
+		MaxClients: int(b.maxClients.Load()), MaxPerIP: int(b.maxPerIP.Load()),
+		MaxSessions: int(b.maxSessions.Load()), MaxPerDevice: int(b.maxPerDevice.Load()),
+		HoldTime: int(b.holdTime.Load()),
+	}
+}
+
+func (b *Bridge) SetLimits(l Limits) {
+	b.maxClients.Store(int64(l.MaxClients))
+	b.maxPerIP.Store(int64(l.MaxPerIP))
+	b.maxSessions.Store(int64(l.MaxSessions))
+	b.maxPerDevice.Store(int64(l.MaxPerDevice))
+	b.holdTime.Store(int64(l.HoldTime))
+}
+
+// holdFor is the session preservation time for an identity: the account's, then its group's, then
+// the relay's; 0 means close on detach and a negative value means keep it until it ends (forever).
+func (b *Bridge) holdFor(device, user string) time.Duration {
+	if user != "" {
+		b.mu.Lock()
+		users := b.users
+		b.mu.Unlock()
+		if users != nil {
+			if h := users.HoldTime(user); h != 0 {
+				return time.Duration(h) * time.Second
+			}
+			if p, ok := users.Get(user); ok && p.Group != "" {
+				if h := users.GroupHold(p.Group); h != 0 {
+					return time.Duration(h) * time.Second
+				}
+			}
+		}
+	}
+	return time.Duration(b.holdTime.Load()) * time.Second
+}
+
+// Kick closes every session of a device (all its worlds at once).
+func (b *Bridge) Kick(device string) int {
+	b.mu.Lock()
+	var list []*bridgeSession
+	for _, s := range b.sessions {
+		if s.device == device {
+			list = append(list, s)
+		}
+	}
+	b.mu.Unlock()
+	for _, s := range list {
+		s.close("closed by the administrator")
+	}
+	return len(list)
+}
+
+// KickID closes one session.
+func (b *Bridge) KickID(id string) bool {
+	b.mu.Lock()
+	s := b.sessions[id]
+	b.mu.Unlock()
+	if s == nil {
+		return false
+	}
+	s.close("closed by the administrator")
+	return true
+}
+
+// KickUser closes every session of an account.
+func (b *Bridge) KickUser(user string) int {
+	if user == "" {
+		return 0
+	}
+	b.mu.Lock()
+	var list []*bridgeSession
+	for _, s := range b.sessions {
+		if s.user == user {
+			list = append(list, s)
+		}
+	}
+	b.mu.Unlock()
+	for _, s := range list {
+		s.close("closed by the administrator")
+	}
+	return len(list)
+}
+
+// SetCap sets an identity's own session cap: "u:<account>" or "d:<device>"; 0 clears it.
+func (b *Bridge) SetCap(identity string, max int) {
+	if identity == "" {
+		return
+	}
+	b.mu.Lock()
+	if max > 0 {
+		b.caps[identity] = max
+	} else {
+		delete(b.caps, identity)
+	}
+	b.mu.Unlock()
+}
+
+// capFor is the effective session cap for an identity (the individual cap, then the account's,
+// then the relay's per-device default).
+func (b *Bridge) capFor(device, user string) int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if user != "" {
+		if c := b.caps["u:"+user]; c > 0 {
+			return c
+		}
+		if b.users != nil {
+			if m := b.users.MaxSessions(user); m > 0 {
+				return m
+			}
+			if p, ok := b.users.Get(user); ok && p.Group != "" {
+				if g := b.users.GroupMax(p.Group); g > 0 {
+					return g
+				}
+			}
+		}
+	}
+	if device != "" {
+		if c := b.caps["d:"+device]; c > 0 {
+			return c
+		}
+	}
+	return int(b.maxPerDevice.Load())
+}
+
+func (b *Bridge) limitReason(device, user string, userMax int) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if max := b.maxSessions.Load(); max > 0 && int64(len(b.sessions)) >= max {
+		return "the relay is full right now; try again shortly"
+	}
+	if device != "" {
+		lim := b.maxPerDevice.Load()
+		if c := b.caps["d:"+device]; c > 0 {
+			lim = int64(c)
+		}
+		if lim > 0 {
+			n := 0
+			for _, s := range b.sessions {
+				if s.device == device {
+					n++
+				}
+			}
+			if int64(n) >= lim {
+				return "this device already has the most sessions it may have"
+			}
+		}
+	}
+	if user != "" {
+		lim := userMax
+		if c := b.caps["u:"+user]; c > 0 {
+			lim = c
+		}
+		if lim > 0 {
+			n := 0
+			for _, s := range b.sessions {
+				if s.user == user {
+					n++
+				}
+			}
+			if n >= lim {
+				return "this account already has the most sessions it may have"
+			}
+		}
+	}
+	return ""
+}
+
+// Wall sends an announcement line to every session: attached browsers get it on their WebSocket,
+// held sessions have it buffered for the reconnect. It is the relay's /wall.
+func (b *Bridge) Wall(text string) int {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return 0
+	}
+	line := []byte("\r\n*** RELAY: " + text + " ***\r\n")
+	b.mu.Lock()
+	list := make([]*bridgeSession, 0, len(b.sessions))
+	for _, s := range b.sessions {
+		list = append(list, s)
+	}
+	b.mu.Unlock()
+	n := 0
+	for _, s := range list {
+		s.mu.Lock()
+		if s.closed {
+			s.mu.Unlock()
+			continue
+		}
+		ws := s.ws
+		if ws == nil {
+			s.buf = append(s.buf, line...)
+			if len(s.buf) > maxHoldBuffer {
+				s.buf = s.buf[len(s.buf)-maxHoldBuffer:]
+			}
+			s.mu.Unlock()
+			n++
+			continue
+		}
+		s.mu.Unlock()
+		s.wmu.Lock()
+		err := ws.Write(context.Background(), websocket.MessageBinary, line)
+		s.wmu.Unlock()
+		if err != nil {
+			s.detach(ws)
+			continue
+		}
+		n++
+	}
+	return n
+}
