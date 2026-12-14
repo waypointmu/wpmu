@@ -205,6 +205,11 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 	b.mu.Lock()
 	s := b.sessions[key]
 	b.mu.Unlock()
+	if s != nil && r.URL.Query().Get("fresh") == "1" {
+		// Logging in again: the old connection's close may still be on its way, so end it here.
+		s.close("logging in again")
+		s = nil
+	}
 	if s != nil && s.attach(conn, done) {
 		b.log.Info("relay: resumed", "ip", ip, "host", t.host, "port", t.port, "tls", t.tls)
 		<-done
@@ -457,7 +462,7 @@ func (s *bridgeSession) close(reason string) {
 
 	s.game.Close()
 	if ws != nil {
-		ws.Close(websocket.StatusGoingAway, reason)
+		go ws.Close(websocket.StatusGoingAway, reason) // the handshake waits on the browser; we do not
 	}
 	s.b.mu.Lock()
 	if s.b.sessions[s.key] == s {

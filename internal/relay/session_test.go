@@ -30,7 +30,7 @@ func heldRelay(t *testing.T) (*Bridge, chan net.Conn, func(device string) *webso
 	}
 	srv := httptest.NewServer(b.Handler())
 	t.Cleanup(srv.Close)
-	dial := func(device string) *websocket.Conn {
+	dial := func(device string) *websocket.Conn { // device may carry more of the query
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		u := "ws" + strings.TrimPrefix(srv.URL, "http") + "/telnet?host=mud.example.org&port=4201&device=" + device
@@ -129,6 +129,23 @@ func TestSecondWindowTakesOver(t *testing.T) {
 	if n := len(b.Sessions()); n != 1 || len(games) != 0 {
 		t.Fatalf("sessions = %d, extra dials = %d", n, len(games))
 	}
+}
+
+func TestFreshDialsAgain(t *testing.T) {
+	b, games, dial := heldRelay(t)
+	_ = dial("d1")
+	old := <-games
+	_ = dial("d1&fresh=1")
+	select {
+	case <-games:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the game was not dialed again")
+	}
+	_ = old.SetReadDeadline(time.Now().Add(time.Second))
+	if _, err := old.Read(make([]byte, 1)); err == nil {
+		t.Fatal("the old game connection is still open")
+	}
+	eventually(t, "one session", func() bool { return len(b.Sessions()) == 1 })
 }
 
 func TestSetLimitsAppliesToNewConnections(t *testing.T) {
