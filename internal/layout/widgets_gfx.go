@@ -180,7 +180,7 @@ type RadarContact struct {
 	Bold    bool // draw it emphasised (the selected contact)
 }
 
-// RadarPalette colours the dish; the zero value is the classic green of /lcars.
+// RadarPalette colours the dish; the zero value is the classic green of the radar.
 type RadarPalette struct {
 	Sweep, Head, Ring, Outer, Grid, Centre Color
 	Set                                    bool
@@ -197,7 +197,7 @@ type RadarOpts struct {
 	Palette  RadarPalette
 }
 
-// RenderRadar draws the /lcars sensor dish: Braille dots (2 x 4 per cell) in truecolor, a sweep with
+// RenderRadar draws the sensor dish: Braille dots (2 x 4 per cell) in truecolor, a sweep with
 // a fading trail, range rings, a cross hair and contacts that glow brightest just after the sweep
 // passes. It is the one dish drawing in gtf: the {radar} template widget and drawn screens both
 // call it.

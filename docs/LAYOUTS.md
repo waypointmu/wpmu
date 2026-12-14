@@ -98,9 +98,6 @@ Any drawing command also takes `a=ALPHA` (0..1). Colors are `#rrggbb`, names, or
 rings, ellipses, polygons and rounded corners are anti-aliased. `term_width()` and `term_height()` give the
 terminal size, so a script can size its canvases to the screen.
 
-`wpmu/examples/lcars.tf` (just type `/lcars`) uses all of this: a TNG-style console with rounded elbows and pill buttons, a starfield
-viewscreen with ships, the radar dish, and an animated warp core (`/lcars`, `/lcars eng`).
-
 ### Data bindings and redraws
 
 Each render records the bindings it read. When GMCP/MSDP data arrives only panels

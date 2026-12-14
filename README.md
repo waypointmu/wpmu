@@ -26,7 +26,7 @@ the TinyFugue authors. It is built on the shared scripting engine
   24-bit colour, and about 120 x 36; smaller terminals get the character layouts. `/set gmcpplus_pixels` is
   `auto` (default), `off`, `quadrant`, `sextant` or `octant`; `/set gmcpplus_ink` (`auto`, `font`, `exact`) says
   whether block characters fill the cell (Apple Terminal's do not: `auto` knows). See `docs/GMCPPLUS-PIXELS.md`.
-- Panels and layouts (HP bars, sidebars) driven by GMCP/MSDP/TF variables: `docs/LAYOUTS.md`. Try the demos right away (they ship with wpmu and load themselves): `/layoutdemo` for a guided tour of panels and canvases, `/lcars` for a TNG-style bridge console.
+- Panels and layouts (HP bars, sidebars) driven by GMCP/MSDP/TF variables: `docs/LAYOUTS.md`.
 
 ```
 go build ./cmd/wpmu && ./wpmu -f -c'/addworld mymud host 4000' mymud

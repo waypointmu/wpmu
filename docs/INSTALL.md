@@ -43,7 +43,6 @@ install is left alone. `--uninstall` removes the program and library (never `~/.
 
 A release tarball unpacks to `wpmu-VERSION-os-arch/` with `bin/wpmu`, `bin/gtf` (a symlink to `wpmu`, the
 program's name from before the rename), `lib/wpmu/`, `install.sh`, `README.md`, `LICENSE`.
-The demos (`/layoutdemo`, `/lcars`) are part of the library and load themselves when you type their names.
 Libraries are never compiled into the binary (waypointmu ruling R6). The TinyFugue library, wpmu's TF library, the help
 and the optional script libraries come from the signed WaypointMU package repository
 ([waypointmu-packages](https://github.com/waypointmu/waypointmu-packages)) into `~/.wpmu/pkgs`. The installer offers to
