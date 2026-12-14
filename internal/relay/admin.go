@@ -45,6 +45,8 @@ type Admin struct {
 	// session — the Sessions table is game connections — but it answers "am I shown as here?".
 	mu     sync.Mutex
 	admins map[string]time.Time
+
+	throttle throttle // failed sign-ins by address, admin and player
 }
 
 // adminOnlineWindow is how long a signed-in operator is shown as online.
@@ -101,7 +103,14 @@ func NewAdmin(cfg Config, log *slog.Logger) *Admin {
 		if u, err := loadAuth(cfg.AuthFile); err != nil {
 			log.Warn("relay: auth file not loaded", "path", cfg.AuthFile, "err", err)
 		} else {
-			a.users = u
+			for _, user := range u {
+				// A plaintext password is a development convenience only.
+				if user.PasswordHash == "" && !cfg.AllowLocal {
+					log.Warn("relay: administrator ignored: a passwordHash (bcrypt) is required unless relay_allow_local is on", "name", user.Name)
+					continue
+				}
+				a.users = append(a.users, user)
+			}
 		}
 	}
 	return a
@@ -155,8 +164,15 @@ func (a *Admin) serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no administrators configured", http.StatusForbidden)
 		return
 	}
+	ip := clientIP(r, a.cfg.TrustedProxies)
+	if a.throttle.refuse(w, ip) {
+		return
+	}
 	user, ok := a.authenticate(r)
 	if !ok {
+		if _, _, tried := r.BasicAuth(); tried {
+			a.throttle.failed(ip)
+		}
 		w.Header().Set("WWW-Authenticate", `Basic realm="waypointmu-relay"`)
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
@@ -216,8 +232,13 @@ func (a *Admin) auth(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
+	ip := clientIP(r, a.cfg.TrustedProxies)
+	if a.throttle.refuse(w, ip) {
+		return
+	}
 	p, ok := a.players.Authenticate(strings.TrimSpace(req.Name), req.Password)
 	if !ok {
+		a.throttle.failed(ip)
 		http.Error(w, "wrong user or password", http.StatusUnauthorized)
 		return
 	}

@@ -39,7 +39,7 @@ const (
 	VarAuthFile     = "relay_auth_file"
 	VarUsersFile    = "relay_users_file"
 	VarTokenTTL     = "relay_token_ttl"
-	VarDB           = "relay_db"
+	VarProxies      = "relay_trusted_proxies"
 	VarOrigins      = "relay_origin_allow"
 	VarLogLevel     = "relay_log_level"
 )
@@ -47,7 +47,7 @@ const (
 // ConfigVars are the relay variables, in the order /relay status shows them.
 var ConfigVars = []string{VarEnabled, VarBridge, VarPath, VarSubprotos, VarAnonymous, VarHoldTime,
 	VarSessionTTL, VarMaxClients, VarMaxPerIP, VarMaxSessions, VarMaxPerDevice, VarAllow, VarAllowFile, VarAllowLocal, VarHostRestrict, VarHostAllow, VarAdminPath, VarAuthFile, VarUsersFile, VarTokenTTL,
-	VarDB, VarOrigins, VarLogLevel}
+	VarProxies, VarOrigins, VarLogLevel}
 
 // Defaults.
 const (
@@ -91,9 +91,12 @@ type Config struct {
 	AuthFile     string        // JSON administrators and password hashes
 	UsersFile    string        // JSON player accounts (name, password hash, plan, limits)
 	TokenTTL     time.Duration // how long a player's access token lasts
-	DBPath       string        // relay state (quotas, bans, audit)
-	Origins      []string      // allowed Origin values for the browser page
-	LogLevel     string
+
+	// TrustedProxies (relay_trusted_proxies) are reverse proxies whose X-Forwarded-For names the player.
+	TrustedProxies []*net.IPNet
+
+	Origins  []string // allowed Origin values for the browser page
+	LogLevel string
 }
 
 // DefaultConfig is the configuration with every variable unset.
@@ -220,9 +223,7 @@ func ConfigFromVars(get func(string) string, home string) (Config, []string) {
 		c.UsersFile = expandHome(home, v)
 	}
 	secondsVar(VarTokenTTL, &c.TokenTTL, 60, 90*24*3600)
-	if v := strings.TrimSpace(get(VarDB)); v != "" {
-		c.DBPath = expandHome(home, v)
-	}
+	c.TrustedProxies = appendCIDRs(c.TrustedProxies, VarProxies, get(VarProxies), &warn)
 	if v := strings.TrimSpace(get(VarOrigins)); v != "" {
 		c.Origins = splitList(v)
 	}

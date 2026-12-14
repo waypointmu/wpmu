@@ -139,11 +139,11 @@ func TestExpandHome(t *testing.T) {
 		VarEnabled:   "on",
 		VarAllow:     "any",
 		VarAuthFile:  "~/relay/auth.json",
-		VarDB:        "~/relay/relay.db",
+		VarProxies:   "10.0.0.1/32",
 		VarAllowFile: "~/relay/allow.json",
 	})
-	if c.AuthFile != "/home/relay/auth.json" || c.DBPath != "/home/relay/relay.db" || c.AllowFile != "/home/relay/allow.json" {
-		t.Fatalf("home not expanded: %q %q %q", c.AuthFile, c.DBPath, c.AllowFile)
+	if c.AuthFile != "/home/relay/auth.json" || len(c.TrustedProxies) != 1 || c.AllowFile != "/home/relay/allow.json" {
+		t.Fatalf("home not expanded: %q %q %q", c.AuthFile, c.TrustedProxies, c.AllowFile)
 	}
 }
 

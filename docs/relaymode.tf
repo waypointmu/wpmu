@@ -42,7 +42,9 @@
 ; --- admin ---
 /set relay_admin_path /admin
 /set relay_auth_file /etc/wpmu/relay/auth.json
-; auth.json: {"users":[{"name":"ops","role":"admin","passwordHash":"scrypt$..."}]}
+; auth.json: {"users":[{"name":"ops","role":"admin","passwordHash":"$2y$10$..."}]}
+; Passwords are bcrypt hashes (plaintext is accepted only with relay_allow_local on). Make one with:
+;   htpasswd -nBC 10 "" | tr -d ':\n'
 
 ; --- player accounts (created and changed by the admin API: /admin/users) ---
 /set relay_users_file /var/lib/wpmu/relay/users.json
@@ -54,10 +56,7 @@
 ; /set relay_max_per_device 3
 
 ; --- state, origins, logging ---
-/set relay_db /var/lib/wpmu/relay/relay.db
+; Behind a reverse proxy, name it so the per-address limits see the player, not the proxy.
+; /set relay_trusted_proxies 127.0.0.1/32
 /set relay_origin_allow https://play.waypointmu.net
 /set relay_log_level info
-
-; An admin user can also be added without editing the file:
-;   /relay admin add ops
-; (prompts for a password with echo off, then rewrites auth.json)
