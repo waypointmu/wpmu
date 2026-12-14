@@ -36,7 +36,7 @@ var rules = []rule{
 	{prefix: "cmd/wpmu", allow: []string{"internal/client"}},
 	{prefix: "cmd/vtdump", allow: []string{"internal/ui/vt"}},
 	{prefix: "cmd/helpwiki", allow: []string{"help"}}, // builds the GitHub wiki pages from the help topics
-	{prefix: "internal/client", allow: []string{"internal/ui", "internal/layout", "internal/gpcell", "internal/cellpix", "internal/update", "internal/handoff", "internal/squatter", "internal/detach", "internal/keyname", "internal/raster", "help"}, engine: true, core: true},
+	{prefix: "internal/client", allow: []string{"internal/ui", "internal/layout", "internal/gpcell", "internal/cellpix", "internal/update", "internal/handoff", "internal/squatter", "internal/detach", "internal/keyname", "internal/raster", "internal/relay", "help"}, engine: true, core: true},
 	{prefix: "internal/gpcell", allow: []string{"internal/ui", "internal/layout", "internal/svgpix", "internal/cellpix"}, core: true}, // GMCP+ screens in cells: no terminal I/O
 	{prefix: "internal/svgpix", allow: nil},                                      // package art (SVG) into pixels
 	{prefix: "internal/cellpix", allow: []string{"internal/svgpix"}, core: true}, // pixels into block characters
@@ -45,6 +45,7 @@ var rules = []rule{
 	{prefix: "internal/raster", allow: nil},               // vector sprites into pixels and cells (/sprite)
 	{prefix: "internal/detach", allow: nil},               // the doorway, its socket and who may use it; no wpmu package, no engine
 	{prefix: "internal/squatter", allow: nil, core: true}, // the squatter daemon glue: no wpmu package, no engine; the protocol is waypointmu/swp; only internal/client imports it
+	{prefix: "internal/relay", allow: nil}, // the public relay: no wpmu package, no engine; only internal/client imports it
 	{prefix: "internal/ui", allow: []string{"internal/layout"}},
 	{prefix: "internal/layout", allow: nil, core: true}, // colour reduction comes from waypointmu/display
 	{prefix: "internal/update", allow: nil},             // releases, checksums, replacing the binary and library; no gtf imports
