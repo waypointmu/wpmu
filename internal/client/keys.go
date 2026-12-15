@@ -63,6 +63,9 @@ func (c *Client) onKeys(s string) {
 	if s == "\x1b" && (c.dragCancel() || c.gpDragCancel() || c.elDragCancel()) { // Esc during a mouse drag restores the layout (wmmouse.go)
 		return
 	}
+	if c.snapKey(s) {
+		return
+	}
 	if c.windowModeKey(s) {
 		return
 	}

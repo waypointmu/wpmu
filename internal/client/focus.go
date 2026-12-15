@@ -33,6 +33,9 @@ func (c *Client) focusRing() []string {
 	for _, k := range c.hostLayout().order {
 		ring = append(ring, placeName(k))
 	}
+	for _, p := range c.snapRing() {
+		ring = append(ring, p.Key)
+	}
 	return ring
 }
 
@@ -43,7 +46,7 @@ func (c *Client) ringPlaces() []wm.RingPlace {
 	for i := range out {
 		out[i].Key = placeName(out[i].Key)
 	}
-	return out
+	return append(out, c.snapRing()...)
 }
 
 // focused is the place that has focus.
@@ -59,6 +62,9 @@ func (c *Client) focused() string {
 			return "devtools"
 		}
 		return "world"
+	}
+	if k := c.snapFocused(); k != "" {
+		return k // before the host layout, whose resolution asks who has the focus
 	}
 	if _, ok := c.hostLayout().panels[placeKey(c.wfocus)]; ok {
 		return c.wfocus
@@ -172,6 +178,9 @@ func (c *Client) panelTitle(p string) string {
 			return hp.title
 		}
 	}
+	if w, ok := c.snapWidget(p); ok {
+		return w.title
+	}
 	return strings.TrimPrefix(p, "user/panel:")
 }
 
@@ -213,6 +222,12 @@ const winnavUsage = "% usage: /winnav next|prev|left|right|up|down|goto <n|name>
 func (c *Client) cmdWinnav(_ *gtfparser.Interp, args string) gtfparser.Value {
 	verb, rest, _ := strings.Cut(strings.TrimSpace(args), " ")
 	verb, rest = strings.ToLower(verb), strings.TrimSpace(rest)
+	if handled, ok := c.snapWinnav(verb, rest); handled {
+		if !ok {
+			return gtfparser.Int(0)
+		}
+		return gtfparser.Int(1)
+	}
 	ok := true
 	// target is the panel named in rest (or the focused one; for arranging, DevTools when the world
 	// has the focus and it is open, as before)

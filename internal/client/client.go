@@ -174,6 +174,7 @@ type Client struct {
 	order       []*Session // creation order
 	fg          *Session
 	completions map[string]*head.Completions // per world: words scripts suggest or block for Tab (scriptinput.go)
+	snap        snapState // the foreground world's widgets as arranged and drawn (snapui.go)
 	mui         mudletUI                     // the foreground world's Mudlet windows as last drawn (mudletui.go)
 	xworld      string                       // world whose text/event is being processed
 
@@ -829,6 +830,7 @@ func (c *Client) syncUI() {
 	// each frame starts with no drawn screen; the layers below draw one and ask for mouse reports
 	c.ui.Surf, c.mouseWant = nil, false
 	c.gpSyncSurface() // GMCP+ (gmcpplusscr.go)
+	c.snapSyncSurface()
 	c.mudletSyncSurface()
 	if c.askNotice() != nil {
 		c.mouseWant = true // its buttons (askbar.go)
@@ -883,7 +885,10 @@ func (c *Client) syncUI() {
 	u.Busy = c.busyLine()
 	cells := c.statusCells(u.W)
 	c.applyAlert(cells)
-	c.focusStatus(cells)
+	if !c.snapDrawn() {
+		c.focusStatus(cells)
+	}
+	c.snapStatus(cells)
 	c.windowModeStatusRow(cells)
 	c.focusCursor(u)
 	u.SetStatus(c.rcMarker(u, cells))
