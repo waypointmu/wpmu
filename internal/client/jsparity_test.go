@@ -48,7 +48,7 @@ func TestStdPackageParity(t *testing.T) {
 			start := func() (*Client, *nettest.Server, *vt.Screen) {
 				d := &fakeDialer{t: t, srv: make(chan *nettest.Server, 4)}
 				scr := vt.New(100, 30)
-				c, err := New(Config{Term: scr, HomeDir: home, NoRC: true, Quiet: true, Dialer: d, Interactive: true, NoUpdateCheck: true})
+				c, err := New(Config{Term: scr, HomeDir: home, NoRC: true, Quiet: true, Dialer: d, Interactive: true, NoUpdateCheck: true, HTTP: offlineHTTP()})
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -25,6 +25,7 @@ import (
 
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/diaglog"
+	"github.com/waypointmu/waypointmu/fetch"
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
 
 	"github.com/waypointmu/gtfparser"
@@ -75,7 +76,10 @@ type Config struct {
 	Commands []string
 	World    string // world (or host port) to connect at startup
 	Dialer   Dialer // nil: real network
-	Now      func() time.Time
+	// HTTP is the client the package manager downloads with (nil: a default client). Tests give one
+	// that never leaves the machine, so an install does not wait for the network.
+	HTTP fetch.HTTPClient
+	Now  func() time.Time
 	// Interactive says whether a human is at the terminal (enables visual).
 	Interactive bool
 	// ProbeTerminal: Term is a real terminal, so detect what it can do (environment, then a probe of

@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/waypointmu/gmcpkg"
 	"github.com/waypointmu/waypointmu/fetch"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/head"
@@ -42,7 +43,7 @@ func (c *Client) pkgManager() *mpkg.Manager {
 		MudletHome: c.mudletHome,
 		Loop:       c.run.loop,
 		Fetch: func() *fetch.Client {
-			return fetch.New(fetch.Config{CacheDir: filepath.Join(home, "cache", "fetch"), UserAgent: "wpmu/" + Version, MaxSize: mpkg.MaxArchive})
+			return fetch.New(fetch.Config{CacheDir: filepath.Join(home, "cache", "fetch"), UserAgent: "wpmu/" + Version, MaxSize: mpkg.MaxArchive, HTTP: c.cfg.HTTP})
 		},
 		Target: func(world string) mpkg.Target {
 			if world == "" {
@@ -64,7 +65,7 @@ func (c *Client) pkgManager() *mpkg.Manager {
 		},
 		JS:          c.jsPackageTarget,
 		TF:          clientTF{c},
-		Std:         mpkg.StdOptions{Version: Version, Skins: true}, // GMCP+ looks are drawn too
+		Std:         mpkg.StdOptions{HTTP: gmcpkg.HTTPOptions{Client: c.cfg.HTTP}, Version: Version, Skins: true}, // GMCP+ looks are drawn too
 		Stopped:     c.scriptsDisabled,
 		Forget:      c.forgetPackageGrant,
 		Output:      c.pkgOutput,
