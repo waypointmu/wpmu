@@ -39,3 +39,5 @@ require (
 	modernc.org/quickjs v0.28.0 // indirect
 	modernc.org/sqlite v1.64.0 // indirect
 )
+
+replace github.com/go-quickjs/go-quickjs => github.com/itsnotyoutoday/go-quickjs v0.0.0-20261215134331-b22b75c936a3
