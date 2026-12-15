@@ -40,4 +40,4 @@ require (
 	modernc.org/sqlite v1.64.0 // indirect
 )
 
-replace github.com/go-quickjs/go-quickjs => github.com/itsnotyoutoday/go-quickjs v0.0.0-20261215134331-b22b75c936a3
+replace github.com/go-quickjs/go-quickjs => github.com/itsnotyoutoday/go-quickjs v0.0.0-20261215161155-5f5483909f44
