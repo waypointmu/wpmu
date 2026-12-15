@@ -39,7 +39,7 @@ func newTestClient(t *testing.T) (*Client, *vt.Screen, *fakeDialer) {
 func newTestClientWith(t *testing.T, d Dialer) (*Client, *vt.Screen, Dialer) {
 	t.Helper()
 	scr := vt.New(100, 30)
-	c, err := New(Config{Term: scr, HomeDir: t.TempDir(), NoRC: true, Quiet: true, Dialer: d, Interactive: true, NoUpdateCheck: true})
+	c, err := New(Config{Term: scr, HomeDir: t.TempDir(), NoRC: true, Quiet: true, Dialer: d, Interactive: true, NoUpdateCheck: true, HTTP: offlineHTTP()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,7 +20,7 @@ func newTestClientCfg(t *testing.T, extra Config) (*Client, *vt.Screen, Dialer) 
 	t.Helper()
 	scr := vt.New(100, 30)
 	cfg := Config{Term: scr, HomeDir: t.TempDir(), NoRC: true, Quiet: true, Interactive: true, NoUpdateCheck: true,
-		Dialer: &fakeDialer{t: t, srv: make(chan *nettest.Server, 4)}, LibDir: extra.LibDir, Mode: extra.Mode}
+		Dialer: &fakeDialer{t: t, srv: make(chan *nettest.Server, 4)}, LibDir: extra.LibDir, Mode: extra.Mode, HTTP: offlineHTTP()}
 	c, err := New(cfg)
 	if err != nil {
 		t.Fatal(err)
