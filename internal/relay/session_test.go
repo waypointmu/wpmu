@@ -216,3 +216,30 @@ func TestThrottleRefusesAfterFailures(t *testing.T) {
 		t.Fatal("still refused after the window")
 	}
 }
+
+// Closing the page logs the player out after the grace; a lost network keeps the whole hold time.
+func TestClosedPageIsHeldOnlyForTheGrace(t *testing.T) {
+	for name, tc := range map[string]struct {
+		drop  func(*websocket.Conn)
+		ended bool
+	}{
+		"page closed":  {func(c *websocket.Conn) { go c.Close(websocket.StatusGoingAway, "") }, true},
+		"network lost": {func(c *websocket.Conn) { _ = c.CloseNow() }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b, games, dial := heldRelay(t)
+			b.leaveGrace = 50 * time.Millisecond
+			c := dial("d1")
+			<-games
+			tc.drop(c)
+			if tc.ended {
+				eventually(t, "the session to end", func() bool { return len(b.Sessions()) == 0 })
+				return
+			}
+			time.Sleep(10 * b.leaveGrace)
+			if len(b.Sessions()) != 1 {
+				t.Fatal("a lost network did not keep the session")
+			}
+		})
+	}
+}

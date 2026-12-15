@@ -31,10 +31,12 @@ var (
 // Bridge serves the raw telnet-over-WebSocket endpoint: the browser dials
 // /telnet?host=H&port=P&tls=1&device=ID with a mudstandards.org subprotocol, the bridge validates
 // the target, dials the game, and pipes bytes. A session is keyed by the browser's device id and
-// target: when the tab closes (or refreshes), the game connection is held for relay_hold_time and
-// a reconnect with the same device reattaches it, replaying what the game sent meanwhile. A browser
-// that closes with the normal status (the player disconnected) ends the game connection instead,
-// and a second attach for the same key takes the session over from the first.
+// target; a reconnect with the same device reattaches a held one, replaying what the game sent
+// meanwhile. How long it is held depends on how the browser went. A lost network is held for
+// relay_hold_time. A page that was closed or reloaded ("going away") is held only for leaveGrace,
+// long enough for a reload to come back, so that closing a tab logs the player out. The normal
+// status (the player disconnected) ends the game connection at once. A hold time of "forever" is
+// kept in every case but the last. A second attach for the same key takes the session over.
 type Bridge struct {
 	cfg Config
 	log *slog.Logger
@@ -50,6 +52,7 @@ type Bridge struct {
 	clients                                         atomic.Int64
 	maxClients, maxPerIP, maxSessions, maxPerDevice atomic.Int64
 	holdTime                                        atomic.Int64   // seconds a detached session is kept (-1: forever)
+	leaveGrace                                      time.Duration  // the most a closed or reloaded page's session is kept
 	caps                                            map[string]int // "u:<name>" / "d:<device>" → max sessions (0 = none)
 
 	mu       sync.Mutex
@@ -62,7 +65,7 @@ func NewBridge(cfg Config, log *slog.Logger) *Bridge {
 	if log == nil {
 		log = slog.Default()
 	}
-	b := &Bridge{cfg: cfg, log: log, allowed: map[string]bool{}, perIP: map[string]int{}, sessions: map[string]*bridgeSession{}, caps: map[string]int{}}
+	b := &Bridge{cfg: cfg, log: log, allowed: map[string]bool{}, perIP: map[string]int{}, sessions: map[string]*bridgeSession{}, caps: map[string]int{}, leaveGrace: defaultLeaveGrace}
 	b.maxClients.Store(int64(cfg.MaxClients))
 	b.maxPerIP.Store(int64(cfg.MaxPerIP))
 	b.maxSessions.Store(int64(cfg.MaxSessions))
@@ -274,6 +277,9 @@ type bridgeSession struct {
 
 const maxHoldBuffer = 512 << 10 // keep the last 512 KiB while detached
 
+// defaultLeaveGrace is the time a reloading page has to load again and take its session back.
+const defaultLeaveGrace = 30 * time.Second
+
 // statusTakenOver closes a socket whose session another window of the same browser attached to.
 const statusTakenOver = websocket.StatusCode(4001)
 
@@ -329,7 +335,7 @@ func (s *bridgeSession) attach(conn *websocket.Conn, done chan struct{}) bool {
 	}
 	s.wmu.Unlock()
 	if err != nil {
-		s.detach(conn)
+		s.detach(conn, false)
 		return true
 	}
 	go s.readClient(conn)
@@ -337,7 +343,8 @@ func (s *bridgeSession) attach(conn *websocket.Conn, done chan struct{}) bool {
 }
 
 // detach drops the browser connection; the game is held for hold (or closed at once without a device).
-func (s *bridgeSession) detach(conn *websocket.Conn) {
+// leaving says the page itself was closed or reloaded, which shortens the hold to the bridge's grace.
+func (s *bridgeSession) detach(conn *websocket.Conn, leaving bool) {
 	s.mu.Lock()
 	if s.closed || s.ws != conn {
 		s.mu.Unlock()
@@ -350,7 +357,11 @@ func (s *bridgeSession) detach(conn *websocket.Conn) {
 		close(done)
 	}
 	if s.hold > 0 {
-		s.timer = time.AfterFunc(s.hold, s.expire)
+		hold := s.hold
+		if leaving {
+			hold = min(hold, s.b.leaveGrace)
+		}
+		s.timer = time.AfterFunc(hold, s.expire)
 		s.mu.Unlock()
 		return
 	}
@@ -393,8 +404,9 @@ func (s *bridgeSession) readClient(conn *websocket.Conn) {
 				return
 			}
 		}
+		leaving := websocket.CloseStatus(err) == websocket.StatusGoingAway
 		_ = conn.CloseNow()
-		s.detach(conn)
+		s.detach(conn, leaving)
 		return
 	}
 }
@@ -424,7 +436,7 @@ func (s *bridgeSession) send(p []byte) bool {
 	}
 	s.wmu.Unlock()
 	if err != nil {
-		s.detach(ws)
+		s.detach(ws, false)
 		return false
 	}
 	return true
