@@ -35,6 +35,9 @@ func (c *Client) mouseHit(b, x, y int) bool {
 		c.afterTask()
 		return true
 	}
+	if c.snapMouse(b, x, y, false) { // widgets (snapui.go)
+		return true
+	}
 	if c.wmMouse(b, x, y, false) { // panel edges and titles (wmmouse.go)
 		return true
 	}
@@ -107,6 +110,9 @@ func (c *Client) mouseHit(b, x, y int) bool {
 func (c *Client) mouseRelease(x, y int) {
 	if c.dlg != nil {
 		return // presses act at once in a dialog
+	}
+	if c.snap.drag != nil && c.snapMouse(0, x, y, true) {
+		return
 	}
 	if c.wmMouse(0, x, y, true) || c.gpMouse(0, x, y, true) || c.elMouse(0, x, y, true) {
 		return

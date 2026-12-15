@@ -128,6 +128,10 @@ func (c *Client) gpSyncSurface() {
 		v.focus = false
 		return
 	}
+	if !beside && c.gpArranged(s) {
+		v.focus = false
+		return // widgets on their own are arranged with every other widget (snapui.go)
+	}
 	if on := m.Textport.Expanded; on != v.raised {
 		v.raised = on
 		d, move := transitionTime, m.Textport.Expand
