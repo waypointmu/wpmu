@@ -172,6 +172,7 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	s.cancel = cancel
+	c.BusyBegin(s.busyID(), "Connecting to "+w.Name+"…", 0)
 	var tlsCk *certpin.Check
 	if w.SSL {
 		tlsCk = c.tlsCheck(w)
@@ -231,6 +232,7 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 				return
 			}
 			defer c.afterTask()
+			c.BusyEnd(s.busyID())
 			if s.dead() { // /dc while connecting
 				if conn != nil {
 					conn.Close()
@@ -477,6 +479,9 @@ func (c *Client) onNet(s *Session, ev gnet.Event) {
 	}
 }
 
+// busyID names this socket's work in the busy indicator.
+func (s *Session) busyID() string { return fmt.Sprintf("connect:%p", s) }
+
 // close releases the socket's resources (the state is the caller's business).
 func (s *Session) close() {
 	if s.cancel != nil {
@@ -610,6 +615,7 @@ func (c *Client) zombie(s *Session) {
 	s.state = gtfparser.SockZombie
 	c.squatEnded(s)
 	s.close()
+	c.BusyEnd(s.busyID())
 	c.gpClose(s)
 	s.setPrompt("")
 	s.pend = ""

@@ -64,6 +64,9 @@ type UI struct {
 	// PagerPrompt, when set, is a pager's question ("(press space to continue or esc to cancel)"): it takes the output window's last
 	// row, under the text, and the cursor waits at its end instead of in the input window.
 	PagerPrompt string
+	// Busy, when set, is the busy indicator's line (busy.go): it takes a row at the bottom of the
+	// output window, above the pager's prompt, and is never part of the scrollback.
+	Busy string
 	// Overlay is drawn over everything (overlay.go); nil when none is open.
 	Overlay *Overlay
 	// OverlayAt is where the overlay was last drawn (for the mouse).
@@ -396,6 +399,11 @@ func (u *UI) compose() (*grid, int, int) {
 		textH--
 		g.putLine(main.X, main.Y+textH, main.W, PlainCells(u.PagerPrompt, layout.Attr{Bold: true}))
 	}
+	pagerY := main.Y + textH
+	busy := u.Busy != "" && textH > 1
+	if busy {
+		textH--
+	}
 	n := max(min(s.vis-u.hideAll, textH), 0)
 	for i := range n {
 		line := s.SB.Phys(s.vis - n + i)
@@ -416,6 +424,9 @@ func (u *UI) compose() (*grid, int, int) {
 				}
 			}
 		}
+	}
+	if busy { // after the screen's own layers, so none covers it
+		g.putLine(main.X, main.Y+textH, main.W, lineCells(u.Busy, main.W))
 	}
 	// status
 	for r := 0; r < u.StatH && u.Visual; r++ {
@@ -473,7 +484,7 @@ func (u *UI) compose() (*grid, int, int) {
 		return g, u.Cursor[0], u.row(u.Cursor[1])
 	}
 	if u.PagerPrompt != "" && main.H > 1 {
-		return g, min(main.X+utf8.RuneCountInString(u.PagerPrompt), main.X+main.W-1), main.Y + textH
+		return g, min(main.X+utf8.RuneCountInString(u.PagerPrompt), main.X+main.W-1), pagerY
 	}
 	return g, cx, u.row(top + cy)
 }
@@ -588,7 +599,20 @@ func (u *UI) renderNonVisual() {
 		b.WriteString(u.PagerPrompt)
 		cx = utf8.RuneCountInString(u.PagerPrompt)
 	} else if len(rows) > 0 {
-		for _, c := range rows[len(rows)-1] {
+		last := rows[len(rows)-1]
+		// the busy line shares the input's row, in front of it, only where both fit: a wrapped row
+		// could not be cleared again
+		if room := u.W - 2 - len(last); u.Busy != "" && room > 1 {
+			busy := lineCells(u.Busy, room)
+			for _, c := range busy {
+				if c.R != 0 {
+					b.WriteRune(c.R)
+				}
+			}
+			b.WriteByte(' ')
+			cx += len(busy) + 1
+		}
+		for _, c := range last {
 			if c.R != 0 {
 				b.WriteRune(c.R)
 			}

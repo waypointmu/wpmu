@@ -218,6 +218,7 @@ type Client struct {
 	keyTimer      *time.Timer
 	renderMu      sync.Mutex
 	renderPending bool
+	busy          busyState // the busy indicator (busy.go)
 	started       time.Time
 	done          chan struct{}
 	doneOnce      sync.Once
@@ -875,6 +876,7 @@ func (c *Client) syncUI() {
 		u.PromptCells = nil
 	}
 	u.Contrast = c.contrast()
+	u.Busy = c.busyLine()
 	cells := c.statusCells(u.W)
 	c.applyAlert(cells)
 	c.focusStatus(cells)
