@@ -80,6 +80,7 @@ type UI struct {
 	curY     int
 	needFull bool
 	inputAt  int // Surface.InputAt of the last composed frame
+	images   []shownImage
 
 	// non-visual mode bookkeeping
 	nvPrinted int
@@ -102,6 +103,8 @@ type Surface struct {
 	// client keeps working in the usual coordinates (output window, status, input); only what is
 	// on the terminal moves (see UI.AtCell).
 	InputAt int
+	// Images are pictures over cells of Grid, for a terminal that shows images (image.go).
+	Images []SurfaceImage
 }
 
 // row is where a row of the usual arrangement is shown on the terminal.
@@ -500,13 +503,16 @@ func (u *UI) Render() {
 	}
 	g, cx, cy := u.compose()
 	var b strings.Builder
+	imgs := u.placeImages(g)
 	if u.needFull || u.shW != u.W || u.shH != u.H || u.shadow == nil {
+		u.dropImages(&b)
 		b.WriteString("\x1b[0m\x1b[H\x1b[2J")
 		u.shadow = newGrid(u.W, u.H).cells
 		u.shW, u.shH = u.W, u.H
 		u.needFull = false
 	}
 	b.WriteString("\x1b[?25l")
+	u.retireImages(&b, imgs)
 	cur := layout.Attr{}
 	for y := 0; y < u.H; y++ {
 		row := g.cells[y*u.W : (y+1)*u.W]
@@ -544,6 +550,7 @@ func (u *UI) Render() {
 	if cur != (layout.Attr{}) {
 		b.WriteString("\x1b[0m")
 	}
+	u.drawImages(&b, imgs)
 	b.WriteString("\x1b[" + strconv.Itoa(cy+1) + ";" + strconv.Itoa(cx+1) + "H\x1b[?25h")
 	u.CursorX, u.CursorY = cx, cy
 	u.term.Write([]byte(b.String()))
