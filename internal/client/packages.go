@@ -172,6 +172,12 @@ func (c *Client) mudletPush(world string) perm.PushPolicy {
 // JavaScript realms for the JavaScript ones.
 func (c *Client) packagesConnect(world string) {
 	c.armChoices() // what runs from here on is not the player's own start-up
+	c.packagesStart(world)
+}
+
+// packagesStart is the starting alone, which a connection waits for before it dials
+// (extstart.go); what runs already is left as it is.
+func (c *Client) packagesStart(world string) {
 	if c.scriptsDisabled(world) {
 		return
 	}
