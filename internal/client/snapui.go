@@ -221,6 +221,9 @@ func (pkgWidgets) widgets(c *Client) []snapWidget {
 			continue
 		}
 		zone := win.Spec.Dock
+		if r := c.userWidgets().RegionFor(string(win.Owner)); r != "" {
+			zone = r
+		}
 		if zone == "right" {
 			zone = "" // the default anyway
 		}

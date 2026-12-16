@@ -14,6 +14,7 @@
 package client
 
 import (
+	"github.com/waypointmu/waypointmu/widgetset"
 	"fmt"
 	"io"
 	"os"
@@ -253,6 +254,7 @@ type Client struct {
 	restored     *Restoration
 	rc           rcState        // remote control (remotectl.go)
 	reconnect    []reconnectRec // sessions the old process could not carry: connect again at Start
+	uw           *widgetset.Set // the player's widget definitions and switches (userwidgets.go)
 	userScripts  []userScript   // what /loadlua and /loadjs loaded, for /restart to load again
 	pendingAlert time.Duration  // an alert carried over: its remaining time
 }
