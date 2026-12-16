@@ -470,7 +470,7 @@ func (c *Client) snapRing() []wm.RingPlace {
 	var out []wm.RingPlace
 	for _, s := range c.snap.shown {
 		r := s.rect
-		out = append(out, wm.RingPlace{Key: s.active, Box: wm.Rect{X: float64(r.X), Y: float64(r.Y), W: float64(r.W), H: float64(r.H)}})
+		out = append(out, wm.RingPlace{Key: s.active, Cycle: true, Box: wm.Rect{X: float64(r.X), Y: float64(r.Y), W: float64(r.W), H: float64(r.H)}})
 	}
 	return out
 }
