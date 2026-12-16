@@ -20,7 +20,7 @@ func TestConfigDefaults(t *testing.T) {
 		c.PairRole != "admin" || c.PairTTL != 10*time.Minute || !c.Commands || c.MaxClients != 8 || c.Path() != "/tfsp" {
 		t.Fatalf("%+v", c)
 	}
-	if !strings.Contains(c.ListeningNotice("10328"), "every interface") || !strings.Contains(c.ListeningNotice("10328"), "/pair") {
+	if !strings.Contains(c.ListeningNotice("10328"), "every interface") || !strings.Contains(c.ListeningNotice("10328"), "/relay pair") {
 		t.Fatalf("the default bind (every interface) says where it listens and what to do next: %q", c.ListeningNotice("10328"))
 	}
 	lo := c

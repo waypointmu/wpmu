@@ -50,8 +50,9 @@ type Bridge struct {
 	dial func(ctx context.Context, host string, port int, useTLS bool) (net.Conn, error)
 
 	allowed map[string]bool // host:port targets (cfg.Allow plus the allow file)
+	fwd     map[string]bool // host:port games that get the player's address (relay_forward_targets)
 
-	users  *Users
+	users  UserStore
 	tokens *Tokens
 
 	clients                                         atomic.Int64
@@ -63,6 +64,12 @@ type Bridge struct {
 	mu       sync.Mutex
 	perIP    map[string]int
 	sessions map[string]*bridgeSession
+	events   EventSink          // the audit log; nil writes none
+	maps     *MapRegistry       // what /relaymap declared (platform.go)
+	verifier *Verifier          // relay_auth=jwt
+	guests   *Tokens            // relay_auth=jwt: the passes this relay has given to guests
+	people   map[string]*person // relay_auth=jwt: when each player last did something (idle.go)
+	now      func() time.Time
 }
 
 // NewBridge builds the bridge from cfg, loading the allow list file if any.
@@ -70,14 +77,26 @@ func NewBridge(cfg Config, log *slog.Logger) *Bridge {
 	if log == nil {
 		log = slog.Default()
 	}
-	b := &Bridge{cfg: cfg, log: log, allowed: map[string]bool{}, perIP: map[string]int{}, sessions: map[string]*bridgeSession{}, caps: map[string]int{}, leaveGrace: defaultLeaveGrace}
+	b := &Bridge{cfg: cfg, log: log, allowed: map[string]bool{}, fwd: map[string]bool{}, perIP: map[string]int{}, sessions: map[string]*bridgeSession{}, caps: map[string]int{}, leaveGrace: defaultLeaveGrace}
 	b.maxClients.Store(int64(cfg.MaxClients))
 	b.maxPerIP.Store(int64(cfg.MaxPerIP))
 	b.maxSessions.Store(int64(cfg.MaxSessions))
 	b.maxPerDevice.Store(int64(cfg.MaxPerDevice))
 	b.holdTime.Store(int64(cfg.HoldTime.Seconds()))
+	b.people, b.now = map[string]*person{}, time.Now
+	if cfg.Auth == AuthJWT {
+		b.guests = NewTokens(0)
+		if v, err := NewVerifier(cfg.JWKS, cfg.JWTAud, cfg.JWTIss, cfg.MapAllow); err != nil {
+			log.Warn("relay: sign-ins cannot be checked, so no one will be admitted", "err", err)
+		} else {
+			b.verifier = v
+		}
+	}
 	for _, a := range cfg.Allow {
 		b.allowed[a] = true
+	}
+	for _, t := range cfg.ForwardTargets {
+		b.fwd[strings.ToLower(t)] = true
 	}
 	if cfg.AllowFile != "" {
 		if list, err := loadAllowFile(cfg.AllowFile); err != nil {
@@ -92,7 +111,7 @@ func NewBridge(cfg Config, log *slog.Logger) *Bridge {
 }
 
 // SetAuth gives the bridge the player accounts and access tokens.
-func (b *Bridge) SetAuth(users *Users, tokens *Tokens) {
+func (b *Bridge) SetAuth(users UserStore, tokens *Tokens) {
 	b.mu.Lock()
 	b.users, b.tokens = users, tokens
 	b.mu.Unlock()
@@ -109,6 +128,17 @@ func (b *Bridge) dialTarget(ctx context.Context, host string, port int, useTLS b
 	conn, err := d.DialContext(ctx, "tcp", addr)
 	if err != nil {
 		return nil, err
+	}
+	if spec, ok := ctx.Value(fwdKey{}).(fwdSpec); ok {
+		// The PROXY header goes before TLS: it is the first thing the game reads on this socket.
+		hdr, err := proxyHeader(spec.mode, spec.ip, spec.port, conn.RemoteAddr())
+		if err == nil {
+			_, err = conn.Write(hdr)
+		}
+		if err != nil {
+			conn.Close()
+			return nil, fmt.Errorf("forward refused: %w", err)
+		}
 	}
 	if !useTLS {
 		return conn, nil
@@ -155,8 +185,19 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer b.release(ip)
-	if !b.originOK(r) {
+	jwtMode := b.cfg.Auth == AuthJWT
+	if jwtMode {
+		// Only our pages, unless relay_desktop is on; a signed-in token is still required then.
+		if !b.fromSite(r) && !b.cfg.Desktop {
+			http.Error(w, "forbidden origin", http.StatusForbidden)
+			return
+		}
+	} else if !b.originOK(r) {
 		http.Error(w, "forbidden origin", http.StatusForbidden)
+		return
+	}
+	if jwtMode && r.URL.Query().Get("pass") == "1" {
+		b.servePass(w, r, ip)
 		return
 	}
 	t, err := b.target(r)
@@ -172,7 +213,9 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 	device := strings.TrimSpace(r.URL.Query().Get("device"))
 	token := strings.TrimSpace(r.URL.Query().Get("access_token"))
 	user, userMax := "", 0
-	if token != "" {
+	if jwtMode {
+		// the token comes as the first WebSocket message, never in the URL
+	} else if token != "" {
 		b.mu.Lock()
 		tokens := b.tokens
 		b.mu.Unlock()
@@ -192,26 +235,54 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	origins := b.originPatterns()
+	if jwtMode && b.cfg.Desktop {
+		origins = []string{"*"} // checked above and, for guests, in admit
+	}
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 		Subprotocols:    b.cfg.Subprotocols,
-		OriginPatterns:  b.originPatterns(),
+		OriginPatterns:  origins,
 		CompressionMode: compressionFor(r.URL.Query()),
 	})
 	if err != nil {
 		return
 	}
 
+	var g *grant
+	if jwtMode {
+		var ok bool
+		var guestPass string
+		if g, guestPass, ok = b.authenticate(conn, r, t, ip, device); !ok {
+			return
+		}
+		user = g.sub
+		if err := writeAuthOK(conn, guestPass); err != nil {
+			_ = conn.CloseNow()
+			return
+		}
+	}
+
 	hold := b.holdFor(device, user)
+	if g != nil {
+		hold = g.hold
+	}
 	if device == "" {
 		hold = 0
 	}
 	key := device + "|" + t.host + ":" + strconv.Itoa(t.port) + ":" + strconv.FormatBool(t.tls)
+	if g != nil {
+		key = "sub:" + g.sub + "|" + key // a held session goes back only to the player who opened it
+	}
 	passMCCP := r.URL.Query().Get("mccp") == "1"
 	if passMCCP {
 		key += "|mccp"
 	}
 	if device == "" {
 		key = fmt.Sprintf("anon|%d", time.Now().UnixNano())
+	}
+	if g != nil && (g.maxUser == 0 || g.perDevice == 0) {
+		conn.Close(StatusNotAllowed, "this account may not open game connections")
+		return
 	}
 
 	done := make(chan struct{})
@@ -225,10 +296,20 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	if s != nil && s.attach(conn, done) {
 		b.log.Info("relay: resumed", "ip", ip, "host", t.host, "port", t.port, "tls", t.tls)
+		b.record(Event{Kind: "resumed", IP: ip, Device: DeviceHash(device), User: user, Host: t.host, Port: t.port, TLS: t.tls})
 		<-done
 		return
 	}
 
+	if g != nil {
+		userMax = max(g.maxUser, 0)
+		if g.perDevice > 0 {
+			if reason := b.playerDeviceLimit(g.sub, device, g.perDevice); reason != "" {
+				conn.Close(websocket.StatusTryAgainLater, "relay limit: "+reason)
+				return
+			}
+		}
+	}
 	if reason := b.limitReason(device, user, userMax); reason != "" {
 		conn.Close(websocket.StatusTryAgainLater, "relay limit: "+reason)
 		return
@@ -238,16 +319,34 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 	if dial == nil {
 		dial = b.dialTarget
 	}
+	fwdMode := b.forwardMode(t)
+	wsPath := b.cfg.ForwardWSPath
+	if g != nil && g.forward != "" {
+		fwdMode = g.forward // the catalog entry says how this game takes the player's address
+		if g.wsPath != "" {
+			wsPath = g.wsPath
+		}
+	}
+	spec := fwdSpec{mode: fwdMode, ip: ip, port: peerPort(r)}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	game, err := dial(ctx, t.host, t.port, t.tls)
+	var game net.Conn
+	if fwdMode == ForwardXFF {
+		game, err = b.dialXFF(ctx, t, ip, wsPath)
+	} else {
+		if fwdMode != ForwardOff {
+			ctx = context.WithValue(ctx, fwdKey{}, spec)
+		}
+		game, err = dial(ctx, t.host, t.port, t.tls)
+	}
 	cancel()
 	if err != nil {
-		b.log.Warn("relay: dial failed", "host", t.host, "port", t.port, "tls", t.tls, "err", err)
+		b.log.Warn("relay: dial failed", "host", t.host, "port", t.port, "tls", t.tls, "forward", fwdMode, "err", err)
+		b.record(Event{Kind: "dial_failed", IP: ip, Device: DeviceHash(device), User: user, Host: t.host, Port: t.port, TLS: t.tls, Forward: fwdMode, Detail: err.Error()})
 		conn.Close(websocket.StatusTryAgainLater, err.Error())
 		return
 	}
 
-	s = &bridgeSession{b: b, key: key, id: key, device: device, user: user, target: t, game: game, hold: hold, created: time.Now(), last: time.Now()}
+	s = &bridgeSession{grant: g, b: b, key: key, id: key, device: device, user: user, target: t, game: game, hold: hold, created: time.Now(), last: time.Now()}
 	if !passMCCP {
 		s.stream = &gameStream{}
 	}
@@ -260,8 +359,20 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	go s.readGame()
 	s.attach(conn, done)
-	b.log.Info("relay: connected", "ip", ip, "host", t.host, "port", t.port, "tls", t.tls)
+	b.log.Info("relay: connected", "ip", ip, "host", t.host, "port", t.port, "tls", t.tls, "forward", fwdMode)
+	b.record(Event{Kind: "connected", IP: ip, Device: DeviceHash(device), User: user, Host: t.host, Port: t.port, TLS: t.tls, Forward: fwdMode})
 	<-done
+}
+
+// peerPort is the port of the browser's connection to the relay: a placeholder for the PROXY
+// header's source port, since the player's own port is not known behind a proxy.
+func peerPort(r *http.Request) int {
+	_, p, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(p)
+	return n
 }
 
 // compressionFor is whether permessage-deflate is accepted if the client offers it: yes, unless the
@@ -277,6 +388,7 @@ func compressionFor(q url.Values) websocket.CompressionMode {
 // bridgeSession is one game connection and the browser currently attached to it (nil while held).
 type bridgeSession struct {
 	b       *Bridge
+	grant   *grant // relay_auth=jwt: who opened it
 	key     string
 	id      string
 	device  string
@@ -420,7 +532,18 @@ func (s *bridgeSession) readClient(conn *websocket.Conn) {
 	conn.SetReadLimit(maxClientMessage)
 	var cs clientStream
 	for {
-		_, p, err := conn.Read(context.Background())
+		typ, p, err := conn.Read(context.Background())
+		if err == nil && s.grant != nil && typ == websocket.MessageText {
+			if isActivity(p) {
+				s.b.active(s.grant.sub)
+				continue
+			}
+			if s.refreshToken(conn, p) {
+				continue
+			}
+			s.detach(conn, false)
+			return
+		}
 		if err == nil {
 			supports := false
 			if s.stream != nil {
@@ -547,7 +670,10 @@ func (s *bridgeSession) decode(p []byte) error {
 	return err
 }
 
-func (s *bridgeSession) close(reason string) {
+func (s *bridgeSession) close(reason string) { s.closeWith(websocket.StatusGoingAway, reason) }
+
+// closeWith ends the session and tells an attached client why.
+func (s *bridgeSession) closeWith(code websocket.StatusCode, reason string) {
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
@@ -569,7 +695,7 @@ func (s *bridgeSession) close(reason string) {
 
 	s.game.Close()
 	if ws != nil {
-		go ws.Close(websocket.StatusGoingAway, reason) // the handshake waits on the browser; we do not
+		go ws.Close(code, clip(reason, 120)) // the handshake waits on the browser; we do not
 	}
 	s.b.mu.Lock()
 	if s.b.sessions[s.key] == s {
@@ -592,6 +718,9 @@ func (b *Bridge) target(r *http.Request) (target, error) {
 		}
 		port = n
 	}
+	if servicePorts[port] && !b.cfg.AllowLocal && !b.allowed[net.JoinHostPort(host, strconv.Itoa(port))] {
+		return target{}, fmt.Errorf("relay: port %d is not a game port", port)
+	}
 	tlsOn := false
 	if v := strings.ToLower(strings.TrimSpace(q.Get("tls"))); v == "1" || v == "true" || v == "on" {
 		tlsOn = true
@@ -599,8 +728,18 @@ func (b *Bridge) target(r *http.Request) (target, error) {
 	return target{host: host, port: port, tls: tlsOn}, nil
 }
 
+// servicePorts are never dialed for a player, whatever relay_allow says: a relay that will open
+// raw TCP to them can be used to send spam or to probe other people's servers. An operator who
+// really wants one lists the exact host:port in relay_allow. A local dev relay is exempt.
+var servicePorts = map[int]bool{
+	22: true, 25: true, 53: true, 110: true, 135: true, 139: true, 143: true, 389: true, 445: true,
+	465: true, 587: true, 636: true, 993: true, 995: true, 1433: true, 1521: true, 2375: true, 2376: true,
+	2525: true, 3306: true, 3389: true, 5432: true, 5900: true, 5984: true, 6379: true, 9200: true,
+	11211: true, 27017: true,
+}
+
 func (b *Bridge) allowedTarget(t target) bool {
-	if b.cfg.AllowAny {
+	if b.cfg.AllowAny || b.cfg.AllowCatalog { // catalog targets are checked against the worlds map, after sign-in
 		return true
 	}
 	return b.allowed[net.JoinHostPort(t.host, strconv.Itoa(t.port))]
@@ -856,6 +995,22 @@ func (b *Bridge) capFor(device, user string) int {
 		}
 	}
 	return int(b.maxPerDevice.Load())
+}
+
+// playerDeviceLimit is the account's own limit on sessions from one device.
+func (b *Bridge) playerDeviceLimit(sub, device string, limit int) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	n := 0
+	for _, s := range b.sessions {
+		if s.user == sub && s.device == device {
+			n++
+		}
+	}
+	if n >= limit {
+		return "this device already has the most sessions it may have"
+	}
+	return ""
 }
 
 func (b *Bridge) limitReason(device, user string, userMax int) string {

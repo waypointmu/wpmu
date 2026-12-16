@@ -76,3 +76,25 @@ func (t *Tokens) Revoke(name string) {
 		}
 	}
 }
+
+// issueGuest makes a guest pass and the id its holder is known by. The id is a hash of the pass,
+// so it can appear in logs and session lists.
+func (t *Tokens) issueGuest() (token, sub string) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		panic("relay: no randomness for a guest pass: " + err.Error())
+	}
+	token = guestPrefix + hex.EncodeToString(b)
+	sub = "guest:" + shortHash(token)
+	now := time.Now()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for k, e := range t.by { // passes nobody came back for
+		if now.After(e.expires) {
+			delete(t.by, k)
+		}
+	}
+	// A pass has no lifetime of its own: it ends when its holder has been idle too long (idle.go).
+	t.by[token] = tokenEntry{name: sub, expires: now.AddDate(10, 0, 0)}
+	return token, sub
+}

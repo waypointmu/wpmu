@@ -75,7 +75,29 @@ type usersFile struct {
 	Groups []groupAccount `json:"groups,omitempty"`
 }
 
-// Users is the player account store: a JSON file rewritten atomically on each change.
+// UserStore is the player account store the relay reads and administers. The core asks it for
+// records and checks, and enforces the limits itself; a store supplies data, it does not decide
+// policy. Users (the JSON file below) is the built-in implementation.
+type UserStore interface {
+	Load() error
+	List() []Player
+	Get(name string) (Player, bool)
+	Create(p Player, password string) (Player, error)
+	Update(name string, p Player, password string) (Player, error)
+	Delete(name string) error
+	Authenticate(name, password string) (Player, bool)
+	MaxSessions(name string) int
+	HoldTime(name string) int
+	GroupHold(name string) int
+	GroupMax(name string) int
+	ListGroups() []Group
+	PutGroup(g Group) (Group, error)
+	DeleteGroup(name string) error
+}
+
+var _ UserStore = (*Users)(nil)
+
+// Users is the JSON-file account store: the file is rewritten atomically on each change.
 type Users struct {
 	mu     sync.Mutex
 	path   string

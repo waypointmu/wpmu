@@ -348,7 +348,7 @@ func TestSquatterCommandOutputIsNotReplayedToPeers(t *testing.T) {
 	dir := v(c, "squatter_dir")
 	fp := v(c, "squatter_fingerprint")
 	c.Do(func(in *gtfparser.Interp) {
-		for _, l := range []string{"/squatter", "/squatter list", "/squatter who", "/squatter fingerprint", "/squatter kick nobody", "/squatter unpair nobody"} {
+		for _, l := range []string{"/relay", "/relay list", "/relay who", "/relay fingerprint", "/relay kick nobody", "/relay unpair nobody"} {
 			in.ExecFull(l)
 		}
 	})
@@ -386,7 +386,7 @@ loop:
 		t.Fatalf("replay lost the game text:\n%s", text)
 	}
 	// and an admin's tf.exec still gets the output back (private, captured)
-	r, err := adm.Exec(ctx, "/squatter list")
+	r, err := adm.Exec(ctx, "/relay list")
 	if err != nil || !strings.Contains(strings.Join(r.Out, "\n"), "Paired devices") {
 		t.Fatalf("%+v %v", r, err)
 	}
@@ -397,11 +397,11 @@ func TestSquatterUnpairAndKickByNameWithSpaces(t *testing.T) {
 	c, scr, _ := squatClient(t)
 	_, _ = pairPeer(t, c, "operator", "SquatClient on my host")
 	_, _ = pairPeer(t, c, "operator", "SquatClient on other")
-	c.Do(func(in *gtfparser.Interp) { in.ExecFull("/squatter kick SquatClient on") })
+	c.Do(func(in *gtfparser.Interp) { in.ExecFull("/relay kick SquatClient on") })
 	c.Flush()
-	c.Do(func(in *gtfparser.Interp) { in.ExecFull("/squatter kick SquatClient on my host") })
+	c.Do(func(in *gtfparser.Interp) { in.ExecFull("/relay kick SquatClient on my host") })
 	waitScreen(t, c, scr, "1 client(s) disconnected")
-	c.Do(func(in *gtfparser.Interp) { in.ExecFull("/squatter unpair SquatClient on my host") })
+	c.Do(func(in *gtfparser.Interp) { in.ExecFull("/relay unpair SquatClient on my host") })
 	waitScreen(t, c, scr, "unpaired SquatClient on my host")
 	var n int
 	c.Do(func(*gtfparser.Interp) { d, _ := c.sq.sq.Devices(); n = len(d) })

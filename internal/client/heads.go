@@ -13,7 +13,7 @@ import (
 // terminal is the local head (none when headless) and every squatter peer is a remote head.
 //
 // The terminal still draws from the client's screens, and plain squatter peers are fed by
-// internal/squatter over SWP. A peer that offers ext.head is a remote head (remoteheads.go): the
+// internal/relay over SWP. A peer that offers ext.head is a remote head (remoteheads.go): the
 // hub forwards it the widget trees, the window-manager layouts and its input comes back through
 // the hub; its output lines stay SWP entries from the squatter's ring.
 
@@ -73,7 +73,7 @@ func (h *squatHost) HeadJoined(id, device, name, role string) {
 // HeadLeft (squatter.Host) detaches it. On the loop.
 func (h *squatHost) HeadLeft(id, reason string) { h.c.heads.Detach(head.ID(id), reason) }
 
-// Heads lists the attached displays (tests, /squatter status later).
+// Heads lists the attached displays (tests, /relay status later).
 func (c *Client) Heads() []head.Info {
 	var out []head.Info
 	c.run.Do(func(*gtfparser.Interp) { out = c.heads.List() })

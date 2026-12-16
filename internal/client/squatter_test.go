@@ -229,7 +229,7 @@ func TestSquatterEndToEnd(t *testing.T) {
 		t.Fatalf("%+v %v", ws, err)
 	}
 	// a peer's line is not the player's: it cannot let another device in, nor change packages
-	for _, l := range []string{"/pair viewer", "/squatter pair viewer", "/package developer on", "/package yes"} {
+	for _, l := range []string{"/relay pair viewer", "/package developer on", "/package yes"} {
 		res, err = pc.Exec(ctx, l)
 		if err != nil || len(res.Out) != 1 || !strings.Contains(res.Out[0], "Refused: only a line you type") {
 			t.Fatalf("%s: %+v %v", l, res, err)
@@ -341,20 +341,20 @@ func TestSquatterCommandsAndRuntimeChanges(t *testing.T) {
 	run := func(cmd string) {
 		c.Do(func(in *gtfparser.Interp) { in.Exec(cmd); c.afterTask() })
 	}
-	run("/squatter")
+	run("/relay")
 	waitScreen(t, c, scr, "squatter: listening")
 	waitScreen(t, c, scr, v(c, "squatter_fingerprint")[:20])
-	run("/squatter fingerprint")
+	run("/relay fingerprint")
 	waitScreen(t, c, scr, "TLS fingerprint:")
 
 	pc, key := pairPeer(t, c, "operator", "pad")
 	eventually(t, "peers", func() bool { return v(c, "squatter_peers") == "1" })
-	run("/squatter list")
+	run("/relay list")
 	waitScreen(t, c, scr, "Connected clients (1):")
 	waitScreen(t, c, scr, "Paired devices (1):")
 
 	// /pair shows the code to the local user only: not in history (what /recall and /log see)
-	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/pair viewer") })
+	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/relay pair viewer") })
 	waitScreen(t, c, scr, "Pairing code:")
 	waitScreen(t, c, scr, "Connect to:      wss://localhost:")
 	var hist []string
@@ -364,7 +364,7 @@ func TestSquatterCommandsAndRuntimeChanges(t *testing.T) {
 			t.Fatalf("pairing output recorded in history: %q", l)
 		}
 	}
-	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/pair root") })
+	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/relay pair root") })
 	waitScreen(t, c, scr, "role must be viewer, operator or admin")
 
 	// changing a variable applies at once: the listener restarts, clients are dropped, sessions stay
@@ -382,9 +382,9 @@ func TestSquatterCommandsAndRuntimeChanges(t *testing.T) {
 	if pc2.Instance() != "renamed" {
 		t.Fatal(pc2.Instance())
 	}
-	// /squatter port picks a new port
-	run("/squatter port 0")
-	run("/squatter kick pad")
+	// /relay port picks a new port
+	run("/relay port 0")
+	run("/relay kick pad")
 	waitScreen(t, c, scr, "client(s) disconnected")
 	select {
 	case <-pc2.Done():
@@ -392,7 +392,7 @@ func TestSquatterCommandsAndRuntimeChanges(t *testing.T) {
 		t.Fatal("not kicked")
 	}
 	// unpair: the device can no longer connect
-	run("/squatter unpair pad")
+	run("/relay unpair pad")
 	waitScreen(t, c, scr, "unpaired pad")
 	if _, err := dialPeer(t, c, key, "", "pad"); err == nil {
 		t.Fatal("an unpaired device connected")
@@ -406,7 +406,7 @@ func TestSquatterCommandsAndRuntimeChanges(t *testing.T) {
 	_ = first
 
 	// off: port closed, status variables cleared, hooks and sessions gone
-	run("/squatter off")
+	run("/relay off")
 	waitScreen(t, c, scr, "squatter: off")
 	if v(c, "squatter") != "off" || v(c, "squatter_state") != "off" || v(c, "squatter_addr") != "" || c.sq.sq.Active() {
 		t.Fatal("not off")
@@ -414,9 +414,9 @@ func TestSquatterCommandsAndRuntimeChanges(t *testing.T) {
 	if _, err := dialPeer(t, c, key, "", "pad"); err == nil {
 		t.Fatal("connected while off")
 	}
-	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/pair") })
+	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/relay pair") })
 	waitScreen(t, c, scr, "the squatter is not running")
-	run("/squatter on")
+	run("/relay on")
 	eventually(t, "on again", func() bool { return v(c, "squatter_state") == "listening" })
 }
 
@@ -531,9 +531,9 @@ func TestSquatterOnRetriesAfterError(t *testing.T) {
 		c2.squatCheck()
 	})
 	eventually(t, "error", func() bool { return v(c2, "squatter_state") == "error" })
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/squatter off") })
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/relay off") })
 	eventually(t, "freed", func() bool { return v(c, "squatter_state") == "off" })
-	c2.Do(func(in *gtfparser.Interp) { in.Exec("/squatter on"); c2.afterTask() })
+	c2.Do(func(in *gtfparser.Interp) { in.Exec("/relay on"); c2.afterTask() })
 	eventually(t, "listening after retry", func() bool { return v(c2, "squatter_state") == "listening" })
 	_, _, _ = scr, scr2, c
 }

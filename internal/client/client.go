@@ -14,8 +14,8 @@
 package client
 
 import (
-	"github.com/waypointmu/waypointmu/widgetset"
 	"fmt"
+	"github.com/waypointmu/waypointmu/widgetset"
 	"io"
 	"os"
 	"path/filepath"
@@ -120,6 +120,7 @@ type Config struct {
 
 // Client is the application.
 type Client struct {
+	relayMaps   *relayMaps // the relay lookup maps (relaymaps.go)
 	progMu      sync.Mutex // guards prog
 	prog        string     // what a package install is doing now, "" when nothing (askbar.go)
 	migrateNote string     // a line about moving ~/.gtf to ~/.wpmu, shown after the banner
@@ -175,7 +176,7 @@ type Client struct {
 	order       []*Session // creation order
 	fg          *Session
 	completions map[string]*head.Completions // per world: words scripts suggest or block for Tab (scriptinput.go)
-	snap        snapState // the foreground world's widgets as arranged and drawn (snapui.go)
+	snap        snapState                    // the foreground world's widgets as arranged and drawn (snapui.go)
 	mui         mudletUI                     // the foreground world's Mudlet windows as last drawn (mudletui.go)
 	xworld      string                       // world whose text/event is being processed
 

@@ -95,7 +95,7 @@ func (c Config) ListeningNotice(port string) string {
 	} else {
 		fmt.Fprintf(&b, "squatter: listening on %s:%s", c.Bind, port)
 	}
-	b.WriteString(". Next: /pair for a pairing code. Connections need TLS and a paired device key; a device paired as admin can run commands in this client, so pair only your own devices. ")
-	b.WriteString("To keep it on this machine: /squatter bind 127.0.0.1 (see /help squatter).")
+	b.WriteString(". Next: /relay pair for a pairing code. Connections need TLS and a paired device key; a device paired as admin can run commands in this client, so pair only your own devices. ")
+	b.WriteString("To keep it on this machine: /relay bind 127.0.0.1 (see /help squatter).")
 	return b.String()
 }

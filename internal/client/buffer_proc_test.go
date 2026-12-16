@@ -47,7 +47,7 @@ func sendHistory(t *testing.T, g net.Conn) {
 
 // history cmds: the squatter on, a gag and a hilite.
 func historyCmds(port string) string {
-	return "/set squatter_port=0\n/set squatter_bind=127.0.0.1\n/squatter on\n" +
+	return "/set squatter_port=0\n/set squatter_bind=127.0.0.1\n/relay on\n" +
 		"/def -ag -t'*spam*' nospam\n/def -aBCred -t'important*' hi\n" +
 		"/addworld w 127.0.0.1 " + port + "\n/connect w"
 }

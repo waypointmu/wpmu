@@ -23,7 +23,7 @@ type (
 func (c *Client) install() {
 	in := c.in
 	for n, f := range map[string]cmdf{"panel": c.cmdPanel, "snapregion": c.cmdSnapRegion, "snapregions": c.cmdSnapRegion, "layout": c.cmdLayout, "canvas": c.cmdCanvas, "sprite": c.cmdSprite, "update": c.cmdUpdate, "fetch_libs": c.cmdFetchLibs, "paths": c.cmdPaths, "override": c.cmdOverride, "version": c.cmdVersion, "restart": c.cmdRestart, "reboot": c.cmdReboot,
-		"squatter": c.cmdSquatter, "scrollback": c.cmdScrollback, "attach": c.cmdAttach, "detach": c.cmdDetach, "pair": c.cmdPair, "worldset": c.cmdWorldset,
+		"relay": c.cmdSquatter, "scrollback": c.cmdScrollback, "attach": c.cmdAttach, "detach": c.cmdDetach, "worldset": c.cmdWorldset,
 		"lua": c.cmdLua, "loadlua": c.cmdLoadLua, "lua_reload": c.cmdLuaReload, "scripts": c.cmdScripts, "js": c.cmdJS, "loadjs": c.cmdLoadJS,
 		"emoji": c.cmdEmoji, "speech": c.cmdSpeech, "devtools": c.cmdDevtools, "developertools": c.cmdDevtools, "emojitype": c.cmdEmojitype, "winnav": c.cmdWinnav, "hints": c.cmdHints, "copy": c.cmdCopy,
 		"command": c.cmdCommandOne, "commands": c.cmdCommands, "widget": c.cmdWidget, "widgets": c.cmdWidget, "inputsize": c.cmdInputsize} {
@@ -34,6 +34,7 @@ func (c *Client) install() {
 	c.installPackageCommands()                      // relayworld.go: /package names attached worlds by relay identity
 	c.installGameType()                             // gametype.go: /gametype, gametype(), gametype_info()
 	c.installAddworld()                             // addworld.go: /addworld with per-world settings
+	c.installRelayMaps()                            // relaymaps.go: /relaymap and relay_count/relay_field
 	c.installWorldDialogs()                         // worlddlg.go: wpmu_dialog() and wpmu_typed() (cairn-worlds.tf)
 	in.RegisterCommand("diaglog", c.cmdDiaglog)     // diaglog.go
 	c.installRecall()                               // recallattrs.go: /recall keeps the lines' attributes

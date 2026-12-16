@@ -39,7 +39,7 @@ func (s *snapSink) count() int { s.mu.Lock(); defer s.mu.Unlock(); return s.snap
 // plain SWP and its screens froze.
 func TestExtHeadCarriedAcrossRestart(t *testing.T) {
 	ln, port := game(t)
-	cmds := "/set squatter_port=0\n/set squatter_bind=127.0.0.1\n/squatter on\n/addworld w localhost " + port + "\n/connect w"
+	cmds := "/set squatter_port=0\n/set squatter_bind=127.0.0.1\n/relay on\n/addworld w localhost " + port + "\n/connect w"
 	p := startProc(t, "GTF_TEST_CMDS="+cmds)
 	g := acceptConn(t, ln)
 	g.Write([]byte("before\r\n"))

@@ -32,12 +32,12 @@ type AuthFile struct {
 }
 
 // Admin serves the admin API, authenticated against the auth file. It is a route of the relay
-// server (relay.waypointmu.net), never the anonymous player channel.
+// server, never the anonymous player channel.
 type Admin struct {
 	cfg     Config
 	log     *slog.Logger
 	users   []AuthUser
-	players *Users
+	players UserStore
 	tokens  *Tokens
 	b       *Bridge // for health counts; nil when the bridge is off
 	onWall  func(string)
@@ -90,7 +90,7 @@ func (a *Admin) adminList(me string) []map[string]any {
 func (a *Admin) SetWall(f func(string)) { a.onWall = f }
 
 // SetPlayers gives the admin the player accounts and access tokens.
-func (a *Admin) SetPlayers(players *Users, tokens *Tokens) {
+func (a *Admin) SetPlayers(players UserStore, tokens *Tokens) {
 	a.players, a.tokens = players, tokens
 }
 
