@@ -33,7 +33,7 @@ func TestReachableAddrsOrderAndKinds(t *testing.T) {
 		t.Fatal(bestAddr())
 	}
 	n := DefaultConfig("/h").ListeningNotice("10328")
-	if !strings.Contains(n, "public 203.0.113.9") || !strings.Contains(n, "tailscale 100.73.155.123") || !strings.Contains(n, "/pair") {
+	if !strings.Contains(n, "public 203.0.113.9") || !strings.Contains(n, "tailscale 100.73.155.123") || !strings.Contains(n, "/relay pair") {
 		t.Fatalf("%q", n)
 	}
 }

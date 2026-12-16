@@ -3,7 +3,7 @@
 
 // Package relay is wpmu's public relay mode: a raw telnet-over-WebSocket bridge that browser
 // clients dial, plus the admin API that manages it. It is a mode of the engine, not a separate
-// service (waypointmu docs/design/31-web-client.md). `wpmu --headless -f relaymode.tf` sets the
+// service (waypointmu docs/design/31-web-client.md). `wpmu --headless -f <your relay file>` sets the
 // relay_* variables this package reads.
 package relay
 
@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-// Variable names (ordinary tf variables; relaymode.tf sets them).
+// Variable names (ordinary tf variables; a relay file sets them).
 const (
 	VarEnabled      = "relay"
 	VarBridge       = "relay_bridge"
@@ -42,12 +42,46 @@ const (
 	VarProxies      = "relay_trusted_proxies"
 	VarOrigins      = "relay_origin_allow"
 	VarLogLevel     = "relay_log_level"
+	VarForward      = "relay_forward"
+	VarForwardTgts  = "relay_forward_targets"
+	VarForwardWS    = "relay_forward_ws_path"
+	VarEventLog     = "relay_event_log"
+	VarAuth         = "relay_auth"
+	VarJWKS         = "relay_jwks"
+	VarJWTAud       = "relay_jwt_aud"
+	VarJWTIss       = "relay_jwt_iss"
+	VarDesktop      = "relay_desktop"
+	VarAnonWorlds   = "relay_anon_worlds"
+	VarID           = "relay_id"
+	VarHeartbeat    = "relay_heartbeat"
+	VarRecheck      = "relay_recheck"
+	VarMapAllow     = "relay_map_allow"
+	VarCaptcha      = "relay_captcha"
+	VarCaptchaKey   = "relay_captcha_secret"
+	VarCaptchaURL   = "relay_captcha_url"
+	VarGuestIdle    = "relay_guest_idle"
+)
+
+// DefaultCaptchaURL is Cloudflare Turnstile's verification endpoint.
+const DefaultCaptchaURL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+
+// DefaultGuestIdle is how long a guest may go without typing before their games and their pass end,
+// when the groups map does not say.
+const DefaultGuestIdle = time.Hour
+
+// Auth modes (relay_auth). Unset or local is the relay as it has been: its own users file and
+// access tokens. jwt takes sign-ins from an auth server and asks the declared maps about them.
+const (
+	AuthLocal = "local"
+	AuthJWT   = "jwt"
 )
 
 // ConfigVars are the relay variables, in the order /relay status shows them.
 var ConfigVars = []string{VarEnabled, VarBridge, VarPath, VarSubprotos, VarAnonymous, VarHoldTime,
 	VarSessionTTL, VarMaxClients, VarMaxPerIP, VarMaxSessions, VarMaxPerDevice, VarAllow, VarAllowFile, VarAllowLocal, VarHostRestrict, VarHostAllow, VarAdminPath, VarAuthFile, VarUsersFile, VarTokenTTL,
-	VarProxies, VarOrigins, VarLogLevel}
+	VarProxies, VarOrigins, VarLogLevel, VarForward, VarForwardTgts, VarForwardWS, VarEventLog,
+	VarAuth, VarJWKS, VarJWTAud, VarJWTIss, VarDesktop, VarAnonWorlds, VarID, VarHeartbeat, VarRecheck, VarMapAllow,
+	VarCaptcha, VarCaptchaKey, VarCaptchaURL, VarGuestIdle}
 
 // Defaults.
 const (
@@ -60,6 +94,17 @@ const (
 	DefaultMaxPerDevice = 3
 	DefaultTokenTTL     = 24 * time.Hour
 	DefaultLogLevel     = "info"
+	DefaultForwardWS    = "/wsclient"
+)
+
+// Forward modes: how the player's address is handed to a game (relay_forward). Only the targets in
+// relay_forward_targets get it; off by default, because a game that does not expect the header may
+// refuse the connection.
+const (
+	ForwardOff    = "off"
+	ForwardProxy1 = "proxy1" // PROXY protocol v1 text line, sent on the raw TCP socket before TLS
+	ForwardProxy2 = "proxy2" // PROXY protocol v2 binary header, same place
+	ForwardXFF    = "xff"    // X-Forwarded-For on a WebSocket upgrade to the game's web port
 )
 
 // DefaultHoldTime is how long an idle game connection is kept for a resume.
@@ -97,24 +142,57 @@ type Config struct {
 
 	Origins  []string // allowed Origin values for the browser page
 	LogLevel string
+
+	// Forward is how the player's address is passed on (ForwardOff, ForwardProxy1, ForwardProxy2 or
+	// ForwardXFF). ForwardTargets are the host:port games that receive it; in xff mode the game is
+	// reached at ws(s)://host:port+ForwardWSPath.
+	Forward        string
+	ForwardTargets []string
+	ForwardWSPath  string
+	EventLog       string // JSON-lines event log file; empty writes none
+
+	Auth            string        // AuthLocal or AuthJWT
+	JWKS            string        // where the auth server publishes its public keys
+	JWTAud, JWTIss  string        // required audience; issuer, checked when set
+	Desktop         bool          // signed-in clients that are not one of our pages may connect
+	AnonCatalogOnly bool          // relay_anon_worlds=catalog: guests reach only catalog worlds
+	AllowCatalog    bool          // relay_allow=catalog: dial only what the worlds map lists
+	ID              string        // this relay's name in heartbeats and events
+	Heartbeat       time.Duration // how often the heartbeat map is sent to; 0 never
+	Recheck         time.Duration // how often a signed-in session's account is asked about again
+	MapAllow        []string      // host:port that maps and the key fetch may reach over http or privately
+	StrictSub       bool          // an accounts answer must name the player it was asked about
+	Captcha         bool          // a new guest must pass the CAPTCHA (relay_captcha=turnstile, the default)
+	CaptchaSecret   string        // the Turnstile secret key
+	CaptchaURL      string        // where a CAPTCHA answer is verified
+	GuestIdle       time.Duration // a guest's idle limit when the groups map does not give one; 0 never
 }
 
 // DefaultConfig is the configuration with every variable unset.
 func DefaultConfig() Config {
 	return Config{
-		Bridge:       true,
-		Path:         DefaultPath,
-		Subprotocols: splitList(DefaultSubprotocol),
-		Anonymous:    true,
-		HoldTime:     DefaultHoldTime,
-		SessionTTL:   DefaultSessionTTL,
-		MaxClients:   DefaultMaxClients,
-		MaxPerIP:     DefaultMaxPerIP,
-		MaxSessions:  DefaultMaxSessions,
-		MaxPerDevice: DefaultMaxPerDevice,
-		TokenTTL:     DefaultTokenTTL,
-		AdminPath:    DefaultAdminPath,
-		LogLevel:     DefaultLogLevel,
+		Bridge:        true,
+		Path:          DefaultPath,
+		Subprotocols:  splitList(DefaultSubprotocol),
+		Anonymous:     true,
+		HoldTime:      DefaultHoldTime,
+		SessionTTL:    DefaultSessionTTL,
+		MaxClients:    DefaultMaxClients,
+		MaxPerIP:      DefaultMaxPerIP,
+		MaxSessions:   DefaultMaxSessions,
+		MaxPerDevice:  DefaultMaxPerDevice,
+		TokenTTL:      DefaultTokenTTL,
+		AdminPath:     DefaultAdminPath,
+		LogLevel:      DefaultLogLevel,
+		Forward:       ForwardOff,
+		ForwardWSPath: DefaultForwardWS,
+		Auth:          AuthLocal,
+		JWTAud:        "authenticated",
+		Recheck:       5 * time.Minute,
+		StrictSub:     true,
+		Captcha:       true,
+		CaptchaURL:    DefaultCaptchaURL,
+		GuestIdle:     DefaultGuestIdle,
 	}
 }
 
@@ -204,6 +282,9 @@ func ConfigFromVars(get func(string) string, home string) (Config, []string) {
 		if strings.EqualFold(v, "any") {
 			c.AllowAny = true
 			c.Allow = nil
+		} else if strings.EqualFold(v, "catalog") {
+			c.AllowCatalog = true
+			c.Allow = nil
 		} else {
 			c.AllowAny = false
 			c.Allow = splitList(v)
@@ -235,6 +316,70 @@ func ConfigFromVars(get func(string) string, home string) (Config, []string) {
 			warn = append(warn, fmt.Sprintf("%s: %q is not debug, info, warn or error; keeping %s", VarLogLevel, v, c.LogLevel))
 		}
 	}
+	if v := strings.ToLower(strings.TrimSpace(get(VarForward))); v != "" {
+		switch v {
+		case ForwardOff, ForwardProxy1, ForwardProxy2, ForwardXFF:
+			c.Forward = v
+		default:
+			warn = append(warn, fmt.Sprintf("%s: %q is not off, proxy1, proxy2 or xff; keeping %s", VarForward, v, c.Forward))
+		}
+	}
+	if v := strings.TrimSpace(get(VarForwardTgts)); v != "" {
+		c.ForwardTargets = splitList(v)
+	}
+	pathVar(VarForwardWS, &c.ForwardWSPath)
+	if v := strings.TrimSpace(get(VarEventLog)); v != "" {
+		c.EventLog = expandHome(home, v)
+	}
+	if v := strings.ToLower(strings.TrimSpace(get(VarAuth))); v != "" {
+		switch v {
+		case AuthLocal, AuthJWT:
+			c.Auth = v
+		default:
+			// Fail closed: a mistyped mode must not leave a relay open to everyone.
+			c.Auth = v
+		}
+	}
+	c.JWKS = strings.TrimSpace(get(VarJWKS))
+	if v := strings.TrimSpace(get(VarJWTAud)); v != "" {
+		c.JWTAud = v
+	}
+	c.JWTIss = strings.TrimSpace(get(VarJWTIss))
+	boolVar(VarDesktop, &c.Desktop)
+	if v := strings.ToLower(strings.TrimSpace(get(VarAnonWorlds))); v != "" {
+		switch v {
+		case "any":
+		case "catalog":
+			c.AnonCatalogOnly = true
+		default:
+			c.AnonCatalogOnly = true
+			warn = append(warn, fmt.Sprintf("%s: %q is not any or catalog; using catalog", VarAnonWorlds, v))
+		}
+	}
+	c.ID = strings.TrimSpace(get(VarID))
+	var beat, recheck time.Duration
+	secondsVar(VarHeartbeat, &beat, 1, 3600)
+	c.Heartbeat = beat
+	recheck = c.Recheck
+	secondsVar(VarRecheck, &recheck, 1, 86400)
+	c.Recheck = recheck
+	c.MapAllow = splitList(get(VarMapAllow))
+	if v := strings.ToLower(strings.TrimSpace(get(VarCaptcha))); v != "" {
+		switch v {
+		case "turnstile":
+		case "off":
+			c.Captcha = false
+		default:
+			warn = append(warn, fmt.Sprintf("%s: %q is not turnstile or off; using turnstile", VarCaptcha, v))
+		}
+	}
+	c.CaptchaSecret = strings.TrimSpace(get(VarCaptchaKey))
+	if v := strings.TrimSpace(get(VarCaptchaURL)); v != "" {
+		c.CaptchaURL = v
+	}
+	idle := c.GuestIdle
+	secondsVar(VarGuestIdle, &idle, 0, 30*24*3600)
+	c.GuestIdle = idle
 	return c, warn
 }
 
@@ -275,10 +420,28 @@ func (c Config) Validate() error {
 	if c.Bridge && len(c.Subprotocols) == 0 {
 		return fmt.Errorf("%s is on but %s is empty", VarBridge, VarSubprotos)
 	}
-	if !c.Anonymous && c.AuthFile == "" {
+	switch c.Auth {
+	case "", AuthLocal:
+		if c.AllowCatalog {
+			return fmt.Errorf("%s=catalog needs %s=jwt", VarAllow, VarAuth)
+		}
+	case AuthJWT:
+		if c.JWKS == "" {
+			return fmt.Errorf("%s=jwt needs %s: where the sign-in server publishes its keys", VarAuth, VarJWKS)
+		}
+		if len(c.Origins) == 0 {
+			return fmt.Errorf("%s=jwt needs %s: the address of your website, which is where players connect from", VarAuth, VarOrigins)
+		}
+	default:
+		return fmt.Errorf("%s: %q is not local or jwt", VarAuth, c.Auth)
+	}
+	if c.Heartbeat > 0 && c.ID == "" {
+		return fmt.Errorf("%s needs %s: the name this relay reports as", VarHeartbeat, VarID)
+	}
+	if !c.Anonymous && c.AuthFile == "" && c.Auth != AuthJWT {
 		return fmt.Errorf("%s=off needs %s: an authenticated relay has no anonymous players", VarAnonymous, VarAuthFile)
 	}
-	if !c.AllowAny && len(c.Allow) == 0 && c.AllowFile == "" {
+	if !c.AllowAny && !c.AllowCatalog && len(c.Allow) == 0 && c.AllowFile == "" {
 		return fmt.Errorf("no targets: set %s=any, %s, or %s", VarAllow, VarAllow, VarAllowFile)
 	}
 	if c.HoldTime < 0 {
@@ -286,6 +449,14 @@ func (c Config) Validate() error {
 	}
 	if c.SessionTTL <= 0 {
 		return fmt.Errorf("%s must be positive", VarSessionTTL)
+	}
+	if c.Forward != ForwardOff && len(c.ForwardTargets) == 0 {
+		return fmt.Errorf("%s=%s forwards to no game: set %s", VarForward, c.Forward, VarForwardTgts)
+	}
+	for _, t := range c.ForwardTargets {
+		if _, _, err := net.SplitHostPort(t); err != nil {
+			return fmt.Errorf("%s: %q is not host:port", VarForwardTgts, t)
+		}
 	}
 	for _, o := range c.Origins {
 		u, err := url.Parse(o)

@@ -47,16 +47,16 @@ func (c *Client) raRelay() (*relay.Admin, string, []string) {
 	if isOn(c.in.Var(relay.VarEnabled)) && addr != "" {
 		return nil, "", []string{
 			"% /relayadmin: relay is set on, but this listener was started without it.",
-			"%   /squatter off, then /squatter on, serves it (that drops the clients attached now).",
+			"%   /relay off, then /relay on, serves it (that drops the clients attached now).",
 		}
 	}
 	return nil, "", []string{
 		"% /relayadmin: no relay is running in this wpmu. To turn it on:",
-		"%   /set relay=on",
+		"%   /set wp_multi_user=on",
 		"%   /set relay_allow=any                             (or the host:port list it may dial)",
 		"%   /set relay_users_file=~/.wpmu/relay-users.json   (only if you want player accounts)",
-		"%   /squatter on                                     (off first, if it is already on)",
-		"% or start wpmu with your relay file: wpmu -f relaymode.tf",
+		"%   /relay on                                    (off first, if it is already on)",
+		"% or start wpmu with your relay file: wpmu -f <your relay file>",
 	}
 }
 

@@ -3,10 +3,10 @@
 
 package client
 
-// squatter.go connects internal/squatter (the squatter daemon and tf bridge that SquatClient
+// squatter.go connects internal/relay (the squatter daemon and tf bridge that SquatClient
 // pairs with) to the client: it reads the squatter_* variables, implements squatter.Host on
 // top of the client's Sessions, mirrors every world screen to the squatter through
-// ui.Screen.Tap, and defines /squatter and /pair. Everything here runs on the engine
+// ui.Screen.Tap, and defines /relay and /pair. Everything here runs on the engine
 // goroutine, except Host.Do/Post which are the doors the network goroutines use.
 
 import (
@@ -58,15 +58,16 @@ func (q *squatQueue) drain() {
 }
 
 type squatState struct {
-	q        squatQueue
-	quiesced bool // a /restart has quiesced the squatter's connections and not yet resumed or exec'd
-	c        *Client
-	sq       *squatter.Squatter
-	sig      string
-	warned   map[string]bool
-	lastView string  // the foreground session last reported to the squatter
-	worldSum string  // content last written to the world file by a peer's edit (see saveWorlds)
-	ra       raState // /relayadmin (relayadmin.go)
+	relayStop func() // stops the running bridge's background work
+	q         squatQueue
+	quiesced  bool // a /restart has quiesced the squatter's connections and not yet resumed or exec'd
+	c         *Client
+	sq        *squatter.Squatter
+	sig       string
+	warned    map[string]bool
+	lastView  string  // the foreground session last reported to the squatter
+	worldSum  string  // content last written to the world file by a peer's edit (see saveWorlds)
+	ra        raState // /relayadmin (relayadmin.go)
 }
 
 func newSquatState(c *Client) *squatState {
@@ -101,6 +102,8 @@ func (c *Client) squatCheck() {
 		b.WriteString(c.in.Var(n))
 		b.WriteByte(0)
 	}
+	b.WriteString(c.in.Var("wp_multi_user"))
+	b.WriteByte(0)
 	sig := b.String()
 	if sig == c.sq.sig {
 		return
@@ -122,7 +125,20 @@ func (c *Client) squatCheck() {
 // variables at run time needs a restart: the squatter only restarts its listener when a squatter_*
 // variable changed.
 func (st *squatState) relayApply() {
-	cfg, warns := relay.ConfigFromVars(st.c.in.Var, st.c.cfg.HomeDir)
+	// wp_multi_user is the name for the relay switch; relay still works (the old name).
+	getRelay := func(name string) string {
+		if name == relay.VarEnabled {
+			if v := strings.TrimSpace(st.c.in.Var("wp_multi_user")); v != "" {
+				return v
+			}
+		}
+		return st.c.in.Var(name)
+	}
+	cfg, warns := relay.ConfigFromVars(getRelay, st.c.cfg.HomeDir)
+	if st.relayStop != nil {
+		st.relayStop() // the previous bridge's heartbeats, re-checks and log drain
+		st.relayStop = nil
+	}
 	for _, w := range warns {
 		if !st.warned[w] {
 			st.warned[w] = true
@@ -142,7 +158,7 @@ func (st *squatState) relayApply() {
 	}
 	extra := map[string]http.Handler{}
 	used := map[string]bool{"/swp": true, "/tfsp": true} // the squatter's own paths
-	var users *relay.Users
+	var users relay.UserStore                            // an interface: a nil *relay.Users in it would not be nil
 	var tokens *relay.Tokens
 	if cfg.UsersFile != "" {
 		users = relay.NewUsers(cfg.UsersFile)
@@ -158,6 +174,16 @@ func (st *squatState) relayApply() {
 		} else {
 			bridge = relay.NewBridge(cfg, nil)
 			bridge.SetAuth(users, tokens)
+			bridge.SetMaps(st.c.relayMaps.roles)
+			st.relayStop = bridge.Start()
+			if cfg.EventLog != "" {
+				sink, err := relay.OpenEventLog(cfg.EventLog)
+				if err != nil {
+					st.c.privateLine("% relay: event log not opened: " + err.Error())
+				} else {
+					bridge.SetEventSink(sink)
+				}
+			}
 			extra[cfg.Path] = bridge.Handler()
 			used[cfg.Path] = true
 		}
@@ -661,7 +687,7 @@ func (h *squatHost) Notice(text string) { h.c.privateLine(text) }
 // ---------------------------------------------------------------- commands
 
 // squatUsage is the one-line usage shown for a mistake; the full text is /help squatter.
-const squatUsage = `usage: /squatter [status | on | off | list | who | kick <name> | unpair <name> | fingerprint | port <n> | bind <addr> | name <name> | pair [role]]`
+const squatUsage = `usage: /relay [status | on | off | list | who | kick <name> | unpair <name> | fingerprint | port <n> | bind <addr> | name <name> | pair [role]]`
 
 // out prints the squatter's own output privately (see privateLine): it names the fingerprint, the
 // state directory and the paired devices, so it must not enter any scrollback.
@@ -683,7 +709,7 @@ func (c *Client) cmdSquatter(in *gtfparser.Interp, args string) gtfparser.Value 
 	sq := c.sq.sq
 	set := func(name, val string) gtfparser.Value {
 		in.SetVar(name, val)
-		c.sq.sq.Retry() // "/squatter on" after an error tries again
+		c.sq.sq.Retry() // "/relay on" after an error tries again
 		c.sq.sig = ""   // re-read the variables even if none changed
 		c.squatCheck()
 		c.out(sq.StatusLines()...)
@@ -693,59 +719,59 @@ func (c *Client) cmdSquatter(in *gtfparser.Interp, args string) gtfparser.Value 
 	case "", "status":
 		c.out(sq.StatusLines()...)
 		if st, _ := sq.State(); st == squatter.StateOff {
-			c.out("  (/squatter on starts it; put /set squatter=on in your rc file to start it every time)")
+			c.out("  (/relay on starts it; put /set squatter=on in your rc file to start it every time)")
 		}
 		return gtfparser.Int(1)
 	case "on", "off":
 		return set(squatter.VarEnabled, sub)
 	case "port":
 		if len(f) != 1 {
-			c.out("% usage: /squatter port <number>")
+			c.out("% usage: /relay port <number>")
 			return gtfparser.Int(0)
 		}
 		if n, err := strconv.Atoi(f[0]); err != nil || n < 0 || n > 65535 {
-			c.out("% /squatter: " + f[0] + " is not a port number")
+			c.out("% /relay: " + f[0] + " is not a port number")
 			return gtfparser.Int(0)
 		}
 		return set(squatter.VarPort, f[0])
 	case "bind", "name":
 		if len(f) != 1 {
-			c.out("% usage: /squatter " + sub + " <value>")
+			c.out("% usage: /relay " + sub + " <value>")
 			return gtfparser.Int(0)
 		}
 		return set("squatter_"+sub, f[0])
 	case "fingerprint":
 		fp := sq.Fingerprint()
 		if fp == "" {
-			c.out("% /squatter: no TLS fingerprint (the squatter is off, or runs without TLS)")
+			c.out("% /relay: no TLS fingerprint (the squatter is off, or runs without TLS)")
 			return gtfparser.Int(0)
 		}
 		c.out("TLS fingerprint: " + fp)
 		return gtfparser.Int(1)
 	case "kick":
 		if rest == "" {
-			c.out("% usage: /squatter kick <device name or id prefix>")
+			c.out("% usage: /relay kick <device name or id prefix>")
 			return gtfparser.Int(0)
 		}
 		n, err := sq.Kick(rest)
 		if err != nil {
-			c.out("% /squatter: " + err.Error())
+			c.out("% /relay: " + err.Error())
 			return gtfparser.Int(0)
 		}
 		c.out(fmt.Sprintf("%% squatter: %d client(s) disconnected", n))
 		return gtfparser.Int(int64(n))
 	case "unpair":
 		if rest == "" {
-			c.out("% usage: /squatter unpair <device name or id prefix>")
+			c.out("% usage: /relay unpair <device name or id prefix>")
 			return gtfparser.Int(0)
 		}
 		names, err := sq.Unpair(rest)
 		if err != nil {
-			c.out("% /squatter: " + err.Error())
+			c.out("% /relay: " + err.Error())
 			return gtfparser.Int(0)
 		}
 		if len(names) == 0 {
-			c.out("% /squatter: no paired device " + rest)
+			c.out("% /relay: no paired device " + rest)
 			return gtfparser.Int(0)
 		}
 		c.out("% squatter: unpaired " + strings.Join(names, ", "))
@@ -762,7 +788,7 @@ func (c *Client) cmdSquatter(in *gtfparser.Interp, args string) gtfparser.Value 
 		c.showHelp("squatter") // the full text is /help squatter
 		return gtfparser.Int(1)
 	}
-	c.out("% /squatter: unknown subcommand " + sub)
+	c.out("% /relay: unknown subcommand " + sub)
 	c.out(squatUsage, "% /help squatter explains them.")
 	return gtfparser.Int(0)
 }
@@ -826,14 +852,14 @@ func (c *Client) squatWho() {
 func (c *Client) cmdPair(_ *gtfparser.Interp, args string) gtfparser.Value {
 	// a code lets another device in: the player's alone (or their startup files' and -c, which is
 	// how a headless relay is paired)
-	if !c.ownStartup && !tf.PlayerTyped(c, args, "pair") && !tf.PlayerTyped(c, strings.TrimSpace("pair "+args), "squatter") {
+	if !c.ownStartup && !tf.PlayerTyped(c, args, "pair") && !tf.PlayerTyped(c, strings.TrimSpace("pair "+args), "relay") {
 		c.echoLine(mpkg.NotTyped)
 		return gtfparser.Int(0)
 	}
 	role := strings.ToLower(strings.TrimSpace(args))
 	info, err := c.sq.sq.Pair(role)
 	if err != nil {
-		c.out("% /pair: " + err.Error())
+		c.out("% /relay pair: " + err.Error())
 		return gtfparser.Int(0)
 	}
 	for _, l := range info.Lines() {

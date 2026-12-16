@@ -33,7 +33,7 @@ func (p *proc) match(re *regexp.Regexp) string {
 }
 
 func (p *proc) pairingInfo() (code, fp, url string) {
-	p.keys("/pair\r")
+	p.keys("/relay pair\r")
 	code = p.match(regexp.MustCompile(`Pairing code:\s+(\S+)`))
 	fp = strings.Join(strings.Fields(p.match(regexp.MustCompile(`(?s)TLS fingerprint:\s+([0-9A-F:\s]+?)\s*Connect to:`))), "") // wrapped over two rows
 	url = p.match(regexp.MustCompile(`Connect to:\s+(wss://\S+)`))
@@ -45,8 +45,8 @@ func (p *proc) pairingInfo() (code, fp, url string) {
 // socket, the TLS session continues without a handshake, and the listener is the one inherited.
 func TestRestartRealExecKeepsSquatterClientConnected(t *testing.T) {
 	ln, port := game(t)
-	// the squatter first, so that the connection is registered when it opens ("/squatter on" starts it at once)
-	cmds := "/set squatter_port=0\n/set squatter_bind=127.0.0.1\n/squatter on\n/addworld w localhost " + port + "\n/connect w"
+	// the squatter first, so that the connection is registered when it opens ("/relay on" starts it at once)
+	cmds := "/set squatter_port=0\n/set squatter_bind=127.0.0.1\n/relay on\n/addworld w localhost " + port + "\n/connect w"
 	p := startProc(t, "GTF_TEST_CMDS="+cmds)
 	g := acceptConn(t, ln)
 	g.Write([]byte("hello\r\n"))
