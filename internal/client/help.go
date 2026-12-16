@@ -97,6 +97,10 @@ func (c *Client) showHelp(topic string) {
 		c.pageLines(detachHelp)
 		return
 	}
+	if k := strings.ToLower(strings.TrimSpace(topic)); k == "relayadmin" || k == "/relayadmin" {
+		c.pageLines(relayAdminHelp)
+		return
+	}
 	h := c.loadHelp()
 	if h.ix == nil {
 		if errors.Is(h.err, errHelpMissing) {
