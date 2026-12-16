@@ -41,6 +41,7 @@ var (
 // MCCP ends at the relay: it accepts the game's compression and gives the browser plain telnet (see
 // mccp.go). With &mccp=1 the bytes are piped untouched and the client negotiates MCCP itself; such a
 // client cannot resume a compressed stream it did not see begin, and its sessions are keyed apart.
+// The leg to the browser is compressed with permessage-deflate when offered; &compress=0 declines it.
 type Bridge struct {
 	cfg Config
 	log *slog.Logger
@@ -192,8 +193,9 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		Subprotocols:   b.cfg.Subprotocols,
-		OriginPatterns: b.originPatterns(),
+		Subprotocols:    b.cfg.Subprotocols,
+		OriginPatterns:  b.originPatterns(),
+		CompressionMode: compressionFor(r.URL.Query()),
 	})
 	if err != nil {
 		return
@@ -260,6 +262,16 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 	s.attach(conn, done)
 	b.log.Info("relay: connected", "ip", ip, "host", t.host, "port", t.port, "tls", t.tls)
 	<-done
+}
+
+// compressionFor is whether permessage-deflate is accepted if the client offers it: yes, unless the
+// URL says compress=0 (a browser always offers it, so the page asks here). Without context takeover
+// a compressor is borrowed for each message; with it, every open page would cost about 1.2 MB.
+func compressionFor(q url.Values) websocket.CompressionMode {
+	if q.Get("compress") == "0" {
+		return websocket.CompressionDisabled
+	}
+	return websocket.CompressionNoContextTakeover
 }
 
 // bridgeSession is one game connection and the browser currently attached to it (nil while held).
