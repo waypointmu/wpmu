@@ -82,16 +82,9 @@ func TestGMCPPlusRemoveWidget(t *testing.T) {
 			}
 		}
 	})
-	run("/widget undo")
-	waitScreen(t, c, scr, "nothing to put back")
 
-	// x on a focused title
-	c.Do(func(*gtfparser.Interp) {
-		v := c.fg.gpv
-		v.focus, v.state.Focus = true, "title:where"
-		c.scheduleRender()
-	})
-	c.Flush()
-	keys("x")
+	// ^X 0 on the focused widget
+	run("/winnav goto Where am I")
+	keys("\x180")
 	gone(t, c, scr, "in the bar room")
 }

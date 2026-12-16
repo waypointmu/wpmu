@@ -21,14 +21,16 @@ const widgetUsage = `% /widget                         the picker (arrows, space
 % /widget list
 % /widget keys [on|off]            short keys (a1) in the titles
 % NAME may be a widget's key: /widget move a1 right
-% /widget add NAME [ZONE]          ZONE: left right top bottom float
+% /widget add NAME [ZONE]          ZONE: left right top bottom float, or a region of yours
+%                                  (/snapregion); a game's widgets and packages' alike
 % /widget move NAME ZONE [N]       N: position along the edge
 % /widget float NAME [COL ROW]
 % /widget size NAME COLS [ROWS]    0: wpmu chooses
 % /widget style NAME STYLE
 % /widget pin|unpin NAME           shown at every place
 % /widget remove NAME, undo       undo: put back the last one removed
-% /widget fold|unfold|lock|unlock NAME, title NAME on|off, tab NAME [GROUP]
+% /widget fold|unfold|lock|unlock NAME, title NAME on|off
+% /widget tab NAME [WIDGET|off]     share a place with another widget, as tabs
 % /widget never|offer NAME         whether to suggest it
 % /widget view immersive|widgets|text
 % /widget show VIEW, focus
@@ -277,6 +279,9 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 		}
 		c.out("% /widget: keys in the widgets' titles are " + state + ".")
 		return ok()
+	}
+	if handled, res := c.snapWidgetCmd(sub, argv); handled {
+		return res
 	}
 	s := c.fg
 	if n := c.askNotice(); n != nil && s != nil && s.gpv != nil && len(s.gpv.world.Packages()) == 0 {

@@ -303,6 +303,13 @@ func layoutScript(l *layout.Layout) string {
 // /layout [list] | new NAME | use [-w WORLD] NAME | load NAME|FILE | save [FILE]
 // | show | delete NAME | clear | off | reload | dirs
 func (c *Client) cmdLayout(in *gtfparser.Interp, args string) gtfparser.Value {
+	if f := strings.Fields(args); len(f) > 0 && f[0] == "regions" {
+		rest := strings.Join(f[1:], " ")
+		if rest == "" {
+			rest = "edit"
+		}
+		return c.cmdSnapRegion(in, rest)
+	}
 	f := splitWords(args)
 	sub := "list"
 	if len(f) > 0 {

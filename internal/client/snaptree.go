@@ -345,6 +345,7 @@ func (a *snapArr) detach(id, keep string) {
 	}
 	a.Root = root
 	delete(a.Floats, id)
+	delete(a.Parked, id)
 	a.Closed = slices.DeleteFunc(a.Closed, func(x string) bool { return x == id })
 }
 
@@ -392,6 +393,9 @@ func (a *snapArr) place(offered []string) {
 		placed[id] = true
 	}
 	for _, id := range a.Closed {
+		placed[id] = true
+	}
+	for id := range a.Parked {
 		placed[id] = true
 	}
 	load := func(r *snapNode) int {
@@ -618,8 +622,7 @@ func (a *snapArr) disable(name string) bool {
 			}
 		}
 	}
-	root := a.Root.without(func(l *snapNode) bool { return slices.Contains(rs, l) })
-	a.Root = root
+	a.Root = a.Root.without(func(l *snapNode) bool { return slices.Contains(rs, l) })
 	if a.Parked == nil {
 		a.Parked = map[string]string{}
 	}
