@@ -332,3 +332,60 @@ func TestMCCPAcrossReloads(t *testing.T) {
 		t.Fatalf("passthrough sent the game %v, %v", buf, err)
 	}
 }
+
+// The leg to the browser is compressed by WebSocket's own permessage-deflate, when the client offers it.
+func TestPermessageDeflate(t *testing.T) {
+	for name, tc := range map[string]struct {
+		query string
+		offer websocket.CompressionMode
+		want  bool
+	}{
+		"absent, offers, context takeover":    {"", websocket.CompressionContextTakeover, true},
+		"absent, offers, no context takeover": {"", websocket.CompressionNoContextTakeover, true},
+		"absent, does not offer":              {"", websocket.CompressionDisabled, false},
+		"compress=1, offers":                  {"&compress=1", websocket.CompressionContextTakeover, true},
+		"compress=1, does not offer":          {"&compress=1", websocket.CompressionDisabled, false},
+		"compress=0, offers":                  {"&compress=0", websocket.CompressionContextTakeover, false},
+		"compress=0, does not offer":          {"&compress=0", websocket.CompressionDisabled, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg := DefaultConfig()
+			cfg.Enabled, cfg.AllowAny = true, true
+			b := NewBridge(cfg, nil)
+			games := make(chan net.Conn, 1)
+			b.dial = func(context.Context, string, int, bool) (net.Conn, error) {
+				relaySide, gameSide := net.Pipe()
+				games <- gameSide
+				return relaySide, nil
+			}
+			srv := httptest.NewServer(b.Handler())
+			defer srv.Close()
+			u := "ws" + strings.TrimPrefix(srv.URL, "http") + "/telnet?host=mud.example.org&port=4201" + tc.query
+			c, resp, err := websocket.Dial(context.Background(), u, &websocket.DialOptions{Subprotocols: []string{"telnet"}, CompressionMode: tc.offer})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer c.CloseNow()
+			ext := resp.Header.Get("Sec-WebSocket-Extensions")
+			if got := strings.Contains(ext, "permessage-deflate"); got != tc.want {
+				t.Fatalf("negotiated %q", ext)
+			}
+			if tc.want && !strings.Contains(ext, "server_no_context_takeover") {
+				t.Fatalf("the relay would keep a compressor per connection: %q", ext)
+			}
+			game := <-games
+			defer game.Close()
+			text := strings.Repeat("You are standing in a long and repetitive room.\r\n", 60)
+			go game.Write([]byte(text))
+			if got := readUntil(t, c, text); got != text {
+				t.Fatalf("read %d bytes, want %d", len(got), len(text))
+			}
+			go c.Write(context.Background(), websocket.MessageBinary, []byte(text))
+			buf := make([]byte, len(text))
+			_ = game.SetReadDeadline(time.Now().Add(5 * time.Second))
+			if _, err := io.ReadFull(game, buf); err != nil || string(buf) != text {
+				t.Fatalf("the game read %q, %v", buf, err)
+			}
+		})
+	}
+}
