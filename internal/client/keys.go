@@ -15,6 +15,9 @@ import (
 // lines (tf shows them scrolled up in the input window) and the timeout
 // that gives up on a held-back prefix such as a lone ESC.
 func (c *Client) onKeys(s string) {
+	if c.raSecretKeys(s) { // a password being typed for /relayadmin takes every key (relayadmin.go)
+		return
+	}
 	if c.keyTimer != nil {
 		c.keyTimer.Stop()
 		c.keyTimer = nil

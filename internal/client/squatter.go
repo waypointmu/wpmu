@@ -64,8 +64,9 @@ type squatState struct {
 	sq       *squatter.Squatter
 	sig      string
 	warned   map[string]bool
-	lastView string // the foreground session last reported to the squatter
-	worldSum string // content last written to the world file by a peer's edit (see saveWorlds)
+	lastView string  // the foreground session last reported to the squatter
+	worldSum string  // content last written to the world file by a peer's edit (see saveWorlds)
+	ra       raState // /relayadmin (relayadmin.go)
 }
 
 func newSquatState(c *Client) *squatState {
@@ -130,11 +131,13 @@ func (st *squatState) relayApply() {
 	}
 	if !cfg.Enabled {
 		st.sq.SetExtra(nil)
+		st.sq.SetExtraTag(nil)
 		return
 	}
 	if err := cfg.Validate(); err != nil {
 		st.c.privateLine("% relay: " + err.Error())
 		st.sq.SetExtra(nil)
+		st.sq.SetExtraTag(nil)
 		return
 	}
 	extra := map[string]http.Handler{}
@@ -160,16 +163,17 @@ func (st *squatState) relayApply() {
 		}
 	}
 	extra["/health"] = relay.HealthHandler(bridge)
+	admin := relay.NewAdmin(cfg, nil) // /relayadmin's too, so it exists without an auth file
+	admin.SetBridge(bridge)
+	admin.SetPlayers(users, tokens)
+	admin.SetWall(func(text string) {
+		st.c.run.Do(func(*gtfparser.Interp) { st.c.privateLine("% RELAY: " + text) })
+	})
+	st.sq.SetExtraTag(admin)
 	if cfg.AuthFile != "" {
 		if used[cfg.AdminPath] {
 			st.c.privateLine("% relay: " + cfg.AdminPath + " is already in use; the admin API is off")
 		} else {
-			admin := relay.NewAdmin(cfg, nil)
-			admin.SetBridge(bridge)
-			admin.SetPlayers(users, tokens)
-			admin.SetWall(func(text string) {
-				st.c.run.Do(func(*gtfparser.Interp) { st.c.privateLine("% RELAY: " + text) })
-			})
 			extra[cfg.AdminPath] = admin.Handler()
 			extra[cfg.AdminPath+"/"] = admin.Handler()
 			if users != nil {

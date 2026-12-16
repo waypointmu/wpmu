@@ -83,6 +83,13 @@ type dialog struct {
 	lastRow int
 	sizeW   int // the screen size it was laid out for
 	sizeH   int
+	tabs    []string            // a tab row under the top border (relayadminui.go)
+	tab     int                 // the tab shown
+	tabAt   []layout.Rect       // where the tabs were drawn
+	onTab   func(i int)         // a tab was clicked
+	onKey   func(k string) bool // keys the dialog's owner takes first
+	before  func()              // run before every draw
+	guard   bool                // only the player's own keys and clicks act on it
 }
 
 // choiceDescRows are the rows a choice's description takes under it.
@@ -152,6 +159,9 @@ func (c *Client) dlgRefresh() {
 		return
 	}
 	d.sizeW, d.sizeH = c.ui.W, c.ui.OutRows()
+	if d.before != nil {
+		d.before()
+	}
 	o := c.dlgDraw(d)
 	if o == nil { // the window is too small for it
 		c.dlg = nil
@@ -174,6 +184,9 @@ func (c *Client) dlgDraw(d *dialog) *ui.Overlay {
 	w = min(w, sw)
 	labelW := 0
 	rows := 0
+	if len(d.tabs) > 0 {
+		rows = 2
+	}
 	buttons := false
 	for _, f := range d.fields {
 		switch f.kind {
@@ -216,6 +229,20 @@ func (c *Client) dlgDraw(d *dialog) *ui.Overlay {
 	boxPut(gr, 2, 0, " "+d.title+" ", pickTitle)
 	curX, curY := -1, 0
 	y := 1
+	if len(d.tabs) > 0 {
+		d.tabAt = d.tabAt[:0]
+		tx := 2
+		for i, t := range d.tabs {
+			a := pickDim
+			if i == d.tab {
+				a = pickTab
+			}
+			end := boxPut(gr, tx, y, " "+t+" ", a)
+			d.tabAt = append(d.tabAt, layout.Rect{X: tx, Y: y, W: end - tx, H: 1})
+			tx = end + 1
+		}
+		y += 2
+	}
 	fx := 2 + labelW + 2
 	bx := 2
 	for i, f := range d.fields {
@@ -412,6 +439,12 @@ func (d *dialog) firstButton() *dlgField {
 }
 
 func (c *Client) dialogKey(d *dialog, k string) {
+	if d.guard && c.rc.injecting {
+		return
+	}
+	if d.onKey != nil && d.onKey(k) {
+		return
+	}
 	f := d.focused()
 	if f == nil {
 		return
@@ -540,10 +573,17 @@ func (c *Client) dialogKey(d *dialog, k string) {
 // nothing). b is the SGR button code at the 0-based screen cell x, y.
 func (c *Client) dialogMouse(b, x, y int) {
 	d := c.dlg
-	if d == nil || !inRect(d.box, x, y) {
+	if d == nil || !inRect(d.box, x, y) || d.guard && c.rc.injecting {
 		return
 	}
 	lx, ly := x-d.box.X, y-d.box.Y
+	for i, at := range d.tabAt {
+		if b&(3|32|64) == 0 && inRect(at, lx, ly) && d.onTab != nil {
+			d.onTab(i)
+			c.dlgRefresh()
+			return
+		}
+	}
 	for i, f := range d.fields {
 		if !inRect(f.at, lx, ly) {
 			continue
