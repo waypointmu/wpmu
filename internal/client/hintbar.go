@@ -24,6 +24,7 @@ import (
 // wmState is the Client's window-management state.
 type wmState struct {
 	wfocus          string                 // the focused place: "world", "devtools" or a panel key
+	resolvingFocus  bool                   // hostResolve is asking who has the focus
 	lastPanel       string                 // the panel focused last (window mode's default target)
 	wprof           map[string]*wm.Profile // per world: the terminal's panel profile
 	hl              *hostLayer             // this frame's resolution

@@ -66,6 +66,9 @@ func (c *Client) focused() string {
 	if k := c.snapFocused(); k != "" {
 		return k // before the host layout, whose resolution asks who has the focus
 	}
+	if c.resolvingFocus {
+		return c.wfocus // asked by the layout's own resolution: resolving it again would not end
+	}
 	if _, ok := c.hostLayout().panels[placeKey(c.wfocus)]; ok {
 		return c.wfocus
 	}

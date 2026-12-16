@@ -130,7 +130,9 @@ func (c *Client) hostResolve(w, h int, panels []hostPanel) wm.Resolved {
 		prof = prof.Clone()
 		prof.Remove(dtKey)
 	}
+	c.resolvingFocus = true
 	focused := placeKey(c.focused())
+	c.resolvingFocus = false
 	return wm.Resolve(wm.Head{W: float64(w), H: float64(h), Front: "tui"}, prof, in,
 		wm.ResolveOptions{Budget: c.wmBudget(), Focused: focused})
 }
