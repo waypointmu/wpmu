@@ -53,7 +53,7 @@ func (c *Client) snapSyncSurface() {
 	grid, over := layout.NewGrid(w, h), make([]bool, w*h)
 	text := c.snapDraw(widgets, grid, over)
 	c.snap.drawn = true
-	c.ui.Surf = &ui.Surface{Grid: grid, Text: text, Over: over}
+	c.ui.Surf = &ui.Surface{Grid: grid, Text: text, Over: over, Images: c.snap.images}
 	c.mouseWant = true
 }
 
@@ -122,6 +122,7 @@ type snapState struct {
 	shown   []snapShown
 	zoom    string
 	hits    []snapHit
+	images  []ui.SurfaceImage // a map drawn as a picture, on a terminal that shows them
 	undo    []json.RawMessage
 	mode    *snapMode
 	edit    *snapEdit
@@ -265,6 +266,9 @@ func (pkgWidgets) draw(c *Client, w snapWidget, r layout.Rect, focused bool, g *
 		for x := r.X; x < r.X+r.W && x < buf.W; x++ {
 			g.Set(x, y, tuiCell(buf.At(x, y)))
 		}
+	}
+	if len(c.snap.images) == 0 && c.snap.edit == nil && c.snap.drag == nil {
+		c.snap.images = c.surfaceImages(buf, tier.Images)
 	}
 	var hits []snapHit
 	for _, tg := range targets {
@@ -631,6 +635,7 @@ func (c *Client) snapDraw(widgets []snapWidget, grid *layout.Grid, over []bool) 
 
 	focus := c.snapFocused()
 	st.hits = st.hits[:0]
+	st.images = nil
 	compose := func(float bool) {
 		for _, s := range st.shown {
 			if s.float != float || s.collapsed || s.rect.H < 3 {
@@ -827,10 +832,6 @@ func (c *Client) snapDrawEditor(g *layout.Grid, over []bool) {
 	if e.arr.Mode == "free" {
 		mode = "Free"
 	}
-	input := "Input: with text"
-	if e.arr.Input == "full" {
-		input = "Input: full width"
-	}
 	e.bar = e.bar[:0]
 	y := area.H - 2
 	for yy := y; yy < area.H; yy++ {
@@ -841,7 +842,7 @@ func (c *Client) snapDrawEditor(g *layout.Grid, over []bool) {
 	}
 	bg := layout.Color{Kind: layout.RGB, R: 40, G: 36, B: 10}
 	x := 1
-	for _, b := range [][2]string{{"splith", "Split ─"}, {"splitv", "Split │"}, {"delete", "Delete"}, {"new", "New"}, {"mode", mode}, {"lock", lock}, {"input", input}, {"reset", "Reset"}, {"keep", "Keep"}, {"cancel", "Cancel"}} {
+	for _, b := range [][2]string{{"splith", "Split ─"}, {"splitv", "Split │"}, {"delete", "Delete"}, {"new", "New"}, {"mode", mode}, {"lock", lock}, {"reset", "Reset"}, {"keep", "Keep"}, {"cancel", "Cancel"}} {
 		label := "[" + b[1] + "]"
 		n := len([]rune(label))
 		if x+n > g.W {
@@ -851,7 +852,7 @@ func (c *Client) snapDrawEditor(g *layout.Grid, over []bool) {
 		e.bar = append(e.bar, snapButton{verb: b[0], r: layout.Rect{X: x, Y: y, W: n, H: 1}})
 		x += n + 1
 	}
-	snapText(g, over, 1, y+1, g.W, "Tab pick · arrows size · Shift+arrows move · h v split · d delete · n new · g snap/free · l lock · i input · r reset · Enter keep · Esc cancel", layout.Attr{FG: layout.Color{Kind: layout.RGB, R: 200, G: 190, B: 140}, BG: bg})
+	snapText(g, over, 1, y+1, g.W, "Tab pick · arrows size · Shift+arrows move · h v split · d delete · n new · g snap/free · l lock · r reset · Enter keep · Esc cancel", layout.Attr{FG: layout.Color{Kind: layout.RGB, R: 200, G: 190, B: 140}, BG: bg})
 }
 
 // snapResize moves the border of leaf key in direction dx, dy by that many cells.
@@ -958,8 +959,6 @@ func (c *Client) snapEditDo(verb string) {
 		a.Mode = map[string]string{"snap": "free", "free": "snap"}[a.Mode]
 	case "lock":
 		a.Locked = !a.Locked
-	case "input":
-		a.Input = map[string]string{"text": "full", "full": "text"}[a.Input]
 	case "reset":
 		n := snapDefault(c.ui.W, c.snapKeys())
 		n.place(c.snapKeys())
@@ -1040,7 +1039,7 @@ func (c *Client) snapKey(raw string) bool {
 		case arrow != "":
 			c.snapResize(e.arr, e.sel, d[0], d[1])
 		default:
-			verb := map[string]string{"h": "splith", "s": "splith", "v": "splitv", "d": "delete", "\x7f": "delete", "\x1b[3~": "delete", "n": "new", "g": "mode", "l": "lock", "i": "input", "r": "reset"}[raw]
+			verb := map[string]string{"h": "splith", "s": "splith", "v": "splitv", "d": "delete", "\x7f": "delete", "\x1b[3~": "delete", "n": "new", "g": "mode", "l": "lock", "r": "reset"}[raw]
 			if verb != "" {
 				c.snapEditDo(verb)
 			}
