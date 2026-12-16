@@ -28,7 +28,6 @@ const snapUsage = `% /snapregion                      the regions, on or off, an
 % /snapregion edit                 draw and size regions on the screen (also ^X g, or the Layout button)
 % /snapregion snap|free            drop into regions, or on any side of any widget
 % /snapregion lock|unlock          nothing moves by the mouse while locked
-% /snapregion input text|full      the input line under the game text, or across the bottom
 % /snapregion reset                this world's arrangement as it was at the start
 % Built in: left right top (on), bottom (off). A region with nothing in it takes no room.
 % A region's name is a place for /widget: /widget move map top. No mouse is needed for any of it.
@@ -165,7 +164,7 @@ func (c *Client) cmdSnapRegion(_ *gtfparser.Interp, args string) gtfparser.Value
 		if a.Locked {
 			lock = ", locked"
 		}
-		c.out("% " + a.Mode + lock + ", input " + a.Input + ". /snapregion help")
+		c.out("% " + a.Mode + lock + ". /snapregion help")
 		return gtfparser.Int(1)
 	case "on", "off":
 		if len(argv) == 0 {
@@ -249,12 +248,6 @@ func (c *Client) cmdSnapRegion(_ *gtfparser.Interp, args string) gtfparser.Value
 		return done()
 	case "lock", "unlock":
 		a.Locked = sub == "lock"
-		return done()
-	case "input":
-		if len(argv) != 1 || argv[0] != "text" && argv[0] != "full" {
-			return fail("input text, or input full")
-		}
-		a.Input = argv[0]
 		return done()
 	case "reset":
 		c.snap.undo = append(c.snap.undo, slices.Clone(c.hostProfile().Widgets))
