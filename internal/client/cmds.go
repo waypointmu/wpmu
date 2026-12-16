@@ -38,6 +38,7 @@ func (c *Client) install() {
 	in.RegisterCommand("diaglog", c.cmdDiaglog)     // diaglog.go
 	c.installRecall()                               // recallattrs.go: /recall keeps the lines' attributes
 	tf.WrapConnect(in, wpmuRelays{c})               // /connect -r and -L (relays.go)
+	in.RegisterCommand("relayadmin", c.cmdRelayAdmin)
 	funcs := map[string]fnf{
 		// gmcp()/msdp() keep real tf's meaning (send); the readers are new names.
 		"gmcp": c.fnGmcpSend, "msdp": c.fnMsdpSend,

@@ -157,7 +157,8 @@ type Squatter struct {
 	heads     *remote.Server // ext.head (nil: not served)
 	localHead head.ID        // the local terminal's hub head (Options.LocalHead)
 
-	extra map[string]http.Handler // relay bridge and admin endpoints, served beside the SWP path
+	extra    map[string]http.Handler // relay bridge and admin endpoints, served beside the SWP path
+	extraTag any                     // what extra belongs to (extratag.go)
 
 	wmu     sync.Mutex // world edit bookkeeping (naws.go / worlds_x.go)
 	wlimits map[string]bool
@@ -183,6 +184,7 @@ type running struct {
 	addr string
 	cfg  Config
 	tcfg *tls.Config // nil without TLS
+	tag  any         // the extra handlers' tag when the listener started (extratag.go)
 }
 
 const (
@@ -436,6 +438,7 @@ func (s *Squatter) listen(r *running, raw net.Listener) {
 	handler := r.srv.Handler()
 	s.mu.Lock()
 	extra := s.extra
+	r.tag = s.extraTag
 	s.mu.Unlock()
 	if len(extra) > 0 {
 		mux := http.NewServeMux()

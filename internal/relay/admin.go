@@ -6,6 +6,7 @@ package relay
 import (
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
@@ -246,9 +247,18 @@ func (a *Admin) auth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"token": tok, "expiresIn": int(a.cfg.TokenTTL.Seconds()), "user": p})
 }
 
+// fail answers with an admin operation's error: a part that is not configured is 503.
+func fail(w http.ResponseWriter, err error) {
+	code := http.StatusBadRequest
+	if errors.Is(err, ErrNoBridge) || errors.Is(err, ErrNoAccounts) {
+		code = http.StatusServiceUnavailable
+	}
+	http.Error(w, err.Error(), code)
+}
+
 func (a *Admin) limits(w http.ResponseWriter, r *http.Request) {
 	if a.b == nil {
-		http.Error(w, "the bridge is off", http.StatusServiceUnavailable)
+		fail(w, ErrNoBridge)
 		return
 	}
 	switch r.Method {
@@ -260,19 +270,10 @@ func (a *Admin) limits(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		check := func(name string, v, min, max int) bool {
-			if v < min || v > max {
-				http.Error(w, name+" must be "+itoa(min)+".."+itoa(max), http.StatusBadRequest)
-				return false
-			}
-			return true
-		}
-		if !check("maxClients", l.MaxClients, 1, 4096) || !check("maxPerIP", l.MaxPerIP, 0, 4096) ||
-			!check("maxSessions", l.MaxSessions, 1, 4096) || !check("maxPerDevice", l.MaxPerDevice, 0, 64) ||
-			!check("holdTime", l.HoldTime, -1, maxHoldSeconds) {
+		if err := a.ApplyLimits(l); err != nil {
+			fail(w, err)
 			return
 		}
-		a.b.SetLimits(l)
 		writeJSON(w, a.b.Limits())
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -280,11 +281,11 @@ func (a *Admin) limits(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *Admin) sessions(w http.ResponseWriter, me string) {
-	if a.b == nil {
-		http.Error(w, "the bridge is off", http.StatusServiceUnavailable)
+	ss, err := a.SessionList()
+	if err != nil {
+		fail(w, err)
 		return
 	}
-	ss := a.b.Sessions()
 	counts := map[string]int{"sessions": len(ss)}
 	attached, anon, known := 0, 0, 0
 	for _, s := range ss {
@@ -303,10 +304,10 @@ func (a *Admin) sessions(w http.ResponseWriter, me string) {
 	writeJSON(w, map[string]any{"sessions": ss, "counts": counts, "limits": a.b.Limits(), "admin": me, "admins": a.adminList(me)})
 }
 
-// caps sets or clears an identity's own session cap ("u:<name>" or "d:<device>").
+// caps sets or clears an identity's own session cap ("u:<name>" or "d:<device hash>").
 func (a *Admin) caps(w http.ResponseWriter, r *http.Request) {
 	if a.b == nil {
-		http.Error(w, "the bridge is off", http.StatusServiceUnavailable)
+		fail(w, ErrNoBridge)
 		return
 	}
 	if r.Method != http.MethodPut {
@@ -321,22 +322,17 @@ func (a *Admin) caps(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	if !strings.HasPrefix(req.Identity, "u:") && !strings.HasPrefix(req.Identity, "d:") {
-		http.Error(w, "identity must be u:<name> or d:<device>", http.StatusBadRequest)
+	if err := a.SetIdentityCap(req.Identity, req.MaxSessions); err != nil {
+		fail(w, err)
 		return
 	}
-	if req.MaxSessions < 0 || req.MaxSessions > 64 {
-		http.Error(w, "maxSessions must be 0..64", http.StatusBadRequest)
-		return
-	}
-	a.b.SetCap(req.Identity, req.MaxSessions)
 	writeJSON(w, map[string]any{"identity": req.Identity, "maxSessions": req.MaxSessions})
 }
 
 // wall announces a message to every client connected to the relay.
 func (a *Admin) wall(w http.ResponseWriter, r *http.Request) {
 	if a.b == nil {
-		http.Error(w, "the bridge is off", http.StatusServiceUnavailable)
+		fail(w, ErrNoBridge)
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -350,14 +346,10 @@ func (a *Admin) wall(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	msg := strings.TrimSpace(req.Message)
-	if msg == "" || len(msg) > 500 {
-		http.Error(w, "a message of 1-500 characters is required", http.StatusBadRequest)
+	n, err := a.Announce(req.Message)
+	if err != nil {
+		fail(w, err)
 		return
-	}
-	n := a.b.Wall(msg)
-	if a.onWall != nil {
-		a.onWall(msg)
 	}
 	writeJSON(w, map[string]any{"sent": n})
 }
@@ -367,26 +359,22 @@ func (a *Admin) kick(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if a.b == nil {
-		http.Error(w, "the bridge is off", http.StatusServiceUnavailable)
-		return
-	}
 	q := r.URL.Query()
-	n := 0
+	var n int
+	var err error
 	switch {
 	case q.Get("id") != "":
-		if a.b.KickID(q.Get("id")) {
-			n = 1
-		}
+		n, err = a.KickSession(q.Get("id"))
 	case q.Get("device") != "":
-		n = a.b.Kick(q.Get("device"))
+		n, err = a.KickDevice(q.Get("device"))
 	case q.Get("user") != "":
-		if a.tokens != nil {
-			a.tokens.Revoke(q.Get("user"))
-		}
-		n = a.b.KickUser(q.Get("user"))
+		n, err = a.KickUser(q.Get("user"))
 	default:
 		http.Error(w, "give id, device or user", http.StatusBadRequest)
+		return
+	}
+	if err != nil {
+		fail(w, err)
 		return
 	}
 	writeJSON(w, map[string]any{"closed": n})
@@ -424,7 +412,7 @@ func (a *Admin) usersList(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		p, err := a.players.Create(req.player(req.Name), req.Password)
+		p, err := a.CreateAccount(req.player(req.Name), req.Password)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -447,28 +435,16 @@ func (a *Admin) userOne(w http.ResponseWriter, r *http.Request, name string) {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		p, err := a.players.Update(name, req.player(name), req.Password)
+		p, err := a.UpdateAccount(name, req.player(name), req.Password)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		if a.tokens != nil && (req.Password != "" || !p.Enabled) {
-			a.tokens.Revoke(name)
-		}
-		if !p.Enabled && a.b != nil {
-			a.b.KickUser(name)
-		}
 		writeJSON(w, p)
 	case http.MethodDelete:
-		if err := a.players.Delete(name); err != nil {
+		if err := a.DeleteAccount(name); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
-		}
-		if a.tokens != nil {
-			a.tokens.Revoke(name)
-		}
-		if a.b != nil {
-			a.b.KickUser(name)
 		}
 		writeJSON(w, map[string]any{"deleted": name})
 	default:
@@ -490,7 +466,7 @@ func (a *Admin) groupsList(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		out, err := a.players.PutGroup(g)
+		out, err := a.SaveGroup(g)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -514,14 +490,14 @@ func (a *Admin) groupOne(w http.ResponseWriter, r *http.Request, name string) {
 			return
 		}
 		g.Name = name
-		out, err := a.players.PutGroup(g)
+		out, err := a.SaveGroup(g)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
 		writeJSON(w, out)
 	case http.MethodDelete:
-		if err := a.players.DeleteGroup(name); err != nil {
+		if err := a.RemoveGroup(name); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
