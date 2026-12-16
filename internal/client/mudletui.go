@@ -138,13 +138,34 @@ func (c *Client) mudletSyncSurface() {
 			}
 		}
 	}
-	c.ui.Surf = &ui.Surface{Grid: grid, Text: text, Over: over}
+	c.ui.Surf = &ui.Surface{Grid: grid, Text: text, Over: over, Images: c.surfaceImages(buf, mapTier.Images)}
 	c.mui.targets = targets
 	els := false
 	for _, v := range views {
 		els = els || isElementWindow(v.Window)
 	}
 	c.mouseWant = len(targets) > 0 || els // asked for at the end of the frame (wmhost.go); element windows drag
+}
+
+// kittyMapImage is the kitty image id of the map's picture.
+const kittyMapImage = 0x77706d75
+
+// surfaceImages are the pictures of a composed frame (a map's tiles view) for the screen, in the
+// terminal's own protocol. One is shown: the first that nothing covers.
+func (c *Client) surfaceImages(buf *tui.Buffer, proto string) []ui.SurfaceImage {
+	for i := range buf.Images {
+		im := &buf.Images[i]
+		if !im.Visible(buf) {
+			continue
+		}
+		out := ui.SurfaceImage{X: im.Rect.X, Y: im.Rect.Y, W: im.Rect.W, H: im.Rect.H, Key: proto + im.Key,
+			Draw: func() string { return im.Sequence(proto, kittyMapImage) }}
+		if proto == "kitty" {
+			out.Drop = tui.KittyDelete(kittyMapImage)
+		}
+		return []ui.SurfaceImage{out}
+	}
+	return nil
 }
 
 // tuiCell converts a front/tui cell to one of wpmu's (a wide rune's right half is R 0).
