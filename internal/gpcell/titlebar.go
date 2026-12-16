@@ -12,6 +12,7 @@ import (
 // TitleTab is one widget of a title bar.
 type TitleTab struct {
 	ID, Name string
+	Key      string // its short key, shown beside the [x]
 }
 
 // TitleButton is one of the client's buttons at the right end of a title bar.
@@ -36,6 +37,14 @@ func TitleBar(g *layout.Grid, at layout.Rect, tabs []TitleTab, active string, co
 	}
 	st := NewState()
 	o := Options{Depth: depth, ASCII: ascii, State: st, Focused: focused}
+	for _, t := range tabs {
+		if t.Key != "" {
+			if o.Keys == nil {
+				o.Keys = map[string]string{}
+			}
+			o.Keys[t.ID] = t.Key
+		}
+	}
 	r := &renderer{o: o, m: &gplus.Model{}, measures: map[measureKey]measured{}}
 	b := box{}
 	for _, t := range tabs {

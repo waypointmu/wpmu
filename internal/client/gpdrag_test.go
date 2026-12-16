@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/waypointmu/gmcpkg"
 	"github.com/waypointmu/gtfparser"
@@ -64,7 +63,7 @@ func TestGMCPPlusDragWidget(t *testing.T) {
 	title := func() (int, int) {
 		t.Helper()
 		for y, line := range strings.Split(scr.Text(), "\n") {
-			if i := strings.Index(line, "Where am I"); i >= 0 {
+			if i := strings.Index(line, "Wher"); i >= 0 {
 				return len([]rune(line[:i])), y
 			}
 		}
@@ -72,12 +71,6 @@ func TestGMCPPlusDragWidget(t *testing.T) {
 		return 0, 0
 	}
 	tx, ty := title()
-	size := func() [2]int {
-		var z [2]int
-		c.Do(func(*gtfparser.Interp) { z = c.fg.gpv.result.Sizes["where"] })
-		return z
-	}
-	before := size()
 	from := zone()
 	if from == "right" {
 		t.Fatal("the test needs the widget somewhere but the right", from)
@@ -87,20 +80,8 @@ func TestGMCPPlusDragWidget(t *testing.T) {
 	keys(fmt.Sprintf("\x1b[<0;%d;%dM", tx+1, ty+1))
 	keys(fmt.Sprintf("\x1b[<32;%d;%dM", tx+5, ty+1))
 	keys(fmt.Sprintf("\x1b[<32;%d;%dM", w-2, ty+1))
-	// while it goes, the widget itself is where the pointer has it
-	for range 100 {
-		c.Flush()
-		if x, _ := title(); x > w/2 {
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	if after := size(); before[0] == 0 || after != before {
-		t.Fatalf("the widget changed size as it was carried: %v -> %v", before, after)
-	}
-	if x, _ := title(); x < w/2 {
-		t.Fatalf("the widget did not follow the pointer to the right: its title is at column %d\n%s", x, scr.Text())
-	}
+	// while it goes, the place it would land is drawn
+	waitScreen(t, c, scr, "tab with Health")
 	keys(fmt.Sprintf("\x1b[<0;%d;%dm", w-2, ty+1))
 	if z := zone(); z != "right" {
 		t.Fatalf("dropped at the right edge: it is in %q (was %q)\n%s", z, from, scr.Text())

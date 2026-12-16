@@ -63,6 +63,7 @@ func (c *Client) snapDrawn() bool { return c.snap.drawn }
 type snapWidget struct {
 	key, id, title, role string
 	zone                 string // where its source suggests it starts: an edge, or ""
+	cols                 int    // the width in cells it asks for, 0 for none
 	src                  widgetSource
 }
 
@@ -74,6 +75,11 @@ type widgetSource interface {
 	// draw paints one widget into r of g, border included (the title bar is drawn over its top
 	// row afterwards), and returns what in it can be clicked.
 	draw(c *Client, w snapWidget, r layout.Rect, focused bool, g *layout.Grid) []snapHit
+	// moved tells the source which named region (or "float") the player put the widget in, for a
+	// source that keeps its own list; remove takes the widget away when the source has a way of
+	// its own to, and reports whether it did. Otherwise the arrangement closes it.
+	moved(c *Client, w snapWidget, zone string)
+	remove(c *Client, w snapWidget) (bool, error)
 }
 
 // snapHit is something clickable inside a widget.
@@ -217,7 +223,11 @@ func (pkgWidgets) widgets(c *Client) []snapWidget {
 		if zone == "right" {
 			zone = "" // the default anyway
 		}
-		out = append(out, snapWidget{key: m.PanelKey(win), id: win.Spec.ID, title: orStr(win.Spec.Title, win.Spec.ID), role: win.Spec.Role, zone: zone})
+		cols := 0
+		if v, ok := strings.CutSuffix(win.Spec.Size.W, "c"); ok {
+			cols = min(atoi(v, 0), 200)
+		}
+		out = append(out, snapWidget{key: m.PanelKey(win), id: win.Spec.ID, title: orStr(win.Spec.Title, win.Spec.ID), role: win.Spec.Role, zone: zone, cols: cols})
 	}
 	return out
 }
@@ -370,9 +380,7 @@ func snapDefault(cols int, keys []string) *snapArr {
 
 // snapNarrow is an arrangement for a terminal with no room beside the text: everything along the top.
 func snapNarrow(a *snapArr, keys []string) *snapArr {
-	third := 1.0 / 3
-	n := newSnapArr(splitNode("col", []float64{0.42, 0.58}, splitNode("row", []float64{third, third, third},
-		regionNode("top", "Top"), regionNode("top-2", "Top 2"), regionNode("top-3", "Top 3")), textNode()))
+	n := newSnapArr(textNode())
 	n.Closed, n.Collapsed, n.Input, n.Locked = a.Closed, a.Collapsed, a.Input, a.Locked
 	var open []string
 	for _, k := range keys {
@@ -380,10 +388,24 @@ func snapNarrow(a *snapArr, keys []string) *snapArr {
 			open = append(open, k)
 		}
 	}
-	for i, k := range open {
-		r := n.Root.regions()[i%3]
-		r.Tabs = append(r.Tabs, k)
+	cols := min(len(open), 3)
+	if cols == 0 {
+		return n
 	}
+	var kids []*snapNode
+	var sizes []float64
+	for i := 0; i < cols; i++ {
+		id, name := "top", "Top"
+		if i > 0 {
+			id, name = fmt.Sprintf("top-%d", i+1), fmt.Sprintf("Top %d", i+1)
+		}
+		kids = append(kids, regionNode(id, name))
+		sizes = append(sizes, 1/float64(cols))
+	}
+	for i, k := range open {
+		kids[i%cols].Tabs = append(kids[i%cols].Tabs, k)
+	}
+	n.Root = splitNode("col", []float64{0.55, 0.45}, splitNode("row", sizes, kids...).normalize(), textNode())
 	return n
 }
 
@@ -490,6 +512,17 @@ func (c *Client) snapDisplay(w int) *snapArr {
 // snapPlace puts the widgets nobody has placed yet where their source suggests, else in the
 // emptiest region.
 func (c *Client) snapPlace(a *snapArr) {
+	// before anyone has arranged anything, the right edge is as wide as a widget asks in cells
+	if c.snapStored() == nil && a.Root.Kind == "split" && a.Root.Dir == "row" {
+		for _, w := range c.snap.widgets {
+			if rs := a.group("right"); w.cols > 0 && len(rs) > 0 && c.ui.W > 0 {
+				p := float64(min(w.cols+2, c.ui.W*3/5)) / float64(c.ui.W)
+				if p > a.Root.Sizes[len(a.Root.Sizes)-1] {
+					a.sizeGroup(rs, p)
+				}
+			}
+		}
+	}
 	for _, w := range c.snap.widgets {
 		if w.zone == "" || len(a.Root.regions()) == 0 || a.regionOf(w.key) != nil || slices.Contains(a.Closed, w.key) {
 			continue
@@ -614,6 +647,10 @@ func (c *Client) snapDraw(widgets []snapWidget, grid *layout.Grid, over []bool) 
 		}
 	}
 	ascii := c.asciiOnly()
+	var shortKeys map[string]string
+	if c.gpKeysShown() && c.fg.gpv != nil {
+		shortKeys = c.gpWidgetKeys(c.fg)
+	}
 	bars := func(float bool) {
 		for i := range st.shown {
 			s := &st.shown[i]
@@ -623,7 +660,7 @@ func (c *Client) snapDraw(widgets []snapWidget, grid *layout.Grid, over []bool) 
 			var tabs []gpcell.TitleTab
 			for _, k := range s.tabs {
 				w, _ := c.snapWidget(k)
-				tabs = append(tabs, gpcell.TitleTab{ID: k, Name: w.title})
+				tabs = append(tabs, gpcell.TitleTab{ID: k, Name: w.title, Key: shortKeys[k]})
 			}
 			b := []gpcell.TitleButton{{Verb: "collapse", Label: "[-]"}, {Verb: "zoom", Label: "[□]"}, {Verb: "float", Label: "[^]"}}
 			if ascii {
@@ -931,6 +968,7 @@ func (c *Client) snapEditDo(verb string) {
 			e.sel = rs[0].ID
 		}
 	case "keep":
+		c.snapNameRegions(a)
 		c.snap.edit = nil
 		c.snapSave(a)
 	case "cancel":
@@ -1054,9 +1092,11 @@ func (c *Client) snapKey(raw string) bool {
 			c.snapResize(a, r.ID, d[0], d[1])
 		}
 	case edge != "":
-		a.dropBeside(m.key, "text", edge)
+		a.moveTo(m.key, edge, -1)
+		c.snapMoved(a, m.key)
 	case raw == "f":
 		c.snapFloat(a, m.key)
+		c.snapMoved(a, m.key)
 	case raw == "t":
 		// tab onto the next region that shows something
 		for _, s := range st.shown {
@@ -1143,7 +1183,23 @@ func (c *Client) snapDo(verb, key string) bool {
 	case "float", "dock":
 		c.snap.zoom = ""
 		c.snapFloat(a, key)
+		c.snapMoved(a, key)
 	case "close":
+		w, _ := c.snapWidget(key)
+		if slices.Contains(a.Pinned, key) {
+			c.echoLine("% " + w.title + " is locked: /widget unlock " + w.title + " first.")
+			c.afterTask()
+			return false
+		}
+		if done, err := w.src.remove(c, w); done {
+			c.gpError(c.fg, err)
+			if c.wfocus == key {
+				c.setFocus("world")
+			}
+			c.snap.undo = append(c.snap.undo, nil) // the source has the undo
+			c.afterTask()
+			return err == nil
+		}
 		if !slices.Contains(a.Closed, key) {
 			a.Closed = append(a.Closed, key)
 		}
@@ -1153,8 +1209,7 @@ func (c *Client) snapDo(verb, key string) bool {
 		if c.wfocus == key {
 			c.setFocus("world")
 		}
-		w, _ := c.snapWidget(key)
-		c.echoLine("% " + w.title + " is closed. /winnav show " + w.title + " brings it back.")
+		c.echoLine("% Removed " + w.title + ". /widget undo puts it back.")
 	case "show":
 		a.Closed = slices.DeleteFunc(a.Closed, func(x string) bool { return x == key })
 		if _, fl := a.Floats[key]; !fl && a.regionOf(key) == nil {
@@ -1230,7 +1285,8 @@ func (c *Client) snapWinnav(verb, rest string) (handled, ok bool) {
 		if k, found := target(strings.TrimSpace(ref)); found {
 			if e, eok := dockArg(edge); eok {
 				a := c.snapNow()
-				a.dropBeside(k, "text", e)
+				a.moveTo(k, e, -1)
+				c.snapMoved(a, k)
 				c.snapSave(a)
 				return true, true
 			}
@@ -1372,7 +1428,7 @@ func (c *Client) snapMouse(b, x, y int, release bool) bool {
 			if verb != "" && verb != "front" {
 				return c.snapDo(verb, key)
 			}
-			if locked || st.zoom != "" {
+			if locked || st.zoom != "" || slices.Contains(st.arr.Pinned, key) {
 				if verb == "front" {
 					c.snapDo(verb, key)
 				}
@@ -1623,7 +1679,11 @@ func (c *Client) snapDragEnd(x, y int) {
 		case "into":
 			a.dropInto(d.key, d.drop.target)
 		case "beside":
-			a.dropBeside(d.key, d.drop.target, d.drop.edge)
+			if d.drop.target == "text" {
+				a.moveTo(d.key, d.drop.edge, -1)
+			} else {
+				a.dropBeside(d.key, d.drop.target, d.drop.edge)
+			}
 		case "float":
 			r, ar := d.drop.r, st.area
 			a.detach(d.key, "")
@@ -1631,6 +1691,7 @@ func (c *Client) snapDragEnd(x, y int) {
 		default:
 			return
 		}
+		c.snapMoved(a, d.key)
 		c.snapSave(a)
 	}
 }
@@ -1684,6 +1745,81 @@ func (c *Client) snapStatus(rows [][]layout.Cell) {
 			}
 			row[hx] = layout.Cell{R: r, A: layout.Attr{Bold: true}}
 			hx++
+		}
+	}
+}
+
+func (pkgWidgets) moved(*Client, snapWidget, string)        {}
+func (pkgWidgets) remove(*Client, snapWidget) (bool, error) { return false, nil }
+
+func (gpWidgets) moved(c *Client, w snapWidget, zone string) {
+	switch zone {
+	case gplus.ZoneLeft, gplus.ZoneRight, gplus.ZoneTop, gplus.ZoneBottom, gplus.ZoneFloat:
+		c.gpError(c.fg, c.fg.gpv.world.Move(w.id, zone, 0, 0, -1))
+		c.fg.gpv.dirty = true
+	}
+}
+
+func (gpWidgets) remove(c *Client, w snapWidget) (bool, error) {
+	return true, c.gpRemove(c.fg, w.id, true)
+}
+
+// snapMoved tells a widget's source where it is now.
+func (c *Client) snapMoved(a *snapArr, key string) {
+	w, ok := c.snapWidget(key)
+	if !ok {
+		return
+	}
+	if _, fl := a.Floats[key]; fl {
+		w.src.moved(c, w, "float")
+		return
+	}
+	for _, d := range snapZoneDefs {
+		if slices.Contains(a.group(d.Name), a.regionOf(key)) && a.regionOf(key) != nil {
+			w.src.moved(c, w, d.Name)
+			return
+		}
+	}
+}
+
+// snapNameRegions makes the regions drawn in the editor the player's own: each is named, written
+// to ~/.wpmu/snapregions.json with its edge and size, and so a place for /widget move.
+func (c *Client) snapNameRegions(a *snapArr) {
+	if c.snapLoadZones() != nil {
+		return
+	}
+	area := c.snap.area
+	sol := a.Root.solve(area, func(*snapNode) int { return 0 })
+	text, added := sol.rects["text"], false
+	for _, r := range a.Root.regions() {
+		if !strings.HasPrefix(r.ID, "region-") || r.Auto {
+			continue
+		}
+		rc := sol.rects[r.ID]
+		d := regionDef{Edge: "right", Size: float64(rc.W * 100 / max(area.W, 1))}
+		switch {
+		case rc.X+rc.W <= text.X:
+			d.Edge = "left"
+		case rc.X >= text.X+text.W:
+		case rc.Y+rc.H <= text.Y:
+			d.Edge, d.Size = "top", float64(rc.H*100/max(area.H, 1))
+		case rc.Y >= text.Y+text.H:
+			d.Edge, d.Size = "bottom", float64(rc.H*100/max(area.H, 1))
+		}
+		for i := 1; ; i++ {
+			d.Name = fmt.Sprintf("region%d", i)
+			if _, taken := snapZone(d.Name); !taken {
+				break
+			}
+		}
+		r.ID, r.Name = d.Name, d.Name
+		snapZoneDefs = append(snapZoneDefs, d)
+		added = true
+		c.echoLine("% New region " + d.Name + " (" + d.Edge + "), kept in ~/.wpmu/snapregions.json. /widget move NAME " + d.Name)
+	}
+	if added {
+		if err := c.snapSaveZones(); err != nil {
+			c.echoLine("% /snapregion: " + err.Error())
 		}
 	}
 }
