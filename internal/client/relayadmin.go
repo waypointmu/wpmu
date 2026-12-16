@@ -341,7 +341,7 @@ func (c *Client) raKick(adm *relay.Admin, f []string) error {
 	return nil
 }
 
-const raUserHeader = "NAME             GROUP        STATE     MAX    HOLD     EXPIRES"
+const raUserHeader = "NAME             GROUP        STATE     MAX     HOLD     EXPIRES"
 
 func raHold(n int) string {
 	switch {
@@ -373,7 +373,7 @@ func raUserRow(u relay.Player) string {
 	if u.Expires != nil {
 		exp = u.Expires.Format("2006-01-02")
 	}
-	return fmt.Sprintf("%s %s %s %s %s %s", raFit(u.Name, 16), raFit(group, 12), raFit(state, 9), raFit(raMax(u.MaxSessions), 6), raFit(raHold(u.HoldTime), 8), exp)
+	return fmt.Sprintf("%s %s %s %s %s %s", raFit(u.Name, 16), raFit(group, 12), raFit(state, 9), raFit(raMax(u.MaxSessions), 7), raFit(raHold(u.HoldTime), 8), exp)
 }
 
 const raGroupHeader = "NAME             MAX SESSIONS  HOLD"
