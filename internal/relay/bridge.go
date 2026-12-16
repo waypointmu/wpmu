@@ -37,6 +37,10 @@ var (
 // long enough for a reload to come back, so that closing a tab logs the player out. The normal
 // status (the player disconnected) ends the game connection at once. A hold time of "forever" is
 // kept in every case but the last. A second attach for the same key takes the session over.
+//
+// MCCP ends at the relay: it accepts the game's compression and gives the browser plain telnet (see
+// mccp.go). With &mccp=1 the bytes are piped untouched and the client negotiates MCCP itself; such a
+// client cannot resume a compressed stream it did not see begin, and its sessions are keyed apart.
 type Bridge struct {
 	cfg Config
 	log *slog.Logger
@@ -200,6 +204,10 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 		hold = 0
 	}
 	key := device + "|" + t.host + ":" + strconv.Itoa(t.port) + ":" + strconv.FormatBool(t.tls)
+	passMCCP := r.URL.Query().Get("mccp") == "1"
+	if passMCCP {
+		key += "|mccp"
+	}
 	if device == "" {
 		key = fmt.Sprintf("anon|%d", time.Now().UnixNano())
 	}
@@ -238,6 +246,9 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s = &bridgeSession{b: b, key: key, id: key, device: device, user: user, target: t, game: game, hold: hold, created: time.Now(), last: time.Now()}
+	if !passMCCP {
+		s.stream = &gameStream{}
+	}
 	b.mu.Lock()
 	prev := b.sessions[key]
 	b.sessions[key] = s
@@ -263,13 +274,17 @@ type bridgeSession struct {
 	created time.Time
 	last    time.Time
 
+	stream *gameStream // decodes the game's telnet; nil when the client asked for MCCP itself
+
 	mu     sync.Mutex
 	wmu    sync.Mutex // serialises writes to the WebSocket
+	gwmu   sync.Mutex // serialises writes to the game
 	ws     *websocket.Conn
-	done   chan struct{} // closed when the attached WebSocket goes away; the handler waits on it
-	buf    []byte        // game output while no browser is attached
-	neg    negotiation   // the telnet options the game has turned on
-	served bool          // a browser has been attached before, so the next one is new to the game
+	stale  *websocket.Conn // a resumed client that has not been given the game's GMCP state yet
+	done   chan struct{}   // closed when the attached WebSocket goes away; the handler waits on it
+	buf    []byte          // game output while no browser is attached
+	neg    negotiation     // the telnet options the game has turned on
+	served bool            // a browser has been attached before, so the next one is new to the game
 	hold   time.Duration
 	timer  *time.Timer
 	closed bool
@@ -317,8 +332,12 @@ func (s *bridgeSession) attach(conn *websocket.Conn, done chan struct{}) bool {
 	}
 	held := s.buf
 	s.buf = nil
+	s.stale = nil
 	if s.served {
 		held = append(s.neg.replay(), held...)
+		if s.stream != nil {
+			s.stale = conn
+		}
 	}
 	s.served = true
 	s.mu.Unlock()
@@ -387,10 +406,20 @@ func (s *bridgeSession) expire() {
 // sends "going away", a lost network sends nothing) holds the session for a resume.
 func (s *bridgeSession) readClient(conn *websocket.Conn) {
 	conn.SetReadLimit(maxClientMessage)
+	var cs clientStream
 	for {
 		_, p, err := conn.Read(context.Background())
 		if err == nil {
-			_, err = s.game.Write(p)
+			supports := false
+			if s.stream != nil {
+				p, supports, err = cs.feed(p)
+			}
+			if err == nil && len(p) > 0 {
+				err = s.writeGame(p)
+			}
+			if err == nil && supports {
+				err = s.replayState(conn)
+			}
 		}
 		if err == nil {
 			continue
@@ -411,6 +440,31 @@ func (s *bridgeSession) readClient(conn *websocket.Conn) {
 	}
 }
 
+func (s *bridgeSession) writeGame(p []byte) error {
+	s.gwmu.Lock()
+	defer s.gwmu.Unlock()
+	_, err := s.game.Write(p)
+	return err
+}
+
+// replayState gives a resumed client the last of the game's state messages, once, when it says
+// which GMCP packages it supports: a game sends those only when they change.
+func (s *bridgeSession) replayState(conn *websocket.Conn) error {
+	s.wmu.Lock()
+	defer s.wmu.Unlock()
+	s.mu.Lock()
+	var p []byte
+	if s.ws == conn && s.stale == conn {
+		s.stale = nil
+		p = s.neg.stateReplay()
+	}
+	s.mu.Unlock()
+	if len(p) == 0 {
+		return nil
+	}
+	return write(conn, p)
+}
+
 // send writes game output to the attached browser, or keeps it while there is none. It reports
 // whether the session took it.
 func (s *bridgeSession) send(p []byte) bool {
@@ -425,7 +479,10 @@ func (s *bridgeSession) send(p []byte) bool {
 	ws := s.ws
 	if ws == nil {
 		s.buf = append(s.buf, p...)
-		if len(s.buf) > maxHoldBuffer {
+		switch {
+		case s.stream != nil:
+			s.buf = trimHeld(s.buf, maxHoldBuffer)
+		case len(s.buf) > maxHoldBuffer:
 			s.buf = s.buf[len(s.buf)-maxHoldBuffer:]
 		}
 	}
@@ -450,13 +507,32 @@ func (s *bridgeSession) readGame() {
 			s.mu.Lock()
 			s.last = time.Now()
 			s.mu.Unlock()
-			s.send(buf[:n])
+			if s.stream == nil {
+				s.send(buf[:n])
+			} else if gameErr := s.decode(buf[:n]); gameErr != nil {
+				s.b.log.Warn("relay: game stream", "host", s.target.host, "port", s.target.port, "err", gameErr)
+				s.send([]byte("\r\n*** RELAY: the game's compressed output could not be read; disconnected ***\r\n"))
+				s.close(gameErr.Error())
+				return
+			}
 		}
 		if err != nil {
 			s.close("game closed: " + err.Error())
 			return
 		}
 	}
+}
+
+// decode passes on one read from the game as plain telnet and answers its compression offers.
+func (s *bridgeSession) decode(p []byte) error {
+	out, reply, err := s.stream.feed(p)
+	if len(reply) > 0 {
+		_ = s.writeGame(reply) // a game that is gone is noticed by the next read
+	}
+	if len(out) > 0 {
+		s.send(out)
+	}
+	return err
 }
 
 func (s *bridgeSession) close(reason string) {
