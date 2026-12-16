@@ -38,6 +38,7 @@ import (
 const tuiHead = "tui"
 
 type jsStage struct {
+	bus     *hostBus
 	rs      *js.Runtimes
 	stores  *js.Stores // each package's private storage per world (localStorage, wpmu.store, wpmu.fs)
 	trees   *wui.Trees
@@ -83,6 +84,7 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 	st.trees.Subscribe(func(u wui.Update) { c.scheduleRender(); c.postTreeUpdate(u) })
 	st.pm = c.newPerm() // scope.go
 	bus := &hostBus{subs: map[string]map[int]func(args ...any){}, hook: c.jsBusRaised}
+	st.bus = bus
 	st.stores = js.NewStores(c.jsStorageDir())
 	rs, err := js.New(js.Options{
 		Focus:       c.winnavAPI,     // wpmu.ui.focus
