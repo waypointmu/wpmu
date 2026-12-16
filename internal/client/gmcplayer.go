@@ -20,9 +20,18 @@ import (
 
 // newGMCP builds the layer: the packages wpmu has always announced, held by the engine.
 func (c *Client) newGMCP() *gmcp.State {
-	g := gmcp.New(gmcp.Options{Client: WireName, Version: Version, Sender: gmcpSender{c}})
+	g := gmcp.New(gmcp.Options{Client: WireName, Version: Version, Sender: gmcpSender{c}, Emitter: gmcpEmitter{c}})
 	g.RegisterSupports("engine", gmcp.DefaultSupports...)
 	return g
+}
+
+type gmcpEmitter struct{ c *Client }
+
+// Emit hands GMCP's events to JavaScript's wpmu.gmcp.on.
+func (g gmcpEmitter) Emit(world, name string, args ...any) {
+	if st := g.c.js; st != nil && st.bus != nil {
+		st.bus.Raise(world, name, args...)
+	}
 }
 
 type gmcpSender struct{ c *Client }
