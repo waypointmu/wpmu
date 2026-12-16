@@ -12,6 +12,7 @@ import (
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/gplus"
+	"github.com/waypointmu/waypointmu/widgetset"
 	"github.com/waypointmu/wpmu/internal/gpcell"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/ui"
@@ -253,12 +254,20 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 		c.scheduleRender()
 		return gtfparser.Int(1)
 	}
+	// definitions and switches: new, on, off, delete, and the first part of list
+	handled, mine := c.userWidgetCommand(args)
+	if handled {
+		return ok()
+	}
 	argv := words(args)
 	sub := ""
 	if len(argv) > 0 {
 		sub, argv = strings.ToLower(argv[0]), argv[1:]
 	}
 	if sub == "help" {
+		for _, l := range widgetset.Usage {
+			c.out(l)
+		}
 		for _, l := range strings.Split(widgetUsage, "\n") {
 			c.out(l)
 		}
@@ -284,6 +293,9 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 		return res
 	}
 	s := c.fg
+	if mine > 0 && (s == nil || s.gpv == nil || len(s.gpv.world.Packages()) == 0) {
+		return ok() // the list was the player's own widgets alone
+	}
 	if n := c.askNotice(); n != nil && s != nil && s.gpv != nil && len(s.gpv.world.Packages()) == 0 {
 		return fail("answer the question above the input line first: the screens are waiting for it.")
 	}

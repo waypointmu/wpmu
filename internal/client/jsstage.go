@@ -48,6 +48,8 @@ type jsStage struct {
 	console map[string]*js.Realm            // /js: one console realm per world
 	pending map[string][]func(*js.Realm)    // /js code waiting for the world's console realm to load
 	scripts map[string]map[string]*js.Realm // /loadjs: per world, by file
+	// loading: /loadjs files (world, NUL, path) whose realm is still starting; false once unloaded
+	loading map[string]bool
 }
 
 // jsDir is where /loadjs resolves relative names: ~/.wpmu/js.
@@ -62,7 +64,7 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 		return c.js, nil
 	}
 	st := &jsStage{wms: map[string]*wm.WM{}, wmNames: map[string]*wmName{}, console: map[string]*js.Realm{}, scripts: map[string]map[string]*js.Realm{},
-		pending: map[string][]func(*js.Realm){}}
+		pending: map[string][]func(*js.Realm){}, loading: map[string]bool{}}
 	st.trees = wui.NewTrees(wui.Options{
 		Events: uiSink(func(o wui.Owner, e wui.Event) {
 			if c.mudletUIEvent(o, e) {
@@ -88,6 +90,8 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 	st.stores = js.NewStores(c.jsStorageDir())
 	rs, err := js.New(js.Options{
 		Focus:       c.winnavAPI,     // wpmu.ui.focus
+		Use:         c.jsUse,         // wpmu.use (userwidgets.go)
+		Echo:        c.jsEcho,        // wpmu.echo
 		Hints:       c.hintsAPI,      // wpmu.hints (hintbar.go)
 		Sessions:    jsSessions{c},   // wpmu.session
 		PkgSettings: c.jsPkgSettings, // wpmu.pkg.settings (pkgsettings.go)
@@ -455,7 +459,15 @@ func (c *Client) loadJSFile(w, name string) bool {
 }
 
 func (c *Client) loadJSRealm(st *jsStage, w string, owner perm.Principal, base, name, path string, src []byte) {
+	lk := w + "\x00" + path
+	st.loading[lk] = true
 	c.jsRuntimeDbg(st, w).Load(owner, js.Package{Files: map[string]string{base: string(src)}, Entry: base}, func(r *js.Realm, err error) {
+		keep, was := st.loading[lk]
+		delete(st.loading, lk)
+		if err == nil && was && !keep { // switched off while it started (/widget off)
+			r.Close()
+			return
+		}
 		if err != nil {
 			c.echoLine("% /loadjs " + name + ": " + err.Error())
 			return

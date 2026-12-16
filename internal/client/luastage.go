@@ -107,6 +107,7 @@ func (c *Client) luaRuntime(world string) *lua.Runtime {
 		rt.SetPanels(c.panelsAPI)          // wpmu.ui.panels
 		rt.SetClipboard(c.scriptClipboard) // wpmu.clipboard.set
 		rt.SetWM(c.mudletWM)               // wpmu.ui.el over the world's window manager (wmel.go)
+		rt.SetUse(c.luaUse)                // wpmu.use (userwidgets.go)
 	}
 	if !existed {
 		c.syncDebug() // the debugger's agent, before the world's scripts load (debugger.go)

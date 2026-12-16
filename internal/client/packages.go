@@ -197,6 +197,7 @@ func (c *Client) packagesStart(world string) {
 			m.Attach(world, t)
 		}
 	}
+	c.syncUserWidgets(world) // the player's widgets that are on here (userwidgets.go)
 	c.startClientWide()
 }
 

@@ -21,6 +21,7 @@ import (
 // newGMCP builds the layer: the packages wpmu has always announced, held by the engine.
 func (c *Client) newGMCP() *gmcp.State {
 	g := gmcp.New(gmcp.Options{Client: WireName, Version: Version, Sender: gmcpSender{c}, Emitter: gmcpEmitter{c}})
+	g.Observe(c.userWidgetSaw) // a game may suggest a widget, nothing more (userwidgets.go)
 	g.RegisterSupports("engine", gmcp.DefaultSupports...)
 	return g
 }
