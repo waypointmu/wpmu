@@ -170,6 +170,14 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 	if toFg {
 		c.foreground(s, false)
 	}
+	// nothing is dialled until the client's extensions and the world's packages have started, so
+	// that the hooks they register see this world connect (extstart.go)
+	c.whenExtensionsReady(s, func() { c.dial(s, w, o) })
+	return nil
+}
+
+// dial opens the connection of a session connect made. On the loop.
+func (c *Client) dial(s *Session, w World, o gtfparser.ConnectOptions) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	s.cancel = cancel
 	c.BusyBegin(s.busyID(), "Connecting to "+w.Name+"…", 0)
@@ -268,7 +276,6 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 			c.startPump(s, conn)
 		})
 	}()
-	return nil
 }
 
 // maxQuiet is tf's MAXQUIET: lines hidden by a quiet login.
