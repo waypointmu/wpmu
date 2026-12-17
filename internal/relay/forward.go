@@ -132,9 +132,14 @@ func (b *Bridge) dialXFF(ctx context.Context, t target, ip, path string) (net.Co
 	port := strconv.Itoa(t.port)
 	u := scheme + "://" + net.JoinHostPort(t.host, port) + path
 	nd := &net.Dialer{Timeout: 10 * time.Second}
+	var local, remote net.Addr
 	hc := &http.Client{Transport: &http.Transport{
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return nd.DialContext(ctx, "tcp", net.JoinHostPort(checked, port))
+			c, err := nd.DialContext(ctx, "tcp", net.JoinHostPort(checked, port))
+			if err == nil {
+				local, remote = c.LocalAddr(), c.RemoteAddr()
+			}
+			return c, err
 		},
 		TLSClientConfig: &tls.Config{},
 	}}
@@ -148,5 +153,14 @@ func (b *Bridge) dialXFF(ctx context.Context, t target, ip, path string) (net.Co
 		return nil, fmt.Errorf("websocket to %s: %w", u, err)
 	}
 	// NetConn lifts the read limit itself; it lives as long as the game session.
-	return websocket.NetConn(context.Background(), c, websocket.MessageBinary), nil
+	return &addrConn{websocket.NetConn(context.Background(), c, websocket.MessageBinary), local, remote}, nil
 }
+
+// addrConn gives a WebSocket stream the addresses of the TCP connection under it, for the event log.
+type addrConn struct {
+	net.Conn
+	local, remote net.Addr
+}
+
+func (c *addrConn) LocalAddr() net.Addr  { return c.local }
+func (c *addrConn) RemoteAddr() net.Addr { return c.remote }

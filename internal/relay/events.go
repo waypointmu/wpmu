@@ -10,12 +10,13 @@ import (
 	"time"
 )
 
-// Event is one relay event for the audit log: a connection made, resumed or refused, and whether
-// the player's address was passed on. The device is its hash, never the raw id, and the address is
+// Event is one relay event for the audit log: a connection made, resumed, refused or ended, and
+// whether the player's address was passed on. A game session has a random id, which its connected,
+// resumed and disconnected events share. No event holds typed text, game output, passwords or tokens. The device is its hash, never the raw id, and the address is
 // present only where an operator needs it. Stored as JSON lines, one event per line.
 type Event struct {
 	Time    time.Time `json:"time"`
-	Kind    string    `json:"kind"` // connected, resumed, dial_failed
+	Kind    string    `json:"kind"` // connected, resumed, disconnected, dial_failed, ...
 	IP      string    `json:"ip,omitempty"`
 	Device  string    `json:"device,omitempty"` // DeviceHash
 	User    string    `json:"user,omitempty"`
@@ -24,6 +25,11 @@ type Event struct {
 	TLS     bool      `json:"tls,omitempty"`
 	Forward string    `json:"forward,omitempty"` // off, proxy1, proxy2 or xff: how the address was passed on
 	Detail  string    `json:"detail,omitempty"`
+	Session string    `json:"session,omitempty"`    // the game session's random id
+	Game    string    `json:"game_addr,omitempty"`  // the address that was dialed: the game's resolved IP:port
+	Local   string    `json:"local_addr,omitempty"` // this end of the connection to the game
+	Seconds int64     `json:"seconds,omitempty"`    // disconnected: how long the session lasted
+	Reason  string    `json:"reason,omitempty"`     // disconnected: why it ended
 }
 
 // EventSink receives relay events. The file sink below is the first; a database sink for user

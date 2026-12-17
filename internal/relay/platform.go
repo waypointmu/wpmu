@@ -18,7 +18,8 @@ package relay
 // and then speaks telnet in binary frames as always.
 // A later text frame of the same form replaces the token when the client has refreshed it, and
 // {"type":"active"} says the person at the keyboard did something (idle.go). Who the player is
-// comes from the token; what they may do comes from the accounts, groups, policy and worlds maps.
+// comes from the token; what they may do comes from the accounts, groups, policy and worlds maps,
+// within the relay's own settings from the limits map, if there is one (limits.go).
 
 import (
 	"bufio"
@@ -60,6 +61,8 @@ const (
 type grant struct {
 	sub       string
 	guest     bool
+	group     string        // a signed-in player's group, from the accounts map; under Bridge.mu once admitted
+	keep      bool          // hold is a time the limits map gave: a closed page's games are kept for all of it
 	maxUser   int           // game sessions this player may hold at once; -1: the relay's default
 	perDevice int           // per device for this player; -1: the relay's default
 	hold      time.Duration // how long a detached session is kept
@@ -165,6 +168,7 @@ func (b *Bridge) admit(ctx context.Context, c Claims, t target, site bool) (*gra
 		if no != nil {
 			return nil, no
 		}
+		g.group = rec.Text("group")
 		// The account's limits apply below this relay's own ceilings, never above them.
 		if rec.Has("max_sessions") {
 			g.maxUser = max(rec.Int("max_sessions"), 0)
@@ -350,7 +354,15 @@ func (b *Bridge) servePass(w http.ResponseWriter, r *http.Request, ip string) {
 	token, claims, no := b.newGuest(ctx, r, msg.Captcha, ip)
 	if no == nil {
 		g := &grant{sub: claims.Sub, guest: true, idle: b.cfg.GuestIdle}
-		if no = b.guestLimits(ctx, g); no == nil {
+		var l *relayLimits
+		if l, no = b.currentLimits(ctx); no == nil && l != nil {
+			no = l.mayPlay(true, "")
+		}
+		if no == nil {
+			no = b.guestLimits(ctx, g)
+		}
+		if no == nil {
+			g.idle = b.idleLimitFor(true, g.idle)
 			b.arrived(g.sub, g.idle)
 		} else {
 			b.guests.Revoke(claims.Sub)
@@ -428,6 +440,9 @@ func (b *Bridge) authenticate(conn *websocket.Conn, r *http.Request, t target, i
 		}
 	}
 	g, no := b.admit(ctx, claims, t, b.fromSite(r))
+	if no == nil {
+		no = b.applyLimits(ctx, g, t, device)
+	}
 	if no != nil {
 		if minted != "" {
 			b.guests.Revoke(claims.Sub) // they never received it
@@ -492,15 +507,20 @@ func (b *Bridge) recheckSessions(ctx context.Context) {
 			}
 		} else {
 			var rec Record
-			if rec, no = b.account(lctx, s.grant.sub); no == nil && rec.Has("idle") {
-				b.setIdleFor(s.grant.sub, time.Duration(max(rec.Int("idle"), 0))*time.Second) // an admin may have changed it
+			if rec, no = b.account(lctx, s.grant.sub); no == nil {
+				b.mu.Lock()
+				s.grant.group = rec.Text("group") // enforceLimits looks at it
+				b.mu.Unlock()
+				if rec.Has("idle") {
+					b.setIdleFor(s.grant.sub, b.idleLimitFor(false, time.Duration(max(rec.Int("idle"), 0))*time.Second)) // an admin may have changed it
+				}
 			}
 		}
 		cancel()
 		if no == nil || no == tryLater {
 			continue
 		}
-		b.record(Event{Kind: "kicked", Device: DeviceHash(s.device), User: s.grant.sub, Host: s.target.host, Port: s.target.port, TLS: s.target.tls, Detail: no.msg})
+		b.record(Event{Kind: "kicked", Session: s.sid, Device: DeviceHash(s.device), User: s.grant.sub, Host: s.target.host, Port: s.target.port, TLS: s.target.tls, Detail: no.msg})
 		s.closeWith(no.code, no.msg)
 	}
 }
@@ -526,6 +546,10 @@ func (b *Bridge) Start() (stop func()) {
 	if b.cfg.Auth == AuthJWT {
 		every(b.cfg.Recheck, b.recheckSessions)
 		every(time.Second, func(context.Context) { b.expireIdle() })
+		every(limitsPoll, func(ctx context.Context) {
+			b.refreshLimits(ctx)
+			b.enforceLimits()
+		})
 	}
 	if b.cfg.Heartbeat > 0 {
 		every(b.cfg.Heartbeat, b.sendHeartbeat)
@@ -550,6 +574,7 @@ func (b *Bridge) sendHeartbeat(ctx context.Context) {
 			held++
 		}
 	}
+	guests, users := b.playerCounts()
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)
 	fds := int64(0)
@@ -557,7 +582,7 @@ func (b *Bridge) sendHeartbeat(ctx context.Context) {
 		fds = int64(len(d))
 	}
 	err := m.Send(ctx, Record{"relay_id": b.cfg.ID, "at": time.Now(), "live": live, "held": held,
-		"mem_bytes": int64(ms.Sys), "fds": fds, "cpu_pct": int64(0), "draining": false})
+		"mem_bytes": int64(ms.Sys), "fds": fds, "cpu_pct": int64(0), "draining": false, "guest_players": guests, "user_players": users})
 	if err != nil && ctx.Err() == nil {
 		b.log.Warn("relay: heartbeat not sent", "err", err)
 	}
@@ -631,6 +656,19 @@ func (d *eventDrain) record(e Event, line []byte) Record {
 	}
 	if e.Detail != "" {
 		detail["detail"] = e.Detail
+	}
+	if e.Session != "" {
+		detail["session"] = e.Session
+	}
+	if e.Game != "" {
+		detail["game_addr"] = e.Game
+	}
+	if e.Local != "" {
+		detail["local_addr"] = e.Local
+	}
+	if e.Kind == "disconnected" {
+		detail["seconds"] = e.Seconds
+		detail["reason"] = e.Reason
 	}
 	dj, _ := json.Marshal(detail)
 	world := ""

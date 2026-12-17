@@ -93,7 +93,7 @@ func (b *Bridge) expireIdle() {
 		}
 	}
 	for _, s := range list {
-		b.record(Event{Kind: "expired", Device: DeviceHash(s.device), User: s.grant.sub, Host: s.target.host, Port: s.target.port, TLS: s.target.tls, Detail: "idle"})
+		b.record(Event{Kind: "expired", Session: s.sid, Device: DeviceHash(s.device), User: s.grant.sub, Host: s.target.host, Port: s.target.port, TLS: s.target.tls, Detail: "idle"})
 		s.closeWith(StatusIdle, "closed after a while with no activity")
 	}
 }

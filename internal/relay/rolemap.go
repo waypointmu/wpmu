@@ -3,7 +3,7 @@
 
 package relay
 
-// Role maps: a declared source of one role's data (accounts, policy, worlds, groups) or a sink for
+// Role maps: a declared source of one role's data (accounts, policy, worlds, groups, limits) or a sink for
 // one (heartbeat, events). A lookup asks for one key and answers found, not found or temporary
 // failure, as a Postfix map does, and is cached per key. Nothing here runs on the engine loop
 // except a map's -x expressions, which go through the Evaluator the client supplies.

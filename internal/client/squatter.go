@@ -58,7 +58,8 @@ func (q *squatQueue) drain() {
 }
 
 type squatState struct {
-	relayStop func() // stops the running bridge's background work
+	relayStop func()          // stops the running bridge's background work
+	bridges   []*relay.Bridge // every bridge made: one replaced by a config change keeps its sessions
 	q         squatQueue
 	quiesced  bool // a /restart has quiesced the squatter's connections and not yet resumed or exec'd
 	c         *Client
@@ -82,7 +83,12 @@ func newSquatState(c *Client) *squatState {
 	return st
 }
 
-func (st *squatState) stop() { st.sq.Stop() }
+func (st *squatState) stop() {
+	for _, b := range st.bridges {
+		b.Shutdown() // records the end of each game session
+	}
+	st.sq.Stop()
+}
 
 func (st *squatState) active() bool { return st.sq.Active() }
 
@@ -173,6 +179,7 @@ func (st *squatState) relayApply() {
 			st.c.privateLine("% relay: " + cfg.Path + " is the squatter's own path; the bridge is off")
 		} else {
 			bridge = relay.NewBridge(cfg, nil)
+			st.bridges = append(st.bridges, bridge)
 			bridge.SetAuth(users, tokens)
 			bridge.SetMaps(st.c.relayMaps.roles)
 			st.relayStop = bridge.Start()
