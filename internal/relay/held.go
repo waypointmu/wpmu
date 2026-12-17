@@ -15,11 +15,18 @@ package relay
 // recent text of the game, for a device that has seen none of it. No game is ever dialed for a
 // session id. With &announce=1 a signed-in player is told the id of the session they are attached
 // to, as {"type":"session","id":"..."} before any game output.
+//
+// A client that is asked to connect to a game, rather than to take up one it has seen listed, adds
+// &join=1 to an ordinary dial: if the player already has a game running at that address it is
+// attached to that one instead of dialing, and the admission is {"type":"auth","ok":true,
+// "joined":true}. &as=<opaque tag> says which character or saved world the connection is for; games
+// with two different tags are never joined, and a missing tag matches any. &if=free applies as above.
 
 import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"slices"
 	"time"
 
@@ -167,6 +174,49 @@ func (b *Bridge) claimable(g *grant, id string, t target, device string, ifFree 
 		}
 	}
 	return s, nil
+}
+
+func joinTag(q url.Values) string {
+	if v := q.Get("as"); len(v) <= 128 {
+		return v
+	}
+	return ""
+}
+
+// joinable is what an &join=1 dial gets: joined, with the game of the player's to attach to (nil
+// when it is the one this device already has under its own key), or not joined, to dial as usual.
+func (b *Bridge) joinable(g *grant, t target, device string, q url.Values) (*bridgeSession, bool, *refusal) {
+	tag, fresh := joinTag(q), q.Get("fresh") == "1"
+	own := sessionKey(g.sub, device, t)
+	b.mu.Lock()
+	if b.sessions[own] != nil && !fresh {
+		b.mu.Unlock()
+		return nil, true, nil
+	}
+	var best *bridgeSession
+	for key, s := range b.sessions {
+		if !s.resumableBy(g.sub) || s.target != t || (key == own && fresh) {
+			continue
+		}
+		if tag != "" && s.tag != "" && tag != s.tag {
+			continue
+		}
+		if best == nil || (s.tag == tag && best.tag != tag) || ((s.tag == tag) == (best.tag == tag) && s.created.After(best.created)) {
+			best = s
+		}
+	}
+	b.mu.Unlock()
+	if best == nil {
+		return nil, false, nil
+	}
+	s, no := b.claimable(g, best.sid, t, device, q.Get("if") == "free")
+	if no == gameEnded {
+		return nil, false, nil // it ended just now
+	}
+	if no != nil {
+		return nil, false, no
+	}
+	return s, true, nil
 }
 
 // adopt makes device the one a session belongs to, so that device's own reconnects find it. A

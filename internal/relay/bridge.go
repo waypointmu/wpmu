@@ -262,7 +262,8 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var g *grant
-	var resume *bridgeSession // a game of the player's asked for by its session id
+	var resume *bridgeSession // a game of the player's: asked for by its session id, or joined
+	joined := false           // the client asked to connect, and there is a game of theirs to give it
 	if jwtMode {
 		var ok bool
 		var guestPass string
@@ -281,8 +282,19 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 				_ = conn.Close(no.code, no.msg)
 				return
 			}
+		} else if q := r.URL.Query(); q.Get("join") == "1" && !g.guest && device != "" && q.Get("mccp") != "1" {
+			if resume, joined, no = b.joinable(g, t, device, q); no != nil {
+				_ = conn.Close(no.code, no.msg)
+				return
+			}
 		}
-		if err := writeAuthOK(conn, guestPass); err != nil {
+		var err error
+		if joined {
+			err = writeAuthJoined(conn)
+		} else {
+			err = writeAuthOK(conn, guestPass)
+		}
+		if err != nil {
 			_ = conn.CloseNow()
 			return
 		}
@@ -325,6 +337,19 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 		opts.ip, opts.device = ip, device
 		opts.ifFree = r.URL.Query().Get("if") == "free"
 		opts.history = r.URL.Query().Get("history") == "1"
+		if joined {
+			resume.mu.Lock()
+			opts.history = resume.device != device
+			resume.mu.Unlock()
+			if r.URL.Query().Get("fresh") == "1" {
+				b.mu.Lock()
+				own := b.sessions[key]
+				b.mu.Unlock()
+				if own != nil && own != resume {
+					own.close("logging in again")
+				}
+			}
+		}
 		switch resume.attachWith(conn, done, opts) {
 		case attachBusy:
 			_ = conn.Close(gameElsewhere.code, gameElsewhere.msg)
@@ -414,7 +439,7 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	s = &bridgeSession{grant: g, b: b, key: key, id: key, sid: newSessionID(), device: device, user: user, target: t, game: game, hold: hold, created: time.Now(), last: time.Now(),
+	s = &bridgeSession{grant: g, tag: joinTag(r.URL.Query()), b: b, key: key, id: key, sid: newSessionID(), device: device, user: user, target: t, game: game, hold: hold, created: time.Now(), last: time.Now(),
 		ip: ip, gameAddr: addrText(game.RemoteAddr()), localAddr: addrText(game.LocalAddr())}
 	if !passMCCP {
 		s.stream = &gameStream{}
@@ -493,6 +518,7 @@ func compressionFor(q url.Values) websocket.CompressionMode {
 type bridgeSession struct {
 	b       *Bridge
 	grant   *grant // relay_auth=jwt: who opened it
+	tag     string // what the client that opened it calls the character or world (&as=), for &join=1
 	key     string
 	id      string
 	device  string

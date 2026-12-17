@@ -462,13 +462,17 @@ func (b *Bridge) authenticate(conn *websocket.Conn, r *http.Request, t target, i
 }
 
 func writeAuthOK(conn *websocket.Conn, guestToken string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
-	defer cancel()
 	msg := `{"type":"auth","ok":true}`
 	if guestToken != "" {
 		msg = `{"type":"auth","ok":true,"guest_token":"` + guestToken + `"}`
 	}
-	return conn.Write(ctx, websocket.MessageText, []byte(msg))
+	return writeText(conn, []byte(msg))
+}
+
+// writeAuthJoined admits a client that asked to connect and is being given a game the player
+// already has running: it is told before any output, so that it sends no login.
+func writeAuthJoined(conn *websocket.Conn) error {
+	return writeText(conn, []byte(`{"type":"auth","ok":true,"joined":true}`))
 }
 
 // refreshToken handles a text frame on an admitted session. It reports false, having closed the

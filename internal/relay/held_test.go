@@ -381,3 +381,98 @@ func TestHistoryKeepsTextWithoutTelnetCommands(t *testing.T) {
 		t.Fatalf("trimmed to %d", len(h.text))
 	}
 }
+
+// join opens the bridge as a client does for a game the player asked to connect to, saying it may
+// be given one they already have running.
+func (rig *platformRig) join(token, device, as, extra string) (websocket.StatusCode, *websocket.Conn) {
+	rig.t.Helper()
+	return rig.dialQuery("host=127.0.0.1&port="+strconv.Itoa(rig.port)+"&device="+device+"&join=1&as="+as+extra, token)
+}
+
+func TestJoinTakesUpTheRunningGame(t *testing.T) {
+	rig := newRig(t, nil)
+	rig.account("alice", "")
+	rig.account("bob", "")
+	tok := rig.token("alice", nil)
+	code, a := rig.join(tok, "laptop", "main", "")
+	if code != 0 {
+		t.Fatal(code)
+	}
+	echoes(t, a, "seen on the laptop\r\n")
+	_, games := rig.list(tok)
+	if len(games) != 1 {
+		t.Fatalf("list: %+v", games)
+	}
+	id := games[0].ID
+
+	// a reload elsewhere may have it back only while nobody is showing it
+	if code, _ := rig.join(tok, "phone", "main", "&if=free"); code != StatusElsewhere {
+		t.Fatalf("if=free while the laptop shows it: %v", code)
+	}
+	if _, now := rig.list(tok); len(now) != 1 {
+		t.Fatalf("after if=free: %+v", now)
+	}
+	echoes(t, a, "still the laptop's\r\n")
+
+	code, p := rig.join(tok, "phone", "main", "")
+	if code != 0 {
+		t.Fatal(code)
+	}
+	if got := heldReadUntil(t, p, "still the laptop's"); !strings.Contains(got, "seen on the laptop") {
+		t.Fatalf("history: %q", got)
+	}
+	if _, now := rig.list(tok); len(now) != 1 || now[0].ID != id {
+		t.Fatalf("a second game was dialed: %+v", now)
+	}
+
+	// a client that names no character or saved world means the running game too
+	if code, _ := rig.join(tok, "tablet", "", ""); code != 0 {
+		t.Fatal(code)
+	}
+	if _, now := rig.list(tok); len(now) != 1 || now[0].ID != id {
+		t.Fatalf("an unnamed connect dialed a second game: %+v", now)
+	}
+
+	// another character, a client that does not ask, and another player: each its own connection
+	if code, _ := rig.join(tok, "desk", "alt", ""); code != 0 {
+		t.Fatal(code)
+	}
+	if _, now := rig.list(tok); len(now) != 2 {
+		t.Fatalf("an alt: %+v", now)
+	}
+	if code, _ := rig.connect(site, tok, "old"); code != 0 {
+		t.Fatal(code)
+	}
+	if _, now := rig.list(tok); len(now) != 3 {
+		t.Fatalf("a client that does not ask: %+v", now)
+	}
+	bob := rig.token("bob", nil)
+	if code, _ := rig.join(bob, "bobs", "main", ""); code != 0 {
+		t.Fatal(code)
+	}
+	if _, theirs := rig.list(bob); len(theirs) != 1 || theirs[0].ID == id {
+		t.Fatalf("bob: %+v", theirs)
+	}
+}
+
+func TestJoinDoesNotBringBackAGameThatEnded(t *testing.T) {
+	rig := newRig(t, nil)
+	rig.account("alice", "")
+	tok := rig.token("alice", nil)
+	_, a := rig.join(tok, "laptop", "main", "")
+	_, games := rig.list(tok)
+	id := games[0].ID
+	a.Close(websocket.StatusNormalClosure, "")
+	for range 200 {
+		if _, now := rig.list(tok); len(now) == 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if code, _ := rig.join(tok, "phone", "main", ""); code != 0 {
+		t.Fatal(code)
+	}
+	if _, now := rig.list(tok); len(now) != 1 || now[0].ID == id {
+		t.Fatalf("after the game ended: %+v", now)
+	}
+}

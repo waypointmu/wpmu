@@ -93,6 +93,7 @@ type savedGrant struct {
 }
 
 type savedSession struct {
+	Tag                 string `json:",omitempty"`
 	FD                  int
 	Key, SID            string
 	Device, User        string
@@ -151,7 +152,7 @@ func loadHuffman(h *savedHuffman) *huffman {
 func (s *bridgeSession) save(fd int) savedSession {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := savedSession{FD: fd, Key: s.key, SID: s.sid, Device: s.device, User: s.user, Host: s.target.host, Port: s.target.port,
+	out := savedSession{FD: fd, Key: s.key, Tag: s.tag, SID: s.sid, Device: s.device, User: s.user, Host: s.target.host, Port: s.target.port,
 		Created: s.created, Last: s.last, IP: s.ip, GameAddr: s.gameAddr, Local: s.localAddr, Hold: s.hold,
 		Buf: s.buf, Served: s.served, NegState: s.neg.state, NegSbIAC: s.neg.sbIAC, Sub: s.neg.sub, GMCP: s.neg.gmcp}
 	for o := range s.neg.will {
@@ -178,7 +179,7 @@ func (s *bridgeSession) save(fd int) savedSession {
 }
 
 func (b *Bridge) load(v savedSession, game net.Conn) *bridgeSession {
-	s := &bridgeSession{b: b, key: v.Key, id: v.Key, sid: v.SID, device: v.Device, user: v.User,
+	s := &bridgeSession{b: b, key: v.Key, tag: v.Tag, id: v.Key, sid: v.SID, device: v.Device, user: v.User,
 		target: target{host: v.Host, port: v.Port}, game: game, created: v.Created, last: v.Last,
 		ip: v.IP, gameAddr: v.GameAddr, localAddr: v.Local, hold: v.Hold, buf: v.Buf, served: v.Served}
 	s.neg = negotiation{state: v.NegState, sbIAC: v.NegSbIAC, sub: v.Sub, gmcp: v.GMCP, will: map[byte]bool{}, ask: map[byte]bool{}}
