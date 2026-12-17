@@ -86,6 +86,11 @@ const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--s
        wpmu --install-libs [--system] [folder|file...]   install the signed package files in folders, or named (an installer's step)
        wpmu --uninstall-libs [--system] name...          remove packages by name (an uninstaller's step)
   --no-system-rc  skip the administrator's startup files (root or developer mode only)
+       wpmu --run [options] <file> [args...]   run a .js or .lua script's main(ctx) without the client: arguments,
+                                   standard input, output and exit code as a shell command (wpmu --run --help)
+       wpmu --pkg [options] <package> [command] [args...]   the same for a package's "cli" entry points,
+                                   an installed package or a folder (./dir) (wpmu --pkg <package> --help lists them);
+                                   options: --allow <perm> --env <NAME> --encoding latin1 (wpmu --run --help)
        wpmu --pair [role]          a one-time pairing code for the squatter of the wpmu running here
                                    (wpmu --headless has no screen for /pair; see wpmu --pair --help)
        wpmu -r [-d] [pid|name]     come back to a wpmu in the background (/detach, or its window was
@@ -103,6 +108,14 @@ func Main(args []string) int {
 	var flags boot.Mode
 	var rest []string
 	single, detachable := false, false
+	// --run and --pkg take everything after them as the script's own arguments, so they are found
+	// first (as the first argument, or after only boot flags) and nothing below reads those
+	if kind, at := shellEntry(args); kind != "" {
+		if kind == "--run" {
+			return RunMain(cfg, args[at+1:])
+		}
+		return PkgMain(cfg, args[at+1:])
+	}
 	if reattaching(args) {
 		return reattachMain(args)
 	}
