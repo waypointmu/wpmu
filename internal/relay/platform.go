@@ -351,7 +351,12 @@ func (b *Bridge) servePass(w http.ResponseWriter, r *http.Request, ip string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), lookupWait)
 	defer cancel()
-	token, claims, no := b.newGuest(ctx, r, msg.Captcha, ip)
+	var token string
+	var claims Claims
+	no := b.banned("", ip)
+	if no == nil {
+		token, claims, no = b.newGuest(ctx, r, msg.Captcha, ip)
+	}
 	if no == nil {
 		g := &grant{sub: claims.Sub, guest: true, idle: b.cfg.GuestIdle}
 		var l *relayLimits
@@ -441,7 +446,10 @@ func (b *Bridge) authenticate(conn *websocket.Conn, r *http.Request, t target, i
 	}
 	g, no := b.admit(ctx, claims, t, b.fromSite(r))
 	if no == nil {
-		no = b.applyLimits(ctx, g, t, device)
+		no = b.banned(claims.Sub, ip)
+	}
+	if no == nil {
+		no = b.applyLimits(ctx, g, t, device, r.URL.Query().Get("session") != "")
 	}
 	if no != nil {
 		if minted != "" {
@@ -544,12 +552,30 @@ func (b *Bridge) Start() (stop func()) {
 		}()
 	}
 	if b.cfg.Auth == AuthJWT {
+		done := b.adoptHandoff()
+		if id := os.Getenv(envForced); id != "" {
+			_ = os.Unsetenv(envForced)
+			done = id
+		}
+		if done != "" {
+			go func() {
+				for tries := 0; tries < 30 && ctx.Err() == nil; tries++ {
+					if b.report(ctx, done, "done", "now running "+b.programVersion()) == nil {
+						return
+					}
+					time.Sleep(2 * time.Second)
+				}
+			}()
+		}
+		every(limitsPoll, b.runCommands)
 		every(b.cfg.Recheck, b.recheckSessions)
 		every(time.Second, func(context.Context) { b.expireIdle() })
 		every(limitsPoll, func(ctx context.Context) {
 			b.refreshLimits(ctx)
 			b.enforceLimits()
 		})
+		go b.refreshModeration(ctx)
+		every(limitsPoll, b.refreshModeration)
 	}
 	if b.cfg.Heartbeat > 0 {
 		every(b.cfg.Heartbeat, b.sendHeartbeat)
@@ -582,7 +608,7 @@ func (b *Bridge) sendHeartbeat(ctx context.Context) {
 		fds = int64(len(d))
 	}
 	err := m.Send(ctx, Record{"relay_id": b.cfg.ID, "at": time.Now(), "live": live, "held": held,
-		"mem_bytes": int64(ms.Sys), "fds": fds, "cpu_pct": int64(0), "draining": false, "guest_players": guests, "user_players": users})
+		"mem_bytes": int64(ms.Sys), "fds": fds, "cpu_pct": int64(0), "draining": false, "guest_players": guests, "user_players": users, "version": b.programVersion()})
 	if err != nil && ctx.Err() == nil {
 		b.log.Warn("relay: heartbeat not sent", "err", err)
 	}
@@ -665,6 +691,9 @@ func (d *eventDrain) record(e Event, line []byte) Record {
 	}
 	if e.Local != "" {
 		detail["local_addr"] = e.Local
+	}
+	if e.Public != "" {
+		detail["public_ip"] = e.Public
 	}
 	if e.Kind == "disconnected" {
 		detail["seconds"] = e.Seconds

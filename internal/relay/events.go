@@ -28,6 +28,7 @@ type Event struct {
 	Session string    `json:"session,omitempty"`    // the game session's random id
 	Game    string    `json:"game_addr,omitempty"`  // the address that was dialed: the game's resolved IP:port
 	Local   string    `json:"local_addr,omitempty"` // this end of the connection to the game
+	Public  string    `json:"public_ip,omitempty"`  // connected, disconnected: the address games see this relay as, if configured
 	Seconds int64     `json:"seconds,omitempty"`    // disconnected: how long the session lasted
 	Reason  string    `json:"reason,omitempty"`     // disconnected: why it ended
 }
@@ -76,6 +77,9 @@ func (b *Bridge) record(e Event) {
 		return
 	}
 	e.Time = time.Now().UTC()
+	if e.Kind == "connected" || e.Kind == "disconnected" {
+		e.Public = b.cfg.PublicIP
+	}
 	if err := sink.Record(e); err != nil {
 		b.log.Warn("relay: event log write failed", "kind", e.Kind, "err", err)
 	}

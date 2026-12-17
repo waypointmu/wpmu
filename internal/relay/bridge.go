@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -70,12 +71,14 @@ type Bridge struct {
 	limitsMu sync.Mutex                  // one question to the limits map at a time
 	sessions map[string]*bridgeSession
 	events   EventSink          // the audit log; nil writes none
+	mod      moderation         // kicks and bans, under mu (moderation.go)
 	maps     *MapRegistry       // what /relaymap declared (platform.go)
 	verifier *Verifier          // relay_auth=jwt
 	guests   *Tokens            // relay_auth=jwt: the passes this relay has given to guests
 	people   map[string]*person // relay_auth=jwt: when each player last did something (idle.go)
 	now      func() time.Time
-	stopping bool // Shutdown has run: no new game sessions
+	stopping bool   // Shutdown has run, or a restart is under way: no new game sessions
+	version  string // the program's version, under mu
 }
 
 // NewBridge builds the bridge from cfg, loading the allow list file if any.
@@ -206,6 +209,10 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 		b.servePass(w, r, ip)
 		return
 	}
+	if jwtMode && r.URL.Query().Get("sessions") == "1" {
+		b.serveSessions(w, r, ip)
+		return
+	}
 	t, err := b.target(r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -255,6 +262,7 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var g *grant
+	var resume *bridgeSession // a game of the player's asked for by its session id
 	if jwtMode {
 		var ok bool
 		var guestPass string
@@ -268,6 +276,12 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer release()
+		if id := r.URL.Query().Get("session"); id != "" {
+			if resume, no = b.claimable(g, id, t, device, r.URL.Query().Get("if") == "free"); no != nil {
+				_ = conn.Close(no.code, no.msg)
+				return
+			}
+		}
 		if err := writeAuthOK(conn, guestPass); err != nil {
 			_ = conn.CloseNow()
 			return
@@ -281,9 +295,9 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 	if device == "" {
 		hold = 0
 	}
-	key := device + "|" + t.host + ":" + strconv.Itoa(t.port) + ":" + strconv.FormatBool(t.tls)
+	key := targetKey(device, t)
 	if g != nil {
-		key = "sub:" + g.sub + "|" + key // a held session goes back only to the player who opened it
+		key = sessionKey(g.sub, device, t) // a held session goes back only to the player who opened it
 	}
 	passMCCP := r.URL.Query().Get("mccp") == "1"
 	if passMCCP {
@@ -297,7 +311,33 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	b.mu.Lock()
+	stopping := b.stopping
+	b.mu.Unlock()
+	if stopping {
+		conn.Close(websocket.StatusServiceRestart, "the relay is restarting")
+		return
+	}
+
 	done := make(chan struct{})
+	opts := attachOptions{announce: g != nil && !g.guest && r.URL.Query().Get("announce") == "1"}
+	if resume != nil {
+		opts.ip, opts.device = ip, device
+		opts.ifFree = r.URL.Query().Get("if") == "free"
+		opts.history = r.URL.Query().Get("history") == "1"
+		switch resume.attachWith(conn, done, opts) {
+		case attachBusy:
+			_ = conn.Close(gameElsewhere.code, gameElsewhere.msg)
+		case attachEnded:
+			_ = conn.Close(gameEnded.code, gameEnded.msg)
+		default:
+			b.adopt(resume, device)
+			b.log.Info("relay: resumed", "ip", ip, "host", t.host, "port", t.port, "tls", t.tls)
+			b.record(resume.event("resumed", ip))
+			<-done
+		}
+		return
+	}
 	b.mu.Lock()
 	s := b.sessions[key]
 	b.mu.Unlock()
@@ -306,7 +346,7 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 		s.close("logging in again")
 		s = nil
 	}
-	if s != nil && s.attachFrom(conn, done, ip) {
+	if s != nil && s.attachWith(conn, done, attachOptions{ip: ip, announce: opts.announce}) == attached {
 		b.log.Info("relay: resumed", "ip", ip, "host", t.host, "port", t.port, "tls", t.tls)
 		b.record(s.event("resumed", ip))
 		<-done
@@ -378,6 +418,9 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 		ip: ip, gameAddr: addrText(game.RemoteAddr()), localAddr: addrText(game.LocalAddr())}
 	if !passMCCP {
 		s.stream = &gameStream{}
+		if g != nil && !g.guest {
+			s.hist = &history{}
+		}
 	}
 	b.mu.Lock()
 	if b.stopping {
@@ -400,7 +443,7 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 	b.mu.Lock()
 	prev := b.sessions[key]
 	b.sessions[key] = s
-	stopping := b.stopping
+	stopping = b.stopping
 	b.mu.Unlock()
 	if stopping {
 		s.close("relay shutting down") // Shutdown ran while this was being set up
@@ -409,12 +452,20 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 		prev.close("replaced by a newer connection") // never leave a session no one can list or kick
 	}
 	go s.readGame()
-	if !s.attach(conn, done) {
+	if s.attachWith(conn, done, opts) != attached {
 		conn.Close(websocket.StatusGoingAway, "the game connection ended") // it ended before it began
 		return
 	}
 	b.log.Info("relay: connected", "ip", ip, "host", t.host, "port", t.port, "tls", t.tls, "forward", fwdMode)
 	<-done
+}
+
+func targetKey(device string, t target) string {
+	return device + "|" + t.host + ":" + strconv.Itoa(t.port) + ":" + strconv.FormatBool(t.tls)
+}
+
+func sessionKey(sub, device string, t target) string {
+	return "sub:" + sub + "|" + targetKey(device, t)
 }
 
 // peerPort is the port of the browser's connection to the relay: a placeholder for the PROXY
@@ -458,6 +509,7 @@ type bridgeSession struct {
 	ip                  string
 
 	stream *gameStream // decodes the game's telnet; nil when the client asked for MCCP itself
+	hist   *history    // a signed-in player's game: its recent text, under mu
 
 	mu     sync.Mutex
 	wmu    sync.Mutex // serialises writes to the WebSocket
@@ -471,6 +523,8 @@ type bridgeSession struct {
 	hold   time.Duration
 	timer  *time.Timer
 	closed bool
+	// handing is closed by the goroutine that reads the game when it has stopped for a restart
+	handing chan struct{}
 }
 
 func newSessionID() string {
@@ -490,7 +544,10 @@ func addrText(a net.Addr) string {
 
 // event is an event about this session, from the player address ip.
 func (s *bridgeSession) event(kind, ip string) Event {
-	return Event{Kind: kind, Session: s.sid, IP: ip, Device: DeviceHash(s.device), User: s.user,
+	s.mu.Lock()
+	device := s.device
+	s.mu.Unlock()
+	return Event{Kind: kind, Session: s.sid, IP: ip, Device: DeviceHash(device), User: s.user,
 		Host: s.target.host, Port: s.target.port, TLS: s.target.tls, Game: s.gameAddr, Local: s.localAddr}
 }
 
@@ -518,22 +575,43 @@ func write(ws *websocket.Conn, p []byte) error {
 // A socket already attached is closed: the newest window wins. It reports false when the session
 // has ended.
 func (s *bridgeSession) attach(conn *websocket.Conn, done chan struct{}) bool {
-	return s.attachFrom(conn, done, "")
+	return s.attachWith(conn, done, attachOptions{}) == attached
 }
 
-// attachFrom is attach for a browser coming back, which may be at another address by now.
-func (s *bridgeSession) attachFrom(conn *websocket.Conn, done chan struct{}, ip string) bool {
+type attachOptions struct {
+	ip       string // where the browser is now, when it may have moved
+	device   string
+	ifFree   bool // only if no other device is attached
+	history  bool // the browser has seen none of this game
+	announce bool // tell the browser the session's id
+}
+
+type attachResult int
+
+const (
+	attached attachResult = iota
+	attachEnded
+	attachBusy
+)
+
+// attachWith is attach with what the browser asked for.
+func (s *bridgeSession) attachWith(conn *websocket.Conn, done chan struct{}, o attachOptions) attachResult {
 	// wmu is taken before the socket is published, so held output is written before newer output.
 	s.wmu.Lock()
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
 		s.wmu.Unlock()
-		return false
+		return attachEnded
+	}
+	if o.ifFree && s.ws != nil && s.device != o.device {
+		s.mu.Unlock()
+		s.wmu.Unlock()
+		return attachBusy
 	}
 	old, oldDone := s.ws, s.done
-	if ip != "" {
-		s.ip = ip
+	if o.ip != "" {
+		s.ip = o.ip
 	}
 	s.ws = conn
 	s.done = done
@@ -543,6 +621,9 @@ func (s *bridgeSession) attachFrom(conn *websocket.Conn, done chan struct{}, ip 
 		s.timer = nil
 	}
 	held := s.buf
+	if o.history && s.served && s.hist != nil {
+		held = slices.Clone(s.hist.text) // all of the recent text, what was held included
+	}
 	s.buf = nil
 	s.stale = nil
 	if s.served {
@@ -561,16 +642,19 @@ func (s *bridgeSession) attachFrom(conn *websocket.Conn, done chan struct{}, ip 
 		go old.Close(statusTakenOver, "opened in another window")
 	}
 	var err error
-	if len(held) > 0 {
+	if o.announce {
+		err = writeText(conn, []byte(`{"type":"session","id":"`+s.sid+`"}`))
+	}
+	if err == nil && len(held) > 0 {
 		err = write(conn, held)
 	}
 	s.wmu.Unlock()
 	if err != nil {
 		s.detach(conn, false)
-		return true
+		return attached
 	}
 	go s.readClient(conn)
-	return true
+	return attached
 }
 
 // detach drops the browser connection; the game is held for hold (or closed at once without a device).
@@ -699,6 +783,9 @@ func (s *bridgeSession) send(p []byte) bool {
 		return false
 	}
 	s.neg.feed(p)
+	if s.hist != nil {
+		s.hist.feed(p)
+	}
 	ws := s.ws
 	if ws == nil {
 		s.buf = append(s.buf, p...)
@@ -740,6 +827,15 @@ func (s *bridgeSession) readGame() {
 			}
 		}
 		if err != nil {
+			if errors.Is(err, os.ErrDeadlineExceeded) {
+				s.mu.Lock()
+				handing := s.handing
+				s.mu.Unlock()
+				if handing != nil {
+					close(handing)
+					return
+				}
+			}
 			reason := "game closed: " + err.Error()
 			var ce websocket.CloseError
 			if errors.As(err, &ce) {
@@ -1122,6 +1218,26 @@ func (b *Bridge) playerDeviceLimit(sub, device string, limit int) string {
 		}
 	}
 	if n >= limit {
+		return "this device already has the most sessions it may have"
+	}
+	return ""
+}
+
+// limitReasonDevice is the relay's own limit on sessions from one device.
+func (b *Bridge) limitReasonDevice(device string) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	lim := b.maxPerDevice.Load()
+	if c := b.caps["d:"+device]; c > 0 {
+		lim = int64(c)
+	}
+	n := int64(0)
+	for _, s := range b.sessions {
+		if s.device == device {
+			n++
+		}
+	}
+	if lim > 0 && n >= lim {
 		return "this device already has the most sessions it may have"
 	}
 	return ""

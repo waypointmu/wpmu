@@ -16,11 +16,11 @@ func TestReachableAddrsOrderAndKinds(t *testing.T) {
 	old := InterfaceAddrs
 	defer func() { InterfaceAddrs = old }()
 	InterfaceAddrs = func() ([]net.Addr, error) {
-		return []net.Addr{ipn("127.0.0.1/8"), ipn("192.168.1.20/24"), ipn("100.73.155.123/32"), ipn("203.0.113.9/24"), ipn("fe80::1/64"),
+		return []net.Addr{ipn("127.0.0.1/8"), ipn("192.168.1.20/24"), ipn("100.64.0.1/32"), ipn("203.0.113.9/24"), ipn("fe80::1/64"),
 			ipn("fd7a:115c:a1e0::5001:9bb5/48"), ipn("2001:db8::7/64")}, nil
 	}
 	as := ReachableAddrs()
-	want := []Addr{{"203.0.113.9", "public"}, {"100.73.155.123", "tailscale"}, {"192.168.1.20", "lan"}, {"2001:db8::7", "ipv6"}}
+	want := []Addr{{"203.0.113.9", "public"}, {"100.64.0.1", "tailscale"}, {"192.168.1.20", "lan"}, {"2001:db8::7", "ipv6"}}
 	if len(as) != len(want) {
 		t.Fatalf("%+v", as)
 	}
@@ -33,7 +33,7 @@ func TestReachableAddrsOrderAndKinds(t *testing.T) {
 		t.Fatal(bestAddr())
 	}
 	n := DefaultConfig("/h").ListeningNotice("10328")
-	if !strings.Contains(n, "public 203.0.113.9") || !strings.Contains(n, "tailscale 100.73.155.123") || !strings.Contains(n, "/relay pair") {
+	if !strings.Contains(n, "public 203.0.113.9") || !strings.Contains(n, "tailscale 100.64.0.1") || !strings.Contains(n, "/relay pair") {
 		t.Fatalf("%q", n)
 	}
 }

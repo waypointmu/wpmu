@@ -53,6 +53,8 @@ const (
 	VarDesktop      = "relay_desktop"
 	VarAnonWorlds   = "relay_anon_worlds"
 	VarID           = "relay_id"
+	VarPublicIP     = "relay_public_ip"
+	VarUpdateURL    = "relay_update_url"
 	VarHeartbeat    = "relay_heartbeat"
 	VarRecheck      = "relay_recheck"
 	VarMapAllow     = "relay_map_allow"
@@ -80,7 +82,7 @@ const (
 var ConfigVars = []string{VarEnabled, VarBridge, VarPath, VarSubprotos, VarAnonymous, VarHoldTime,
 	VarSessionTTL, VarMaxClients, VarMaxPerIP, VarMaxSessions, VarMaxPerDevice, VarAllow, VarAllowFile, VarAllowLocal, VarHostRestrict, VarHostAllow, VarAdminPath, VarAuthFile, VarUsersFile, VarTokenTTL,
 	VarProxies, VarOrigins, VarLogLevel, VarForward, VarForwardTgts, VarForwardWS, VarEventLog,
-	VarAuth, VarJWKS, VarJWTAud, VarJWTIss, VarDesktop, VarAnonWorlds, VarID, VarHeartbeat, VarRecheck, VarMapAllow,
+	VarAuth, VarJWKS, VarJWTAud, VarJWTIss, VarDesktop, VarAnonWorlds, VarID, VarPublicIP, VarUpdateURL, VarHeartbeat, VarRecheck, VarMapAllow,
 	VarCaptcha, VarCaptchaKey, VarCaptchaURL, VarGuestIdle}
 
 // Defaults.
@@ -158,6 +160,8 @@ type Config struct {
 	AnonCatalogOnly bool          // relay_anon_worlds=catalog: guests reach only catalog worlds
 	AllowCatalog    bool          // relay_allow=catalog: dial only what the worlds map lists
 	ID              string        // this relay's name in heartbeats and events
+	UpdateURL       string        // where releases are fetched from; empty is DefaultUpdateURL
+	PublicIP        string        // the address games see this relay as, for the event log (behind NAT)
 	Heartbeat       time.Duration // how often the heartbeat map is sent to; 0 never
 	Recheck         time.Duration // how often a signed-in session's account is asked about again
 	MapAllow        []string      // host:port that maps and the key fetch may reach over http or privately
@@ -357,6 +361,8 @@ func ConfigFromVars(get func(string) string, home string) (Config, []string) {
 		}
 	}
 	c.ID = strings.TrimSpace(get(VarID))
+	c.PublicIP = strings.TrimSpace(get(VarPublicIP))
+	c.UpdateURL = strings.TrimSpace(get(VarUpdateURL))
 	var beat, recheck time.Duration
 	secondsVar(VarHeartbeat, &beat, 1, 3600)
 	c.Heartbeat = beat
@@ -394,9 +400,16 @@ func appendCIDRs(dst []*net.IPNet, name, value string, warn *[]string) []*net.IP
 		if strings.EqualFold(cidr, "none") || strings.EqualFold(cidr, "off") {
 			continue
 		}
+		if ip := net.ParseIP(cidr); ip != nil { // one address
+			if ip.To4() != nil {
+				cidr += "/32"
+			} else {
+				cidr += "/128"
+			}
+		}
 		_, n, err := net.ParseCIDR(cidr)
 		if err != nil {
-			*warn = append(*warn, fmt.Sprintf("%s: %q is not a CIDR; ignored", name, cidr))
+			*warn = append(*warn, fmt.Sprintf("%s: %q is not an address or a CIDR; ignored", name, cidr))
 			continue
 		}
 		dst = append(dst, n)

@@ -93,7 +93,7 @@ func NewRoleMap(d MapDecl, eval Evaluator) (*RoleMap, error) {
 	if !ok {
 		return nil, fmt.Errorf("no map role %q (roles: %s)", d.Name, strings.Join(RoleNames(), ", "))
 	}
-	sink := d.Name == "heartbeat" || d.Name == "events"
+	sink := d.Name == "heartbeat" || d.Name == "events" || d.Name == "results"
 	if sink != d.Write {
 		if sink {
 			return nil, fmt.Errorf("%s is something the relay sends: declare it with -w", d.Name)

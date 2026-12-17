@@ -182,6 +182,7 @@ func (st *squatState) relayApply() {
 			st.bridges = append(st.bridges, bridge)
 			bridge.SetAuth(users, tokens)
 			bridge.SetMaps(st.c.relayMaps.roles)
+			bridge.SetVersion(Version)
 			st.relayStop = bridge.Start()
 			if cfg.EventLog != "" {
 				sink, err := relay.OpenEventLog(cfg.EventLog)

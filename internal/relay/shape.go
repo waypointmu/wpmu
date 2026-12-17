@@ -75,9 +75,15 @@ var Roles = map[string]Role{
 		req("name", TText), req("configured", TBool), f("guests", TBool), f("user_access", TText), f("user_groups", TList), f("blocked", TList),
 		f("guest_players", TInt), f("guest_games", TText), f("guest_sessions", TInt), f("guest_per_ip", TInt), f("guest_idle", TInt), f("guest_hold", TInt),
 		f("user_players", TInt), f("user_games", TText), f("user_sessions", TInt), f("user_per_ip", TInt), f("user_idle", TInt), f("user_hold", TInt)}},
+	"moderation": {Name: "moderation", Key: "name", Fields: []FieldDef{
+		req("name", TText), f("kicks", TList), f("bans", TList)}},
+	"commands": {Name: "commands", Key: "name", Fields: []FieldDef{
+		req("name", TText), f("commands", TList)}},
+	"results": {Name: "results", Fields: []FieldDef{
+		f("id", TText), f("state", TText), f("detail", TText), f("relay_id", TText)}},
 	"heartbeat": {Name: "heartbeat", Fields: []FieldDef{
 		f("relay_id", TText), f("at", TTime), f("live", TInt), f("held", TInt), f("mem_bytes", TInt),
-		f("fds", TInt), f("cpu_pct", TInt), f("draining", TBool), f("guest_players", TInt), f("user_players", TInt)}},
+		f("fds", TInt), f("cpu_pct", TInt), f("draining", TBool), f("guest_players", TInt), f("user_players", TInt), f("version", TText)}},
 	"events": {Name: "events", Fields: []FieldDef{
 		f("id", TText), f("relay_id", TText), f("at", TTime), f("source", TText), f("kind", TText), f("account", TText),
 		f("device_hash", TText), f("world", TText), f("detail", TJSON)}},

@@ -211,7 +211,7 @@ func (b *Bridge) currentLimits(ctx context.Context) (*relayLimits, *refusal) {
 
 // applyLimits checks an admitted player against the relay's settings and tightens their grant to
 // them.
-func (b *Bridge) applyLimits(ctx context.Context, g *grant, t target, device string) *refusal {
+func (b *Bridge) applyLimits(ctx context.Context, g *grant, t target, device string, bySession bool) *refusal {
 	l, no := b.currentLimits(ctx)
 	if no != nil || l == nil {
 		return no
@@ -223,7 +223,7 @@ func (b *Bridge) applyLimits(ctx context.Context, g *grant, t target, device str
 		return no
 	}
 	k := l.kind(g.guest)
-	if k.catalog && !b.hasSession(g.sub, device, t) { // a game already open may be returned to
+	if k.catalog && !b.hasSession(g.sub, device, t, bySession) { // a game already open may be returned to
 		m := b.roleMap("worlds")
 		if m == nil {
 			b.log.Warn("relay: a worlds map is needed for this connection and none is declared")
@@ -272,11 +272,12 @@ func (b *Bridge) idleLimitFor(guest bool, own time.Duration) time.Duration {
 	return own
 }
 
-func (b *Bridge) hasSession(sub, device string, t target) bool {
+// hasSession reports whether sub has a game open at t from device, or from any device.
+func (b *Bridge) hasSession(sub, device string, t target, anyDevice bool) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for _, s := range b.sessions {
-		if s.user == sub && s.device == device && s.target == t {
+		if s.user == sub && (anyDevice || s.device == device) && s.target == t {
 			return true
 		}
 	}
