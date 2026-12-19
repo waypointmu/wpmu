@@ -324,6 +324,32 @@ func TestColouredPromptKeepsItsColourInTheInputBar(t *testing.T) {
 	}
 }
 
+// A prompt stays in the input bar when the game prints text after it (a bulletin board arriving while a
+// program waits), and goes when the player sends a line.
+func TestPromptStaysWhenTextArrivesAfterIt(t *testing.T) {
+	c, scr, d := newTestClient(t)
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/addworld w localhost 4000")
+		in.Exec("/connect w")
+	})
+	srv := <-d.srv
+	srv.Send([]byte("hello\r\nCobraNet>"))
+	srv.Send(nettest.IAC(telnet.GA))
+	waitScreen(t, c, scr, "CobraNet>")
+	srv.Send([]byte("bulletin board news\r\n"))
+	waitScreen(t, c, scr, "bulletin board news")
+	var prompt string
+	c.Do(func(*gtfparser.Interp) { prompt = c.fg.prompt })
+	if prompt != "CobraNet>" {
+		t.Fatalf("the prompt went when text arrived after it: %q\n%s", prompt, scr.Dump())
+	}
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/send answer") })
+	c.Do(func(*gtfparser.Interp) { prompt = c.fg.prompt })
+	if prompt != "" {
+		t.Fatalf("the prompt stayed after the player answered: %q", prompt)
+	}
+}
+
 // A repaint must not schedule another: feedMoreState runs on every repaint and the engine's
 // "status" notification schedules one, so re-sending an unchanged paging state each frame kept an
 // idle client with a world open repainting ~150 times a second.

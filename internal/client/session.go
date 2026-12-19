@@ -527,6 +527,7 @@ func (s *Session) sendLine(text string) error {
 	if err == nil {
 		s.c.squatLocalEcho(s, text)
 		s.c.bufEcho(s, text)
+		s.setPrompt("") // answered
 	}
 	return err
 }
@@ -541,7 +542,8 @@ func (s *Session) feed(txt string) {
 		}
 		line := strings.TrimRight(s.pend[:i], "\r")
 		s.pend = s.pend[i+1:]
-		s.setPrompt("")
+		// a prompt stays until the player answers it or the game sends another (as in TinyFugue): a game that
+		// prints a message while a program waits does not repeat the prompt after it
 		for _, l := range s.c.mxpLines(s, line) {
 			s.c.processLine(s, l)
 		}
