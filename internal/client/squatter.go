@@ -365,6 +365,7 @@ func (c *Client) squatLocalEcho(s *Session, text string) {
 // addLine puts a line on a screen. While a remote tf.exec captures output it is diverted into
 // the capture instead and addLine returns true (nothing is displayed or recorded).
 func (c *Client) addLine(scr *ui.Screen, cells []layout.Cell) bool {
+	c.noteScroll()
 	if c.capture != nil {
 		*c.capture = append(*c.capture, ui.StripCells(cells))
 		return true

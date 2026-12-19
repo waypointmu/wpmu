@@ -9,7 +9,7 @@ import (
 
 // WrapConfig mirrors tf's wrap, wrapsize, wrapspace and wrappunct variables.
 type WrapConfig struct {
-	Wrap  bool // word-wrap (otherwise hard break)
+	Wrap  bool // continuation lines are indented by Space (off: broken at the same places, without indent)
 	Size  int  // wrapsize; 0 = screen width
 	Space int  // indent of continuation lines
 	Punct int  // wrappunct
@@ -134,9 +134,7 @@ func wraplen(s []layout.Cell, wrap, indent int, cfg WrapConfig) int {
 	if i >= len(s) {
 		return len(s)
 	}
-	if !cfg.Wrap {
-		return i
-	}
+	// wrap=off only drops the continuation indent: tf still breaks at word boundaries (checked against tf)
 	for b := i - 1; b > 0; b-- {
 		if canBreakBefore(s, b) {
 			return b

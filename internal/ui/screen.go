@@ -8,11 +8,15 @@ import "github.com/waypointmu/wpmu/internal/layout"
 // Screen is one world's output: its scrollback plus the more-pager state
 // (tf keeps one per connection and shows the foreground one).
 type Screen struct {
-	Name     string
-	SB       *Scrollback
-	More     bool // pause output after a screenful (tf's "more")
-	Paused   bool
-	vis      int // physical lines [0,vis) are shown; the rest are held
+	Name   string
+	SB     *Scrollback
+	More   bool // pause output after a screenful (tf's "more")
+	Paused bool
+	vis    int // physical lines [0,vis) are shown; the rest are held
+	// ring is tf's %scroll=off: the window was cleared when it went off, and its lines are drawn round the
+	// window from the bottom row on; ringBase is the first physical line drawn that way.
+	ring     bool
+	ringBase int
 	outcount int // lines that may still print before pausing
 	armed    bool
 	Unseen   int // lines received while this screen was in the background
@@ -163,5 +167,14 @@ func (s *Screen) InsertDivider(unseen int, cells []layout.Cell) {
 	at, k := s.SB.InsertAt(idx, cells)
 	if s.vis >= at {
 		s.vis += k
+	}
+}
+
+// SetRing switches tf's %scroll=off for the screen: on, the window is cleared and output wraps from
+// its bottom row to the top over what was there; off, it scrolls again.
+func (s *Screen) SetRing(on bool) {
+	s.ring = on
+	if on {
+		s.ringBase = s.vis
 	}
 }

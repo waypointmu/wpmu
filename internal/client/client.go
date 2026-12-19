@@ -120,6 +120,7 @@ type Config struct {
 
 // Client is the application.
 type Client struct {
+	scrollOff   bool       // %scroll as last seen (noteScroll)
 	relayMaps   *relayMaps // the relay lookup maps (relaymaps.go)
 	progMu      sync.Mutex // guards prog
 	prog        string     // what a package install is doing now, "" when nothing (askbar.go)
@@ -853,7 +854,9 @@ func (c *Client) syncUI() {
 	if n := c.inputSize(ts.Isize); n >= 1 { // per world (inputsize.go)
 		u.ISize = min(n, max(u.H-3, 1))
 	}
-	u.StatH = min(max(ts.StatusHeight, 0), 1)
+	u.StatH = min(max(ts.StatusHeight, 0), max(u.H-u.ISize-1, 0)) // tf's %status_height: any number of rows that leaves room for text
+	u.ClearDone = c.in.Var("cleardone") == "on"
+	u.ClearFull = c.in.Var("clearfull") == "on"
 	u.Wrap.Wrap = ts.Wrap
 	u.Wrap.Size = ts.WrapSize
 	u.Wrap.Space = ts.WrapSpace

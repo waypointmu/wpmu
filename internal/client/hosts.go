@@ -61,7 +61,7 @@ func (c *Client) DisplayGameLine(world, line string) {
 		return
 	}
 	c.gameLine = true
-	c.showWorldLine(s, s.ansi.Parse(line), line, nil)
+	c.showWorldLine(s, c.decodeLine(s, line), line, nil)
 	c.gameLine = false
 }
 
@@ -312,7 +312,7 @@ func (c *Client) Sockets() []gtfparser.SocketInfo { return c.host.Sockets() }
 // starts only after the previous one is committed, so a line a trigger causes for the same world
 // is handled after the one that caused it.
 func (c *Client) processLine(s *Session, line string) {
-	cells := s.ansi.Parse(line)
+	cells := c.decodeLine(s, line)
 	plain := ui.StripCells(cells)
 	if c.captureOffer(s, plain) {
 		return // a quiet read's marker or answer (capture.go): no triggers, display or history

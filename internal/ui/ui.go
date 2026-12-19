@@ -22,7 +22,10 @@ type UI struct {
 	Visual bool
 	ISize  int // input window height (tf: isize)
 	StatH  int // status lines (tf: status_height)
-	Wrap   WrapConfig
+	// ClearDone and ClearFull are tf's %cleardone and %clearfull: the input window is emptied when a line is
+	// entered, or when the lines kept in it fill it, instead of scrolling them up.
+	ClearDone, ClearFull bool
+	Wrap                 WrapConfig
 
 	Scr *Screen
 	// MoreOn, if set, reports whether output pages (tf's %more); AddLine applies it to the
@@ -268,6 +271,14 @@ func (u *UI) NoteSubmittedAt(line string, at int) {
 	if !u.Visual {
 		u.nvQueue = append(u.nvQueue, nvItem{at: at, text: line})
 	}
+	if u.ClearDone {
+		u.old = nil
+		u.Scr.ResetCount(u.Winlines())
+		return
+	}
+	if u.ClearFull && len(u.old)+1 >= u.ISize {
+		u.old = nil
+	}
 	u.old = append(u.old, line)
 	if len(u.old) > 64 {
 		u.old = u.old[len(u.old)-64:]
@@ -408,15 +419,25 @@ func (u *UI) compose() (*grid, int, int) {
 		textH--
 	}
 	n := max(min(s.vis-u.hideAll, textH), 0)
+	ring := s.ring && textH > 3 && u.hideAll == 0
+	if ring {
+		// tf with scroll off: the window is a ring, filled from the bottom row, the two rows after the newest line blank
+		n = max(min(n, textH-2, s.vis-s.ringBase), 0)
+	}
 	for i := range n {
-		line := s.SB.Phys(s.vis - n + i)
+		k := s.vis - n + i
+		line := s.SB.Phys(k)
 		if u.HiLink != 0 {
 			line = highlightLink(line, u.HiLink)
 		}
 		line = u.readable(line)
-		g.putLine(main.X, main.Y+textH-n+i, main.W, line)
-		if y := main.Y + textH - n + i; y >= 0 && y < len(u.rowOwner) {
-			u.rowOwner[y] = s.SB.Owner(s.vis - n + i)
+		y := main.Y + textH - n + i
+		if ring {
+			y = main.Y + (k-s.ringBase+textH-1)%textH
+		}
+		g.putLine(main.X, y, main.W, line)
+		if y >= 0 && y < len(u.rowOwner) {
+			u.rowOwner[y] = s.SB.Owner(k)
 		}
 	}
 	if sf := u.surface(); sf != nil && len(sf.Over) == sf.Grid.W*sf.Grid.H {
