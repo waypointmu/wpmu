@@ -588,7 +588,7 @@ func (c *Client) restoreSession(r *Restoration, rec sessionRec, wasFg bool) erro
 		if err != nil {
 			return err
 		}
-		conn, err := gnet.Adopt(cr.State, cr.TLS, f, gnet.Options{}, nil)
+		conn, err := gnet.Adopt(cr.State, cr.TLS, f, gnet.Options{Without: c.mxpWithout()}, nil)
 		clear(cr.TLS)
 		// Adopt made its own copy of the socket. The inherited one must go, or closing the
 		// connection later (/dc) would leave it open to the game.

@@ -79,35 +79,51 @@ func TestNoMXPLinesUntouched(t *testing.T) {
 	waitVar(t, c, "got", "<b>bold</b> & &hp;")
 }
 
-// mxp=off refuses option 91 (IAC DONT MXP), as wpmu always did.
+// The terminal client does not support MXP: a game offering option 91 is always refused
+// (IAC DONT MXP), whatever mxp is set to.
 func TestMXPOffRefuses(t *testing.T) {
 	_, srv, _ := mxpClient(t, "/set mxp=off")
 	srv.Send(nettest.IAC(telnet.WILL, telnet.OptMXP))
 	srv.Expect(nettest.IAC(telnet.DONT, telnet.OptMXP))
 }
 
-// MXP on: tags become styles and links, entities expand, TF triggers see the decoded text, secure
-// tags on an open line stay text, and a send link chosen with Esc-; and Enter reaches the game as
-// one typed command.
-func TestMXPLinksEntitiesAndKeyboard(t *testing.T) {
-	c, srv, shows := mxpClient(t, `/def -t'A door here*' seen = /set got=%{*}`)
+func TestMXPRefusedByDefault(t *testing.T) {
+	_, srv, _ := mxpClient(t)
 	srv.Send(nettest.IAC(telnet.WILL, telnet.OptMXP))
-	srv.Expect(nettest.IAC(telnet.DO, telnet.OptMXP))
-	srv.Send([]byte("\x1b[1z<!ENTITY hp \"42\">\r\n"))
-	srv.Send([]byte("\x1b[1zA <send href=\"look door\" hint=\"Look\">door</send> here, HP &hp;.\r\n"))
-	shows("A door here, HP 42.")
-	waitVar(t, c, "got", "A door here, HP 42.")
-	srv.Send([]byte("<send href=\"x\">open line</send>\r\n"))
-	shows(`<send href="x">open line</send>`)
+	srv.Expect(nettest.IAC(telnet.DONT, telnet.OptMXP))
+}
 
+// /set mxp=on and /set pueblo=auto are ignored: MXP is still refused, the Pueblo banner is still
+// not answered, and the player is told once for each.
+func TestMXPPuebloSettingsIgnored(t *testing.T) {
+	_, srv, shows := mxpClient(t, "/set mxp=on", "/set pueblo=auto")
+	shows(`mxp: "on" is ignored`)
+	shows(`pueblo: "auto" is ignored`)
+	srv.Send(nettest.IAC(telnet.WILL, telnet.OptMXP))
+	srv.Expect(nettest.IAC(telnet.DONT, telnet.OptMXP))
+	srv.Send([]byte("This world is Pueblo 1.10 Enhanced.\r\n"))
+	shows("This world is Pueblo 1.10 Enhanced.")
+	time.Sleep(300 * time.Millisecond)
+	srv.Send(nettest.IAC(telnet.WILL, telnet.OptMXP))
+	srv.Expect(nettest.IAC(telnet.DONT, telnet.OptMXP)) // nothing else was written before it
+}
+
+// MXP-looking and Pueblo-looking text is plain text: shown exactly as received, tags and entities
+// included, TF triggers see it too, and nothing on screen is a link.
+func TestMXPPuebloTextIsPlain(t *testing.T) {
+	c, srv, shows := mxpClient(t, `/def -t'*&lt;*' seen = /set got=%{*}`)
+	srv.Send([]byte("\x1b[1z<send href=\"x\">y</send> &lt;\r\n"))
+	shows(`<send href="x">y</send> &lt;`)
+	waitVar(t, c, "got", `<send href="x">y</send> &lt;`)
+	srv.Send([]byte("<b>x</b><BR>\r\n"))
+	shows("<b>x</b><BR>")
 	c.Do(func(*gtfparser.Interp) { c.onKeys("\x1b;") })
 	var sel uint32
-	c.Do(func(*gtfparser.Interp) { sel = c.mx.sel })
-	if sel == 0 {
-		t.Fatal("Esc-; did not select the visible link")
+	var nlinks int
+	c.Do(func(*gtfparser.Interp) { sel, nlinks = c.mx.sel, len(c.mxpVisibleLinks()) })
+	if sel != 0 || nlinks != 0 {
+		t.Fatalf("plain text has links: sel %d, visible %d", sel, nlinks)
 	}
-	c.Do(func(*gtfparser.Interp) { c.onKeys("\r") })
-	srv.Expect([]byte("look door\r\n"))
 }
 
 // Esc-; is TinyFugue's /complete user_defined binding: with no link on screen TF keeps it.
@@ -121,16 +137,4 @@ func TestLinkKeyLeftToTFWithoutLinks(t *testing.T) {
 	if sel != 0 {
 		t.Fatal("the link key took Esc-; with no link visible")
 	}
-}
-
-// Pueblo: the banner is answered, and an xch_cmd link sends its command.
-func TestPuebloHandshakeAndLink(t *testing.T) {
-	c, srv, shows := mxpClient(t)
-	srv.Send([]byte("This world is Pueblo 1.10 Enhanced.\r\n"))
-	srv.Expect([]byte("PUEBLOCLIENT 1.10\r\n"))
-	srv.Send([]byte("</xch_mudtext><b>Exits:</b> <a xch_cmd=\"north\">North</a>\r\n"))
-	shows("Exits: North")
-	c.Do(func(*gtfparser.Interp) { c.onKeys("\x1b;") })
-	c.Do(func(*gtfparser.Interp) { c.onKeys("\r") })
-	srv.Expect([]byte("north\r\n"))
 }

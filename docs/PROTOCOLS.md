@@ -41,7 +41,7 @@ A protocol is one package implementing `telnet.Handler` and registering itself i
 | `msdp`    | 69  | VAR/VAL/TABLE/ARRAY parsing (nested) -> `Message{Proto:"msdp"}` per top-level variable; `SendProto("msdp", "REPORT", []any{"HEALTH","MANA"})` encodes arrays as repeated VALs. |
 | `mssp`    | 70  | VAR/VAL pairs -> `Message{Proto:"mssp"}`. |
 
-MXP (option 91, wave 1: styles, links, entities, line modes) and Pueblo (handshake and HTML subset) are decoded by waypointmu/line (internal/client/mxp.go): the raw line goes through untouched until MXP or Pueblo is active, so other games are unaffected. `mxp=off` refuses option 91 (net.Options.Without). Pending: MXP state across /restart (the decoder starts fresh), forwarding links to squatter clients (they get the rendered text), /log raw markup, MXP menus (the first command is used), and wave 2 (images, sound, frames, gauges).
+The terminal client does not support MXP or Pueblo: a terminal cannot draw what they describe (pictures, sounds, frames, gauges, HTML layout); only the desktop client does. wpmu always refuses telnet option 91 (IAC DONT MXP, via net.Options.Without), never answers a Pueblo banner (no PUEBLOCLIENT line), and never runs game text through the markup decoder: a game sees a plain terminal, and markup-looking text is shown exactly as received. `/set mxp=...` and `/set pueblo=...` are ignored (the player is told once at connect). See internal/client/mxp.go.
 
 ## Testing
 

@@ -97,7 +97,7 @@ func (e *DialError) Error() string {
 // NetDialer dials over TCP/TLS.
 type NetDialer struct {
 	Env func() *telnet.Env
-	// Without lists telnet options to refuse on the new connection (MXP when mxp=off).
+	// Without lists telnet options to refuse on the new connection (MXP, always: the terminal client does not support it).
 	Without func() []byte
 	// Tap, when set, gives the developer-tools tap for a new connection to a world.
 	Tap func(world string) telnet.Tap

@@ -68,7 +68,7 @@ func (c *Client) sessFeed(world string, data []byte) error {
 		return lua.ErrFeedConnected
 	}
 	if s.loop == nil {
-		s.loop = gnet.NewLoopback(gnet.Options{})
+		s.loop = gnet.NewLoopback(gnet.Options{Without: c.mxpWithout()})
 		_ = s.loop.SetCharset(c.sessCharset(world))
 	}
 	return s.loop.Feed(data, func(ev gnet.Event) { c.onNet(s, ev) })

@@ -17,14 +17,13 @@ import (
 	gnet "github.com/waypointmu/waypointmu/net"
 )
 
-// MXP and Pueblo (waypointmu docs/design/10-mxp-pueblo.md, wave 1).
-//
-// A game line goes through the session's line.Decoder only while MXP or Pueblo is active (and,
-// for Pueblo detection, while the decoder may still see the banner in the first 50 lines).
-// Otherwise the raw line goes on exactly as before, so a game without MXP or Pueblo looks and
-// behaves as it always did and TF triggers see the same text. While markup is active, each decoded
-// line is rendered back to ANSI (Line.ANSI) with links marked by OSC 8 "wpmu-link:N"; the rest of
-// the pipeline (TF triggers on the plain text, the screen, logs, the squatter) runs unchanged on it.
+// The terminal client does NOT support MXP or Pueblo. A terminal cannot draw what they describe
+// (pictures, sounds, frames, gauges, HTML layout); only the desktop client does. So wpmu never
+// accepts telnet option 91 (it answers DONT MXP), never answers a Pueblo banner, and never runs a
+// game line through the line.Decoder: text reaches triggers, the screen and the logs exactly as
+// received. What is live in this file is the link table that the Mudlet layer's echoLink and
+// insertLink use, and the keyboard and mouse paths to links; the MXP and Pueblo parts (mxpOption,
+// mxpDecoder, decCarry, the decoding half of mxpLines) are unreachable and kept only until removed.
 
 // mxpLinkMax bounds the link table: older links stop working once this many newer ones exist.
 const mxpLinkMax = 4096
@@ -43,16 +42,15 @@ type mxpState struct {
 	warned map[string]bool
 }
 
-// mxpSettingVar reads mxp or pueblo (auto|on|off; empty = auto). An invalid value counts as auto
-// and is reported once.
+// mxpSettingVar is how the terminal client treats mxp and pueblo: always off. A terminal cannot
+// draw what these protocols describe (pictures, sounds, frames, gauges, HTML layout), so the client
+// never accepts telnet option 91 and never answers a Pueblo banner: the game sees a plain terminal
+// and sends plain text. The desktop client is the one that supports them. A game or script that
+// sets either variable to something else is told once that it is ignored.
 func (c *Client) mxpSettingVar(name string) line.Setting {
 	v := strings.ToLower(strings.TrimSpace(c.in.Var(name)))
 	switch v {
-	case "", "auto":
-		return line.Auto
-	case "on", "1", "yes":
-		return line.On
-	case "off", "0", "no":
+	case "", "off", "0", "no":
 		return line.Off
 	}
 	if c.mx.warned == nil {
@@ -60,9 +58,9 @@ func (c *Client) mxpSettingVar(name string) line.Setting {
 	}
 	if msg := name + "=" + v; !c.mx.warned[msg] {
 		c.mx.warned[msg] = true
-		c.privateLine("% " + name + ": " + strconv.Quote(v) + " is not auto, on or off; using auto")
+		c.privateLine("% " + name + ": " + strconv.Quote(v) + " is ignored: the terminal client does not support " + strings.ToUpper(name[:1]) + name[1:] + "; use the desktop client")
 	}
-	return line.Auto
+	return line.Off
 }
 
 // mxpWithout is the dialer's list of options to refuse: MXP when mxp=off.
@@ -75,12 +73,8 @@ func (c *Client) mxpWithout() []byte {
 
 func (c *Client) mxpDecoder(s *Session) *line.Decoder {
 	if s.dec == nil {
-		s.dec = line.NewDecoder(line.Options{Client: ShortName, Version: Version,
-			MXP: c.mxpSettingVar("mxp"), Pueblo: c.mxpSettingVar("pueblo")})
-		if k := s.decCarried; k != nil {
-			s.decCarried = nil
-			k.apply(s.dec)
-		}
+		s.dec = line.NewDecoder(line.Options{Client: ShortName, Version: Version, MXP: line.Off, Pueblo: line.Off})
+		s.decCarried = nil // never turns markup on: this client does not support it
 	}
 	return s.dec
 }
@@ -118,6 +112,9 @@ func (s *Session) mxpCarry() (pueblo bool, seen int) {
 
 // mxpOption follows option 91: on and the server's start message turn MXP parsing on.
 func (c *Client) mxpOption(s *Session, name string) {
+	if true { // unsupported: option 91 is refused, so this is not normally reached; never turn MXP on
+		return
+	}
 	d := c.mxpDecoder(s)
 	switch name {
 	case mxp.On, mxp.Start:
@@ -130,6 +127,9 @@ func (c *Client) mxpOption(s *Session, name string) {
 // mxpLines turns one raw game line into the lines the pipeline processes: the raw line itself
 // while no markup is active, otherwise each decoded line rendered as ANSI with its links marked.
 func (c *Client) mxpLines(s *Session, raw string) []string {
+	if true { // the terminal client never decodes MXP or Pueblo; the rest is unreachable
+		return []string{raw}
+	}
 	d := c.mxpDecoder(s)
 	active := d.MXP() || d.Pueblo()
 	if !active && (s.decSeen >= 50 || c.mxpSettingVar("pueblo") == line.Off) {

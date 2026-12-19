@@ -208,7 +208,7 @@ type Client struct {
 	rw            relayWorldsState          // the world list as attached displays know it (relayworlds.go)
 	tls           tlsState                  // TLS certificate pins (tlscheck.go)
 	mudletOffered map[string]bool           // worlds offered mudlet-lua this session (offerMudletLua)
-	mxpOff        atomic.Bool               // mxp=off as of the last connect (read by the dialer goroutine)
+	mxpOff        atomic.Bool               // always true: MXP is refused (read by the dialer goroutine)
 	wheelHold     bool                      // the player scrolled back with the wheel or PgUp: keep it there even with `more` off
 	nawsWrap      int                       // the wrap column the games were last told (NAWS); a /set wrapsize that changes it re-sends NAWS
 	mouseOn       bool                      // terminal mouse reporting is on

@@ -135,7 +135,7 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 		return fmt.Errorf("socket to %s already exists", w.Name)
 	}
 	c.diagAddWorldSecret(w.Password) // the diagnostics log never writes it
-	c.mxpOff.Store(c.mxpSettingVar("mxp") == line.Off)
+	c.mxpOff.Store(true)             // the terminal client refuses MXP always (mxp.go)
 	c.gmcpConnect(w.Name)
 	toFg := o.Foreground || (!o.Background && c.fgContext())
 	// a dead socket of the same world is recycled: same place in the list, same screen
@@ -170,6 +170,8 @@ func (c *Client) connect(w World, o gtfparser.ConnectOptions) error {
 	if toFg {
 		c.foreground(s, false)
 	}
+	c.mxpSettingVar("mxp") // tell the player once that mxp and pueblo are ignored
+	c.mxpSettingVar("pueblo")
 	// nothing is dialled until the client's extensions and the world's packages have started, so
 	// that the hooks they register see this world connect (extstart.go)
 	c.whenExtensionsReady(s, func() { c.dial(s, w, o) })

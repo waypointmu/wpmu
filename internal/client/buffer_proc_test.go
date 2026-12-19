@@ -27,20 +27,14 @@ import (
 	"github.com/waypointmu/waypointmu/swp/wire"
 )
 
-// The history a world shows, as the game sent it: plain text, 24-bit colour, an MXP send link, a
-// gagged line and a hilited one.
+// The history a world shows, as the game sent it: plain text, 24-bit colour, a gagged line and a
+// hilited one. (No links: a terminal client does not take MXP or Pueblo, and OSC 8 from a game is
+// not stored as a link span.)
 func sendHistory(t *testing.T, g net.Conn) {
 	t.Helper()
-	g.Write([]byte{255, 251, 91}) // IAC WILL MXP
-	buf := make([]byte, 3)
-	g.SetReadDeadline(time.Now().Add(8 * time.Second))
-	if _, err := g.Read(buf); err != nil || buf[1] != 253 {
-		t.Fatalf("MXP not accepted: %v %v", buf, err)
-	}
-	g.SetReadDeadline(time.Time{})
 	g.Write([]byte("plain line\r\n" +
 		"\x1b[38;2;255;100;0mORANGE24\x1b[0m and \x1b[1;4;35mboldmagenta\x1b[0m\r\n" +
-		"\x1b[1zA <send href=\"look door\" hint=\"Look\">door</send> here.\r\n" +
+		"A door here.\r\n" +
 		"buy spam now\r\n" +
 		"important news\r\n"))
 }
@@ -71,9 +65,8 @@ func findRec(recs []bufstore.Record, text string) *bufstore.Record {
 	return nil
 }
 
-// /restart round trip: every line keeps its span model byte for byte (24-bit colour, the MXP link
-// whole, the gag, the hilite with its raw line) in the buffer, the restored screen's link still
-// sends its command, a display that attaches after the restart gets the link whole, and the
+// /restart round trip: every line keeps its span model byte for byte (24-bit colour, the gag, the
+// hilite with its raw line) in the buffer, and the
 // unread position of a background world is written as a mark when wpmu quits.
 func TestBufferSurvivesRestart(t *testing.T) {
 	ln, port := game(t)
@@ -101,14 +94,9 @@ func TestBufferSurvivesRestart(t *testing.T) {
 
 	p.keys("/restart\r")
 	p.waitGeneration(1)
-	// the restored screen's link still sends its command
 	p.keys("/fg w\r")
 	time.Sleep(200 * time.Millisecond)
-	p.keys("\x1b;")
-	time.Sleep(100 * time.Millisecond)
-	p.keys("\r")
-	readLine(t, g, "look door\r\n")
-	// a display that attaches now gets the link whole
+	// a display that attaches now
 	code, fp, url := p.pairingInfo()
 	key, _ := auth.GenerateKey()
 	pc, err := wire.Dial(bg(t), url, wire.ClientOptions{Key: key, PairCode: code, DeviceName: "phone", PinnedFingerprint: fp, ExpectKind: proto.KindTFSquatterd})
@@ -148,18 +136,6 @@ func TestBufferSurvivesRestart(t *testing.T) {
 	if err := pc.Attach(bg(t), id, nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "the MXP link whole on the wire", func() bool {
-		mu.Lock()
-		defer mu.Unlock()
-		for _, l := range got {
-			for _, sp := range l.Spans {
-				if sp.Lk != nil && sp.Lk.Kind == "send" && len(sp.Lk.Hrefs) > 0 && sp.Lk.Hrefs[0] == "look door" && sp.Link == "look door" {
-					return true
-				}
-			}
-		}
-		return false
-	})
 	// w in the background again, and a line it has not shown: the unread position at quit
 	p.keys("/fg v\r")
 	time.Sleep(200 * time.Millisecond)
@@ -198,18 +174,6 @@ func TestBufferSurvivesRestart(t *testing.T) {
 	if orange == nil || orange.Spans[0].Fg != line.RGBColor(0xff6400) || orange.Kind != bufstore.Game {
 		t.Fatalf("24-bit line: %+v", orange)
 	}
-	door := findRec(after, "A door here")
-	var link *line.Link
-	if door != nil {
-		for _, sp := range door.Spans {
-			if sp.Link != nil {
-				link = sp.Link
-			}
-		}
-	}
-	if link == nil || link.Kind != line.LinkSend || link.Action != "look door" || link.Hint != "Look" {
-		t.Fatalf("MXP link line: %+v", door)
-	}
 	if r := findRec(after, "spam"); r == nil || !r.Gagged {
 		t.Fatalf("gagged line: %+v", r)
 	}
@@ -220,7 +184,7 @@ func TestBufferSurvivesRestart(t *testing.T) {
 }
 
 // A normal quit and start with %scrollback_restore: the world's screen comes back with its lines
-// (the gagged one still hidden, the link working), and a display attaching to the new squatter
+// (the gagged one still hidden), and a display attaching to the new squatter
 // session gets the history.
 func TestBufferRestoresAtStart(t *testing.T) {
 	ln, port := game(t)
@@ -249,12 +213,8 @@ func TestBufferRestoresAtStart(t *testing.T) {
 	if strings.Contains(txt, "spam") {
 		t.Fatalf("a gagged line was drawn:\n%s", txt)
 	}
-	p2.keys("\x1b;")
-	time.Sleep(100 * time.Millisecond)
-	p2.keys("\r")
-	readLine(t, g2, "look door\r\n")
 
-	// a remote head attached over ext.head sees the restored history with the link whole, and
+	// a remote head attached over ext.head sees the restored history, and
 	// after a detach and re-attach it is replayed what it missed without gap or duplicate
 	code, fp, url := p2.pairingInfo()
 	key, _ := auth.GenerateKey()
@@ -265,7 +225,7 @@ func TestBufferRestoresAtStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer l.Close()
-	eventually(t, "the restored link line on the remote head", func() bool { return sink.linkTo("look door") })
+	eventually(t, "the restored line on the remote head", func() bool { return sink.has("A door here.") })
 	// relay-local output stays local: the display gets the game's lines as sent (the gagged one too,
 	// the hilited one without the hilite), none of this wpmu's own notices
 	eventually(t, "the gagged line on the remote head", func() bool { return sink.has("buy spam now") })
@@ -335,19 +295,6 @@ func (s *lineSink) texts() []string {
 		out = append(out, l.Text())
 	}
 	return out
-}
-
-func (s *lineSink) linkTo(action string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, l := range s.lines {
-		for _, sp := range l.Spans {
-			if sp.Link != nil && sp.Link.Kind == line.LinkSend && sp.Link.Action == action && sp.Link.Hint == "Look" {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func (s *lineSink) colorOf(text string) line.Color {
