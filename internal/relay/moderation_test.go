@@ -60,12 +60,17 @@ func TestModerationKickOneSession(t *testing.T) {
 	r := newModRig(t)
 	tok := r.token("alice", nil)
 	_, a := r.connect(site, tok, "laptop")
+	// the list is not in the order the games were opened: ask after each connection, so the id is known to be a's
+	_, first := r.list(tok)
+	if len(first) != 1 {
+		t.Fatalf("%v", first)
+	}
 	_, b := r.connect(site, tok, "phone")
 	_, games := r.list(tok)
 	if len(games) != 2 {
 		t.Fatalf("%v", games)
 	}
-	kick := []string{"1|" + games[0].ID + "||too loud"}
+	kick := []string{"1|" + first[0].ID + "||too loud"}
 	r.say(kick, nil)
 	closedWith(t, a, StatusKicked, "You were disconnected by an administrator: too loud")
 	echoes(t, b, "the other goes on\r\n")
