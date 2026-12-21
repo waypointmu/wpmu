@@ -182,7 +182,7 @@ func TestHeldGameReplaysWhatWasHeld(t *testing.T) {
 	_, a := rig.connect(site, tok, "laptop")
 	echoes(t, a, "one\r\n")
 	a.CloseNow()
-	_, games := rig.list(tok)
+	games := rig.listAtLeast(tok, 1)
 	s := rig.session(t, games[0].ID)
 	waitDetached(t, s)
 	s.send([]byte("while away\r\n"))
@@ -200,7 +200,7 @@ func TestHeldGameSameDeviceMayTakeItsOwnStaleSocket(t *testing.T) {
 	rig.account("alice", "")
 	tok := rig.token("alice", nil)
 	rig.connect(site, tok, "laptop")
-	_, games := rig.list(tok)
+	games := rig.listAtLeast(tok, 1)
 	if code, _ := rig.attachTo(games[0].ID, tok, "laptop", "&if=free"); code != 0 {
 		t.Fatal(code)
 	}
@@ -212,7 +212,7 @@ func TestHeldGameIsOnlyItsOwners(t *testing.T) {
 	rig.account("bob", "")
 	tok := rig.token("alice", nil)
 	_, a := rig.connect(site, tok, "laptop")
-	_, games := rig.list(tok)
+	games := rig.listAtLeast(tok, 1)
 	id := games[0].ID
 	bob := rig.token("bob", nil)
 	if code, theirs := rig.list(bob); code != 0 || len(theirs) != 0 {
@@ -245,7 +245,7 @@ func TestHeldGameThatEndedIsNotDialedAgain(t *testing.T) {
 	rig.account("alice", "")
 	tok := rig.token("alice", nil)
 	_, a := rig.connect(site, tok, "laptop")
-	_, games := rig.list(tok)
+	games := rig.listAtLeast(tok, 1)
 	a.Close(websocket.StatusNormalClosure, "")
 	for range 200 {
 		if _, now := rig.list(tok); len(now) == 0 {
@@ -266,7 +266,7 @@ func TestHeldGameAccountAndKickStillApply(t *testing.T) {
 	rig.account("alice", "")
 	tok := rig.token("alice", nil)
 	rig.connect(site, tok, "laptop")
-	_, games := rig.list(tok)
+	games := rig.listAtLeast(tok, 1)
 	rig.accounts.Store("alice", `{"sub":"alice","may_connect":false,"reason":"banned"}`)
 	if code, _ := rig.list(tok); code != StatusNotAllowed {
 		t.Fatalf("list for a blocked account: %v", code)
@@ -288,7 +288,7 @@ func TestHeldGamePerDeviceLimit(t *testing.T) {
 	rig.account("alice", `,"per_device":1`)
 	tok := rig.token("alice", nil)
 	rig.connect(site, tok, "laptop")
-	_, games := rig.list(tok)
+	games := rig.listAtLeast(tok, 1)
 	first := games[0].ID
 	rig.connect(site, tok, "phone")
 	if code, _ := rig.attachTo(first, tok, "phone", ""); code != websocket.StatusTryAgainLater {
@@ -347,7 +347,7 @@ func TestHeldGameAnnouncesItsID(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	typ, p, err := c.Read(ctx)
-	_, games := rig.list(tok)
+	games := rig.listAtLeast(tok, 1)
 	if err != nil || typ != websocket.MessageText || len(games) != 1 || string(p) != `{"type":"session","id":"`+games[0].ID+`"}` {
 		t.Fatalf("announcement: %v %q %v", typ, p, err)
 	}
@@ -389,6 +389,20 @@ func (rig *platformRig) join(token, device, as, extra string) (websocket.StatusC
 	return rig.dialQuery("host=127.0.0.1&port="+strconv.Itoa(rig.port)+"&device="+device+"&join=1&as="+as+extra, token)
 }
 
+// listAtLeast is the list once it has n games or more (a game is listed a moment after its connection is answered).
+func (rig *platformRig) listAtLeast(token string, n int) []openGame {
+	rig.t.Helper()
+	var now []openGame
+	for i := 0; i < 100; i++ {
+		_, now = rig.list(token)
+		if len(now) >= n {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	return now
+}
+
 // listN is the list once it has n games: a game is listed a moment after its connection is answered.
 func (rig *platformRig) listN(token string, n int) []openGame {
 	rig.t.Helper()
@@ -413,7 +427,7 @@ func TestJoinTakesUpTheRunningGame(t *testing.T) {
 		t.Fatal(code)
 	}
 	echoes(t, a, "seen on the laptop\r\n")
-	_, games := rig.list(tok)
+	games := rig.listAtLeast(tok, 1)
 	if len(games) != 1 {
 		t.Fatalf("list: %+v", games)
 	}
@@ -474,7 +488,7 @@ func TestJoinDoesNotBringBackAGameThatEnded(t *testing.T) {
 	rig.account("alice", "")
 	tok := rig.token("alice", nil)
 	_, a := rig.join(tok, "laptop", "main", "")
-	_, games := rig.list(tok)
+	games := rig.listAtLeast(tok, 1)
 	id := games[0].ID
 	a.Close(websocket.StatusNormalClosure, "")
 	for range 200 {

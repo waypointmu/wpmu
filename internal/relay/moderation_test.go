@@ -61,12 +61,12 @@ func TestModerationKickOneSession(t *testing.T) {
 	tok := r.token("alice", nil)
 	_, a := r.connect(site, tok, "laptop")
 	// the list is not in the order the games were opened: ask after each connection, so the id is known to be a's
-	_, first := r.list(tok)
+	first := r.listAtLeast(tok, 1)
 	if len(first) != 1 {
 		t.Fatalf("%v", first)
 	}
 	_, b := r.connect(site, tok, "phone")
-	_, games := r.list(tok)
+	games := r.listAtLeast(tok, 2)
 	if len(games) != 2 {
 		t.Fatalf("%v", games)
 	}
