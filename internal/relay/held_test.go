@@ -389,6 +389,20 @@ func (rig *platformRig) join(token, device, as, extra string) (websocket.StatusC
 	return rig.dialQuery("host=127.0.0.1&port="+strconv.Itoa(rig.port)+"&device="+device+"&join=1&as="+as+extra, token)
 }
 
+// listN is the list once it has n games: a game is listed a moment after its connection is answered.
+func (rig *platformRig) listN(token string, n int) []openGame {
+	rig.t.Helper()
+	var now []openGame
+	for i := 0; i < 50; i++ {
+		_, now = rig.list(token)
+		if len(now) == n {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	return now
+}
+
 func TestJoinTakesUpTheRunningGame(t *testing.T) {
 	rig := newRig(t, nil)
 	rig.account("alice", "")
@@ -437,13 +451,13 @@ func TestJoinTakesUpTheRunningGame(t *testing.T) {
 	if code, _ := rig.join(tok, "desk", "alt", ""); code != 0 {
 		t.Fatal(code)
 	}
-	if _, now := rig.list(tok); len(now) != 2 {
+	if now := rig.listN(tok, 2); len(now) != 2 {
 		t.Fatalf("an alt: %+v", now)
 	}
 	if code, _ := rig.connect(site, tok, "old"); code != 0 {
 		t.Fatal(code)
 	}
-	if _, now := rig.list(tok); len(now) != 3 {
+	if now := rig.listN(tok, 3); len(now) != 3 {
 		t.Fatalf("a client that does not ask: %+v", now)
 	}
 	bob := rig.token("bob", nil)
