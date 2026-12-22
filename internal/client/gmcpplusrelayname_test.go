@@ -26,7 +26,7 @@ func TestRelayNamesNeverReachAGame(t *testing.T) {
 
 	var errs []error
 	c.Do(func(*gtfparser.Interp) {
-		s := c.sessions["w"]
+		s := c.sess("w")
 		errs = append(errs,
 			s.sendProto("gmcp", "GNext.Relay.Listen", `{"names":["Space.Event.*"]}`),
 			s.sendProto("gmcp", "gnext.relay.other", `{}`),

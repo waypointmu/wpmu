@@ -16,7 +16,7 @@ import (
 // present only where an operator needs it. Stored as JSON lines, one event per line.
 type Event struct {
 	Time    time.Time `json:"time"`
-	Kind    string    `json:"kind"` // connected, resumed, disconnected, dial_failed, ...
+	Kind    string    `json:"kind"` // connected, resumed, disconnected, dial_failed, lost (a game the relay held when it stopped without carrying it over), ...
 	IP      string    `json:"ip,omitempty"`
 	Device  string    `json:"device,omitempty"` // DeviceHash
 	User    string    `json:"user,omitempty"`
@@ -31,6 +31,7 @@ type Event struct {
 	Public  string    `json:"public_ip,omitempty"`  // connected, disconnected: the address games see this relay as, if configured
 	Seconds int64     `json:"seconds,omitempty"`    // disconnected: how long the session lasted
 	Reason  string    `json:"reason,omitempty"`     // disconnected: why it ended
+	Offset  int64     `json:"offset,omitempty"`     // lost: the last history offset the relay had
 }
 
 // EventSink receives relay events. The file sink below is the first; a database sink for user
@@ -69,12 +70,18 @@ func (s *jsonlSink) Close() error {
 }
 
 // record sends an event to the sink, if one is set. A failed write is logged, never dropped silently.
-func (b *Bridge) record(e Event) {
+func (b *Bridge) record(e Event) { b.recordOK(e) }
+
+// recordOK is record that says whether a sink took the event.
+func (b *Bridge) recordOK(e Event) bool {
+	if b.uploads != nil && e.Kind == "resumed" {
+		b.uploads.noteResumed(e.Session) // a resume counts as a reference to the data layer's copy
+	}
 	b.mu.Lock()
 	sink := b.events
 	b.mu.Unlock()
 	if sink == nil {
-		return
+		return false
 	}
 	e.Time = time.Now().UTC()
 	if e.Kind == "connected" || e.Kind == "disconnected" {
@@ -82,7 +89,9 @@ func (b *Bridge) record(e Event) {
 	}
 	if err := sink.Record(e); err != nil {
 		b.log.Warn("relay: event log write failed", "kind", e.Kind, "err", err)
+		return false
 	}
+	return true
 }
 
 // SetEventSink sends relay events to s (nil turns them off).
@@ -90,4 +99,7 @@ func (b *Bridge) SetEventSink(s EventSink) {
 	b.mu.Lock()
 	b.events = s
 	b.mu.Unlock()
+	if s != nil && b.spills != nil {
+		b.spills.announcePending() // 'lost' events of a crash found at start, before the sink was set
+	}
 }

@@ -57,7 +57,7 @@ func TestHostDisplaysLive(t *testing.T) {
 	waitFor(t, "the game told the host's ceiling", 30*time.Second, func() bool {
 		ok := false
 		eng.Do(func(*gtfparser.Interp) {
-			s := eng.sessions["live"]
+			s := eng.sess("live")
 			ok = s != nil && s.conn != nil && s.conn.Env().Snapshot().TrueColor
 		})
 		return ok
@@ -81,7 +81,7 @@ func TestHostDisplaysLive(t *testing.T) {
 	hc.Do(func(in *gtfparser.Interp) { in.Exec("/attach " + saddr + " " + code) })
 	waitFor(t, "the attached world on the terminal", 15*time.Second, func() bool {
 		ok := false
-		hc.Do(func(*gtfparser.Interp) { ok = hc.sessions["live@127.0.0.1"] != nil })
+		hc.Do(func(*gtfparser.Interp) { ok = hc.sess("live@127.0.0.1") != nil })
 		return ok
 	})
 
@@ -125,7 +125,7 @@ func TestHostDisplaysLive(t *testing.T) {
 	a.link.Close()
 	hc.Do(func(in *gtfparser.Interp) { in.Exec("/detach") })
 	eng.Do(func(*gtfparser.Interp) {
-		if s := eng.sessions["live"]; s == nil || !s.open() {
+		if s := eng.sess("live"); s == nil || !s.open() {
 			t.Error("the session ended when the displays left")
 		}
 	})

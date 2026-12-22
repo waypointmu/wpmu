@@ -139,6 +139,7 @@ encoding, the new one after importing. A rehearsal drops its adopted sessions wi
 | `panels` | 1 | no | layouts (as scripts), current/per-world/file assignment, canvases (name, size) |
 | `client` | 1 | no | start time, alert |
 | `squatter` | 1 | only while descriptors ride along | the squatter's state, `bind` (world -> session id), `conns` (listener and clients, see below) |
+| `relaymaps` | 1 | no | the `/relaymap` declarations as typed (role + arguments); `-k`/`-s` variables by name only, their values stay in the engine section; caches and fetched data are not carried; declared again at restore |
 | *carriers* | their own | their own | see "Extending" |
 
 Rules (as RELOAD.md): a reader always reads older versions of a section it knows; a newer *envelope* is read only

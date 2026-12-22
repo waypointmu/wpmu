@@ -12,16 +12,20 @@ package client
 import (
 	"fmt"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/wpmu/internal/detach"
 	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/registry"
 	"github.com/waypointmu/wpmu/internal/relay"
 	"github.com/waypointmu/wpmu/internal/squatter"
 	"github.com/waypointmu/wpmu/internal/ui"
@@ -92,9 +96,23 @@ func (st *squatState) stop() {
 
 func (st *squatState) active() bool { return st.sq.Active() }
 
+// worldIDsCheck turns the engine's stable world ids on once start-up has run the rc file (so a
+// /set world_ids=off there is honoured). Ids that exist are kept when it is switched off later.
+func (c *Client) worldIDsCheck() {
+	if c.in == nil || c.in.WorldIDsEnabled() {
+		return
+	}
+	switch strings.ToLower(strings.TrimSpace(c.in.Var("world_ids"))) {
+	case "off", "0", "no", "false":
+		return
+	}
+	c.in.EnableWorldIDs(true)
+}
+
 // squatCheck applies the squatter_* variables when any of them changed (and once at startup). It
 // is cheap: a dozen map lookups.
 func (c *Client) squatCheck() {
+	c.worldIDsCheck()
 	if c.sq == nil || c.closed.Load() {
 		return
 	}
@@ -183,6 +201,8 @@ func (st *squatState) relayApply() {
 			bridge.SetAuth(users, tokens)
 			bridge.SetMaps(st.c.relayMaps.roles)
 			bridge.SetVersion(Version)
+			st.c.relayBridgeReady(bridge)
+			bridge.SetLostHook(st.c.relayLostHook)
 			st.relayStop = bridge.Start()
 			if cfg.EventLog != "" {
 				sink, err := relay.OpenEventLog(cfg.EventLog)
@@ -221,7 +241,7 @@ func (st *squatState) relayApply() {
 // squatSeed registers the connections that exist when the squatter is switched on, with the text
 // their screens still hold.
 func (c *Client) squatSeed() {
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		if s.state == gtfparser.SockResolving || s.dead() && s.state == gtfparser.SockDead {
 			continue
 		}
@@ -256,13 +276,54 @@ func (c *Client) squatOpen(s *Session) {
 		return
 	}
 	port, _ := strconv.Atoi(s.World.Port)
-	s.squatID = c.sq.sq.SessionOpened(squatter.SessionMeta{World: s.World.Name, Host: s.World.Host, Port: port, TLS: s.World.SSL,
-		StartedAt: c.cfg.Now().UnixMilli()})
-	c.lastSquatID = s.squatID
+	id, temp := c.worldRef(s)
+	ord := 0
+	if s.ordinal() > 1 {
+		ord = s.ordinal() // a further session of one world: the relay lists it as "name (N)"
+	}
+	c.setSquat(s, c.sq.sq.SessionOpened(squatter.SessionMeta{World: s.World.Name, WorldID: id, Temp: temp, Host: s.World.Host, Port: port, TLS: s.World.SSL,
+		StartedAt: c.cfg.Now().UnixMilli(), Ordinal: ord}))
+	if c.squatNew != nil {
+		c.squatNew(s)
+	}
 	if s.gt != nil {
 		c.squatGameType(s, s.gt.Result())
 	}
 	c.bufSeedSquatter(s)
+}
+
+// worldRef is the record id of the world a session is (kept on the session once known) and whether
+// the record is a temp one.
+func (c *Client) worldRef(s *Session) (id string, temp bool) {
+	if w, ok := c.in.World(s.World.Name); ok {
+		if s.worldID == "" {
+			s.worldID = w.ID
+		}
+		temp = w.Temp
+	}
+	if s.worldID == "" {
+		s.worldID = s.World.ID
+	}
+	return s.worldID, temp
+}
+
+// squatWorldRef tells the squatter the session's record again (a temp world that was saved).
+func (c *Client) squatWorldRef(s *Session) {
+	if s.squatID == "" || c.sq == nil || !c.sq.active() {
+		return
+	}
+	id, temp := c.worldRef(s)
+	c.sq.sq.SetSessionWorld(s.squatID, id, temp)
+}
+
+// sockEvent tells the engine's notifier about a connection's life (op add, state or remove).
+func (c *Client) sockEvent(op string, s *Session) {
+	id, _ := c.worldRef(s)
+	si := gtfparser.SocketInfo{World: s.World.Name, State: s.state, WorldID: id, SSL: s.World.SSL, ID: c.sid(s), Ordinal: s.ordinal()}
+	if s.ordinal() > 1 {
+		si.Label = s.label()
+	}
+	c.in.SocketEvent(op, si)
 }
 
 func (c *Client) squatConnected(s *Session) {
@@ -477,10 +538,8 @@ func (h *squatHost) Post(f func()) {
 }
 
 func (c *Client) squatSession(id string) *Session {
-	for _, s := range c.order {
-		if s.squatID == id {
-			return s
-		}
+	if rec := c.reg().BySquat(id); rec != nil {
+		return rec.Obj
 	}
 	return nil
 }
@@ -506,20 +565,53 @@ func (h *squatHost) SendLine(id, text string, o squatter.SendOpts) error {
 func (h *squatHost) Connect(t squatter.ConnectTarget) (string, error) {
 	c := h.c
 	line := "/connect -b "
+	var wantName string // the world the connect command names ("" = host and port form)
 	switch {
+	case t.RefID != "":
+		// the holder's own record id wins over a name and over host and port
+		w, ok := c.worldByID(t.RefID)
+		if !ok || w.Name == "" || strings.EqualFold(w.Name, "default") {
+			return "", fmt.Errorf("no such world")
+		}
+		if !safeWord(w.Name) {
+			return "", fmt.Errorf("bad world name")
+		}
+		// a live connection of this record is attached to; with t.Fresh another session is opened
+		// beside it on the same record (/connect -a), never a second record
+		if live := c.liveSession(w.Name); live != nil {
+			if !t.Fresh {
+				return live.squatID, nil
+			}
+			line = "/connect -b -a "
+		}
+		line += w.Name
+		wantName = w.Name
 	case t.Ref != "":
 		if !safeWord(t.Ref) {
 			return "", fmt.Errorf("bad world name")
 		}
+		if t.Fresh && c.liveSession(t.Ref) != nil {
+			line = "/connect -b -a "
+		}
 		line += t.Ref
+		wantName = t.Ref
 	default:
 		if !safeWord(t.Host) {
 			return "", fmt.Errorf("bad host name")
 		}
-		if name := c.adhocWorldName(t); name != "" {
-			// honour the name the peer sent: a temporary world of that name (dropped when the
-			// connection ends, like "/connect host port" makes)
-			c.in.DefineWorld(gtfparser.WorldInfo{Name: name, Host: t.Host, Port: strconv.Itoa(t.Port), SSL: t.TLS, Temp: true})
+		if name, reuse, noLogin := c.adhocWorld(t); name != "" {
+			if reuse != nil {
+				if !t.Fresh {
+					return reuse.squatID, nil // a game connection to this world is live: attach to it
+				}
+				line = "/connect -b -a " // fresh: another session on the same record
+				if noLogin {
+					line = "/connect -b -a -l "
+				}
+			} else if noLogin {
+				line = "/connect -b -l " // the rendering client logs in itself
+			}
+			wantName = name
 			line += name
 			break
 		}
@@ -528,25 +620,56 @@ func (h *squatHost) Connect(t squatter.ConnectTarget) (string, error) {
 		}
 		line += t.Host + " " + strconv.Itoa(t.Port)
 	}
-	c.lastSquatID = ""
+	// the session this call creates: squatOpen reports each new session to c.squatNew, and the one
+	// that matches what this command opens is ours, whatever else a hook connects meanwhile
+	var mine *Session
+	c.squatNew = func(s *Session) {
+		if mine != nil {
+			return
+		}
+		if wantName != "" && !strings.EqualFold(s.World.Name, wantName) {
+			return
+		}
+		if wantName == "" && (!strings.EqualFold(s.World.Host, t.Host) || s.World.Port != strconv.Itoa(t.Port)) {
+			return
+		}
+		mine = s
+	}
 	var out []string
 	c.capture, c.captureWarn = &out, false
 	c.in.ExecFull(line)
-	c.capture = nil
-	ok := !c.captureWarn
+	c.capture, c.squatNew = nil, nil
 	c.afterTask()
-	if !ok || c.lastSquatID == "" {
+	if mine == nil || mine.squatID == "" {
 		if len(out) == 0 {
 			out = []string{"the connection could not be started"}
 		}
 		return "", fmt.Errorf("%s", strings.TrimPrefix(out[len(out)-1], "% "))
 	}
-	return c.lastSquatID, nil
+	return mine.squatID, nil
 }
 
-// adhocWorldName turns the name a peer gave an ad hoc connection into a world name that is free
-// ("" = none usable: fall back to the engine's "(unnamedN)").
-func (c *Client) adhocWorldName(t squatter.ConnectTarget) string {
+// adhocWorld decides which world record a peer's ad hoc connection (host, port, tls and a name, no
+// Ref) uses. It returns the world name to connect ("" = none usable: fall back to the engine's
+// "(unnamedN)"), a live session to attach to instead of connecting (or nil), and whether the
+// connect must not log in.
+//
+// Matching rule (find or reuse, never number):
+//
+//	a. A defined, non-temp world with the same host, port and tls (host folded, port compared as
+//	   text) is reused when the peer's name equals its name (case folded) or it is the only such
+//	   world at that address. It is connected by name with NoLogin, because the rendering client
+//	   logs in itself.
+//	b. Else a temp world with the same address and the peer's name (or the stable label below) is
+//	   reused: attach to its session when one is live (not ended), else connect it by name again.
+//	c. Else a temp world is created with the peer's name. When that name belongs to a world at a
+//	   different address the record is called "<name>-<host>-<port>": unique, and the same every
+//	   time, so a later connect finds it by rule b. name-2, name-3 are never made.
+//
+// A fresh second connection to a world that already has a live session (t.Fresh, from a peer that
+// agreed "ids") opens another session on the same record (Connect); without it a repeated connect
+// attaches.
+func (c *Client) adhocWorld(t squatter.ConnectTarget) (name string, reuse *Session, noLogin bool) {
 	var b strings.Builder
 	for _, r := range strings.TrimSpace(t.Name) {
 		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-_.:[]", r) {
@@ -560,15 +683,75 @@ func (c *Client) adhocWorldName(t squatter.ConnectTarget) string {
 		base = base[:48]
 	}
 	if base == "" || strings.Trim(base, "_") == "" || strings.EqualFold(base, "default") || base[0] == '/' {
-		return ""
+		return "", nil, false
 	}
-	name := base
-	for i := 2; ; i++ {
-		if _, taken := c.in.World(name); !taken {
-			return name
+	port := strconv.Itoa(t.Port)
+	label := fmt.Sprintf("%s-%s-%d", base, t.Host, t.Port)
+	same := func(w gtfparser.WorldInfo) bool {
+		return strings.EqualFold(w.Host, t.Host) && w.Port == port && w.SSL == t.TLS
+	}
+	live := c.liveSession
+	// a. a saved world at this address
+	var saved []gtfparser.WorldInfo
+	for _, w := range c.in.Worlds() {
+		if !w.Temp && same(w) && !strings.EqualFold(w.Name, "default") {
+			saved = append(saved, w)
 		}
-		name = fmt.Sprintf("%s-%d", base, i)
 	}
+	pick := -1
+	for i, w := range saved {
+		if strings.EqualFold(w.Name, base) {
+			pick = i
+		}
+	}
+	if pick < 0 && len(saved) == 1 {
+		pick = 0
+	}
+	if pick >= 0 {
+		return saved[pick].Name, live(saved[pick].Name), true
+	}
+	// b. a temp world at this address
+	for _, n := range []string{base, label} {
+		if w, ok := c.in.World(n); ok && w.Temp && same(w) {
+			return w.Name, live(w.Name), false
+		}
+	}
+	// c. create it
+	n := base
+	if w, taken := c.in.World(n); taken && !same(w) {
+		n = label
+		if w, taken := c.in.World(n); taken && !same(w) {
+			return "", nil, false
+		}
+	}
+	w, err := c.in.AllocTempWorld(t.Host, port, n, t.TLS) // the engine owns the name and the id
+	if err != nil {
+		return "", nil, false
+	}
+	return w.Name, nil, false
+}
+
+// liveSession is the squatter-visible session of the world called n that has not ended, or nil.
+func (c *Client) liveSession(n string) *Session {
+	for _, s := range c.order() {
+		if strings.EqualFold(s.World.Name, n) && !s.dead() && s.squatID != "" {
+			return s
+		}
+	}
+	return nil
+}
+
+// worldByID finds a world record by its stable id.
+func (c *Client) worldByID(id string) (gtfparser.WorldInfo, bool) {
+	if id == "" {
+		return gtfparser.WorldInfo{}, false
+	}
+	for _, w := range c.in.Worlds() {
+		if w.ID == id {
+			return w, true
+		}
+	}
+	return gtfparser.WorldInfo{}, false
 }
 
 // safeWord allows only what can be a world name or host name inside a command line.
@@ -590,7 +773,7 @@ func (h *squatHost) Disconnect(id string) error {
 	if s == nil || s.dead() {
 		return fmt.Errorf("not connected")
 	}
-	err := c.Disconnect(s.World.Name)
+	err := c.eh.DisconnectSocket(c.sid(s)) // this session, not the world's first
 	c.afterTask()
 	return err
 }
@@ -663,7 +846,7 @@ func restrictLevel(v string) int {
 
 func (h *squatHost) Worlds() []proto.TFWorld {
 	var out []proto.TFWorld
-	for _, w := range h.c.in.Worlds() {
+	for _, w := range h.c.worldList(registry.WorldsForPeers) {
 		out = append(out, tfWorld(w))
 	}
 	return out
@@ -788,6 +971,9 @@ func (c *Client) cmdSquatter(in *gtfparser.Interp, args string) gtfparser.Value 
 	case "list":
 		c.squatList()
 		return gtfparser.Int(1)
+	case "doctor":
+		c.out(c.relayDoctor()...)
+		return gtfparser.Int(1)
 	case "who":
 		c.squatWho()
 		return gtfparser.Int(1)
@@ -854,6 +1040,7 @@ func (c *Client) squatWho() {
 	if cols := c.sq.sq.Config().NAWS; cols != "" {
 		c.out("  width reported to games: policy " + cols)
 	}
+	c.controlWho() // who controls each session (control.go)
 }
 
 // cmdPair creates a one-time pairing code and prints it the way `squatterd pair` does. The code is a
@@ -875,4 +1062,93 @@ func (c *Client) cmdPair(_ *gtfparser.Interp, args string) gtfparser.Value {
 		c.privateLine(l)
 	}
 	return gtfparser.Int(1)
+}
+
+var sockStateNames = map[gtfparser.SockState]string{gtfparser.SockNew: "new", gtfparser.SockResolving: "resolving",
+	gtfparser.SockResolved: "resolved", gtfparser.SockConnecting: "connecting", gtfparser.SockConnected: "connected",
+	gtfparser.SockOpen: "open", gtfparser.SockZombie: "ended (unseen text)", gtfparser.SockDead: "ended"}
+
+// relayDoctor is /relay doctor: what this engine holds, read only, so an operator can tell whether
+// a shell and the relay are the same engine (they are when the pid and the sessions agree).
+func (c *Client) relayDoctor() []string {
+	out := []string{fmt.Sprintf("%% relay doctor: engine pid %d, data dir %s", os.Getpid(), dataDir(c.cfg.HomeDir))}
+	held := 0
+	if c.sq != nil && c.sq.active() {
+		held = c.sq.sq.NumSessions()
+		out = append(out, fmt.Sprintf("%% squatter: on, listening at %s", c.sq.sq.Addr()))
+	} else {
+		out = append(out, "% squatter: off")
+	}
+	out = append(out, fmt.Sprintf("%% squatter sessions held: %d", held), fmt.Sprintf("%% client sessions: %d", len(c.order())))
+	if c.sq != nil && c.sq.active() {
+		if id := c.sq.sq.HolderID(); id != "" {
+			out = append(out, "% holder id: "+id)
+		}
+	}
+	c.syncPipes()
+	for _, rec := range c.reg().Sessions(registry.Viewer{Audience: registry.Doctor}) {
+		if rec.Kind == registry.KindPipe {
+			out = append(out, fmt.Sprintf("%%   pipe %s  address=%s  owner=%s  holder=%s  state=%s  since=%s", rec.ID, rec.Address, orStr(rec.Owner, "-"), rec.Holder,
+				c.reg().StateOf(rec), rec.Since.Format("15:04:05")))
+			continue
+		}
+		s := rec.Obj
+		kind := rec.Kind.String()
+		id := s.squatID
+		if id == "" {
+			id = "-"
+		}
+		wid := s.worldID
+		if wid == "" {
+			wid = "-"
+		}
+		more := ""
+		if s.ordinal() > 1 {
+			more = fmt.Sprintf("  ordinal=%d  session id=%s", s.ordinal(), rec.ID) // a further session of one world
+		}
+		out = append(out, fmt.Sprintf("%%   %s  world=%s  world id=%s  address=%s:%s%s  state=%s  kind=%s  squat id=%s%s", s.label(), s.World.Name,
+			wid, s.World.Host, s.World.Port, map[bool]string{true: " (tls)"}[s.World.SSL], sockStateNames[s.state], kind, id, more))
+	}
+	if n := len(c.registryVerify()); n > 0 {
+		out = append(out, fmt.Sprintf("%% registry: %d problem(s); /registry verify lists them", n))
+	} else {
+		out = append(out, "% registry ok")
+	}
+	for _, p := range c.in.VerifyWorlds() {
+		if strings.HasPrefix(p, "socket for world ") {
+			continue // reported below with what kind of session it is
+		}
+		out = append(out, "% world check: "+p)
+	}
+	for _, s := range c.order() {
+		if _, ok := c.in.World(s.World.Name); ok {
+			continue
+		}
+		if s.key != "" {
+			out = append(out, fmt.Sprintf("%% session %s is attached to a world of another holder (no local record, expected)", s.World.Name))
+		} else {
+			out = append(out, fmt.Sprintf("%% session %s has no world record in the database", s.World.Name))
+		}
+	}
+	others := detach.List(detach.RunDir(wpmuHome(c.cfg.HomeDir)), os.Getpid(), 300*time.Millisecond)
+	out = append(out, fmt.Sprintf("%% other wpmu instances in the run dir: %d", len(others)))
+	for _, in := range others {
+		name, worlds := in.Alias, strings.Join(in.Worlds, " ")
+		if name == "" {
+			name = "-"
+		}
+		if worlds == "" {
+			worlds = "-"
+		}
+		out = append(out, fmt.Sprintf("%%   pid %d  name=%s  state=%s  worlds=%s", in.PID, name, in.State, worlds))
+	}
+	return out
+}
+
+// relayLostHook tells the owner, in the terminal, that a game connection was lost (the relay stopped
+// without handing it over) and that the text it kept is still there. Posted, never run in place: the
+// relay calls it from its own goroutines, and from Start on the engine's.
+func (c *Client) relayLostHook(n relay.LostNotice) {
+	line := relay.LostLine(n)
+	c.run.Post(func(*gtfparser.Interp) { c.privateLine(line) })
 }

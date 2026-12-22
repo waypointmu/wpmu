@@ -156,7 +156,7 @@ func TestAttachCommand(t *testing.T) {
 	world := "w@127.0.0.1"
 	eventually(t, "the attached world", func() bool {
 		ok := false
-		hc.Do(func(*gtfparser.Interp) { ok = hc.sessions[world] != nil })
+		hc.Do(func(*gtfparser.Interp) { ok = hc.sess(world) != nil })
 		return ok
 	})
 	hc.Do(func(in *gtfparser.Interp) { in.Exec("/fg " + world) })
@@ -189,8 +189,8 @@ func TestAttachCommand(t *testing.T) {
 	// (mpkg.RelayWorld); its lines are in the local global history (/recall -g)
 	key := "localhost:4000 @127.0.0.1"
 	hc.Do(func(in *gtfparser.Interp) {
-		s := hc.sessions[world]
-		if s == nil || s.key != key || hc.sessions[key] != s {
+		s := hc.sess(world)
+		if s == nil || s.key != key || hc.sess(key) != s {
 			t.Errorf("relay identity: session %+v", s)
 		}
 		if _, ok := hc.ls.worlds.Lookup(key); !ok {
@@ -265,7 +265,7 @@ func TestAttachCommand(t *testing.T) {
 	srv.Send([]byte("Still here after the detach\r\n"))
 	waitScreen(t, eng, escr, "Still here after the detach")
 	eng.Do(func(*gtfparser.Interp) {
-		if s := eng.sessions["w"]; s == nil || !s.open() {
+		if s := eng.sess("w"); s == nil || !s.open() {
 			t.Error("the engine's session ended with the detach")
 		}
 	})

@@ -314,22 +314,20 @@ func TestMCCPAcrossReloads(t *testing.T) {
 		t.Fatalf("after the stream ended: %q", got)
 	}
 
-	// mccp=1 is a different session, piped untouched.
-	raw := dial("&mccp=1")
-	other := <-conns
-	defer other.Close()
-	raws := willMCCP + startMCCP + string(newDeflater().flush("opaque"))
-	if _, err := other.Write([]byte(raws)); err != nil {
+	// mccp=1 is ignored: the session is relay-owned, plain telnet to the page.
+	rawURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/telnet?host=fake.example&port=4000&device=d2&mccp=1"
+	raw, _, err := websocket.Dial(context.Background(), rawURL, &websocket.DialOptions{Subprotocols: []string{"telnet"}})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if got := readUntil(t, raw, raws); got != raws {
-		t.Fatalf("passthrough gave %q", got)
+	t.Cleanup(func() { _ = raw.CloseNow() })
+	other := <-conns
+	defer other.Close()
+	if _, err := other.Write([]byte(willMCCP + startMCCP + string(newDeflater().flush("opaque\r\n")))); err != nil {
+		t.Fatal(err)
 	}
-	send(t, raw, seqs(iac, do, 86))
-	buf := make([]byte, 3)
-	_ = other.SetReadDeadline(time.Now().Add(5 * time.Second))
-	if _, err := io.ReadFull(other, buf); err != nil || string(buf) != seqs(iac, do, 86) {
-		t.Fatalf("passthrough sent the game %v, %v", buf, err)
+	if got := readUntil(t, raw, "opaque\r\n"); strings.Contains(got, seqs(86)) {
+		t.Fatalf("mccp=1 leaked the compression options: %q", got)
 	}
 }
 

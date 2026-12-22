@@ -362,3 +362,35 @@ func TestRestartSquatterBindingToAnEvictedSession(t *testing.T) {
 	srv.Send([]byte("after restart\r\n"))
 	readUntil(t, pc2, func(l string) bool { return l == "game:after restart" })
 }
+
+// A session's world id (and its temp mark) is part of what the squatter carries: after /restart the
+// session lists the same id for the same world, and a renamed world keeps it.
+func TestRestartSquatterKeepsWorldIDs(t *testing.T) {
+	stateOnly(t)
+	r := newSqRig(t)
+	r.connect("w", "4000")
+	r.squatterOn()
+	a := r.a
+	pc, key := pairPeer(t, a, "operator", "phone")
+	before := peerSession(t, pc, "w")
+	if before.WorldID == "" {
+		t.Fatalf("no world id before the restart: %+v", before)
+	}
+	pc.Close()
+	if err := r.restart(false); err != nil {
+		t.Fatal(err)
+	}
+	b := r.newClient()
+	if b == nil {
+		t.Fatal("no new client")
+	}
+	eventually(t, "squatter listening again", func() bool { return v(b, "squatter_state") == "listening" })
+	pc2 := r.redial(key, "phone")
+	after := peerSession(t, pc2, "w")
+	if after.WorldID != before.WorldID || after.Temp != before.Temp {
+		t.Fatalf("world id %q (temp %v) -> %q (temp %v)", before.WorldID, before.Temp, after.WorldID, after.Temp)
+	}
+	if got := worldIDOf(b, "w"); got != before.WorldID {
+		t.Fatalf("the engine's record id changed: %q -> %q", before.WorldID, got)
+	}
+}

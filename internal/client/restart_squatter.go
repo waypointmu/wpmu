@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/wpmu/internal/registry"
 	"github.com/waypointmu/wpmu/internal/squatter"
 )
 
@@ -22,6 +23,8 @@ func init() { RegisterRestartSection(secSquatter, &squatterCarrier{}) }
 
 // squatBind says which squatter session mirrors which world's connection.
 type squatBind struct {
+	// World is the session's key: the world's name, or "name#N" for the Nth session of a world (a
+	// file from before several sessions per world has only the first kind)
 	World string `json:"world"`
 	ID    string `json:"id"`
 }
@@ -86,9 +89,9 @@ func (*squatterCarrier) RestartSave(c *Client, w *RestartWriter) (any, error) {
 		return nil, err
 	}
 	sec.State, sec.Conns = state, conns
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		if s.squatID != "" && s.squatCarried() && c.sq.sq.HasSession(s.squatID) {
-			sec.Bind = append(sec.Bind, squatBind{World: s.World.Name, ID: s.squatID})
+			sec.Bind = append(sec.Bind, squatBind{World: s.sockKey(), ID: s.squatID}) // the session's key: the world's name, "name#N" for a further session of it
 		}
 	}
 	return sec, nil
@@ -138,17 +141,17 @@ func (*squatterCarrier) RestartRestore(c *Client, ctx *RestoreContext, v int, da
 	sq.SetLocalCols(c.ui.W)
 	reconnecting := map[string]bool{}
 	for _, rc := range c.reconnect {
-		reconnecting[rc.world] = true
+		reconnecting[registry.SockName(rc.world, max(rc.ord, 1))] = true
 	}
 	claimed := map[string]bool{}
 	for _, b := range sec.Bind {
-		if s := c.sessions[b.World]; s != nil && !reconnecting[b.World] {
-			s.squatID = b.ID
+		if s := c.sess(b.World); s != nil && !reconnecting[b.World] {
+			c.setSquat(s, b.ID)
 			claimed[b.ID] = true
 		}
 	}
-	for _, s := range c.order {
-		if s.squatID == "" && !reconnecting[s.World.Name] && s.open() {
+	for _, s := range c.order() {
+		if s.squatID == "" && !reconnecting[s.sockKey()] && s.open() {
 			// its binding was dropped (above): the live connection gets a session of its own
 			c.squatOpen(s)
 			c.squatConnected(s)

@@ -49,7 +49,7 @@ func winClipboardText() (string, bool) {
 		return "", false
 	}
 	defer globalUnlock.Call(h)
-	return windows.UTF16PtrToString((*uint16)(unsafe.Pointer(p))), true
+	return windows.UTF16PtrToString((*uint16)(*(*unsafe.Pointer)(unsafe.Pointer(&p)))), true
 }
 
 func winSetClipboardText(s string) error {
@@ -73,7 +73,7 @@ func winSetClipboardText(s string) error {
 	if p == 0 {
 		return errors.New("GlobalLock failed")
 	}
-	copy(unsafe.Slice((*uint16)(unsafe.Pointer(p)), len(u)), u)
+	copy(unsafe.Slice((*uint16)(*(*unsafe.Pointer)(unsafe.Pointer(&p))), len(u)), u)
 	globalUnlock.Call(h)
 	if r, _, _ := setClipboardData.Call(cfUnicodeText, h); r == 0 {
 		return errors.New("SetClipboardData failed")

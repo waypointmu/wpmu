@@ -11,11 +11,12 @@ import (
 
 // The relay owns MCCP on the game connection. A held game outlives the page that dialed it, and a
 // page that joined a zlib stream halfway could never read it, so the page is given plain telnet and
-// hears nothing of the compression options. A client that asks for mccp=1 is passed through instead.
+// hears nothing of the compression options. A client's mccp=1 is ignored: MCCP never reaches a client.
 const (
 	optMCCP1 = 85
 	optMCCP2 = 86
 	optMCCP3 = 87
+	optNAWS  = 31
 	optGMCP  = 201
 )
 
@@ -174,9 +175,18 @@ func (g *gameStream) unit(p []byte, out, reply *[]byte, compressed bool) []byte 
 // clientStream is what one attached client sends. It drops the compression options, and passes on
 // only whole sequences, so the relay's answers to the game never land inside one and a page that
 // goes away halfway through one leaves nothing behind.
-type clientStream struct{ u units }
+type clientStream struct {
+	u units
+	// the last byte of text in what feed last returned, if there was any (see writeController)
+	tail    byte
+	hasTail bool
+	// the last window size (NAWS subnegotiation, whole) this feed saw, nil if none
+	naws []byte
+}
 
 func (c *clientStream) feed(p []byte) (out []byte, supports bool, err error) {
+	c.hasTail = false
+	c.naws = nil
 	for len(p) > 0 {
 		var b []byte
 		var seq bool
@@ -189,11 +199,17 @@ func (c *clientStream) feed(p []byte) (out []byte, supports bool, err error) {
 				if isMCCP(opt) {
 					continue
 				}
+				if cmd == sb && opt == optNAWS && len(b) == 9 {
+					c.naws = append([]byte(nil), b...)
+				}
 				if cmd == sb && opt == optGMCP {
 					name := gmcpName(b)
 					supports = supports || name == "core.supports.set" || name == "core.supports.add"
 				}
 			}
+		}
+		if !seq && len(b) > 0 {
+			c.tail, c.hasTail = b[len(b)-1], true
 		}
 		out = append(out, b...)
 	}

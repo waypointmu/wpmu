@@ -12,8 +12,10 @@ Every topic, wpmu's own included, is edited in waypointmu-libs' `help/` (its REA
 front-end blocks, per-topic `since:`/`until:`) and reaches wpmu with a help release.
 
 wpmu requires a minimum help version (`helpMinVersion`, a floor in its library needs): the first that has a page for every wpmu command
-and every topic wpmu needs. `testdata/libs/help` is that release (`make help-fixture WPK=...`), and the tests read it, so wpmu cannot
-pass them with help older than its commands. Raise both when a command is added.
+and every topic wpmu needs. `testdata/libs/help` is that release (`make help-fixture WPK=...`), kept exactly as released. The tests read
+`testdata/libs-next/help` instead: the help repository's files as they are now (`make help-next HELP=...`), so a command cannot pass them
+without its page, even before a help release exists. Raise `helpMinVersion` and the pinned release when the release that documents a
+command is out.
 
 ## Building the wiki
 

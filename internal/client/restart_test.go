@@ -208,7 +208,7 @@ func (r *rig) connect(world, port string) *nettest.Server {
 	// being established"
 	eventually(r.t, world+" connected", func() bool {
 		open := false
-		r.a.Do(func(*gtfparser.Interp) { s := r.a.sessions[world]; open = s != nil && s.open() && s.conn != nil })
+		r.a.Do(func(*gtfparser.Interp) { s := r.a.sess(world); open = s != nil && s.open() && s.conn != nil })
 		return open
 	})
 	return srv
@@ -252,7 +252,7 @@ func TestRestartKeepsScreenConnectionsAndInput(t *testing.T) {
 	before := r.settled()
 	var paused bool
 	var heldBefore int
-	r.a.Do(func(*gtfparser.Interp) { paused, heldBefore = r.a.fg.scr.Paused, r.a.fg.scr.Held() })
+	r.a.Do(func(*gtfparser.Interp) { paused, heldBefore = r.a.fg().scr.Paused, r.a.fg().scr.Held() })
 	if !paused || heldBefore == 0 {
 		t.Fatalf("pager not engaged:\n%s", before)
 	}
@@ -269,9 +269,9 @@ func TestRestartKeepsScreenConnectionsAndInput(t *testing.T) {
 	var stillPaused bool
 	var held int
 	b.Do(func(i *gtfparser.Interp) {
-		fgName = b.fg.World.Name
+		fgName = b.fg().World.Name
 		in = b.in.Input().Text()
-		stillPaused, held = b.fg.scr.Paused, b.fg.scr.Held()
+		stillPaused, held = b.fg().scr.Paused, b.fg().scr.Held()
 	})
 	if fgName != "w" || in != "Xhello world" || !stillPaused || held != heldBefore {
 		t.Fatalf("fg=%q input=%q paused=%v held=%d (was %d)", fgName, in, stillPaused, held, heldBefore)
@@ -432,8 +432,7 @@ func TestRestartPlanAndRefusal(t *testing.T) {
 	exec(r.a, "/addworld pending localhost 4001")
 	r.a.Do(func(*gtfparser.Interp) {
 		s := r.a.newSession(World{Name: "pending"}, gtfparser.ConnectOptions{}, nil)
-		r.a.sessions["pending"] = s
-		r.a.order = append(r.a.order, s)
+		r.a.registerSession(s, nil)
 	})
 	var plan RestartPlan
 	r.a.Do(func(*gtfparser.Interp) { plan = r.a.RestartPlan() })

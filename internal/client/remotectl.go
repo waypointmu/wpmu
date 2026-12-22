@@ -23,6 +23,7 @@ import (
 	"github.com/waypointmu/waypointmu/remotecontrol"
 
 	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/registry"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
 
@@ -234,7 +235,7 @@ func (h rcHost) do(fn func() error) error {
 }
 
 func (h rcHost) session(world string) (*Session, error) {
-	if s := h.c.sessions[world]; s != nil {
+	if s := h.c.sess(world); s != nil {
 		return s, nil
 	}
 	return nil, fmt.Errorf("there is no world %q", world)
@@ -262,7 +263,7 @@ func (h rcHost) DevTools() *devtools.Hub { return h.c.rc.hub }
 func (h rcHost) Worlds() ([]remotecontrol.World, error) {
 	out := []remotecontrol.World{}
 	err := h.Do(func() {
-		for _, s := range h.c.order {
+		for _, s := range h.c.socketSessions(registry.Control) {
 			state := "ended"
 			switch {
 			case s.open():
@@ -270,8 +271,8 @@ func (h rcHost) Worlds() ([]remotecontrol.World, error) {
 			case !s.dead():
 				state = "connecting"
 			}
-			w := remotecontrol.World{Name: s.World.Name, Host: s.World.Host, TLS: s.World.SSL, State: state,
-				Foreground: s == h.c.fg, EchoOff: !h.c.in.LocalEcho(s.World.Name), Unread: s.scr.Unseen}
+			w := remotecontrol.World{Name: s.sockKey(), Host: s.World.Host, TLS: s.World.SSL, State: state,
+				Foreground: s == h.c.fg(), EchoOff: !h.c.localEchoOf(s), Unread: s.scr.Unseen}
 			w.Port = atoi(s.World.Port, 0)
 			if s.remote != nil {
 				w.Relay = "attached"
@@ -316,10 +317,10 @@ func (h rcHost) Scrollback(world string, before uint64, limit int) ([]remotecont
 func (h rcHost) Secrets() []string {
 	var out []string
 	_ = h.Do(func() {
-		for _, w := range h.c.in.Worlds() {
+		for _, w := range h.c.worldList(registry.WorldsForPeers) {
 			out = append(out, w.Password)
 		}
-		for _, s := range h.c.order {
+		for _, s := range h.c.order() {
 			out = append(out, s.World.Password)
 		}
 	})
@@ -339,7 +340,7 @@ func (h rcHost) Send(world, line string) error {
 		if s.remote != nil && strings.HasPrefix(strings.TrimSpace(line), "/") {
 			return errors.New("a line starting with / is not sent to a relay's world")
 		}
-		text, ok := h.c.atSend(world, line)
+		text, ok := h.c.atSend(s.World.Name, line) // scripts belong to the world, not the socket
 		if !ok {
 			return nil
 		}

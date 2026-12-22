@@ -4,13 +4,14 @@
 package relay
 
 // Role maps: a declared source of one role's data (accounts, policy, worlds, groups, limits) or a sink for
-// one (heartbeat, events). A lookup asks for one key and answers found, not found or temporary
+// one (heartbeat, events, results, history). A lookup asks for one key and answers found, not found or temporary
 // failure, as a Postfix map does, and is cached per key. Nothing here runs on the engine loop
 // except a map's -x expressions, which go through the Evaluator the client supplies.
 
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -93,7 +94,7 @@ func NewRoleMap(d MapDecl, eval Evaluator) (*RoleMap, error) {
 	if !ok {
 		return nil, fmt.Errorf("no map role %q (roles: %s)", d.Name, strings.Join(RoleNames(), ", "))
 	}
-	sink := d.Name == "heartbeat" || d.Name == "events" || d.Name == "results"
+	sink := isSinkRole(d.Name)
 	if sink != d.Write {
 		if sink {
 			return nil, fmt.Errorf("%s is something the relay sends: declare it with -w", d.Name)
@@ -102,6 +103,9 @@ func NewRoleMap(d MapDecl, eval Evaluator) (*RoleMap, error) {
 	}
 	if d.TTL <= 0 {
 		d.TTL = defaultKeyTTL
+	}
+	if d.Write && d.Name == "history" && d.Kind != "rest" {
+		return nil, errors.New("the history map must be a rest: write map")
 	}
 	m := &RoleMap{decl: d, role: role, eval: eval, now: time.Now, cache: map[string]cached{}, inflight: map[string]*flight{}}
 	if d.Response != "" {
@@ -141,7 +145,7 @@ func NewRoleMap(d MapDecl, eval Evaluator) (*RoleMap, error) {
 				return nil, err
 			}
 		}
-		if d.Write && d.Body == "" {
+		if d.Write && d.Body == "" && d.Name != "history" {
 			return nil, errors.New("a rest write map needs -b, the JSON to send")
 		}
 		m.client = newMapClient(d.Allow)
@@ -167,12 +171,27 @@ func NewRoleMap(d MapDecl, eval Evaluator) (*RoleMap, error) {
 	return m, nil
 }
 
+// isSinkRole is a role the relay sends to (a -w map), not one it looks up.
+func isSinkRole(name string) bool {
+	switch name {
+	case "heartbeat", "events", "results", "history", "audit", "notices":
+		return true
+	}
+	return false
+}
+
 func (m *RoleMap) vars(key string) map[string]string {
 	v := make(map[string]string, len(m.decl.Vars)+1)
 	for k, x := range m.decl.Vars {
 		v[k] = x
 	}
 	v["key"] = key
+	if m.decl.Name == "history" {
+		v["call"], v["fn"] = "put", historyFns["put"]
+	}
+	if m.decl.Name == "audit" {
+		v["token"] = "" // the admin's own sign-in, filled per call (Call); named here so -H "Authorization: Bearer %{token}" declares
+	}
 	return v
 }
 
@@ -503,13 +522,68 @@ func (m *RoleMap) Send(ctx context.Context, rec Record) error {
 	return err
 }
 
+// Call sends one request to a -w map and reads its answer into the role's fields: a write that
+// is answered (the audit map). extra are call-time template variables (the admin's own token for
+// a header), which never reach the cache or a log. Nothing is cached. A non-2xx answer is an
+// *HTTPStatusError whose Body holds the first bytes of what the backend said.
+func (m *RoleMap) Call(ctx context.Context, rec Record, extra map[string]string) (Record, error) {
+	if !m.decl.Write {
+		return nil, fmt.Errorf("%s is not a write map", m.decl.Name)
+	}
+	body, err := RenderBody(m.decl.Body, rec)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, mapTimeout)
+	defer cancel()
+	vars := m.vars("")
+	for k, v := range extra {
+		vars[k] = v
+	}
+	status, data, err := m.doWith(ctx, vars, body)
+	if err != nil {
+		return nil, err
+	}
+	if status < 200 || status > 299 {
+		return nil, &HTTPStatusError{Status: status, Body: clip(strings.TrimSpace(string(data)), 300)}
+	}
+	v, err := decodeJSON(data)
+	if err != nil {
+		return nil, errors.New("the answer is not JSON")
+	}
+	var bound map[string]any
+	if m.tpl != nil {
+		got, err := Match(m.tpl, v)
+		if err != nil || len(got) == 0 {
+			return nil, errors.New("the answer does not fit the -r template")
+		}
+		bound = got[0]
+	} else {
+		if list, ok := v.([]any); ok && len(list) > 0 {
+			v = list[0]
+		}
+		obj, ok := v.(map[string]any)
+		if !ok {
+			return nil, errors.New("the answer is not an object; describe it with -r")
+		}
+		bound = obj
+	}
+	return m.role.Build(bound)
+}
+
 // HTTPStatusError is a write the backend answered but did not accept.
-type HTTPStatusError struct{ Status int }
+type HTTPStatusError struct {
+	Status int
+	Body   string // what the backend said, clipped (Call only)
+}
 
 func (e *HTTPStatusError) Error() string { return fmt.Sprintf("HTTP %d", e.Status) }
 
 func (m *RoleMap) do(ctx context.Context, key string, body []byte) (int, []byte, error) {
-	vars := m.vars(key)
+	return m.doWith(ctx, m.vars(key), body)
+}
+
+func (m *RoleMap) doWith(ctx context.Context, vars map[string]string, body []byte) (int, []byte, error) {
 	u, err := ExpandURL(m.decl.Target, vars)
 	if err != nil {
 		return 0, nil, err
@@ -656,4 +730,62 @@ func (r *MapRegistry) Clear() {
 	r.mu.Lock()
 	r.maps = map[string]*RoleMap{}
 	r.mu.Unlock()
+}
+
+// historyFns are the platform functions of the history map's calls, for %{fn} in its URL.
+var historyFns = map[string]string{"put": "relay_put_history", "close": "relay_close_history", "event": "relay_event"}
+
+// Post makes one call (put, close or event) of the history map and returns the backend's answer as it
+// is, status and body, whatever the status: the caller decides what a refusal means (a 409 and a 413
+// are not the same). An error is only a failure to get an answer. With no -b the body is the
+// function's own named parameters as PostgREST takes them; with -b it is the template filled from rec,
+// which also holds call and fn.
+func (m *RoleMap) Post(ctx context.Context, call string, rec Record) (int, []byte, error) {
+	fn, ok := historyFns[call]
+	if m.decl.Name != "history" || !ok {
+		return 0, nil, fmt.Errorf("%s is not a call of the history map", call)
+	}
+	rec2 := make(Record, len(rec)+2)
+	for k, v := range rec {
+		rec2[k] = v
+	}
+	rec2["call"], rec2["fn"] = call, fn
+	var body []byte
+	if m.decl.Body != "" {
+		var err error
+		if body, err = RenderBody(m.decl.Body, rec2); err != nil {
+			return 0, nil, err
+		}
+	} else {
+		var err error
+		if body, err = historyBody(call, rec2); err != nil {
+			return 0, nil, err
+		}
+	}
+	vars := m.vars("")
+	vars["call"], vars["fn"] = call, fn
+	ctx, cancel := context.WithTimeout(ctx, mapTimeout)
+	defer cancel()
+	status, data, err := m.doWith(ctx, vars, body)
+	m.mu.Lock()
+	m.lastErr = ""
+	if err != nil {
+		m.lastErr = err.Error()
+	}
+	m.mu.Unlock()
+	return status, data, err
+}
+
+// historyBody is the canonical body of a history call: the named parameters of the platform function.
+func historyBody(call string, rec Record) ([]byte, error) {
+	switch call {
+	case "put":
+		return json.Marshal(map[string]any{"p_session": rec.Text("session"), "p_seq_start": rec["seq_start"], "p_seq_end": rec["seq_end"],
+			"p_sealed": rec.Text("sealed"), "p_key_id": rec.Text("key_id"), "p_holder": rec.Text("holder")})
+	case "close":
+		return json.Marshal(map[string]any{"p_session": rec.Text("session"), "p_lost": rec.Bool("lost")})
+	}
+	at := rec.Time("at")
+	return json.Marshal(map[string]any{"p_id": rec.Text("id"), "p_relay": rec.Text("relay_id"), "p_at": at.UTC().Format(time.RFC3339Nano), "p_kind": rec.Text("kind"),
+		"p_account": rec.Text("account"), "p_device_hash": rec.Text("device_hash"), "p_world": rec.Text("world"), "p_detail": rec["detail"]})
 }

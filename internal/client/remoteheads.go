@@ -171,7 +171,7 @@ func (c *Client) headInput(in head.Info, x head.Input) {
 		if in.Remote && c.headWindowKey(in, x) {
 			return // a window key acts on that display's layout, never this terminal's
 		}
-		if s := c.sessions[x.Session]; s != nil && s != c.fg {
+		if s := c.sessionRef(x.Session); s != nil && s != c.fg() {
 			c.foreground(s, true)
 		}
 		if b := keyBytes(x.Key); b != "" {
@@ -187,11 +187,11 @@ func (c *Client) headInput(in head.Info, x head.Input) {
 		}
 	case head.Telnet:
 		local, ok := x.Data.(bool)
-		s := c.sessions[x.Session]
+		s := c.sessionRef(x.Session)
 		if !ok || s == nil {
 			return
 		}
-		if s != c.fg {
+		if s != c.fg() {
 			c.foreground(s, true)
 		}
 		if local {

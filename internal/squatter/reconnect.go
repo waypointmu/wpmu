@@ -23,7 +23,7 @@ func (b *backend) reconnect(p wire.Peer, session string) (proto.SessionInfo, err
 		return proto.SessionInfo{}, wire.Errf(proto.ErrNoSuchSession, "no such session")
 	}
 	ss.mu.Lock()
-	world, host, port, tls, ended := ss.world, ss.host, ss.port, ss.tls, ss.state == proto.StateEnded
+	world, host, port, tls, ended, ord := ss.world, ss.host, ss.port, ss.tls, ss.state == proto.StateEnded, ss.ord
 	ss.mu.Unlock()
 	if !ended {
 		return proto.SessionInfo{}, wire.Errf(proto.ErrBadRequest, world+" is still connected")
@@ -41,6 +41,7 @@ func (b *backend) reconnect(p wire.Peer, session string) (proto.SessionInfo, err
 		if t.Ref == "" && !strings.HasPrefix(world, "(unnamed") {
 			t.Name = world
 		}
+		t.Fresh = ord > 1 // a further session of its world comes back as one, beside the first
 		id, err = b.s.host.Connect(t)
 	}); e != nil {
 		return proto.SessionInfo{}, e
@@ -52,5 +53,5 @@ func (b *backend) reconnect(p wire.Peer, session string) (proto.SessionInfo, err
 	if ns == nil {
 		return proto.SessionInfo{}, wire.Errf(proto.ErrInternal, "wpmu opened the connection but did not report it")
 	}
-	return ns.info(p.DeviceID()), nil
+	return gateIDs(p, ns.info(p.DeviceID())), nil
 }

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -316,7 +317,7 @@ func TestSquatterOffByDefaultAndVariablesApply(t *testing.T) {
 	c.Do(func(in *gtfparser.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
-		if id := c.sessions["w"].squatID; id != "" {
+		if id := c.sess("w").squatID; id != "" {
 			t.Errorf("session id %q while off", id)
 		}
 	})
@@ -900,5 +901,139 @@ func TestSquatterForwardsTheRawGameStream(t *testing.T) {
 	}
 	if strings.Contains(txt, "secret plans") {
 		t.Fatalf("the gag does not hold locally:\n%s", txt)
+	}
+}
+
+// worldNames lists the defined worlds' names.
+func worldNames(c *Client) []string {
+	var out []string
+	c.Do(func(in *gtfparser.Interp) {
+		for _, w := range in.Worlds() {
+			out = append(out, w.Name)
+		}
+	})
+	return out
+}
+
+func liveSessions(c *Client) (n int) {
+	c.Do(func(*gtfparser.Interp) {
+		for _, s := range c.order() {
+			if !s.dead() {
+				n++
+			}
+		}
+	})
+	return
+}
+
+func TestSquatterAdhocConnectFindsOrReuses(t *testing.T) {
+	cases := []struct {
+		name      string
+		setup     []string
+		peer      proto.World
+		wantWorld []string // the defined worlds afterwards
+		wantLogin bool     // the engine sends the saved login
+	}{
+		{"saved world, same name", []string{"/addworld trek god pw localhost 4000"},
+			proto.World{Name: "trek", Host: "localhost", Port: 4000}, []string{"trek"}, false},
+		{"saved world, other case", []string{"/addworld trek god pw localhost 4000"},
+			proto.World{Name: "TREK", Host: "localhost", Port: 4000}, []string{"trek"}, false},
+		{"saved world is the only one at the address", []string{"/addworld trek god pw localhost 4000"},
+			proto.World{Name: "my game", Host: "localhost", Port: 4000}, []string{"trek"}, false},
+		{"no saved world: a temp one with the peer's name", nil,
+			proto.World{Name: "trek", Host: "localhost", Port: 4000}, []string{"trek"}, false},
+		{"same name, other address: a distinct stable record", []string{"/addworld trek god pw otherhost 4000"},
+			proto.World{Name: "trek", Host: "localhost", Port: 4000}, []string{"trek", "trek-localhost-4000"}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _, d := squatClient(t)
+			c.Do(func(in *gtfparser.Interp) {
+				for _, l := range tc.setup {
+					in.Exec(l)
+				}
+			})
+			pc, _ := pairPeer(t, c, "operator", "tester")
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			first, err := pc.Connect(ctx, tc.peer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			<-d.srv
+			second, err := pc.Connect(ctx, tc.peer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if first.ID != second.ID {
+				t.Fatalf("a second connect made another session: %q then %q", first.ID, second.ID)
+			}
+			if got := worldNames(c); strings.Join(got, ",") != strings.Join(tc.wantWorld, ",") {
+				t.Fatalf("worlds %v, want %v (no name-2 allowed)", got, tc.wantWorld)
+			}
+			if n := liveSessions(c); n != 1 {
+				t.Fatalf("%d live sessions, want 1", n)
+			}
+			select {
+			case <-d.srv:
+				t.Fatal("a second game connection was dialled")
+			default:
+			}
+		})
+	}
+}
+
+// The reply to session.connect is the session this call made, not the last one any squatOpen saw
+// (squatHost.Connect no longer reads a global). A hook cannot be made to connect another world
+// inside the command deterministically (CONNECT and LOGIN run later, on the dial goroutine), so
+// this checks the selection with sessions of other worlds opened before and by a script call.
+func TestSquatterConnectReplyIsTheSessionThisCallMade(t *testing.T) {
+	c, _, d := squatClient(t)
+	c.Do(func(in *gtfparser.Interp) {
+		in.Exec("/addworld other god pw localhost 4001")
+		in.Exec("/connect -b other")
+	})
+	<-d.srv
+	pc, _ := pairPeer(t, c, "operator", "tester")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	info, err := pc.Connect(ctx, proto.World{Name: "trek", Host: "localhost", Port: 4000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-d.srv
+	if info.Name != "trek" {
+		t.Fatalf("the reply names %+v, not the session this connect made", info)
+	}
+	// a connect that cannot start still fails, with the engine's reason
+	if _, err := pc.Connect(ctx, proto.World{Ref: "nosuchworld"}); err == nil {
+		t.Fatal("connect to an undefined world succeeded")
+	}
+}
+
+func TestRelayDoctorListsSessions(t *testing.T) {
+	c, _, d := squatClient(t)
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld trek god pw localhost 4000") })
+	pc, _ := pairPeer(t, c, "operator", "tester")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	info, err := pc.Connect(ctx, proto.World{Name: "trek", Host: "localhost", Port: 4000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-d.srv
+	var lines []string
+	c.Do(func(*gtfparser.Interp) { lines = c.relayDoctor() })
+	all := strings.Join(lines, "\n")
+	for _, want := range []string{"engine pid " + strconv.Itoa(os.Getpid()), "squatter: on", "squatter sessions held: 1",
+		"client sessions: 1", "trek", "localhost:4000", "kind=engine", "squat id=" + info.ID, "other wpmu instances"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("doctor output lacks %q:\n%s", want, all)
+		}
+	}
+	for _, l := range lines {
+		if !strings.HasPrefix(l, "% ") {
+			t.Errorf("line without \"%% \": %q", l)
+		}
 	}
 }

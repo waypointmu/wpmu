@@ -488,6 +488,9 @@ func (c *Client) rememberEmoji(e string) {
 
 // /emoji pick
 func (c *Client) cmdEmojiPick(*gtfparser.Interp) gtfparser.Value {
+	if c.readerAlt("emoji") {
+		return gtfparser.Int(1)
+	}
 	if !c.ui.Visual {
 		c.termNote("% /emoji pick needs visual mode (/visual on).")
 		return gtfparser.Int(0)

@@ -46,8 +46,8 @@ func (c *Client) squatLocalView() {
 		return
 	}
 	id := ""
-	if c.fg != nil {
-		id = c.fg.squatID
+	if c.fg() != nil {
+		id = c.fg().squatID
 	}
 	if id != c.sq.lastView {
 		c.sq.lastView = id
@@ -69,8 +69,8 @@ func (c *Client) squatLocalTyping() {
 		return
 	}
 	id := ""
-	if c.fg != nil {
-		id = c.fg.squatID
+	if c.fg() != nil {
+		id = c.fg().squatID
 	}
 	on := id != "" && !c.ui.Hidden && c.in.Input().Text() != ""
 	c.sq.sq.LocalTyping(id, on)

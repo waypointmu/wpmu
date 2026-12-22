@@ -135,7 +135,7 @@ func (c *Client) devtoolsEvalOpt(lang, world, code string, record bool, done fun
 				v = c.in.Exec(code)
 			}
 		}
-		if s := c.sessions[world]; s != nil {
+		if s := c.sess(world); s != nil {
 			c.withWorld(s, run)
 		} else {
 			run()
@@ -213,6 +213,9 @@ func (c *Client) cmdDevtools(_ *gtfparser.Interp, args string) gtfparser.Value {
 		c.devtoolsClose()
 		return gtfparser.Int(1)
 	case "", "console", "net", "network", "events", "elements", "sources", "storage", "perf", "performance":
+		if c.readerAlt("devtools") {
+			return gtfparser.Int(1)
+		}
 		if c.cfg.Headless || !c.ui.Visual {
 			c.termNote("% devtools: needs the visual screen (/visual on); /devtools eval and /devtools export work anywhere.")
 			return gtfparser.Int(0)

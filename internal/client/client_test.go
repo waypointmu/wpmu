@@ -339,12 +339,12 @@ func TestPromptStaysWhenTextArrivesAfterIt(t *testing.T) {
 	srv.Send([]byte("bulletin board news\r\n"))
 	waitScreen(t, c, scr, "bulletin board news")
 	var prompt string
-	c.Do(func(*gtfparser.Interp) { prompt = c.fg.prompt })
+	c.Do(func(*gtfparser.Interp) { prompt = c.fg().prompt })
 	if prompt != "CobraNet>" {
 		t.Fatalf("the prompt went when text arrived after it: %q\n%s", prompt, scr.Dump())
 	}
 	c.Do(func(in *gtfparser.Interp) { in.Exec("/send answer") })
-	c.Do(func(*gtfparser.Interp) { prompt = c.fg.prompt })
+	c.Do(func(*gtfparser.Interp) { prompt = c.fg().prompt })
 	if prompt != "" {
 		t.Fatalf("the prompt stayed after the player answered: %q", prompt)
 	}

@@ -17,6 +17,7 @@ import (
 	"runtime"
 
 	"github.com/waypointmu/waypointmu/paths"
+	"github.com/waypointmu/wpmu/internal/relay"
 	"github.com/waypointmu/wpmu/internal/squatter"
 )
 
@@ -34,7 +35,7 @@ func systemHome() string {
 }
 
 // the squatter's state folder follows the data folder
-func init() { squatter.DataDir = dataDirFor }
+func init() { squatter.DataDir = dataDirFor; relay.DataDir = dataDirFor }
 
 func pathsEnvFor(goos, home, sysHome string, getenv func(string) string) paths.Env {
 	if home == "" {

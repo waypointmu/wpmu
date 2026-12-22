@@ -33,13 +33,18 @@ func (c *Client) install() {
 	in.RegisterCommand("remote", c.cmdRemote)       // remotectl.go
 	c.installPackageCommands()                      // relayworld.go: /package names attached worlds by relay identity
 	c.installGameType()                             // gametype.go: /gametype, gametype(), gametype_info()
+	c.installConnectDisplay()                       // worlddlg.go: /connect takes a display name
 	c.installAddworld()                             // addworld.go: /addworld with per-world settings
 	c.installRelayMaps()                            // relaymaps.go: /relaymap and relay_count/relay_field
 	c.installWorldDialogs()                         // worlddlg.go: wpmu_dialog() and wpmu_typed() (cairn-worlds.tf)
 	in.RegisterCommand("diaglog", c.cmdDiaglog)     // diaglog.go
+	c.installReader()                               // reader.go: /status /last /room /vitals /bar
 	c.installRecall()                               // recallattrs.go: /recall keeps the lines' attributes
 	tf.WrapConnect(in, wpmuRelays{c})               // /connect -r and -L (relays.go)
 	in.RegisterCommand("relayadmin", c.cmdRelayAdmin)
+	in.RegisterCommand("assume", c.cmdAssume)     // control.go: take control of a shared session (typed only)
+	in.RegisterCommand("release", c.cmdRelease)   // control.go: give it back
+	in.RegisterCommand("registry", c.cmdRegistry) // registrycmd.go
 	funcs := map[string]fnf{
 		// gmcp()/msdp() keep real tf's meaning (send); the readers are new names.
 		"gmcp": c.fnGmcpSend, "msdp": c.fnMsdpSend,

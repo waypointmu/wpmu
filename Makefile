@@ -7,7 +7,7 @@ LDFLAGS = -s -w -X $(PKG).versionOverride=$(VERSION) -X $(PKG).buildSource=$(she
 # dependencies come from tagged releases (go.mod); a go.work in a parent folder is ignored unless GOWORK is set
 export GOWORK ?= off
 
-.PHONY: alpha beta release all build run test vet vet-windows fmt wiki helpcheck help-fixture compat dist dist-all dist-windows packages clean
+.PHONY: alpha beta release all build run test vet vet-windows fmt wiki helpcheck help-fixture help-next compat dist dist-all dist-windows packages clean
 
 all: build
 
@@ -57,6 +57,17 @@ help-fixture:
 	mkdir -p testdata/libs/help && cd testdata/libs/help && tar -xf $(abspath $(WPK))
 	v=$$(python3 -c 'import json;print(json.load(open("testdata/libs/help/manifest.json"))["version"])') && \
 	  mv testdata/libs/help/manifest.json testdata/libs/help-$$v.manifest.json
+
+# testdata/libs-next/help is the NEXT help content: the help package's files as the help repository holds them now, before a release
+# of it exists. The tests read it (help_test.go) so that a command added here must have its page before the help is released; the
+# pinned release above stays exactly as released (libs_test.go checks that). When the help is released, make help-fixture with it,
+# raise helpMinVersion, and make help-next again (it then equals the release).
+#   make help-next HELP=../waypointmu-libs/help/files
+help-next:
+	@test -n "$(HELP)" || { echo "HELP is required: the help/files folder of the help repository"; exit 2; }
+	rm -fr testdata/libs-next/help
+	mkdir -p testdata/libs-next/help
+	cp -R $(HELP)/topics $(HELP)/tf-manual-topics.txt testdata/libs-next/help/
 
 # build the GitHub wiki pages from the help topics into build/wiki (publishing is a separate step: help/README.md)
 wiki:

@@ -35,7 +35,7 @@ func (s *Session) scriptWorld() string {
 
 // scriptWorld turns a world name (a TF name or already a script world) into the script world.
 func (c *Client) scriptWorld(name string) string {
-	if s := c.sessions[name]; s != nil && s.key != "" {
+	if s := c.sess(name); s != nil && s.key != "" {
 		return s.key
 	}
 	return name
@@ -43,7 +43,7 @@ func (c *Client) scriptWorld(name string) string {
 
 // tfWorld turns a script world back into the TF name (the world's settings, its echo state).
 func (c *Client) tfWorld(name string) string {
-	if s := c.sessions[name]; s != nil {
+	if s := c.sess(name); s != nil {
 		return s.World.Name
 	}
 	return name

@@ -1,5 +1,7 @@
 # SWP-GTF: the wpmu extension to SWP / TFSP (version 1)
 
+> Control (sections 9 and 10) is described in [SQUATTER-CONTROL.md](SQUATTER-CONTROL.md): `/assume`, `/release`, the lock and the control records.
+
 Shared control between wpmu (WaypointMU, the squatter built into it) and SquatClient, negotiated on top of
 the protocol both already speak (SWP v1 and its tf-squatterd dialect TFSP, endpoint `/tfsp`; see the
 reference docs PROTOCOL.md, TF-SQUATTER.md in squatClientDaemon). Nothing here changes a byte for a
@@ -246,12 +248,20 @@ after a wpmu restart than before it. Revisions are opaque: compare for equality 
 
 ## 9. control.* for extension peers
 
+> `control.set` is retired (nothing changes because of it, nothing we build sends it). It is still answered, for a plain peer,
+> exactly as below. Control itself comes from `/assume`, `/release` and the lock; see [SQUATTER-CONTROL.md](SQUATTER-CONTROL.md).
+
 `control.get` / `control.set` still answer `input:"both"`, `automation:"tf"` (the real model: everyone
 types, wpmu's triggers run). For a peer with the extension the `control.state` also has
 `"shared":{"model":"shared","naws":"<policy>","cols":<width told to the game>,"attached":<n clients attached to the session>}`.
 `control.set` changes nothing and does not fail.
 
 ## 10. Reserved: macro / trigger / gag sync (not implemented)
+
+> **Superseded by 35-38 (proposed), 2026-12-21, in part (38).** The "Exactly-once rule" (a macro executes on
+> the side that owns the game connection) is replaced for game effects by "only the controller" (display effects
+> run on every rendering client). The reserved `macro.*` family itself is not built and is not changed by this.
+
 
 Reserved so that the negotiation and the namespace need no change later.
 
@@ -305,7 +315,7 @@ truth. Feature flag `layouts`. Macro/script sync is section 10; script upload ke
    `data.current` and retry; update from `world.changed`; show `saved`/`saveError`.
 6. Treat `unsupported` as "not available here", `policy_denied` as "the owner forbids this", `rate_limited`
    as back off.
-7. Never assume `control.set` changed anything; read `control.state`.
+7. Do not send `control.set`: it is retired and changes nothing. Read `control.state`; use the lock for control.
 8. A peer must not send a feature message that was not agreed.
 
 ## 13. Examples

@@ -15,6 +15,7 @@ package client
 
 import (
 	"errors"
+	"github.com/waypointmu/wpmu/internal/registry"
 	"os"
 	"sort"
 	"strings"
@@ -32,8 +33,20 @@ import (
 // relayWorldsState is the book as displays know it.
 type relayWorldsState struct {
 	host  *remote.WorldsHost
-	rev   uint64 // the book's revision: one more per change told
-	quiet bool   // a display's edit runs: it tells its one change itself when done
+	rev   uint64            // the book's revision: one more per change told
+	quiet bool              // a display's edit runs: it tells its one change itself when done
+	ids   map[string]string // lower-cased name -> record id of the worlds told so far, so a delete can name the id it removed
+}
+
+// rememberWorldID keeps the id of the listed world called name.
+func (c *Client) rememberWorldID(name, id string) {
+	if id == "" {
+		return
+	}
+	if c.rw.ids == nil {
+		c.rw.ids = map[string]string{}
+	}
+	c.rw.ids[strings.ToLower(name)] = id
 }
 
 // relayWorldsHost is the ext.head worlds host (made once, for remoteHeadServer).
@@ -55,11 +68,12 @@ func listed(w gtfparser.WorldInfo) bool {
 
 // relayWorld is one world as displays see it.
 func (c *Client) relayWorld(w gtfparser.WorldInfo) wire.RelayWorld {
-	r := wire.RelayWorld{TFWorld: tfWorld(w)}
+	r := wire.RelayWorld{TFWorld: tfWorld(w), ID: w.ID}
+	c.rememberWorldID(w.Name, w.ID)
 	r.MFile = "" // a macro file is code: never shown to displays
 	r.Group, _ = c.ws.book.Setting(w.Name, world.GroupSetting)
 	r.GameType, _ = c.ws.book.Setting(w.Name, world.GameTypeSetting)
-	if s := c.sessions[w.Name]; s != nil && !s.dead() && s.squatID != "" {
+	if s := c.sess(w.Name); s != nil && !s.dead() && s.squatID != "" {
 		r.Session = s.squatID
 	}
 	return r
@@ -69,13 +83,8 @@ func (c *Client) relayWorld(w gtfparser.WorldInfo) wire.RelayWorld {
 func (b relayBook) Worlds() wire.WorldsList {
 	c := b.c
 	l := wire.WorldsList{Worlds: []wire.RelayWorld{}, Rev: c.rw.rev}
-	ws := c.in.Worlds()
-	sortWorlds(ws)
 	seen := map[string]bool{}
-	for _, w := range ws {
-		if !listed(w) {
-			continue
-		}
+	for _, w := range c.worldList(registry.WorldsForDisplays) {
 		r := c.relayWorld(w)
 		l.Worlds = append(l.Worlds, r)
 		if g := r.Group; g != "" && !seen[strings.ToLower(g)] {
@@ -95,7 +104,10 @@ func (c *Client) relayWorldChanged(op, name, oldName string) {
 		return
 	}
 	ch := wire.WorldsChange{Op: op, Name: name, OldName: oldName, Author: c.worldAuthor}
-	if op != wire.WorldsOpDelete {
+	if op == wire.WorldsOpDelete {
+		ch.ID = c.rw.ids[strings.ToLower(name)]
+		delete(c.rw.ids, strings.ToLower(name))
+	} else {
 		w, ok := c.in.World(name)
 		if !ok {
 			return
@@ -104,7 +116,7 @@ func (c *Client) relayWorldChanged(op, name, oldName string) {
 			return
 		}
 		r := c.relayWorld(w)
-		ch.World = &r
+		ch.World, ch.ID = &r, r.ID
 	}
 	c.tellWorldChange(&ch)
 }
@@ -172,6 +184,14 @@ func (b relayBook) EditWorld(e remote.WorldEdit) (remote.WorldEditResult, error)
 			return res, err
 		}
 	}
+	if e.ID != "" && e.Op != wire.WorldsOpPut {
+		// the record id names the world; the name is only for peers that have no ids
+		w, ok := c.worldByID(e.ID)
+		if !ok {
+			return res, remote.ErrWorldNotFound
+		}
+		e.Name, se.Name = w.Name, w.Name
+	}
 	var old *gtfparser.WorldInfo
 	if w, ok := c.in.World(e.Name); ok {
 		old = &w
@@ -206,6 +226,12 @@ func (b relayBook) EditWorld(e remote.WorldEdit) (remote.WorldEditResult, error)
 	}
 
 	ch := wire.WorldsChange{Op: e.Op, Name: e.Name, Created: r.Created, Author: e.Author}
+	if old != nil {
+		ch.ID = old.ID // delete has nothing left to read it from; a rename keeps it
+	}
+	if e.Op == wire.WorldsOpDelete {
+		delete(c.rw.ids, strings.ToLower(e.Name))
+	}
 	if e.Op == wire.WorldsOpRename {
 		ch.Name, ch.OldName = e.NewName, e.Name
 	}
@@ -214,7 +240,7 @@ func (b relayBook) EditWorld(e remote.WorldEdit) (remote.WorldEditResult, error)
 		if w, ok := c.in.World(ch.Name); ok {
 			now = &w
 			rw := c.relayWorld(w)
-			ch.World = &rw
+			ch.World, ch.ID = &rw, rw.ID
 		}
 	}
 	c.tellWorldChange(&ch)

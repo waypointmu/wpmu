@@ -38,6 +38,10 @@ const (
 	StatusGone = websocket.StatusCode(4404)
 	// StatusElsewhere closes an &if=free attach to a game another device is showing.
 	StatusElsewhere = websocket.StatusCode(4409)
+	// StatusLost closes an attach to a game the relay lost when it stopped without carrying it over
+	// (a crash), after the text its spill kept was sent: the game connection is gone, but the
+	// history is not.
+	StatusLost = websocket.StatusCode(4410)
 )
 
 var (
@@ -115,10 +119,9 @@ func writeText(conn *websocket.Conn, p []byte) error {
 	return conn.Write(ctx, websocket.MessageText, p)
 }
 
-// resumableBy reports whether s is a game the signed-in player sub may list and attach to. A game
-// whose client negotiates MCCP itself cannot be joined by another page.
+// resumableBy reports whether s is a game the signed-in player sub may list and attach to.
 func (s *bridgeSession) resumableBy(sub string) bool {
-	return s.grant != nil && !s.grant.guest && s.grant.sub == sub && s.stream != nil
+	return s.grant != nil && !s.grant.guest && s.grant.sub == sub
 }
 
 // openGames is the games sub has open here, oldest first.
@@ -155,7 +158,7 @@ func (b *Bridge) claimable(g *grant, id string, t target, device string, ifFree 
 		return nil, gameEnded
 	}
 	s.mu.Lock()
-	closed, busy, owner := s.closed, s.ws != nil && s.device != device, s.device
+	closed, busy, owner := s.closed, s.attachedLocked() && s.device != device, s.device
 	s.mu.Unlock()
 	switch {
 	case closed:
@@ -248,7 +251,13 @@ const maxHistory = 256 << 10
 type history struct {
 	text  []byte
 	state int
+	base  int64 // bytes cut from the front so far: text[0] is offset base of the game's whole text
+	// sink, if set, is given each run of new text and its offset before anything is cut (spill.go).
+	sink func(off int64, p []byte)
 }
+
+// total is the offset just past the last byte of text: a head that has seen everything has seen this much.
+func (h *history) total() int64 { return h.base + int64(len(h.text)) }
 
 const (
 	histData = iota
@@ -259,6 +268,7 @@ const (
 )
 
 func (h *history) feed(p []byte) {
+	before := len(h.text)
 	for _, c := range p {
 		switch h.state {
 		case histData:
@@ -293,6 +303,9 @@ func (h *history) feed(p []byte) {
 			}
 		}
 	}
+	if h.sink != nil && len(h.text) > before {
+		h.sink(h.base+int64(before), h.text[before:])
+	}
 	// cut at a line, and not on every read
 	if len(h.text) > maxHistory+maxHistory/4 {
 		from := len(h.text) - maxHistory
@@ -305,6 +318,51 @@ func (h *history) feed(p []byte) {
 		for from < len(h.text) && h.text[from] == 255 {
 			from++
 		}
+		h.base += int64(from)
 		h.text = append([]byte(nil), h.text[from:]...)
 	}
+}
+
+// serveLost answers a head that asks to resume a session the relay lost (relay_history_spill: the
+// relay died with the game open). The game connection is gone, so there is nothing to attach to:
+// the head gets {"type":"lost","id":..,"from":..,"start":..,"end":..,"gap":..,"at":..}, then the
+// text the spill kept from the head's offset (start is where it begins, end where the kept text
+// stops), then the close StatusLost. gap is "before" when the kept text starts after the head's
+// offset (some of what it missed is gone), "after" when the head's offset is beyond what was kept,
+// and absent when the head has everything. It reports false when the session is not such a game.
+func (b *Bridge) serveLost(conn *websocket.Conn, g *grant, id string, t target, m headMode) bool {
+	if b.spills == nil || g.guest {
+		return false
+	}
+	data, start, end, ls, ok := b.spills.lostTail(g.sub, id, t, m.from)
+	if !ok {
+		return false
+	}
+	if err := writeAuthMsg(conn, "", true, b.uploads != nil, false); err != nil {
+		_ = conn.CloseNow()
+		return true
+	}
+	f := map[string]any{"type": "lost", "id": id, "from": m.from, "start": start, "end": end, "at": ls.LostAt.UTC().Format(time.RFC3339),
+		"reason": "the game connection was lost when the relay stopped"}
+	switch {
+	case m.from > end:
+		f["gap"] = "after"
+	case m.from >= 0 && start > m.from:
+		f["gap"] = "before"
+	case m.from < 0 && !m.history:
+		data = nil
+	}
+	if ls.Last > end && f["gap"] == nil {
+		f["gap"] = "after" // the record knew of text the disk never got
+	}
+	raw, _ := json.Marshal(f)
+	if writeText(conn, raw) == nil && len(data) > 0 {
+		ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
+		_ = conn.Write(ctx, websocket.MessageBinary, data)
+		cancel()
+	}
+	_ = conn.Close(StatusLost, "the game connection was lost; the kept text was sent")
+	gap, _ := f["gap"].(string)
+	b.tellLost(LostNotice{Session: ls, Kept: end - start, Gap: gap, Served: true})
+	return true
 }

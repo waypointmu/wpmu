@@ -430,8 +430,10 @@ func TestAdhocConnectKeepsNameAndFgFlag(t *testing.T) {
 		t.Fatalf("%+v %v", info, err)
 	}
 	<-d.srv
+	// a name held by a world at another address gets the stable record name <name>-<host>-<port>, never
+	// name-2 or name-3 (relay-connect: adhocWorld)
 	info2, err := pc.Connect(ctx, proto.World{Name: "adhoc", Host: "localhost", Port: 4002})
-	if err != nil || info2.Name != "adhoc-2" {
+	if err != nil || info2.Name != "adhoc-localhost-4002" {
 		t.Fatalf("%+v %v", info2, err)
 	}
 	<-d.srv

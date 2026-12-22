@@ -149,10 +149,10 @@ func (c *Client) tfUsesKey(s string) bool {
 
 // mudletKey offers a key to the foreground world's Mudlet layer; true when a binding took it.
 func (c *Client) mudletKey(s string) bool {
-	if c.ls == nil || c.fg == nil {
+	if c.ls == nil || c.fg() == nil {
 		return false
 	}
-	l := c.ls.mudlet[c.fg.scriptWorld()]
+	l := c.ls.mudlet[c.fg().scriptWorld()]
 	if l == nil {
 		return false
 	}

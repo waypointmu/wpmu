@@ -126,7 +126,7 @@ func (c *Client) hintContexts() []string {
 	if c.pmenu != nil {
 		out = append(out, "menu")
 	}
-	if s := c.fg; s != nil && s.conn == nil && !s.connectedAt.IsZero() {
+	if s := c.fg(); s != nil && s.conn == nil && !s.connectedAt.IsZero() {
 		out = append(out, "session:disconnected")
 	}
 	if w, ok := shortcodeAt(c.in.Input().Text()); ok && w {
@@ -182,6 +182,9 @@ func (c *Client) hintBarWanted(panels int) bool {
 
 // readerMode reports whether wpmu runs for a screen reader (no bar: linear output).
 func (c *Client) readerMode() bool {
+	if c.readerOn() {
+		return true
+	}
 	switch strings.ToLower(strings.TrimSpace(c.in.Var("wpmu_reader"))) {
 	case "on", "1", "yes":
 		return true

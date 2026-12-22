@@ -66,7 +66,7 @@ func (c *Client) captureEnded(s *Session) {
 
 // quietRead runs a quiet read on world for whoever already passed the permission check.
 func (c *Client) quietRead(world string, cmds []string, o wsess.CaptureOptions, done func([]line.Line, error)) {
-	s := c.sessions[world]
+	s := c.sess(world)
 	if s == nil || s.dead() {
 		done(nil, wsess.ErrCaptureEnded)
 		return
@@ -145,10 +145,8 @@ func (j jsSessions) Capture(world string, cmds []string, o wsess.CaptureOptions,
 // hold (or not connected) answers ErrCaptureEnded.
 func (c *Client) relayCapture(_ wire.Peer, sess string, cmds []string, o wsess.CaptureOptions, done func([]string, error)) {
 	var s *Session
-	for _, x := range c.order {
-		if x.squatID == sess && sess != "" {
-			s = x
-		}
+	if rec := c.reg().BySquat(sess); rec != nil {
+		s = rec.Obj
 	}
 	if s == nil || s.remote != nil || !s.open() {
 		done(nil, wsess.ErrCaptureEnded)

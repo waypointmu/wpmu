@@ -153,7 +153,7 @@ func (b *backend) List(p wire.Peer) []proto.SessionInfo {
 	list := b.s.sessionList()
 	out := make([]proto.SessionInfo, 0, len(list))
 	for _, ss := range list {
-		out = append(out, ss.info(p.DeviceID()))
+		out = append(out, gateIDs(p, ss.info(p.DeviceID())))
 	}
 	return out
 }
@@ -163,13 +163,17 @@ func (b *backend) Connect(ctx context.Context, p wire.Peer, req wire.ConnectReq)
 		return proto.SessionInfo{}, err
 	}
 	w := req.World
-	if w.Ref == "" && (w.Host == "" || w.Port <= 0 || w.Port > 65535) {
+	ids := wire.AgreedIDs(p)
+	if !ids {
+		w.RefID, w.Fresh = "", false
+	}
+	if w.Ref == "" && w.RefID == "" && (w.Host == "" || w.Port <= 0 || w.Port > 65535) {
 		return proto.SessionInfo{}, wire.Errf(proto.ErrBadRequest, "session.connect needs a world ref, or host and port")
 	}
 	var id string
 	var err error
 	if e := b.hostDo(func() {
-		id, err = b.s.host.Connect(ConnectTarget{Ref: w.Ref, Name: w.Name, Host: w.Host, Port: w.Port, TLS: w.TLS})
+		id, err = b.s.host.Connect(ConnectTarget{Ref: w.Ref, Name: w.Name, Host: w.Host, Port: w.Port, TLS: w.TLS, RefID: w.RefID, Fresh: w.Fresh})
 	}); e != nil {
 		return proto.SessionInfo{}, e
 	}
@@ -180,7 +184,7 @@ func (b *backend) Connect(ctx context.Context, p wire.Peer, req wire.ConnectReq)
 	if ss == nil {
 		return proto.SessionInfo{}, wire.Errf(proto.ErrInternal, "wpmu opened the connection but did not report it")
 	}
-	return ss.info(p.DeviceID()), nil
+	return gateIDs(p, ss.info(p.DeviceID())), nil
 }
 
 func (b *backend) Disconnect(p wire.Peer, session string) error {
@@ -251,6 +255,9 @@ func (b *backend) send(p wire.Peer, session, text string, secret bool) error {
 	}
 	if ss.endedState() {
 		return wire.Errf(proto.ErrSessionEnded, "the connection has ended")
+	}
+	if err := b.s.controlInput(p, session); err != nil { // another client controls the session (feature lock)
+		return err
 	}
 	g := b.s.gtfOf(p)
 	if g != nil {

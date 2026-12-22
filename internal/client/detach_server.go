@@ -640,7 +640,7 @@ func (s *doorServer) writeInfo() {
 
 func (c *Client) worldNames() []string {
 	var out []string
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		if !s.dead() {
 			out = append(out, s.World.Name)
 		}

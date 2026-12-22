@@ -39,7 +39,7 @@ type gmcpSender struct{ c *Client }
 
 // SendGMCP sends one payload ("Package.Name data") on the world's connection, through its writer.
 func (g gmcpSender) SendGMCP(world string, payload []byte) error {
-	s := g.c.sessions[world]
+	s := g.c.sess(world)
 	if s == nil {
 		return errors.New("gmcp: no connection to " + world)
 	}

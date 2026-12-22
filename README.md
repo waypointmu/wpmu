@@ -131,6 +131,78 @@ colour that would not show on your terminal's background is lightened, with its 
 as sent). Only the screen changes: logs, `/recall`, copied text and attached displays keep what the game sent.
 `/set theme=light` for a light terminal that does not say.
 
+## Shared sessions and control
+
+When a wpmu relay is shared (`/relay on`, or `wpmu --headless` with `/set squatter=on`), several clients can look at
+one game connection. One of them controls it at a time: its typed input reaches the game, and its scripts send the
+automatic lines. The others look. When no client holds control, the relay that owns the connection does, and its own
+scripts run.
+
+```
+/assume  [session|world]     take control of the foreground session (or the one named)
+/release [session|world]     give it back to the relay
+/relay who                   who is attached, and who controls each session
+```
+
+- Both commands work only when typed at the keyboard, never from a script or remote control.
+- While a client other than the relay controls a session, the relay's triggers, timers and hooks for that world do not
+  send anything. Lines you type and the aliases they run still go out, and display effects (gag, hilite) still apply.
+- A controller must be heard from within 45 seconds, and one that stays silent for 10 minutes loses control. One that
+  drops its connection keeps control for its device for 30 seconds, then control returns to the relay.
+- You are told, in a `%` line, whenever someone other than your current client changes control. The status line shows
+  `CONTROL: another client` (or `an admin`) while the foreground session is not controlled by the relay itself.
+- Scripts can react: the `CONTROL` hook fires on every change, and `control()` and `control_mine()` say who controls a
+  world's session.
+- On a relay that serves several players (`relay_bridge`), the same control is available with `/set relay_control=on`,
+  and an administrator can view a player's session, or take control of it, only with a reason and with each step audited.
+
+`/control` is a TinyFugue command and is not used. The details, the timers and the wire frames are in
+`docs/SQUATTER-CONTROL.md`.
+
+## History
+
+wpmu keeps each world's scrollback in a file under its data folder (`/set scrollback_store`, on by default;
+`scrollback_store_mb` caps the file, 256 MB by default; `--no-buffer` turns it off), so a restart or a crash loses
+nothing.
+
+On a relay that serves several players, history on disk is opt-in: `relay_history_spill=on` writes a signed-in
+player's game text to files that are sealed with a key per account. The rule for relay history is a rolling window of
+the newest lines of each world, so a busy world never pushes out a quiet one, and it is purged when the player closes
+the session completely (no other device of the account still attached). A dropped link, a crashed client or a relay
+restart is not a close. Trimming a database copy happens as a scheduled maintenance purge, not on every upload. Today
+relays bound the disk copy by size (`relay_history_max_bytes`, `relay_history_total_bytes`) and keep lost or orphaned
+sessions for `relay_history_max_days` (7 by default); the line window and the purge on close arrive with the cloud
+services. Storing history on an account, and reading it from another device, is part of those services too: it is
+coming with the cloud services and is not available yet.
+
+## Link compression
+
+A relay can compress the link to a client that asks for it. It is off by default and changes nothing for a client that
+does not ask: `/set squatter_zlink=on` on the relay offers it, and a client that has it switched on (the desktop client's
+`relayCompression` setting, off by default) gets every frame of 256 bytes or more compressed. It helps on a slow or
+metered connection and costs a little processor. It is agreed when the link is made, so reconnect after changing it.
+The game's own MCCP is inflated by the relay either way.
+
+## Reader mode
+
+Screen-reader mode changes how wpmu presents the game, never what a game must send. Everything in it is opt-in.
+
+```
+wpmu -s                              (or --reader, --reader=on|off|auto)
+/set screenreader=on|off|auto        (a /set typed after the start wins)
+WPMU_SCREENREADER=on                 (environment)
+```
+
+- The setting is `screenreader`: `auto` (the default) turns it on only when the environment names a reader
+  (`SCREENREADER=1`, `SCREEN_READER=1` or `EMACSPEAK_DIR` set). wpmu never guesses a reader from the terminal.
+  In order: a `/set` typed after the start, the command line, the startup files, then `WPMU_SCREENREADER`.
+- Game output is written as plain lines in order and only appended: no redraw, no colours, no panels, no status line, no
+  mouse. The input line is one row at the bottom.
+- The game is told "screen reader" (MTTS bit 64) by the connection this client opens. Nothing else about you or your
+  reader is sent.
+- `/status`, `/last [N]`, `/room`, `/vitals` and `/bar` say things on request. `reader_bar` (`once` by default) and
+  `reader_collapse` (off by default) tune the command bar and repeated lines.
+
 ## Quick start
 
 ```

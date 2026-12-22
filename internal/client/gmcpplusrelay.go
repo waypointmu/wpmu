@@ -37,7 +37,7 @@ func (c *Client) gpRelayMux() *mux.Mux {
 	if c.gp.relay == nil {
 		c.gp.relay = mux.New(mux.Options{
 			Send: func(world, pkg string, data json.RawMessage) error {
-				s := c.sessions[world]
+				s := c.sess(world)
 				if s == nil || s.remote != nil || s.conn == nil || !s.open() {
 					return errors.New("not connected")
 				}
@@ -128,7 +128,7 @@ func (c *Client) gpAttachedCaps() mux.Caps {
 
 // gpAttachedJoin asks the relay for an attached world's GMCP+, once its session is there.
 func (c *Client) gpAttachedJoin(st *attachState, world string, info proto.SessionInfo) {
-	s := c.sessions[world]
+	s := c.sess(world)
 	if st.local == nil || s == nil || s.remote == nil || info.State == proto.StateEnded ||
 		!st.local.GPlus() || !c.gpEnabled(s.World.Name) {
 		return
@@ -139,7 +139,7 @@ func (c *Client) gpAttachedJoin(st *attachState, world string, info proto.Sessio
 // GPlusOpen implements remote.LocalGPlus.
 func (r attachRunner) GPlusOpen(world string) {
 	c := r.c
-	s := c.sessions[world]
+	s := c.sess(world)
 	if s == nil || s.remote == nil || c.att != r.st {
 		return
 	}
@@ -170,7 +170,7 @@ func (r attachRunner) GPlusData(world, pkg string, data json.RawMessage) {
 
 // GPlusClose implements remote.LocalGPlus.
 func (r attachRunner) GPlusClose(world, _ string) {
-	if s := r.c.sessions[world]; s != nil && s.remote != nil {
+	if s := r.c.sess(world); s != nil && s.remote != nil {
 		r.c.gpClose(s)
 		r.c.scheduleRender()
 	}
@@ -178,7 +178,7 @@ func (r attachRunner) GPlusClose(world, _ string) {
 
 // gpPlayerSend counts a command made by the player's action on an attached screen as the player's.
 func (c *Client) gpPlayerSend(world string, send func()) {
-	if s := c.sessions[world]; s != nil && s.remote != nil && c.att != nil && c.att.local != nil {
+	if s := c.sess(world); s != nil && s.remote != nil && c.att != nil && c.att.local != nil {
 		c.att.local.Typed(world, send)
 		return
 	}

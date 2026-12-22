@@ -48,7 +48,6 @@ type attachState struct {
 	collect *[]line.Line
 	target  string // host[:port] as given
 	host    string // the suffix of the local world names
-	byID    map[string]*Session
 	state   string
 }
 
@@ -122,7 +121,7 @@ func (c *Client) cmdAttach(_ *gtfparser.Interp, args string) gtfparser.Value {
 	}
 	caps := c.jsCaps()
 	caps.Frontend = display.TUI
-	st := &attachState{target: target, host: host, byID: map[string]*Session{}}
+	st := &attachState{target: target, host: host}
 	name, _ := os.Hostname()
 	// the attached worlds' scripts run here, fed by the relay's stream (attachlocal.go)
 	st.local = remote.NewLocal(remote.LocalConfig{Relay: host, Sink: attachSink{c: c, st: st}, Runner: attachRunner{c: c, st: st},
@@ -153,7 +152,7 @@ func (c *Client) attachDetach() gtfparser.Value {
 	st := c.att
 	c.att = nil
 	go st.link.Close()
-	for _, s := range st.byID {
+	for _, s := range c.reg().Remotes(st.target) {
 		s.endReason = "detached"
 		c.zombie(s)
 	}
@@ -235,13 +234,13 @@ func (c *Client) attachDeliver(st *attachState, batch []head.Message) {
 		case proto.SessionInfo:
 			c.attachSession(st, p)
 		case remote.Removed:
-			if s := st.byID[p.Session]; s != nil {
+			if s := c.attachByID(st, p.Session); s != nil {
 				s.endReason = "dismissed"
 				c.zombie(s)
-				delete(st.byID, p.Session)
+				c.reg().ClearRemote(s)
 			}
 		case remote.Gap:
-			if s := st.byID[p.Session]; s != nil {
+			if s := c.attachByID(st, p.Session); s != nil {
 				c.ui.AddLine(s.scr, ui.PlainCells(fmt.Sprintf("%% %d line(s) were lost while away (the engine's scrollback moved on)", p.Missed), attrDim()))
 			}
 		case line.Line:
@@ -249,7 +248,7 @@ func (c *Client) attachDeliver(st *attachState, batch []head.Message) {
 				c.out(lineText(p)) // a note from the link itself
 				continue
 			}
-			s := st.byID[m.Session]
+			s := c.attachByID(st, m.Session)
 			if s == nil {
 				continue
 			}
@@ -271,7 +270,7 @@ func (c *Client) attachLinkState(st *attachState, in remote.Info) {
 			c.rememberEngine(st.target, in.Fingerprint)
 		}
 		c.out(fmt.Sprintf("%% attached to %s: %d session(s) (fingerprint %s)", st.target, len(in.Sessions), in.Fingerprint))
-		for _, s := range st.byID {
+		for _, s := range c.reg().Remotes(st.target) {
 			if s.state == gtfparser.SockZombie {
 				s.state = gtfparser.SockConnected
 			}
@@ -285,11 +284,11 @@ func (c *Client) attachLinkState(st *attachState, in remote.Info) {
 
 // attachSession creates or updates the local world for one of the engine's sessions.
 func (c *Client) attachSession(st *attachState, info proto.SessionInfo) {
-	s := st.byID[info.ID]
+	s := c.attachByID(st, info.ID)
 	if s == nil {
 		name := c.attachNameFor(st, info)
 		w := World{Name: name, Host: info.Host, Port: strconv.Itoa(info.Port), SSL: info.TLS}
-		s = c.newSession(w, gtfparser.ConnectOptions{NoLogin: true}, c.wscreens[name])
+		s = c.newSession(w, gtfparser.ConnectOptions{NoLogin: true}, c.wscreen(name))
 		s.remote = &attachRemote{id: info.ID}
 		if info.Host != "" && info.Port > 0 {
 			s.key = mpkg.RelayWorld(info.Host, info.Port, st.host) // its scripts' world (relayworld.go)
@@ -298,17 +297,12 @@ func (c *Client) attachSession(st *attachState, info proto.SessionInfo) {
 		s.restartEnd = "held by " + st.target + " (/attach): attach again after the restart"
 		s.state = gtfparser.SockConnected
 		s.connectedAt = c.cfg.Now()
-		c.sessions[name] = s
-		if s.key != "" {
-			c.sessions[s.key] = s // the relay identity, as scripts and packages name the world
-		}
-		c.order = append(c.order, s)
-		st.byID[info.ID] = s
-		if c.fg == nil {
+		c.registerSession(s, nil) // under its name and its relay identity, as scripts and packages name the world
+		if c.fg() == nil {
 			c.foreground(s, true)
 		}
 	}
-	if want := attachWorldName(info.Name, st.host); s.remote.name != "" && s.remote.name != info.Name && c.sessions[want] == nil {
+	if want := attachWorldName(info.Name, st.host); s.remote.name != "" && s.remote.name != info.Name && c.sess(want) == nil {
 		// the world was renamed on the engine: the local world follows, keeping its screen
 		old := s.World.Name
 		if _, ok := c.in.World(old); ok {

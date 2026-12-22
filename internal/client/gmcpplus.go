@@ -168,14 +168,14 @@ func (c *Client) gpClient() *gplus.Client {
 		GNext: c.gnextClient(), GMCP: c.gm, Packages: c.pkgManager(), Asker: gpAsker{c},
 		Policy: func(world string) perm.PushPolicy { return c.gpPolicy(c.tfWorld(world)) },
 		Show: func(session, text string) {
-			if s := c.sessions[session]; s != nil && s.gpv != nil &&
+			if s := c.sess(session); s != nil && s.gpv != nil &&
 				(strings.Contains(text, " "+mpkg.OfferRefused+": ") || strings.Contains(text, " "+mpkg.OfferFailed+": ")) {
 				s.gpv.refusal = text // why, for gpNotInstalled
 			}
 			c.gpSay(session, text)
 		},
 		Relayed: func(session string) bool {
-			s := c.sessions[session]
+			s := c.sess(session)
 			return s != nil && s.remote != nil
 		},
 		// a headless wpmu installs nothing a game offers: its displays do
@@ -185,7 +185,7 @@ func (c *Client) gpClient() *gplus.Client {
 		Sound:      func(_ string, ref gplus.SoundRef) { c.gpBell(ref.Cue) },
 		// runs inside the engine: only note it
 		Changed: func(session string) {
-			if s := c.sessions[session]; s != nil && s.gpv != nil {
+			if s := c.sess(session); s != nil && s.gpv != nil {
 				s.gpv.dirty = true
 				c.scheduleRender()
 			}
@@ -220,7 +220,7 @@ func (c *Client) gpSettings() {
 	}
 	if on := c.gpBellOn(); on != c.gp.bell {
 		c.gp.bell = on
-		for _, s := range c.order {
+		for _, s := range c.order() {
 			if s.gpv != nil {
 				c.gpSoundAsk(s, s.scriptWorld())
 			}
@@ -232,7 +232,7 @@ func (c *Client) gpSettings() {
 // package: only its printable characters are shown.
 func (c *Client) gpSay(session, text string) {
 	scr := c.screenFor()
-	if s := c.sessions[session]; s != nil {
+	if s := c.sess(session); s != nil {
 		scr = s.scr
 	}
 	c.echoTo(scr, "", gpcell.Clean(text))
@@ -386,7 +386,7 @@ func (c *Client) gpPackagesChanged() {
 		return
 	}
 	c.run.loop.Post(srcEngine, func() {
-		for _, s := range c.order {
+		for _, s := range c.order() {
 			c.gpSyncPackages(s)
 		}
 	})

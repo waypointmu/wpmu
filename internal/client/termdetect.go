@@ -231,6 +231,7 @@ func (c *Client) termResolve() {
 	t := &c.term
 	in := display.TerminalInput{Env: t.env, Probe: t.res, Overrides: t.over, Cols: c.ui.W, Rows: c.ui.H}
 	in.Client.Name, in.Client.Version = WireName, Version
+	in.Reader = c.readerOn()
 	caps := display.ResolveTerminal(in)
 	if a := c.speechMgr().Availability(); a.Backend != "" {
 		caps.Speech = a.Key

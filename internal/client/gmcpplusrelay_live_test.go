@@ -121,7 +121,7 @@ func TestGMCPPlusThroughALiveRelay(t *testing.T) {
 	presented := func() bool {
 		ok := false
 		c.Do(func(*gtfparser.Interp) {
-			for _, s := range c.order {
+			for _, s := range c.order() {
 				if s.remote == nil || s.gpv == nil {
 					continue
 				}
@@ -135,7 +135,7 @@ func TestGMCPPlusThroughALiveRelay(t *testing.T) {
 	}
 	wait("screens in the attached terminal", presented)
 	c.Do(func(*gtfparser.Interp) {
-		t.Logf("world %q, packages %v, subscribed %d", world, c.fg.gpv.world.Packages(), len(c.gnextClient().Subscribed(world)))
+		t.Logf("world %q, packages %v, subscribed %d", world, c.fg().gpv.world.Packages(), len(c.gnextClient().Subscribed(world)))
 	})
 	time.Sleep(time.Second)
 	c.Flush()
@@ -171,7 +171,7 @@ func TestGMCPPlusThroughALiveRelay(t *testing.T) {
 	wait("screens gone while suspended", func() bool {
 		gone := true
 		c.Do(func(*gtfparser.Interp) {
-			for _, s := range c.order {
+			for _, s := range c.order() {
 				gone = gone && s.gpv == nil
 			}
 		})

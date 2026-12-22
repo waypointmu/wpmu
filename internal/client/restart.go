@@ -87,8 +87,8 @@ func (c *Client) RestartPlan() RestartPlan {
 	if _, _, err := c.restartExe(); err != nil {
 		return RestartPlan{Why: err.Error()}
 	}
-	for _, s := range c.order {
-		it := RestartItem{Section: secSessions, Name: s.World.Name}
+	for _, s := range c.order() {
+		it := RestartItem{Section: secSessions, Name: s.sockKey()}
 		switch {
 		case s.dead():
 			it.Kind = "closed"
@@ -230,12 +230,12 @@ func (c *Client) Restart(force bool) (err error) {
 			rb.add(p.Resume)
 		}
 	}
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		if s.conn == nil || !s.open() || !s.carried(plan) {
 			continue
 		}
 		if err = s.flushWrites(2 * time.Second); err != nil { // queued writes reach the game first
-			return fmt.Errorf("%s: %v", s.World.Name, err)
+			return fmt.Errorf("%s: %v", s.sockKey(), err)
 		}
 		sess := s
 		// resumed only while it is still open: a connection that ended has no reader to start again
@@ -249,7 +249,7 @@ func (c *Client) Restart(force bool) (err error) {
 				err = nil
 				continue // it ended while we were stopping it: the screen says so, and it is carried as closed
 			}
-			return fmt.Errorf("%s: %v", s.World.Name, err)
+			return fmt.Errorf("%s: %v", s.sockKey(), err)
 		}
 		rb.add(resume)
 		if err = c.waitPaused(s, 3*time.Second); err != nil {
@@ -279,10 +279,10 @@ func (c *Client) Restart(force bool) (err error) {
 
 	// processing what was in flight can send (a trigger's answer, a protocol reply): that goes out
 	// from this process, the new one does not have its queue
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		if s.conn != nil && s.open() && s.carried(plan) {
 			if err = s.flushWrites(2 * time.Second); err != nil {
-				return fmt.Errorf("%s: %v", s.World.Name, err)
+				return fmt.Errorf("%s: %v", s.sockKey(), err)
 			}
 		}
 	}
@@ -330,7 +330,7 @@ func (c *Client) Restart(force bool) (err error) {
 	c.portalGoIn()
 
 	// 4. commit: end what could not be carried, hand over the descriptors, exec
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		if s.conn != nil && s.open() && !s.carried(plan) {
 			s.close() // a clean close (TLS close_notify); the new process reconnects it
 		}
@@ -365,10 +365,10 @@ func (c *Client) Restart(force bool) (err error) {
 	// exec returns only when it failed
 	undoHandoverFiles(files)
 	var lost []string
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		if s.conn != nil && s.open() && !s.carried(plan) {
 			c.zombie(s) // it was closed above
-			lost = append(lost, s.World.Name)
+			lost = append(lost, s.sockKey())
 		}
 	}
 	if err == nil {
@@ -420,7 +420,7 @@ func (c *Client) pause(s *Session) error {
 // carried reports whether the session is carried by the plan p (not in p.Ends).
 func (s *Session) carried(p RestartPlan) bool {
 	for _, it := range p.Ends {
-		if it.Section == secSessions && it.Name == s.World.Name {
+		if it.Section == secSessions && it.Name == s.sockKey() {
 			return false
 		}
 	}
@@ -541,7 +541,7 @@ func (c *Client) waitPaused(s *Session, limit time.Duration) error {
 				return nil // it ended instead
 			}
 		case <-deadline.C:
-			return fmt.Errorf("%s: the connection did not stop in time", s.World.Name)
+			return fmt.Errorf("%s: the connection did not stop in time", s.sockKey())
 		}
 	}
 }

@@ -34,6 +34,7 @@ const (
 	VarNAWS        = "squatter_naws"
 	VarWorldSave   = "squatter_world_save"
 	VarLocal       = "squatter_local"
+	VarZlink       = "squatter_zlink" // off|on: offer compression of large frames to clients that ask for it (wire feature "zlink")
 
 	// output variables, written by the squatter (never read back)
 	VarState       = "squatter_state"
@@ -45,7 +46,7 @@ const (
 
 // ConfigVars are the configuration variables, in the order /squatter status shows them.
 var ConfigVars = []string{VarEnabled, VarPort, VarBind, VarName, VarDir, VarKind, VarTLS, VarCert, VarKey,
-	VarScrollback, VarMaxClients, VarMaxSessions, VarPairTTL, VarPairRole, VarCommands, VarGTF, VarNAWS, VarWorldSave, VarLocal}
+	VarScrollback, VarMaxClients, VarMaxSessions, VarPairTTL, VarPairRole, VarCommands, VarGTF, VarNAWS, VarWorldSave, VarLocal, VarZlink}
 
 // Defaults.
 const (
@@ -96,6 +97,7 @@ type Config struct {
 	GTF          bool   // negotiate the gtf extension (docs/SWP-GTF.md)
 	NAWS         string // NAWSActive, NAWSMin, NAWSMax or NAWSLocal
 	WorldSave    bool   // save the world file after a peer changed a world
+	Zlink        bool   // announce wire feature "zlink": clients that offer it get large frames compressed (default off)
 	Local        bool   // opt-in: also forward the client's own text (messages, script errors, script output, /recall) as system lines (default off: relay-local output stays local; terminal notes never go)
 }
 
@@ -204,6 +206,7 @@ func ConfigFromVars(get func(string) string, home string) (Config, []string) {
 	boolVar(VarGTF, &c.GTF)
 	boolVar(VarWorldSave, &c.WorldSave)
 	boolVar(VarLocal, &c.Local)
+	boolVar(VarZlink, &c.Zlink)
 	if v := strings.ToLower(strings.TrimSpace(get(VarNAWS))); v != "" {
 		switch v {
 		case NAWSActive, NAWSMin, NAWSMax, NAWSLocal:

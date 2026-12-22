@@ -100,7 +100,7 @@ func TestConnectLocalhostToIPv4OnlyGame(t *testing.T) {
 	waitScreen(t, c, scr, "Hello from the game.")
 	mustContain(t, scr, "% Connected to (unnamed1).")
 	var addr string
-	c.Do(func(*gtfparser.Interp) { addr = c.sessions["(unnamed1)"].addr })
+	c.Do(func(*gtfparser.Interp) { addr = c.sess("(unnamed1)").addr })
 	if addr != "127.0.0.1 "+port {
 		t.Fatalf("connected address %q", addr)
 	}
@@ -116,7 +116,7 @@ func TestConnectLocalhostToIPv6OnlyGame(t *testing.T) {
 	exec(c, "/connect localhost "+port)
 	waitScreen(t, c, scr, "Hello from the game.")
 	var addr string
-	c.Do(func(*gtfparser.Interp) { addr = c.sessions["(unnamed1)"].addr })
+	c.Do(func(*gtfparser.Interp) { addr = c.sess("(unnamed1)").addr })
 	if addr != "::1 "+port {
 		t.Fatalf("connected address %q", addr)
 	}
@@ -135,7 +135,7 @@ func TestConnectAllAddressesRefused(t *testing.T) {
 	waitScreen(t, c, scr, "% Connection to (unnamed1) failed:")
 	mustContain(t, scr, "% Intermediate connection to (unnamed1) failed:")
 	var detail string
-	c.Do(func(*gtfparser.Interp) { detail = c.sessions["(unnamed1)"].endDetail })
+	c.Do(func(*gtfparser.Interp) { detail = c.sess("(unnamed1)").endDetail })
 	if !strings.HasPrefix(detail, "localhost "+port+": ") || !strings.Contains(detail, "::1 Connection refused") ||
 		!strings.Contains(detail, "127.0.0.1 Connection refused") {
 		t.Fatalf("end detail %q", detail)

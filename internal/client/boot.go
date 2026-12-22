@@ -201,6 +201,7 @@ func (c *Client) bootStep(name string) {
 			c.echoLine(libsMissingNote)
 		}
 		c.ownStartup = true
+		c.readerMacros()
 		c.loadSystemRC()
 		switch {
 		case mode.NoRC:
@@ -220,6 +221,7 @@ func (c *Client) bootStep(name string) {
 			}
 		}
 		c.ownStartup = false
+		c.readerStarted()
 		c.startupArt(c.artAt)
 	case boot.StepActivate:
 		// Lua starts per world (docs/design/08); client-wide packages start here
@@ -306,7 +308,7 @@ func (c *Client) enqueueAsk(a keyAsk) {
 	c.asks = append(c.asks, a)
 	if first {
 		c.showAsk(a)
-		if s := c.askSession(a.world); a.world != "" && s != nil && s != c.fg {
+		if s := c.askSession(a.world); a.world != "" && s != nil && s != c.fg() {
 			c.echoLine("% " + s.World.Name + " has a question waiting for you: /fg " + s.World.Name)
 		}
 	}

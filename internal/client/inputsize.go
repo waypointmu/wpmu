@@ -35,15 +35,15 @@ func (c *Client) worldInputSize(world string) (int, bool) {
 func (c *Client) inputSize(global int) int {
 	changed := c.isz.global != 0 && global != c.isz.global
 	c.isz.global = global
-	if c.fg == nil {
+	if c.fg() == nil {
 		return global
 	}
-	n, ok := c.worldInputSize(c.fg.World.Name)
+	n, ok := c.worldInputSize(c.fg().World.Name)
 	if !ok {
 		return global
 	}
 	if changed && global >= 1 { // /set isize, typed here, means this world too
-		c.keepInputSize(c.fg.World.Name, global)
+		c.keepInputSize(c.fg().World.Name, global)
 		return global
 	}
 	return n
@@ -63,8 +63,8 @@ func (c *Client) keepInputSize(world string, n int) {
 // setInputSize gives the input window n rows, keeping some of the screen for the text.
 func (c *Client) setInputSize(n int) int {
 	n = max(min(n, c.ui.H-6), 1)
-	if c.fg != nil {
-		c.keepInputSize(c.fg.World.Name, n)
+	if c.fg() != nil {
+		c.keepInputSize(c.fg().World.Name, n)
 	} else {
 		c.in.Exec("/set isize=" + strconv.Itoa(n))
 	}
@@ -76,17 +76,17 @@ func (c *Client) cmdInputsize(_ *gtfparser.Interp, args string) gtfparser.Value 
 	arg := strings.TrimSpace(args)
 	now := c.ui.ISize
 	where := ""
-	if c.fg != nil {
-		where = " in " + c.fg.World.Name
+	if c.fg() != nil {
+		where = " in " + c.fg().World.Name
 	}
 	switch {
 	case arg == "":
 		c.out("% The input window is " + strconv.Itoa(now) + " lines" + where + ". Alt-Up and Alt-Down change it; /inputsize N, +N, -N or default.")
 		return gtfparser.Int(int64(now))
 	case arg == "default":
-		if c.fg != nil {
-			delete(c.isz.temp, c.fg.World.Name)
-			if c.ws.book.Unset(c.fg.World.Name, inputSetting) {
+		if c.fg() != nil {
+			delete(c.isz.temp, c.fg().World.Name)
+			if c.ws.book.Unset(c.fg().World.Name, inputSetting) {
 				c.saveWorldsets()
 			}
 		}

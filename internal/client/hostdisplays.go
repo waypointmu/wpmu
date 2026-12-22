@@ -60,6 +60,9 @@ func (c *Client) wmWorld(session string) (string, *wm.WM) {
 	if s := c.squatSession(session); s != nil {
 		return s.World.Name, c.js.wms[s.World.Name]
 	}
+	if s := c.sessionRef(session); s != nil { // the registry's session id, or the name in another case
+		return s.World.Name, c.js.wms[s.World.Name]
+	}
 	return "", nil
 }
 

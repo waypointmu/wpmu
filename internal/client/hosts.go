@@ -4,12 +4,14 @@
 package client
 
 import (
+	"strings"
 	"time"
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/net/telnet"
 	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/registry"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
 
@@ -23,7 +25,7 @@ var _ tf.Client = (*Client)(nil)
 // target is the screen a tf.Target names.
 func (c *Client) target(t tf.Target) *ui.Screen {
 	if t.World != "" {
-		if s := c.sessions[t.World]; s != nil {
+		if s := c.sess(t.World); s != nil {
 			return s.scr
 		}
 	}
@@ -49,14 +51,14 @@ func (c *Client) PrintText(t tf.Target, attrs, text string) { c.echoTo(c.target(
 // WorldOutput implements tf.Output (tf: world_output): history, log, the screen, and the activity
 // bookkeeping when the world is in the background. Triggers do not see it.
 func (c *Client) WorldOutput(world string, t gtfparser.AttrString) {
-	if s := c.sessions[world]; s != nil {
+	if s := c.sess(world); s != nil {
 		c.showWorldLine(s, c.attrCells(t), t.Text, nil)
 	}
 }
 
 // DisplayGameLine implements tf.Output (fake_recv after triggers).
 func (c *Client) DisplayGameLine(world, line string) {
-	s := c.sessions[world]
+	s := c.sess(world)
 	if s == nil {
 		return
 	}
@@ -70,7 +72,7 @@ func (c *Client) Alert(text string) { c.raiseAlert(text) }
 
 // MarkAlert implements tf.Output.
 func (c *Client) MarkAlert(world string) {
-	if s := c.sessions[world]; s != nil {
+	if s := c.sess(world); s != nil {
 		s.alertID = c.alertSeq
 	}
 }
@@ -88,20 +90,20 @@ func (c *Client) ScheduleRender() { c.scheduleRender() }
 // ---- tf.Sessions ----
 
 // HasSession implements tf.Sessions.
-func (c *Client) HasSession(world string) bool { return c.sessions[world] != nil }
+func (c *Client) HasSession(world string) bool { return c.sess(world) != nil }
 
 // SessionOpen implements tf.Sessions.
 func (c *Client) SessionOpen(world string) bool {
-	s := c.sessions[world]
+	s := c.sess(world)
 	return s != nil && s.open()
 }
 
 // ForegroundWorld implements tf.Sessions.
 func (c *Client) ForegroundWorld() string {
-	if c.fg == nil {
+	if c.fg() == nil {
 		return ""
 	}
-	return c.fg.World.Name
+	return c.fg().World.Name
 }
 
 // XWorld implements tf.Sessions.
@@ -126,8 +128,8 @@ func (c *Client) Send(world, text string) bool {
 
 // IsForeground implements tf.Sessions.
 func (c *Client) IsForeground(world string) bool {
-	s := c.sessions[world]
-	return s != nil && s == c.fg
+	s := c.sess(world)
+	return s != nil && s == c.fg()
 }
 
 // ConnectWorld implements tf.Sessions.
@@ -137,14 +139,14 @@ func (c *Client) ConnectWorld(w gtfparser.WorldInfo, o gtfparser.ConnectOptions)
 
 // FlushPartial implements tf.Sessions.
 func (c *Client) FlushPartial(world string) {
-	if s := c.sessions[world]; s != nil {
+	if s := c.sess(world); s != nil {
 		s.flushPartial()
 	}
 }
 
 // Zombie implements tf.Sessions.
 func (c *Client) Zombie(world, reason string) {
-	if s := c.sessions[world]; s != nil {
+	if s := c.sess(world); s != nil {
 		if s.remote != nil && !s.dead() {
 			c.attachClose(s) // /dc in an attached world ends the game connection in the engine
 		}
@@ -159,19 +161,20 @@ func (c *Client) SetForeground(world string, quiet bool) {
 		c.foreground(nil, quiet)
 		return
 	}
-	if s := c.sessions[world]; s != nil {
+	if s := c.sess(world); s != nil {
 		c.foreground(s, quiet)
 	}
 }
 
 // SocketFacts implements tf.Sessions.
 func (c *Client) SocketFacts() []tf.SocketFacts {
-	out := make([]tf.SocketFacts, 0, len(c.order))
-	for _, s := range c.order {
+	ss := c.socketSessions(registry.Sockets)
+	out := make([]tf.SocketFacts, 0, len(ss))
+	for _, s := range ss {
 		out = append(out, tf.SocketFacts{
 			World: s.World.Name, Host: s.World.Host, Port: s.World.Port, Addr: s.addr, State: s.state,
 			SSL: s.World.SSL, NoLogin: s.opts.NoLogin, Held: s.scr.Held(), Unseen: s.scr.Unseen,
-			Foreground: s == c.fg, LastRecv: s.lastRecv, LastSend: s.lastSend,
+			Foreground: s == c.fg(), LastRecv: s.lastRecv, LastSend: s.lastSend,
 		})
 	}
 	return out
@@ -179,7 +182,7 @@ func (c *Client) SocketFacts() []tf.SocketFacts {
 
 // SetPrompt implements tf.Sessions.
 func (c *Client) SetPrompt(world, text string) {
-	if s := c.sessions[world]; s != nil {
+	if s := c.sess(world); s != nil {
 		if s.prompt != text {
 			s.promptCells = nil // a script changed the prompt: no colours to keep
 		}
@@ -196,7 +199,7 @@ func (c *Client) RequestEcho(world string, on bool) {
 		// after, so it runs here, on the loop, as it always did. Text queued before it is written first.
 		s.flushWrites(time.Second)
 		s.conn.RequestEcho(on)
-		c.in.SetLocalEcho(s.World.Name, !s.conn.Enabled(telnet.OptEcho, telnet.Them))
+		c.in.SetLocalEcho(s.sockKey(), !s.conn.Enabled(telnet.OptEcho, telnet.Them))
 	}
 }
 
@@ -206,6 +209,7 @@ func (c *Client) WorldEvent(e gtfparser.Event) {
 	if e.Kind == "renameworld" && len(e.Args) >= 2 {
 		c.worldRenamed(e.Args[0], e.Args[1])
 	}
+	c.worldChanged(e)
 	c.relayWorldEvent(e) // attached displays' world lists (relayworlds.go)
 	c.squatWorldEvent(e)
 }
@@ -225,7 +229,7 @@ func (c *Client) screenOf(world string) *ui.Screen {
 	if world == "" {
 		return c.ui.Scr
 	}
-	if s := c.sessions[world]; s != nil {
+	if s := c.sess(world); s != nil {
 		return s.scr
 	}
 	return c.ui.Scr
@@ -303,7 +307,7 @@ func (c *Client) Disconnect(world string) error { return c.host.Disconnect(world
 func (c *Client) MoreScroll(n int) int { return c.host.MoreScroll(n) }
 
 // Sockets is tf's socket list.
-func (c *Client) Sockets() []gtfparser.SocketInfo { return c.host.Sockets() }
+func (c *Client) Sockets() []gtfparser.SocketInfo { return c.eh.Sockets() }
 
 // processLine is the pipeline for one line received from a world:
 // triggers and gags, attributes, display, history and log. The line goes through the execution
@@ -393,7 +397,7 @@ func (c *Client) showWorldLine(s *Session, cells []layout.Cell, plain string, re
 		}
 		noActive = res.NoActivity
 	}
-	fgNow := s == c.fg
+	fgNow := s == c.fg()
 	if !fgNow && s.scr.Unseen == 0 && !noActive {
 		c.withWorld(s, func() { c.in.FireHookArgs("PREACTIVITY", s.World.Name) })
 	}
@@ -409,6 +413,7 @@ func (c *Client) showWorldLine(s *Session, cells []layout.Cell, plain string, re
 		}
 		if s.scr.Unseen > 0 && !s.activeNotified {
 			s.activeNotified = true
+			c.readerNote("Activity in %s. /fg %s switches to it.", s.World.Name, s.World.Name)
 			c.withWorld(s, func() { c.in.FireHookArgs("ACTIVITY", s.World.Name) })
 		}
 		c.withWorld(s, func() { c.in.FireHookArgs("BGTEXT", s.World.Name) })
@@ -424,7 +429,10 @@ func (c *Client) pick(world string) *Session {
 		world = c.in.CurrentWorld()
 	}
 	if world == "" {
-		return c.fg
+		return c.fg()
 	}
-	return c.sessions[world]
+	if cs := c.curSock(); cs != nil && strings.EqualFold(cs.World.Name, world) {
+		return cs // the session being handled (the second of a world, say), not the world's first
+	}
+	return c.sess(world)
 }

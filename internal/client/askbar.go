@@ -22,7 +22,7 @@ import (
 
 // askSession is the session a question's world names, nil when there is none.
 func (c *Client) askSession(world string) *Session {
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		if s.scriptWorld() == world || s.World.Name == world {
 			return s
 		}
@@ -36,7 +36,7 @@ func (c *Client) frontAsk() int {
 	for i := range c.asks {
 		if w := c.asks[i].world; w == "" {
 			return i
-		} else if s := c.askSession(w); s == nil || s == c.fg {
+		} else if s := c.askSession(w); s == nil || s == c.fg() {
 			return i
 		}
 	}
@@ -167,8 +167,8 @@ func (c *Client) askNotice() *askNotice {
 		return nil
 	}
 	world := ""
-	if c.fg != nil {
-		world = c.fg.scriptWorld()
+	if c.fg() != nil {
+		world = c.fg().scriptWorld()
 	}
 	con, ok := c.pkgs.Commands().Pending(world)
 	if !ok {

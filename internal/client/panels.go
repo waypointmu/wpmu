@@ -44,8 +44,8 @@ func (p *panelState) layoutNamed(name string, create bool) *layout.Layout {
 
 // activeName is the layout in force for the foreground world.
 func (p *panelState) activeName(c *Client) string {
-	if c.fg != nil {
-		if n := p.world[c.fg.World.Name]; n != "" {
+	if c.fg() != nil {
+		if n := p.world[c.fg().World.Name]; n != "" {
 			return n
 		}
 	}
@@ -75,10 +75,10 @@ func (p *panelState) Resolve(ref string) (any, bool) {
 	}
 	switch before {
 	case "gmcp", "msdp", "mssp":
-		if c.fg == nil {
+		if c.fg() == nil {
 			return nil, false
 		}
-		return c.fg.store.Resolve(ref)
+		return c.fg().store.Resolve(ref)
 	case "canvas":
 		if cv, ok := p.canvases[after]; ok {
 			return cv, true
@@ -136,7 +136,7 @@ func (c *Client) checkLayoutDeps() {
 
 // dataChanged is called when out-of-band data for the foreground session changes.
 func (c *Client) dataChanged(s *Session, key string) {
-	if s != c.fg {
+	if s != c.fg() {
 		return
 	}
 	l := c.panels.current(c)

@@ -159,8 +159,8 @@ func (c *Client) focusLabel() string {
 	if f := c.focused(); f != "world" {
 		return c.panelTitle(f)
 	}
-	if c.fg != nil {
-		return "World " + c.fg.World.Name
+	if c.fg() != nil {
+		return "World " + c.fg().World.Name
 	}
 	return "World"
 }
@@ -171,8 +171,8 @@ func (c *Client) panelTitle(p string) string {
 	case "devtools":
 		return "DevTools"
 	case "world":
-		if c.fg != nil {
-			return "World " + c.fg.World.Name
+		if c.fg() != nil {
+			return "World " + c.fg().World.Name
 		}
 		return "World"
 	}
@@ -389,6 +389,9 @@ func (c *Client) cmdWinnav(_ *gtfparser.Interp, args string) gtfparser.Value {
 	case "mode":
 		ok = c.enterWindowMode(rest)
 	case "menu":
+		if c.readerAlt("menu") {
+			break
+		}
 		ok = c.openPanelMenu(rest)
 	case "zoom":
 		if c.dtv == nil {
@@ -479,15 +482,15 @@ func (c *Client) winnavList() {
 
 // fgWM is the foreground world's window manager, when it has one (scripts' and games' windows).
 func (c *Client) fgWM() *wm.WM {
-	if c.fg == nil || c.js == nil {
+	if c.fg() == nil || c.js == nil {
 		return nil
 	}
-	return c.js.wms[c.fg.scriptWorld()]
+	return c.js.wms[c.fg().scriptWorld()]
 }
 
 func (c *Client) fgName() string {
-	if c.fg != nil {
-		return c.fg.World.Name
+	if c.fg() != nil {
+		return c.fg().World.Name
 	}
 	return ""
 }

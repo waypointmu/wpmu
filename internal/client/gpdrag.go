@@ -32,10 +32,10 @@ type gpDragState struct {
 
 // gpDragTitle is the widget title under a point, when the screen can have its widgets moved.
 func (c *Client) gpDragTitle(x, y int) (*Session, gpcell.Control, *gplus.PlacedWidget, bool) {
-	if !c.gp.active || c.fg == nil || c.fg.gpv == nil || c.gp.picker != nil || c.dtv != nil && c.dtv.zoom {
+	if !c.gp.active || c.fg() == nil || c.fg().gpv == nil || c.gp.picker != nil || c.dtv != nil && c.dtv.zoom {
 		return nil, gpcell.Control{}, nil, false
 	}
-	s, v := c.fg, c.fg.gpv
+	s, v := c.fg(), c.fg().gpv
 	for _, k := range v.result.Controls {
 		if k.Kind != "title" || !strings.HasPrefix(k.Action, "title:") || !inRect(k.Rect, x, y) {
 			continue

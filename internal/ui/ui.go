@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/readerfilter"
 )
 
 // UI composes the whole display: output window, status line(s), input window
@@ -20,8 +21,15 @@ type UI struct {
 
 	Depth  layout.Depth
 	Visual bool
-	ISize  int // input window height (tf: isize)
-	StatH  int // status lines (tf: status_height)
+	// Reader is the screen-reader screen (reader.go): append-only output, no redraw, no cursor
+	// addressing, plain text. It is drawn instead of both the visual and the non-visual screen.
+	Reader bool
+	// RCollapse, in the reader screen, holds back a line that repeats the one before and says how often.
+	RCollapse bool
+	// RFilter is how much of a line the reader screen rewrites (internal/readerfilter).
+	RFilter readerfilter.Level
+	ISize   int // input window height (tf: isize)
+	StatH   int // status lines (tf: status_height)
 	// ClearDone and ClearFull are tf's %cleardone and %clearfull: the input window is emptied when a line is
 	// entered, or when the lines kept in it fill it, instead of scrolling them up.
 	ClearDone, ClearFull bool
@@ -88,8 +96,12 @@ type UI struct {
 	// non-visual mode bookkeeping
 	nvPrinted int
 	nvScr     *Screen
+	swScr     *Screen // the screen last switched to, and how far it was then (SetScreen)
+	swVis     int
 	hideAll   int      // physical lines hidden by dokey clear
 	nvQueue   []nvItem // lines entered in non-visual mode, printed in order with the output
+	rd        readerState
+	painted   bool // a Render has run
 	// Cursor position after the last render (for tests).
 	CursorX, CursorY int
 }
@@ -198,8 +210,24 @@ func (u *UI) computeFrame() layout.Frame {
 
 // SetScreen shows another world's output.
 func (u *UI) SetScreen(s *Screen) {
+	if u.Scr != s {
+		// Where the screen stood when it was switched to: a scrolling renderer (non-visual, reader)
+		// starts from here, not from where the screen stands at the next render, which may be later.
+		// A game's first lines can arrive between the switch (a /connect) and the render; counted
+		// from the render they would never be written.
+		u.swScr, u.swVis = s, s.vis
+	}
 	u.Scr = s
 	u.needFull = true
+}
+
+// switchStart is the line a scrolling renderer starts from on a screen it has not been showing.
+func (u *UI) switchStart(s *Screen) int {
+	if u.swScr == s {
+		u.swScr = nil
+		return min(u.swVis, s.vis)
+	}
+	return s.vis
 }
 
 // SetStatus sets the status line rows (already laid out to the terminal width).
@@ -212,6 +240,24 @@ func (u *UI) SetVisual(v bool) {
 		u.needFull = true
 		u.nvScr = nil
 	}
+}
+
+// SetReader switches the reader screen (reader.go). Turned on after the first paint it starts from what
+// is on the screen now, so the scrollback is not written again; turned off it repaints.
+func (u *UI) SetReader(on bool) {
+	if u.Reader == on {
+		return
+	}
+	u.Reader = on
+	u.rd = readerState{}
+	if on {
+		if u.painted {
+			u.nvScr, u.nvPrinted = u.Scr, u.Scr.vis
+		}
+		return
+	}
+	u.nvScr = nil
+	u.needFull = true
 }
 
 // Resize re-reads the terminal size.
@@ -268,7 +314,7 @@ func (u *UI) NoteSubmitted(line string) { u.NoteSubmittedAt(line, u.Scr.vis) }
 // NoteSubmittedAt is NoteSubmitted for a line entered when the screen had
 // shown `at` physical lines (output the line itself produced comes after it).
 func (u *UI) NoteSubmittedAt(line string, at int) {
-	if !u.Visual {
+	if !u.Visual || u.Reader {
 		u.nvQueue = append(u.nvQueue, nvItem{at: at, text: line})
 	}
 	if u.ClearDone {
@@ -518,6 +564,11 @@ func (u *UI) Frame() layout.Frame { return u.frame }
 
 // Render brings the terminal up to date.
 func (u *UI) Render() {
+	defer func() { u.painted = true }()
+	if u.Reader {
+		u.renderReader()
+		return
+	}
 	if !u.Visual {
 		u.renderNonVisual()
 		return
@@ -585,7 +636,7 @@ func (u *UI) renderNonVisual() {
 	var b strings.Builder
 	if u.nvScr != s {
 		first := u.nvScr == nil
-		u.nvScr, u.nvPrinted = s, s.vis
+		u.nvScr, u.nvPrinted = s, u.switchStart(s)
 		if first {
 			u.nvPrinted = 0
 		}

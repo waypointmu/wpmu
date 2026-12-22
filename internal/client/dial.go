@@ -37,6 +37,9 @@ type DialTrace struct {
 	Connected func(addr string)      // the connection was made to "ip port"
 	// TLS is the certificate policy of a TLS world (tlscheck.go); nil verifies.
 	TLS *certpin.Check
+	// Env is the environment the connection starts with (reader bit, colours, client name), filled in
+	// by the client before the dial: the game's first TTYPE is answered from it. Nil: the dialer's own.
+	Env *telnet.Env
 }
 
 func (t *DialTrace) lookup() {
@@ -122,6 +125,8 @@ func (d NetDialer) Dial(ctx context.Context, w World, tr *DialTrace) (*gnet.Conn
 	env := telnet.NewEnv()
 	if d.Env != nil {
 		env = d.Env()
+	} else if tr != nil && tr.Env != nil {
+		env = tr.Env
 	}
 	gnet.ApplyCharset(env, w.Charset) // the world's charset, until the game negotiates one
 	var without []byte

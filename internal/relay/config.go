@@ -62,6 +62,20 @@ const (
 	VarCaptchaKey   = "relay_captcha_secret"
 	VarCaptchaURL   = "relay_captcha_url"
 	VarGuestIdle    = "relay_guest_idle"
+
+	VarHistorySpill = "relay_history_spill"       // off|on: write the rest of a signed-in player's game text to disk (spill.go)
+	VarHistoryDir   = "relay_history_dir"         // where, mode 0700
+	VarHistoryMax   = "relay_history_max_bytes"   // per session
+	VarHistoryTotal = "relay_history_total_bytes" // across sessions
+	VarHistoryDays  = "relay_history_max_days"    // lost sessions and orphans are kept this long
+
+	VarHistoryUpload     = "relay_history_upload"             // off|on: send the sealed history to the data layer through the declared history map (historyup.go)
+	VarHistoryCheckpoint = "relay_history_checkpoint_seconds" // how often the unsent text of each signed-in session is uploaded
+	VarHistoryMasterKey  = "relay_history_master_key_file"    // optional: a file holding a key that wraps keys.json
+	VarControl           = "relay_control"                    // off|on: one controller at a time for a player's own windows, and admin view (lock.go, adminview.go)
+	VarControlLease      = "relay_control_lease"              // seconds a controller may go unheard before control returns (default 45)
+	VarControlGrace      = "relay_control_grace"              // seconds a controller that dropped keeps control for its device (default 30)
+	VarControlIdle       = "relay_control_idle"               // seconds an attached but silent controller keeps control (default 600; 0 never)
 )
 
 // DefaultCaptchaURL is Cloudflare Turnstile's verification endpoint.
@@ -83,7 +97,10 @@ var ConfigVars = []string{VarEnabled, VarBridge, VarPath, VarSubprotos, VarAnony
 	VarSessionTTL, VarMaxClients, VarMaxPerIP, VarMaxSessions, VarMaxPerDevice, VarAllow, VarAllowFile, VarAllowLocal, VarHostRestrict, VarHostAllow, VarAdminPath, VarAuthFile, VarUsersFile, VarTokenTTL,
 	VarProxies, VarOrigins, VarLogLevel, VarForward, VarForwardTgts, VarForwardWS, VarEventLog,
 	VarAuth, VarJWKS, VarJWTAud, VarJWTIss, VarDesktop, VarAnonWorlds, VarID, VarPublicIP, VarUpdateURL, VarHeartbeat, VarRecheck, VarMapAllow,
-	VarCaptcha, VarCaptchaKey, VarCaptchaURL, VarGuestIdle}
+	VarCaptcha, VarCaptchaKey, VarCaptchaURL, VarGuestIdle,
+	VarHistorySpill, VarHistoryDir, VarHistoryMax, VarHistoryTotal, VarHistoryDays,
+	VarHistoryUpload, VarHistoryCheckpoint, VarHistoryMasterKey,
+	VarControl, VarControlLease, VarControlGrace, VarControlIdle}
 
 // Defaults.
 const (
@@ -169,8 +186,27 @@ type Config struct {
 	Captcha         bool          // a new guest must pass the CAPTCHA (relay_captcha=turnstile, the default)
 	CaptchaSecret   string        // the Turnstile secret key
 	CaptchaURL      string        // where a CAPTCHA answer is verified
-	GuestIdle       time.Duration // a guest's idle limit when the groups map does not give one; 0 never
+	// History spill (spill.go); off by default.
+	HistorySpill bool
+	HistoryDir   string
+	HistoryMax   int64
+	HistoryTotal int64
+	HistoryDays  int
+	// History upload (historyup.go); off by default, and it needs the spill and a declared history map.
+	HistoryUpload     bool
+	HistoryCheckpoint time.Duration
+	HistoryMasterKey  string
+	// Control (lock.go, adminview.go); off by default. Zero timers take the defaults, a zero
+	// ControlIdle is "never" only when set explicitly through the variable.
+	Control      bool
+	ControlLease time.Duration
+	ControlGrace time.Duration
+	ControlIdle  time.Duration
+	GuestIdle    time.Duration // a guest's idle limit when the groups map does not give one; 0 never
 }
+
+// DataDir is the data folder for a home folder (the client sets it, as the squatter's is set).
+var DataDir = func(home string) string { return filepath.Join(home, ".wpmu") }
 
 // DefaultConfig is the configuration with every variable unset.
 func DefaultConfig() Config {
@@ -197,6 +233,14 @@ func DefaultConfig() Config {
 		Captcha:       true,
 		CaptchaURL:    DefaultCaptchaURL,
 		GuestIdle:     DefaultGuestIdle,
+		HistoryMax:    DefaultHistoryMax,
+		HistoryTotal:  DefaultHistoryTotal,
+		HistoryDays:   DefaultHistoryDays,
+
+		HistoryCheckpoint: DefaultHistoryCheckpoint,
+		ControlLease:      45 * time.Second,
+		ControlGrace:      30 * time.Second,
+		ControlIdle:       10 * time.Minute,
 	}
 }
 
@@ -386,6 +430,36 @@ func ConfigFromVars(get func(string) string, home string) (Config, []string) {
 	idle := c.GuestIdle
 	secondsVar(VarGuestIdle, &idle, 0, 30*24*3600)
 	c.GuestIdle = idle
+	boolVar(VarHistorySpill, &c.HistorySpill)
+	c.HistoryDir = filepath.Join(DataDir(home), "relay-history")
+	if v := strings.TrimSpace(get(VarHistoryDir)); v != "" {
+		c.HistoryDir = expandHome(home, v)
+	}
+	sizeVar := func(name string, dst *int64) {
+		if v := strings.TrimSpace(get(name)); v != "" {
+			n, err := parseBytes(v)
+			if err != nil || n < 1<<10 {
+				warn = append(warn, fmt.Sprintf("%s: %q is not a size of at least 1 KiB; keeping %d", name, v, *dst))
+				return
+			}
+			*dst = n
+		}
+	}
+	sizeVar(VarHistoryMax, &c.HistoryMax)
+	sizeVar(VarHistoryTotal, &c.HistoryTotal)
+	intVar(VarHistoryDays, &c.HistoryDays, 1, 3650)
+	boolVar(VarHistoryUpload, &c.HistoryUpload)
+	secondsVar(VarHistoryCheckpoint, &c.HistoryCheckpoint, 1, 24*3600)
+	if v := strings.TrimSpace(get(VarHistoryMasterKey)); v != "" {
+		c.HistoryMasterKey = expandHome(home, v)
+	}
+	if c.HistoryUpload && !c.HistorySpill {
+		warn = append(warn, fmt.Sprintf("%s is on but %s is off: nothing is uploaded (the upload reads the disk spill)", VarHistoryUpload, VarHistorySpill))
+	}
+	boolVar(VarControl, &c.Control)
+	secondsVar(VarControlLease, &c.ControlLease, 5, 3600)
+	secondsVar(VarControlGrace, &c.ControlGrace, 0, 3600)
+	secondsVar(VarControlIdle, &c.ControlIdle, 0, 7*24*3600)
 	return c, warn
 }
 

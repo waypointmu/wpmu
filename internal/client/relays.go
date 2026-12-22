@@ -62,7 +62,7 @@ func (r wpmuRelays) Open(relay string, w tf.RelayWorld) error {
 			_ = ledger.Open(dataDirFor(c.cfg.HomeDir)).Set(ledger.TUI, []string{"connect", "last_relay"}, st.host)
 			if c.att == st {
 				c.attachSession(st, in)
-				if s := st.byID[in.ID]; s != nil && !w.Bg {
+				if s := c.attachByID(st, in.ID); s != nil && !w.Bg {
 					c.foreground(s, true)
 				}
 			}

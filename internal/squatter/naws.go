@@ -64,6 +64,9 @@ func (s *Squatter) chooseLocked(policy, session string) (int, *candidate) {
 	if policy == NAWSLocal {
 		return clampCols(local), &candidate{cols: local}
 	}
+	if c, ok := s.controllerChoiceLocked(session, local); ok {
+		return clampCols(c.cols), &c
+	}
 	cands := []candidate{{local, s.local.lastInput, nil}}
 	if s.noLocal.Load() {
 		// headless: there is no terminal; its nominal width counts only while no display does
@@ -105,6 +108,43 @@ func (s *Squatter) chooseLocked(policy, session string) (int, *candidate) {
 		}
 	}
 	return clampCols(best.cols), &best
+}
+
+// controllerChoiceLocked is the width rule once control has been used on a session (a change of
+// controller was ever made): the display of whoever controls decides what the game is told, and an
+// observer never changes it (docs/design/38 section 10b). The holder (no head in control) is the
+// local terminal. It reports false, so that squatter_naws decides as before, when control was never
+// used, when the session has no lock, when the controller is a head whose width is not known, or
+// when the holder is headless. squatter_naws=local is gtf's own terminal only and is never overruled.
+func (s *Squatter) controllerChoiceLocked(session string, local int) (candidate, bool) {
+	if s.ctl == nil {
+		return candidate{}, false
+	}
+	if _, used := s.ctlUsed.Load(session); !used {
+		return candidate{}, false
+	}
+	c := s.ctl.mgr.Controller(session)
+	if c == "" || c == s.localHeadID() {
+		if s.noLocal.Load() {
+			return candidate{}, false
+		}
+		return candidate{cols: local, last: s.local.lastInput}, true
+	}
+	for _, pi := range s.peers {
+		g := pi.gtf
+		if g == nil || string(remote.HeadID(pi.p)) != c || !g.has(FeatNAWS) || !g.attached[session] {
+			continue
+		}
+		w := g.widths[session]
+		if w == 0 {
+			w = g.lastWidth
+		}
+		if w == 0 {
+			break
+		}
+		return candidate{cols: w, last: g.lastInput[session], p: pi.p}, true
+	}
+	return candidate{}, false
 }
 
 // primaryHead is a session's primary head for the scripts focus (front/remote Server.Primary): the
@@ -166,7 +206,10 @@ func (s *Squatter) SessionCols(session string, localCols int) int {
 
 // SetNoLocal says the host has no terminal of its own (wpmu --headless): its nominal width is not
 // a candidate while any display is.
-func (s *Squatter) SetNoLocal(on bool) { s.noLocal.Store(on) }
+func (s *Squatter) SetNoLocal(on bool) {
+	s.noLocal.Store(on)
+	s.attachLocalHead() // a headless relay has no terminal head in the lock
+}
 
 // SetLocalCols records the local terminal's width (no debounce, no sending: see LocalResized).
 func (s *Squatter) SetLocalCols(cols int) {

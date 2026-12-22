@@ -112,7 +112,7 @@ func TestPackFrameTimes(t *testing.T) {
 		time.Sleep(200 * time.Millisecond)
 		c.Flush()
 		var have int
-		c.Do(func(*gtfparser.Interp) { have = len(c.fg.gpv.world.Packages()) })
+		c.Do(func(*gtfparser.Interp) { have = len(c.fg().gpv.world.Packages()) })
 		if have == len(offers) {
 			break
 		}
@@ -192,7 +192,7 @@ func TestPackFrameTimes(t *testing.T) {
 				for _, pixels := range []bool{true, false} {
 					var line string
 					c.Do(func(*gtfparser.Interp) {
-						v := c.fg.gpv
+						v := c.fg().gpv
 						m := v.world.Model()
 						if len(m.Screens) == 0 {
 							line = "no screen (" + m.Presentation + ")"

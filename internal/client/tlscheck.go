@@ -75,7 +75,7 @@ func (c *Client) tlsCheck(w World) *certpin.Check {
 
 // worldNote prints a line on a world's screen (the current one if the world has none).
 func (c *Client) worldNote(world, line string) {
-	if s := c.sessions[world]; s != nil && s.scr != nil {
+	if s := c.sess(world); s != nil && s.scr != nil {
 		c.echoTo(s.scr, "", line)
 		return
 	}

@@ -202,10 +202,10 @@ func (c *Client) elMouse(b, x, y int, release bool) bool {
 			return true
 		}
 	}
-	if release || motion || b&64 != 0 || b&3 != 0 || c.js == nil || c.fg == nil {
+	if release || motion || b&64 != 0 || b&3 != 0 || c.js == nil || c.fg() == nil {
 		return false
 	}
-	m := c.js.wms[c.fg.scriptWorld()]
+	m := c.js.wms[c.fg().scriptWorld()]
 	if m == nil {
 		return false
 	}

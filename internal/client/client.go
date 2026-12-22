@@ -77,6 +77,8 @@ type Config struct {
 	Commands []string
 	World    string // world (or host port) to connect at startup
 	Dialer   Dialer // nil: real network
+	// Reader is the command line's say on screen-reader mode: "on" (-s, --reader), "off", "auto" or "" (reader.go)
+	Reader string
 	// HTTP is the client the package manager downloads with (nil: a default client). Tests give one
 	// that never leaves the machine, so an install does not wait for the network.
 	HTTP fetch.HTTPClient
@@ -120,11 +122,14 @@ type Config struct {
 
 // Client is the application.
 type Client struct {
-	scrollOff   bool       // %scroll as last seen (noteScroll)
-	relayMaps   *relayMaps // the relay lookup maps (relaymaps.go)
-	progMu      sync.Mutex // guards prog
-	prog        string     // what a package install is doing now, "" when nothing (askbar.go)
-	migrateNote string     // a line about moving ~/.gtf to ~/.wpmu, shown after the banner
+	rdr readerState // screen-reader mode (reader.go)
+
+	scrollOff   bool           // %scroll as last seen (noteScroll)
+	relayMaps   *relayMaps     // the relay lookup maps (relaymaps.go)
+	relayDecls  []relayDeclRec // the accepted /relaymap declarations, for /restart (restart_relaymaps.go)
+	progMu      sync.Mutex     // guards prog
+	prog        string         // what a package install is doing now, "" when nothing (askbar.go)
+	migrateNote string         // a line about moving ~/.gtf to ~/.wpmu, shown after the banner
 	// Developer Tools (devtools.go): the hub every tap and bus reports to, the open view, and
 	// whether a DevTools evaluation is running (its errors go to its result, not the screen)
 	dt           *devtools.Hub
@@ -158,7 +163,8 @@ type Client struct {
 	// experimental vector sprites (/sprite): rendered-cell cache
 	spriteCache *raster.Cache
 	in          *gtfparser.Interp
-	host        *tf.Host // the interpreter's host (waypointmu lang/tf); this client implements tf.Client
+	host        *tf.Host   // the interpreter's host (waypointmu lang/tf); this client implements tf.Client
+	eh          engineHost // host plus the several-sockets interfaces: what the interpreter is given (sockets.go)
 	run         *engine
 	cx          *ctxState        // execution contexts and the line sequencer (contexts.go)
 	permSig     string           // the permission settings last applied (scope.go)
@@ -167,19 +173,19 @@ type Client struct {
 	ui          *ui.UI
 	base        *ui.Screen
 
-	sessions    map[string]*Session
-	speechM     *speech.Manager       // speech.go
-	emo         emojiState            // emoji.go
-	wscreens    map[string]*ui.Screen // each world's screen outlives its socket (tf: world->screen)
+	regs        *sessReg        // the session set (registry.go)
+	rnMudlet    bool            // worldRenamed: the Lua store found a Mudlet layer to start again
+	rnExtra     []storeNote     // worldRenamed: errors a store reports under a label of its own
+	speechM     *speech.Manager // speech.go
+	emo         emojiState      // emoji.go
 	alert       *alertState
 	alertSeq    uint64
 	alertUntil  time.Time
-	order       []*Session // creation order
-	fg          *Session
 	completions map[string]*head.Completions // per world: words scripts suggest or block for Tab (scriptinput.go)
 	snap        snapState                    // the foreground world's widgets as arranged and drawn (snapui.go)
 	mui         mudletUI                     // the foreground world's Mudlet windows as last drawn (mudletui.go)
 	xworld      string                       // world whose text/event is being processed
+	xsock       *Session                     // the session whose text/event is being processed (sockets.go)
 
 	panels        *panelState
 	help          *helpData
@@ -218,10 +224,10 @@ type Client struct {
 	capture                              *[]string
 	captureWarn                          bool
 	tapGame, gameLine, noTap, remoteSend bool
-	inLine                               bool // a line received from a world is being run through triggers and hooks
-	localOnly                            bool // a note about this wpmu's own terminal or UI is being shown (termNote)
-	lastSquatID                          string
-	worldAuthor                          string // device name while a peer's world edit runs ("" = local)
+	inLine                               bool           // a line received from a world is being run through triggers and hooks
+	localOnly                            bool           // a note about this wpmu's own terminal or UI is being shown (termNote)
+	squatNew                             func(*Session) // set while squatHost.Connect runs: told of each session squatOpen creates
+	worldAuthor                          string         // device name while a peer's world edit runs ("" = local)
 
 	keyTimer      *time.Timer
 	renderMu      sync.Mutex
@@ -281,7 +287,7 @@ func New(cfg Config) (*Client, error) {
 	if migrated == "" {
 		migrated = migrateDataDir(cfg.HomeDir) // ~/.gtf -> ~/.wpmu, before anything reads the data directory
 	}
-	c := &Client{cfg: cfg, sessions: map[string]*Session{}, wscreens: map[string]*ui.Screen{}, done: make(chan struct{}), started: cfg.Now(), migrateNote: migrated}
+	c := &Client{cfg: cfg, done: make(chan struct{}), started: cfg.Now(), migrateNote: migrated}
 	c.gm = c.newGMCP()
 	c.ws.book = world.NewBook(world.Options{})
 	if nd, ok := cfg.Dialer.(NetDialer); cfg.Dialer == nil || (ok && nd.Env == nil) { // wpmu's own dialer
@@ -295,7 +301,8 @@ func New(cfg Config) (*Client, error) {
 	c.sq = newSquatState(c)
 
 	c.host = tf.NewHost(c)
-	in := gtfparser.New(c.host, gtfparser.WithoutEnvironment())
+	c.eh = engineHost{Host: c.host, c: c}
+	in := gtfparser.New(c.eh, gtfparser.WithoutEnvironment())
 	c.host.Attach(in)
 	c.in = in
 	// Screens page exactly when %more is on (tf's default is off), checked as each line arrives:
@@ -324,6 +331,7 @@ func New(cfg Config) (*Client, error) {
 	in.Input().OnChange = c.scheduleRender
 	c.ui.Ed = in.Input()
 	in.EnableHookEvents(optionalHookEvents...)
+	c.enableControlHook() // the CONTROL hook (control.go)
 	c.install()
 	c.diagInstall() // the diagnostics log follows %diaglog and keeps the Console's script errors
 	c.keyDefaults(in)
@@ -339,6 +347,7 @@ func New(cfg Config) (*Client, error) {
 	} else if err := c.loadLibrary(); err != nil {
 		c.echoLine("% " + err.Error())
 	}
+	c.registerStores()
 	c.run.start()
 	c.scheduleRender()
 	return c, nil
@@ -382,13 +391,13 @@ func (c *Client) Close() {
 				c.bufSave()
 				c.sq.stop()
 				c.heads.Close()
-				for _, s := range c.order {
+				for _, s := range c.order() {
 					s.close()
 				}
 			})
 		}()
 		if !ran { // the loop is not running: nothing else touches the sessions now
-			for _, s := range c.order {
+			for _, s := range c.order() {
 				s.close()
 			}
 		}
@@ -763,7 +772,7 @@ func (c *Client) onResize() {
 	if !(c.sq != nil && c.sq.active() && c.sq.sq.LocalResized(c.ui.W, c.ui.H)) {
 		// squatter_naws=local (or no squatter): the game is told the size of this terminal at once; with
 		// the other policies the squatter decides, debounced (squatter.go, naws.go)
-		for _, s := range c.order {
+		for _, s := range c.order() {
 			s.resize(c.wrapCols(), c.ui.H)
 		}
 	}
@@ -847,10 +856,11 @@ func (c *Client) syncUI() {
 	if t := c.terminalName(); c.in.Var("wpmu_terminal") != t {
 		c.in.SetVar("wpmu_terminal", t) // read-only: what wpmu knows of the terminal
 	}
+	c.readerSync()
 	in := c.in
 	u := c.ui
 	ts := in.TermSettings()
-	u.SetVisual(ts.Visual)
+	u.SetVisual(ts.Visual && !c.readerOn())
 	if n := c.inputSize(ts.Isize); n >= 1 { // per world (inputsize.go)
 		u.ISize = min(n, max(u.H-3, 1))
 	}
@@ -864,7 +874,7 @@ func (c *Client) syncUI() {
 	if w := c.wrapCols(); w != c.nawsWrap {
 		c.nawsWrap = w
 		if !(c.sq != nil && c.sq.active()) { // with a squatter, it decides the width (squatter_naws)
-			for _, s := range c.order {
+			for _, s := range c.order() {
 				s.resize(w, c.ui.H)
 			}
 		}
@@ -878,10 +888,10 @@ func (c *Client) syncUI() {
 			c.wheelHold = false // back at the live bottom
 		}
 	}
-	if c.fg != nil {
-		u.Hidden = !in.LocalEcho(c.fg.World.Name)
-		u.Prompt = c.fg.prompt
-		u.PromptCells = c.fg.promptCells
+	if c.fg() != nil {
+		u.Hidden = !c.localEchoOf(c.fg())
+		u.Prompt = c.fg().prompt
+		u.PromptCells = c.fg().promptCells
 	} else {
 		u.Hidden = false
 		u.Prompt = ""
@@ -897,7 +907,7 @@ func (c *Client) syncUI() {
 	c.snapStatus(cells)
 	c.windowModeStatusRow(cells)
 	c.focusCursor(u)
-	u.SetStatus(c.rcMarker(u, cells))
+	u.SetStatus(c.rcMarker(u, c.controlMarker(u, cells)))
 	u.Layout = c.panels.current(c)
 	u.Resolver = c.panels
 	c.feedMoreState()
@@ -905,7 +915,7 @@ func (c *Client) syncUI() {
 
 func (c *Client) screens() []*ui.Screen {
 	out := []*ui.Screen{c.base}
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		out = append(out, s.scr)
 	}
 	return out
@@ -917,15 +927,15 @@ func (c *Client) screens() []*ui.Screen {
 // state is sent only when it changed, or every frame would schedule the next
 // and an idle client would repaint ~150 times a second.
 func (c *Client) feedMoreState() {
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		st := gtfparser.MoreState{Paused: s.scr.Paused, Back: s.scr.Held(), New: s.scr.Held(), Above: max(s.scr.Vis()-c.ui.Winlines(), 0)}
 		st.BackFiltered, st.NewFiltered = st.Back, st.New
-		st.Active = s != c.fg && s.scr.Unseen > 0
-		if s.moreFedName == s.World.Name && s.moreFed == st {
+		st.Active = s != c.fg() && s.scr.Unseen > 0
+		if s.moreFedName == s.sockKey() && s.moreFed == st {
 			continue
 		}
-		s.moreFed, s.moreFedName = st, s.World.Name
-		c.in.SetMoreState(s.World.Name, st)
+		s.moreFed, s.moreFedName = st, s.sockKey()
+		c.in.SetMoreState(s.sockKey(), st)
 	}
 }
 
@@ -984,12 +994,12 @@ func (c *Client) statusCells(w int) [][]layout.Cell {
 // screenFor is where output for the interpreter's current context goes.
 func (c *Client) screenFor() *ui.Screen {
 	if cw := c.CurrentWorld(); cw != "" {
-		if s := c.sessions[cw]; s != nil {
+		if s := c.sess(cw); s != nil {
 			return s.scr
 		}
 	}
-	if c.fg != nil {
-		return c.fg.scr
+	if c.fg() != nil {
+		return c.fg().scr
 	}
 	return c.base
 }
@@ -1018,8 +1028,8 @@ func (c *Client) echoTo(scr *ui.Screen, attrs, text string) {
 }
 
 func (c *Client) fgScreen() *ui.Screen {
-	if c.fg != nil {
-		return c.fg.scr
+	if c.fg() != nil {
+		return c.fg().scr
 	}
 	return c.base
 }

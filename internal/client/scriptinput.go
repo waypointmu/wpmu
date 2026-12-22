@@ -23,7 +23,7 @@ import (
 // termInput is head.InputLine over TF's keyboard buffer.
 type termInput struct{ c *Client }
 
-func (t termInput) mine(w string) bool { return t.c.fg != nil && t.c.fg.scriptWorld() == w }
+func (t termInput) mine(w string) bool { return t.c.fg() != nil && t.c.fg().scriptWorld() == w }
 
 func (t termInput) InputText(w string) string {
 	if !t.mine(w) || !t.c.in.LocalEcho(t.c.tfWorld(w)) {
@@ -126,11 +126,11 @@ func (s scriptSettings) SettingNames(w string) []string {
 // match not blocked; true means it was used. Without suggestions, or with no match, Tab goes to
 // TinyFugue as before.
 func (c *Client) scriptTab(s string) bool {
-	if s != "\t" || c.fg == nil {
+	if s != "\t" || c.fg() == nil {
 		return false
 	}
-	cp := c.completions[c.fg.scriptWorld()]
-	if cp == nil || len(cp.List(head.Suggest)) == 0 || !c.in.LocalEcho(c.fg.World.Name) {
+	cp := c.completions[c.fg().scriptWorld()]
+	if cp == nil || len(cp.List(head.Suggest)) == 0 || !c.localEchoOf(c.fg()) {
 		return false
 	}
 	ib := c.in.Input()

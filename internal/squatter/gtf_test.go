@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -882,6 +883,12 @@ func TestValidateWorldUnit(t *testing.T) {
 
 // ---------------------------------------------------------------- the simple hello.offer form
 
+// noIDs drops the holder-id and notices features, which every wire client offers and the holder
+// agrees (an id, and control records: control.go).
+func noIDs(l []string) []string {
+	return slices.DeleteFunc(slices.Clone(l), func(s string) bool { return s == wire.FeatureIDs || s == wire.FeatureNotices })
+}
+
 func TestHelloOfferForm(t *testing.T) {
 	r := newRig(t, nil)
 	dial := func(name string, offer []string) *wire.Client {
@@ -898,7 +905,7 @@ func TestHelloOfferForm(t *testing.T) {
 	}
 	// "gtf" alone: every feature
 	c := dial("a", []string{"gtf"})
-	if got := c.Negotiated(); joinLines(got) != "gtf" {
+	if got := noIDs(c.Negotiated()); joinLines(got) != "gtf" {
 		t.Fatalf("%v", got)
 	}
 	if _, feats, ok := negotiated(t, c); !ok || joinLines(feats) != "author|naws|presence|typing|worlds" {
@@ -906,12 +913,12 @@ func TestHelloOfferForm(t *testing.T) {
 	}
 	// narrowed, prefixed spelling is answered in the same spelling; unknown names are dropped
 	c = dial("b", []string{"gtf", "gtf.presence", "gtf.telepathy"})
-	if got := c.Negotiated(); joinLines(got) != "gtf|gtf.presence" {
+	if got := noIDs(c.Negotiated()); joinLines(got) != "gtf|gtf.presence" {
 		t.Fatalf("%v", got)
 	}
 	// without "gtf" nothing is accepted, even when feature names are listed
 	c = dial("c", []string{"presence", "other"})
-	if len(c.Negotiated()) != 0 {
+	if len(noIDs(c.Negotiated())) != 0 {
 		t.Fatalf("%v", c.Negotiated())
 	}
 	if _, _, ok := negotiated(t, c); ok {

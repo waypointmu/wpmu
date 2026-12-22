@@ -6,11 +6,13 @@
 package archtest
 
 import (
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -29,6 +31,9 @@ type rule struct {
 	allow  []string // allowed module-relative import prefixes (self always allowed)
 	engine bool
 	core   bool // may import the waypointmu module
+	// coreOnly are the only packages of the waypointmu module (relative to it) a package without core may import: a narrow door
+	// for a package that shares one piece of the engine's design, where core would open the whole module.
+	coreOnly []string
 }
 
 var rules = []rule{
@@ -36,7 +41,7 @@ var rules = []rule{
 	{prefix: "cmd/wpmu", allow: []string{"internal/client"}},
 	{prefix: "cmd/vtdump", allow: []string{"internal/ui/vt"}},
 	{prefix: "cmd/helpwiki", allow: []string{"help"}}, // builds the GitHub wiki pages from the help topics
-	{prefix: "internal/client", allow: []string{"internal/ui", "internal/layout", "internal/gpcell", "internal/cellpix", "internal/update", "internal/handoff", "internal/squatter", "internal/detach", "internal/keyname", "internal/raster", "internal/relay", "help"}, engine: true, core: true},
+	{prefix: "internal/client", allow: []string{"internal/ui", "internal/layout", "internal/gpcell", "internal/cellpix", "internal/update", "internal/handoff", "internal/squatter", "internal/detach", "internal/keyname", "internal/raster", "internal/relay", "internal/registry", "help"}, engine: true, core: true},
 	{prefix: "internal/gpcell", allow: []string{"internal/ui", "internal/layout", "internal/svgpix", "internal/cellpix"}, core: true}, // GMCP+ screens in cells: no terminal I/O
 	{prefix: "internal/svgpix", allow: nil},                                      // package art (SVG) into pixels
 	{prefix: "internal/cellpix", allow: []string{"internal/svgpix"}, core: true}, // pixels into block characters
@@ -45,7 +50,11 @@ var rules = []rule{
 	{prefix: "internal/raster", allow: nil},               // vector sprites into pixels and cells (/sprite)
 	{prefix: "internal/detach", allow: nil},               // the doorway, its socket and who may use it; no wpmu package, no engine
 	{prefix: "internal/squatter", allow: nil, core: true}, // the squatter daemon glue: no wpmu package, no engine; the protocol is waypointmu/swp; only internal/client imports it
-	{prefix: "internal/relay", allow: nil}, // the public relay: no wpmu package, no engine; only internal/client imports it
+	{prefix: "internal/registry", allow: nil},             // the session set and world index: generic, no wpmu package, no engine; only internal/client imports it
+	// the public relay: no wpmu package, no engine; only internal/client imports it. Its control of a player's windows is waypointmu's
+	// own state machine and wire (the lock the single-user relay uses too, docs/design/38), so it imports exactly head, head/control
+	// and swp/proto from the waypointmu module and nothing else of it.
+	{prefix: "internal/relay", allow: nil, coreOnly: []string{"head", "head/control", "swp/proto"}},
 	{prefix: "internal/ui", allow: []string{"internal/layout"}},
 	{prefix: "internal/layout", allow: nil, core: true}, // colour reduction comes from waypointmu/display
 	{prefix: "internal/update", allow: nil},             // releases, checksums, replacing the binary and library; no gtf imports
@@ -120,7 +129,7 @@ func TestImportDirections(t *testing.T) {
 				// the emoji table and its width measure: data and pure functions, like the help; the
 				// screen code measures emoji with it (waypointmu docs/design/18, A4)
 			case path == core || strings.HasPrefix(path, core+"/"):
-				if !r.core {
+				if !r.core && !slices.Contains(r.coreOnly, strings.TrimPrefix(path, core+"/")) {
 					t.Errorf("%s imports the waypointmu module (%s); only internal/client, internal/squatter and internal/layout may", p, path)
 				}
 			case strings.HasPrefix(path, mod+"/"):
@@ -153,4 +162,103 @@ func TestCmdIsThin(t *testing.T) {
 	if n := strings.Count(string(b), "\n"); n > 80 {
 		t.Errorf("cmd/wpmu/main.go has %d lines; keep logic in internal/client", n)
 	}
+}
+
+// registryHome lists the files that may hold the session set itself; everything else in
+// internal/client reaches sessions, their order, the foreground and the screens through the
+// registry's wrappers (docs/design 36: nothing outside the registry reads the old maps).
+var registryHome = map[string]bool{
+	"internal/client/registry.go": true,
+}
+
+// TestNoDirectSessionMaps fails when code in internal/client outside registryHome (and outside
+// tests) declares a map or slice of sessions or screens in a struct, reaches the registry value
+// directly, or reads Client.sessions, .order, .fg or .wscreens as fields: the old maps are gone and
+// stay gone.
+func TestNoDirectSessionMaps(t *testing.T) {
+	root := moduleRoot(t)
+	dir := filepath.Join(root, "internal/client")
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := 0
+	typeText := func(e ast.Expr) string {
+		switch x := e.(type) {
+		case *ast.MapType:
+			if k, ok := x.Key.(*ast.Ident); ok && k.Name == "string" {
+				return "map[string]" + exprText(x.Value)
+			}
+		case *ast.ArrayType:
+			if x.Len == nil {
+				return "[]" + exprText(x.Elt)
+			}
+		}
+		return ""
+	}
+	for _, e := range ents {
+		name := e.Name()
+		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		rel := "internal/client/" + name
+		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, name), nil, 0)
+		if err != nil {
+			t.Errorf("%s: %v", rel, err)
+			continue
+		}
+		checked++
+		if registryHome[rel] {
+			continue
+		}
+		calls := map[*ast.SelectorExpr]bool{}
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.CallExpr:
+				if se, ok := x.Fun.(*ast.SelectorExpr); ok {
+					calls[se] = true
+				}
+			case *ast.StructType:
+				for _, fl := range x.Fields.List {
+					switch typeText(fl.Type) {
+					case "map[string]*Session", "[]*Session", "map[string]*ui.Screen":
+						t.Errorf("%s: a struct field holds %s; the session set belongs to the registry (internal/registry, client/registry.go)", rel, typeText(fl.Type))
+					}
+				}
+			case *ast.SelectorExpr:
+				if calls[x] {
+					return true
+				}
+				recv := false
+				switch r := x.X.(type) {
+				case *ast.Ident:
+					recv = r.Name == "c" || r.Name == "hc"
+				case *ast.SelectorExpr:
+					recv = r.Sel.Name == "c"
+				}
+				switch {
+				case x.Sel.Name == "regs":
+					t.Errorf("%s: reaches the registry value directly; use c.reg()", rel)
+				case recv && (x.Sel.Name == "sessions" || x.Sel.Name == "order" || x.Sel.Name == "fg" || x.Sel.Name == "wscreens"):
+					t.Errorf("%s: reads the old %s field; use the registry (c.sess, c.order(), c.fg(), c.wscreen)", rel, x.Sel.Name)
+				}
+			}
+			return true
+		})
+	}
+	if checked == 0 {
+		t.Fatal("no files checked")
+	}
+}
+
+func exprText(e ast.Expr) string {
+	switch x := e.(type) {
+	case *ast.StarExpr:
+		return "*" + exprText(x.X)
+	case *ast.Ident:
+		return x.Name
+	case *ast.SelectorExpr:
+		return exprText(x.X) + "." + x.Sel.Name
+	}
+	return "?"
 }

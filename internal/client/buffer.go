@@ -120,7 +120,7 @@ func (c *Client) bufLimits() {
 
 // bufWorld is the world a screen belongs to ("" for the base screen and any other).
 func (c *Client) bufWorld(scr *ui.Screen) string {
-	if scr == nil || scr.Name == "" || c.wscreens[scr.Name] != scr {
+	if scr == nil || scr.Name == "" || c.wscreen(scr.Name) != scr {
 		return ""
 	}
 	return scr.Name
@@ -146,7 +146,7 @@ func (c *Client) bufLine(scr *ui.Screen, cells []layout.Cell) {
 	if k == bufstore.Game && c.bf.raw != nil && !sameCells(c.bf.raw, cells) {
 		rec.Raw = c.lineSpans(c.bf.raw)
 	}
-	if s := c.sessions[w]; s != nil {
+	if s := c.sess(w); s != nil {
 		rec.Session = s.squatID
 	}
 	c.bf.st.Append(rec)
@@ -161,7 +161,7 @@ func (c *Client) bufGagged(s *Session, cells []layout.Cell) {
 
 // bufEcho records a line sent to the game, unless the game has echo off (a password).
 func (c *Client) bufEcho(s *Session, text string) {
-	if !c.bufOn() || !c.in.LocalEcho(s.World.Name) {
+	if !c.bufOn() || !c.localEchoOf(s) {
 		return
 	}
 	rec := bufstore.Record{World: s.World.Name, Kind: bufstore.Echo, Spans: []line.Span{{Text: text}}, Session: s.squatID}
@@ -370,7 +370,8 @@ func (c *Client) bufSave() {
 		if len(hist) > 0 {
 			c.bf.lastInput = hist[len(hist)-1]
 		}
-		for name, scr := range c.wscreens {
+		for _, name := range c.reg().ScreenNames() {
+			scr := c.wscreen(name)
 			if last := st.LastSeq(name); last > 0 {
 				if scr.Unseen > 0 {
 					st.SetMark(name, bufMarkUnread, last-uint64(scr.Unseen)+1)
@@ -464,8 +465,8 @@ func (c *Client) cmdScrollback(_ *gtfparser.Interp, args string) gtfparser.Value
 		case len(f) > 1 && f[1] == "-all":
 		case len(f) > 1:
 			w = f[1]
-		case c.fg != nil:
-			w = c.fg.World.Name
+		case c.fg() != nil:
+			w = c.fg().World.Name
 		default:
 			c.out("% usage: /scrollback clear [world|-all]")
 			return gtfparser.Int(0)

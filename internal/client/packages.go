@@ -102,7 +102,7 @@ func (c *Client) packageHost() *remote.PkgHost {
 		Manager: c.pkgManager,
 		World:   c.packageWorld,
 		Session: func(world string) string {
-			if s := c.sessions[world]; s != nil {
+			if s := c.sess(world); s != nil {
 				return s.squatID
 			}
 			return ""
@@ -121,12 +121,10 @@ func (c *Client) packageHost() *remote.PkgHost {
 
 // packageWorld is the world a display names: a session's squatter id, or a world's name.
 func (c *Client) packageWorld(session string) (string, bool) {
-	for _, s := range c.order {
-		if s.squatID == session && session != "" {
-			return s.World.Name, true
-		}
+	if rec := c.reg().BySquat(session); rec != nil {
+		return rec.Obj.World.Name, true
 	}
-	if s := c.sessions[session]; s != nil {
+	if s := c.sess(session); s != nil {
 		return s.World.Name, true
 	}
 	return "", false
@@ -138,7 +136,7 @@ func (c *Client) Packages() *mpkg.Commands { return c.pkgManager().Commands() }
 // pkgOutput shows a package notice in the world's window.
 func (c *Client) pkgOutput(world, text string) {
 	scr := c.screenFor()
-	if s := c.sessions[world]; s != nil && world != "" {
+	if s := c.sess(world); s != nil && world != "" {
 		scr = s.scr
 	}
 	c.echoTo(scr, "", plainText(text)) // a package's own words are in it
@@ -272,8 +270,8 @@ func (c *Client) pastedPackage(text string) bool {
 		return false
 	}
 	world := ""
-	if c.fg != nil {
-		world = c.fg.scriptWorld()
+	if c.fg() != nil {
+		world = c.fg().scriptWorld()
 	}
 	if world == "" {
 		c.echoLine("% That is a package file (" + p + "). Open a world, then /package install " + p + " to install it there.")

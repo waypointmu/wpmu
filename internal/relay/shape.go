@@ -64,11 +64,11 @@ func req(name string, t FieldType) FieldDef { return FieldDef{Name: name, Type: 
 var Roles = map[string]Role{
 	"accounts": {Name: "accounts", Key: "sub", Fields: []FieldDef{
 		req("sub", TText), f("name", TText), req("may_connect", TBool), f("reason", TText), f("enabled", TBool),
-		f("expires", TTime), f("group", TText), f("max_sessions", TInt), f("per_device", TInt), f("hold", TInt), f("idle", TInt), f("worlds", TList)}},
+		f("expires", TTime), f("group", TText), f("max_sessions", TInt), f("per_device", TInt), f("hold", TInt), f("idle", TInt), f("worlds", TList), f("admin_view", TBool), f("admin_control", TBool), f("admin_labels", TBool)}},
 	"policy": {Name: "policy", Key: "name", Fields: []FieldDef{req("name", TText), req("value", TText)}},
 	"worlds": {Name: "worlds", Key: "addr", Fields: []FieldDef{
 		req("id", TText), f("name", TText), req("host", TText), req("port", TInt), f("tls", TBool),
-		f("forward", TText), f("forward_ws_path", TText)}},
+		f("forward", TText), f("forward_ws_path", TText), f("admin_control_allowed", TBool)}},
 	"groups": {Name: "groups", Key: "name", Fields: []FieldDef{
 		req("name", TText), f("max_sessions", TInt), f("per_device", TInt), f("hold", TInt), f("idle", TInt)}},
 	"limits": {Name: "limits", Key: "name", Fields: []FieldDef{
@@ -84,6 +84,25 @@ var Roles = map[string]Role{
 	"heartbeat": {Name: "heartbeat", Fields: []FieldDef{
 		f("relay_id", TText), f("at", TTime), f("live", TInt), f("held", TInt), f("mem_bytes", TInt),
 		f("fds", TInt), f("cpu_pct", TInt), f("draining", TBool), f("guest_players", TInt), f("user_players", TInt), f("version", TText)}},
+	// history is the data layer's copy of sealed history (historyup.go). One map takes three calls, told
+	// apart by call: put (a sealed chunk), close, event. The URL may hold %{fn}, the platform's function
+	// for the call; -b is optional: without it the relay sends the functions' own named parameters.
+	"history": {Name: "history", Fields: []FieldDef{
+		f("call", TText), f("fn", TText), f("session", TText), f("seq_start", TInt), f("seq_end", TInt), f("sealed", TText),
+		f("sealed_b64", TText), f("key_id", TText), f("holder", TText), f("lost", TBool),
+		f("id", TText), f("relay_id", TText), f("at", TTime), f("source", TText), f("kind", TText), f("account", TText),
+		f("device_hash", TText), f("world", TText), f("detail", TJSON)}},
+	// audit is called, not only sent to: the platform writes the audit row for one admin step and
+	// answers with its id, and the relay acts only on an answer that has one (adminview.go). The
+	// request is the body template's names (admin, session, owner, step, reason, world, relay_id,
+	// token: the admin's own sign-in, for the header); the answer fills these fields.
+	"audit": {Name: "audit", Fields: []FieldDef{
+		req("ok", TBool), f("audit_id", TText), f("reason", TText), f("message", TText)}},
+	// notices tells the platform a change in who sees or drives a player's session, for the
+	// "while you were away" summary: session, change (viewing, control_started, control_ended,
+	// released, left), label, note, at.
+	"notices": {Name: "notices", Fields: []FieldDef{
+		f("session", TText), f("change", TText), f("label", TText), f("note", TText), f("at", TTime)}},
 	"events": {Name: "events", Fields: []FieldDef{
 		f("id", TText), f("relay_id", TText), f("at", TTime), f("source", TText), f("kind", TText), f("account", TText),
 		f("device_hash", TText), f("world", TText), f("detail", TJSON)}},

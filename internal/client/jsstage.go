@@ -147,7 +147,7 @@ func (f uiCommands) RunCommand(s string, o wui.Owner, c string, a map[string]wui
 // jsRunCommand sends a widget's command to its world as the player would type it: through the
 // send boundary (decision C14), echoed as a client-generated line.
 func (c *Client) jsRunCommand(world, command string) {
-	s := c.sessions[world]
+	s := c.sess(world)
 	if s == nil || !s.open() {
 		c.echoLine("% " + world + ": not connected (" + command + ")")
 		return

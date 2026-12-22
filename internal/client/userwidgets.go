@@ -12,12 +12,13 @@ import (
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/gmcp"
-	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/waypointmu/widgetset"
 	"github.com/waypointmu/wpmu/internal/gpcell"
+	"github.com/waypointmu/wpmu/internal/registry"
 )
 
 func (c *Client) userWidgets() *widgetset.Set {
@@ -102,7 +103,7 @@ func (h widgetHost) Packages() *mpkg.Manager { return h.c.pkgManager() }
 
 func (h widgetHost) Worlds() []string {
 	var out []string
-	for name := range h.c.sessions {
+	for _, name := range h.c.reg().ScriptNames(registry.Viewer{Audience: registry.Widgets}) { // each session once: an attached one by its script key, not under both names
 		if name != "" && !strings.HasPrefix(name, "@") {
 			out = append(out, name)
 		}
@@ -131,7 +132,7 @@ func (c *Client) userWidgetCommand(args string) (bool, int) {
 
 func (c *Client) userWidgetSaw(m gmcp.Message) {
 	for _, d := range c.userWidgets().Saw(m.Session, m.Package) {
-		if s := c.sessions[m.Session]; s != nil {
+		if s := c.sess(m.Session); s != nil {
 			c.gpSay(s.World.Name, gpcell.Clean(widgetset.Hint(d)))
 		}
 	}

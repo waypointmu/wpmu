@@ -42,7 +42,7 @@ var libNeeds = []pkg.Need{
 	{ID: "tf-lib", Range: "^5.0.8"},
 	{ID: boot.LibID, Range: "^0.1.3"}, // cairn-tf: WaypointMU's TF library, the boot layer (boot.go); 0.1.1: ^X t, ^X T, ^X a; 0.1.2: /lconnect, /rconnect; 0.1.3: /addworld and /listworlds -g open the world dialogs (cairn-worlds.tf)
 	// help: the help topics (help.go). A floor, never a ceiling: the first help that documents every wpmu command; any newer is
-	// accepted. Raise it when a command is added (testdata/libs/help is that version: TestEveryCommandHasAHelpPage).
+	// accepted. Raise it when a command is added (testdata/libs/help is that release; TestEveryCommandHasAHelpPage reads testdata/libs-next/help, the next one).
 	{ID: helpLibID, Range: ">=" + helpMinVersion},
 	{ID: mudletLuaID, Range: "^5.1.2", OnDemand: true}, // 5.1.2: Mudlet 5.1.2 with its translations
 }

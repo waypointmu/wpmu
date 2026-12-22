@@ -103,10 +103,10 @@ func (c *Client) snapSaveZones() error {
 
 // snapReady looks at the foreground world's widgets as they are now, for a command.
 func (c *Client) snapReady() {
-	if c.fg == nil {
+	if c.fg() == nil {
 		return
 	}
-	if w := c.fg.scriptWorld(); c.snap.world != w {
+	if w := c.fg().scriptWorld(); c.snap.world != w {
 		c.snap = snapState{world: w}
 	}
 	c.snap.widgets = c.snapCollect()
@@ -123,7 +123,7 @@ func (c *Client) cmdSnapRegion(_ *gtfparser.Interp, args string) gtfparser.Value
 	if err := c.snapLoadZones(); err != nil {
 		c.out("% /snapregion: " + err.Error())
 	}
-	if c.fg == nil {
+	if c.fg() == nil {
 		return fail("connect to a world first: regions are kept per world.")
 	}
 	c.snapReady()
@@ -311,8 +311,8 @@ func (c *Client) snapFind(args []string) (snapWidget, []string, bool) {
 	if len(args) == 0 {
 		return snapWidget{}, nil, false
 	}
-	if c.fg != nil && c.fg.gpv != nil {
-		if id := gpKeyed(c.gpWidgetKeys(c.fg), args[0]); id != "" {
+	if c.fg() != nil && c.fg().gpv != nil {
+		if id := gpKeyed(c.gpWidgetKeys(c.fg()), args[0]); id != "" {
 			if w, ok := c.snapWidget(id); ok {
 				return w, args[1:], true
 			}
@@ -333,7 +333,7 @@ func (c *Client) snapFind(args []string) (snapWidget, []string, bool) {
 // snapWidgetCmd is /widget for an arranged widget. handled is false when the command is not about
 // one (a GMCP+ game's views, styles and picker stay with that code).
 func (c *Client) snapWidgetCmd(sub string, argv []string) (handled bool, v gtfparser.Value) {
-	if c.fg == nil || !c.ui.Visual {
+	if c.fg() == nil || !c.ui.Visual {
 		return false, v
 	}
 	if err := c.snapLoadZones(); err != nil {
@@ -351,7 +351,7 @@ func (c *Client) snapWidgetCmd(sub string, argv []string) (handled bool, v gtfpa
 		c.afterTask()
 		return true, gtfparser.Int(1)
 	}
-	hasGP := c.fg.gpv != nil && len(c.fg.gpv.world.Packages()) > 0
+	hasGP := c.fg().gpv != nil && len(c.fg().gpv.world.Packages()) > 0
 	switch sub {
 	case "undo":
 		n := len(c.snap.undo)
@@ -364,10 +364,10 @@ func (c *Client) snapWidgetCmd(sub string, argv []string) (handled bool, v gtfpa
 		last := c.snap.undo[n-1]
 		c.snap.undo = c.snap.undo[:n-1]
 		if last == nil && hasGP {
-			if err := c.gpUndo(c.fg); err != nil {
+			if err := c.gpUndo(c.fg()); err != nil {
 				return fail("%s", strings.TrimPrefix(err.Error(), "gplus: "))
 			}
-			c.fg.gpv.dirty = true
+			c.fg().gpv.dirty = true
 			return ok()
 		}
 		c.hostProfile().Widgets = last

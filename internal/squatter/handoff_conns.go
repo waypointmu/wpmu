@@ -392,6 +392,7 @@ func (b *backend) AdoptPeer(p wire.Peer, data json.RawMessage) error {
 		if err := s.heads.Adopt(p, st.Head); err != nil {
 			return fmt.Errorf("ext.head state: %w", err)
 		}
+		s.controlAdopted(p) // it is a head of the lock again, with the control it held
 	}
 	return nil
 }

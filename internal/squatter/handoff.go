@@ -24,6 +24,7 @@ import (
 	"os"
 	"strconv"
 
+	"github.com/waypointmu/waypointmu/head/control"
 	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/waypointmu/swp/scrollback"
 	"github.com/waypointmu/waypointmu/swp/wire"
@@ -68,6 +69,8 @@ type exported struct {
 	NAWS     map[string]int `json:"naws,omitempty"`     // the width last told to the game, per session
 	Announce []string       `json:"announce,omitempty"` // device ids already announced as freshly paired
 	Port     int            `json:"port,omitempty"`     // the port that was bound (a hint when squatter_port=0)
+	// the control lease per session: who controls, the last change's number (control.go)
+	Control map[string]control.Carried `json:"control,omitempty"`
 }
 
 // State is a decoded, validated squatter state (DecodeState).
@@ -117,7 +120,7 @@ func (s *Squatter) Export() ([]byte, error) {
 		if last > 0 {
 			es, err = ss.store.Range(first, last)
 		}
-		st := SessionState{ID: ss.id, Meta: SessionMeta{World: ss.world, Host: ss.host, Port: ss.port, TLS: ss.tls, StartedAt: ss.startedAt, State: ss.state},
+		st := SessionState{ID: ss.id, Meta: SessionMeta{World: ss.world, WorldID: ss.worldID, Temp: ss.temp, Ordinal: ss.ord, Host: ss.host, Port: ss.port, TLS: ss.tls, StartedAt: ss.startedAt, State: ss.state},
 			EndedAt: ss.endedAt, EndReason: ss.endReason, EndDetail: ss.endDetail, LastText: ss.lastText, RemoteEcho: ss.remoteEcho,
 			Acks: copyAcks(ss.acks), Gmcp: map[string]json.RawMessage{}, Msdp: map[string]any{}, Entries: es}
 		maps.Copy(st.Gmcp, ss.gmcpLatest)
@@ -134,6 +137,7 @@ func (s *Squatter) Export() ([]byte, error) {
 		maps.Copy(ex.NAWS, s.nsent)
 	}
 	s.nmu.Unlock()
+	ex.Control = s.controlExport()
 	return json.Marshal(ex)
 }
 
@@ -255,6 +259,7 @@ func (s *Squatter) ImportState(st *State, ring int) error {
 	s.nmu.Lock()
 	maps.Copy(s.nsent, ex.NAWS)
 	s.nmu.Unlock()
+	s.controlImport(ex.Control)
 	return nil
 }
 

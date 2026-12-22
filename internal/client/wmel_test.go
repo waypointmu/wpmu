@@ -46,7 +46,7 @@ func TestLuaElementWindowAndDrag(t *testing.T) {
 	}
 	x, y := int(pl.Box.X)+3, int(pl.Box.Y) // its title row
 	c.Do(func(*gtfparser.Interp) {
-		c.fg = c.sessionOf("w")
+		c.setFg(c.sessionOf("w"))
 		if !c.elMouse(0, x, y, false) {
 			t.Errorf("a press on the title did not start a drag (box %+v)", pl.Box)
 			return

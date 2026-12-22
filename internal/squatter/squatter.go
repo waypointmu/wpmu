@@ -58,6 +58,11 @@ type ConnectTarget struct {
 	Host string
 	Port int
 	TLS  bool
+	// RefID is the holder's record id of an existing world (set only for a peer that agreed feature
+	// "ids"); it wins over Ref, Host and Port. Fresh asks for another connection even when the world
+	// has a live session (otherwise a repeated connect attaches to the live one).
+	RefID string
+	Fresh bool
 }
 
 // Host is gtf as the squatter sees it. Do and Post may be called from any goroutine; every
@@ -136,6 +141,7 @@ type Squatter struct {
 	state    string
 	stateErr string
 	run      *running
+	holderID atomic.Value // string: the id announced to peers (holder.go)
 	sessions map[string]*session
 	order    []string
 	serial   uint64
@@ -152,8 +158,10 @@ type Squatter struct {
 	noLocal atomic.Bool // headless: no terminal of its own (SetNoLocal)
 	nmu     sync.Mutex  // NAWS debounce
 	ntimers map[string]*time.Timer
+	ctlUsed sync.Map       // session -> true once control changed hands on it (naws.go controllerChoiceLocked)
 	nsent   map[string]int // the width last handed to the game, per session
 
+	ctl       *ctlState      // control and observing (control.go); nil without ext.head
 	heads     *remote.Server // ext.head (nil: not served)
 	localHead head.ID        // the local terminal's hub head (Options.LocalHead)
 
@@ -209,10 +217,10 @@ func New(h Host, o Options) *Squatter {
 	if s.heads != nil {
 		s.heads.DetachAll = s.DetachPeer
 		s.heads.Reconnect = (&backend{s: s}).reconnect
-		// feature scripts (head.scripts): the sessions, and the primary head squatter_naws chose;
-		// wpmu has no takeover locks yet, so Locked stays nil
+		// feature scripts (head.scripts): the sessions, and the primary head squatter_naws chose
 		s.heads.Sessions = s.sessionIDs
 		s.heads.Primary = s.primaryHead
+		s.initControl() // feature lock: who controls a session (control.go)
 	}
 	return s
 }
@@ -282,6 +290,7 @@ func (s *Squatter) Apply(cfg Config, seed func()) {
 		removeEndpoint(old.Dir)
 	}
 	if !cfg.Enabled {
+		s.controlStop()
 		s.active.Store(false)
 		s.mu.Lock()
 		for _, ss := range s.sessions {
@@ -298,6 +307,7 @@ func (s *Squatter) Apply(cfg Config, seed func()) {
 	}
 	if !wasOn {
 		s.active.Store(true)
+		s.controlStart()
 		if seed != nil {
 			seed()
 		}
@@ -417,12 +427,18 @@ func (s *Squatter) serve(cfg Config, as *auth.Store, tcfg *tls.Config, fp string
 		feats = append(feats, wire.FeatureExec)
 	}
 	sc := wire.ServerConfig{Backend: &backend{s: s}, Auth: as, ServerName: "gtf/" + s.version, Logger: s.log,
-		MaxClients: cfg.MaxClients, Path: cfg.Path(), Instance: cfg.Name}
+		MaxClients: cfg.MaxClients, Path: cfg.Path(), Instance: cfg.Name, Zlink: cfg.Zlink}
 	if cfg.Kind == KindTF {
 		sc.Kind = proto.KindTFSquatterd
 		sc.ExtraFeatures = feats
 	} else {
 		sc.ExtraFeatures = nil
+	}
+	if id, err := LoadHolderID(cfg.Dir); err == nil {
+		sc.HolderID = id
+		s.holderID.Store(id)
+	} else {
+		s.log.Warn("squatter: no holder id", "err", err)
 	}
 	srv := wire.NewServer(sc)
 	r := &running{ln: raw, srv: srv, as: as, fp: fp, addr: raw.Addr().String(), cfg: cfg, tcfg: tcfg}

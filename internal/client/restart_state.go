@@ -22,6 +22,7 @@ import (
 	"github.com/waypointmu/wpmu/internal/client/data"
 	"github.com/waypointmu/wpmu/internal/handoff"
 	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/registry"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
 
@@ -82,6 +83,8 @@ type connRec struct {
 
 type sessionRec struct {
 	World          string                   `json:"world"`
+	Ord            int                      `json:"ord,omitempty"` // 2.. for a further session of the world (absent: the first)
+	SID            string                   `json:"sid,omitempty"` // the registry id it had (informational: ids are minted again)
 	State          int                      `json:"state"`
 	Opts           gtfparser.ConnectOptions `json:"opts"`
 	Addr           string                   `json:"addr,omitempty"`
@@ -159,6 +162,14 @@ func fromNano(n int64) time.Time {
 	return time.Unix(0, n)
 }
 
+// ordIf is the ordinal to write for a session: only the further sessions of a world carry one.
+func ordIf(s *Session) int {
+	if s.ordinal() > 1 {
+		return s.ordinal()
+	}
+	return 0
+}
+
 // saveCore writes the core sections. Sockets of carried sessions are exported
 // and added to w; sessions in plan.Ends are recorded for reconnection.
 func (c *Client) saveCore(f *handoff.File, w *RestartWriter, plan RestartPlan) error {
@@ -182,13 +193,10 @@ func (c *Client) saveCore(f *handoff.File, w *RestartWriter, plan RestartPlan) e
 	clear(eb.Bytes())
 	// screens and UI
 	us := uiSection{Base: c.base.State(), UI: c.ui.State()}
-	names := make([]string, 0, len(c.wscreens))
-	for n := range c.wscreens {
-		names = append(names, n)
-	}
+	names := c.reg().ScreenNames()
 	sort.Strings(names)
 	for _, n := range names {
-		st := c.wscreens[n].State()
+		st := c.wscreen(n).State()
 		st.Name = n
 		us.Screens = append(us.Screens, st)
 	}
@@ -196,7 +204,7 @@ func (c *Client) saveCore(f *handoff.File, w *RestartWriter, plan RestartPlan) e
 	for id, k := range c.mx.links {
 		lr := linkRec{ID: id, Link: k.l, MudletWorld: k.mudletWorld, MudletHref: k.mudletHref}
 		if k.s != nil {
-			lr.World = k.s.World.Name
+			lr.World = k.s.sockKey()
 		}
 		us.Links = append(us.Links, lr)
 	}
@@ -207,12 +215,12 @@ func (c *Client) saveCore(f *handoff.File, w *RestartWriter, plan RestartPlan) e
 	// sessions
 	w.sec = secSessions
 	ss := sessionsSection{}
-	if c.fg != nil {
-		ss.Fg, ss.HasFg = c.fg.World.Name, true
+	if c.fg() != nil {
+		ss.Fg, ss.HasFg = c.fg().sockKey(), true
 	}
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		rec := sessionRec{
-			World: s.World.Name, State: int(s.state), Opts: s.opts, Addr: s.addr, NumQuiet: s.numquiet,
+			World: s.World.Name, Ord: ordIf(s), SID: c.sid(s), State: int(s.state), Opts: s.opts, Addr: s.addr, NumQuiet: s.numquiet,
 			ConnectedAt: unixNano(s.connectedAt), LastRecv: unixNano(s.lastRecv), LastSend: unixNano(s.lastSend),
 			Pend: s.pend, Prompt: s.prompt, Ansi: s.ansi, ActiveNotified: s.activeNotified, Store: s.store.State(),
 		}
@@ -220,7 +228,7 @@ func (c *Client) saveCore(f *handoff.File, w *RestartWriter, plan RestartPlan) e
 		if !s.dead() && !s.carried(plan) {
 			rec.Reconnect = true
 			for _, it := range plan.Ends {
-				if it.Section == secSessions && it.Name == s.World.Name {
+				if it.Section == secSessions && it.Name == s.sockKey() {
 					rec.EndReason = it.Reason
 				}
 			}
@@ -229,14 +237,14 @@ func (c *Client) saveCore(f *handoff.File, w *RestartWriter, plan RestartPlan) e
 		} else if s.conn != nil && s.open() {
 			st, tlsBlob, file, err := s.conn.Export()
 			if err != nil {
-				return fmt.Errorf("%s: %v", s.World.Name, err)
+				return fmt.Errorf("%s: %v", s.sockKey(), err)
 			}
 			kind := "tcp"
 			if tlsBlob != nil {
 				kind = "tls"
 			}
 			rec.Conn = &connRec{Kind: kind, State: st, TLS: tlsBlob}
-			rec.Conn.Slot = w.AddFile(s.World.Name, file)
+			rec.Conn.Slot = w.AddFile(s.sockKey(), file)
 		}
 		ss.Sessions = append(ss.Sessions, rec)
 	}
@@ -448,6 +456,7 @@ func (c *Client) restore(r *Restoration) error {
 	}
 	clear(es.State)
 	_ = c.in.EnableHookEvents(optionalHookEvents...) // a gtf state knows fewer optional events
+	c.enableControlHook()
 	c.setLibVars()
 	// the per-world settings are the client's own, not the interpreter's: read them as the start-up
 	// does (without them the next /worldset would write the file anew, losing every other line)
@@ -469,24 +478,24 @@ func (c *Client) restore(r *Restoration) error {
 		if err != nil {
 			return fmt.Errorf("screen %s: %w", name, err)
 		}
-		c.wscreens[name] = scr
+		c.reg().SetScreen(name, scr)
 	}
 	c.ui.SetScreen(c.base)
 	// sessions
 	for _, rec := range ss.Sessions {
-		if err := c.restoreSession(r, rec, ss.HasFg && ss.Fg == rec.World); err != nil {
+		if err := c.restoreSession(r, rec, ss.HasFg && ss.Fg == registry.SockName(rec.World, max(rec.Ord, 1))); err != nil {
 			return fmt.Errorf("world %s: %w", rec.World, err)
 		}
 	}
 	if ss.HasFg {
-		c.fg = c.sessions[ss.Fg]
+		c.setFg(c.sess(ss.Fg))
 	}
 	// links, now that their sessions exist
 	if us.LinkNext > c.mx.next {
 		c.mx.next = us.LinkNext
 	}
 	for _, lr := range us.Links {
-		k := mxpLink{l: lr.Link, mudletWorld: lr.MudletWorld, mudletHref: lr.MudletHref, s: c.sessions[lr.World]}
+		k := mxpLink{l: lr.Link, mudletWorld: lr.MudletWorld, mudletHref: lr.MudletHref, s: c.sess(lr.World)}
 		if k.s == nil && k.mudletHref == "" {
 			continue // its world is gone: the link stays dead, as it would have
 		}
@@ -495,8 +504,8 @@ func (c *Client) restore(r *Restoration) error {
 		}
 		c.mx.links[lr.ID] = k
 	}
-	if c.fg != nil {
-		c.ui.SetScreen(c.fg.scr)
+	if c.fg() != nil {
+		c.ui.SetScreen(c.fg().scr)
 	}
 	if err := c.ui.SetState(us.UI); err != nil {
 		return err
@@ -562,17 +571,17 @@ func (c *Client) restoreSession(r *Restoration, rec sessionRec, wasFg bool) erro
 	if !ok {
 		return errors.New("the world is not in the restored world database")
 	}
-	scr := c.wscreens[rec.World]
-	s := c.newSession(w, rec.Opts, scr)
+	ord := max(rec.Ord, 1) // files from before several sessions per world have none: the first
+	scr := c.wscreen(registry.SockName(rec.World, ord))
+	s := c.newSessionOrd(w, rec.Opts, scr, ord)
 	s.state = gtfparser.SockState(rec.State)
 	s.addr, s.numquiet = rec.Addr, rec.NumQuiet
 	s.connectedAt, s.lastRecv, s.lastSend = fromNano(rec.ConnectedAt), fromNano(rec.LastRecv), fromNano(rec.LastSend)
 	s.pend, s.prompt, s.ansi, s.activeNotified = rec.Pend, rec.Prompt, rec.Ansi, rec.ActiveNotified
 	s.store = data.FromState(rec.Store)
-	c.sessions[rec.World] = s
-	c.order = append(c.order, s)
+	c.registerSession(s, nil)
 	if rec.Reconnect {
-		c.reconnect = append(c.reconnect, reconnectRec{world: rec.World, opts: rec.Opts, wasFg: wasFg, reason: rec.EndReason})
+		c.reconnect = append(c.reconnect, reconnectRec{world: rec.World, ord: ord, opts: rec.Opts, wasFg: wasFg, reason: rec.EndReason})
 		s.state = gtfparser.SockDead
 		return nil
 	}
@@ -607,6 +616,7 @@ func (c *Client) restoreSession(r *Restoration, rec sessionRec, wasFg bool) erro
 			e.Color256 = strings.Contains(e.TermName, "256") || c.ui.Depth >= 256
 			e.TrueColor = c.trueColor()
 			e.ClientName, e.ClientVer = WireName, Version
+			e.ScreenReader = c.readerMTTS()
 			c.hostTelnet(e)
 		})
 		if st.Cols != c.ui.W || st.Rows != c.ui.H {
@@ -640,6 +650,7 @@ func (c *Client) restorePanels(ps panelsSection) error {
 
 type reconnectRec struct {
 	world  string
+	ord    int // 2.. for a further session of the world, which reconnects beside the first
 	opts   gtfparser.ConnectOptions
 	wasFg  bool
 	reason string

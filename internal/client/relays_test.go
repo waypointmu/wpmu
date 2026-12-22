@@ -63,7 +63,7 @@ func TestConnectOnTheRelay(t *testing.T) {
 	world := "(unnamed1)@127.0.0.1"
 	eventually(t, "the relay's world here", func() bool {
 		ok := false
-		hc.Do(func(*gtfparser.Interp) { ok = hc.sessions[world] != nil && hc.sessions[world].remote != nil })
+		hc.Do(func(*gtfparser.Interp) { ok = hc.sess(world) != nil && hc.sess(world).remote != nil })
 		return ok
 	})
 	eventually(t, "the last relay recorded", func() bool {
@@ -87,7 +87,7 @@ func TestConnectOnTheRelay(t *testing.T) {
 		eventually(t, "a local world on port "+port, func() bool {
 			ok := false
 			hc.Do(func(*gtfparser.Interp) {
-				for _, s := range hc.sessions {
+				for _, s := range hc.order() {
 					if s.remote == nil && s.World.Port == port {
 						ok = true
 					}
@@ -103,7 +103,7 @@ func TestConnectOnTheRelay(t *testing.T) {
 	hc.Do(func(in *gtfparser.Interp) { in.Exec("/connect 127.0.0.1 4006") })
 	local("4006")
 	n := 0
-	eng.Do(func(*gtfparser.Interp) { n = len(eng.sessions) })
+	eng.Do(func(*gtfparser.Interp) { n = len(eng.order()) })
 	if n != 3 {
 		t.Fatalf("the relay holds %d sessions, want 3", n)
 	}
@@ -150,7 +150,7 @@ func TestRelayReconnectsAWorldForADisplay(t *testing.T) {
 	srv.Send([]byte("Second visit\r\n"))
 	eventually(t, "the new connection in the relay", func() bool {
 		ok := false
-		eng.Do(func(*gtfparser.Interp) { s := eng.sessions["(unnamed2)"]; ok = s != nil && s.open() })
+		eng.Do(func(*gtfparser.Interp) { s := eng.sess("(unnamed2)"); ok = s != nil && s.open() })
 		return ok
 	})
 }

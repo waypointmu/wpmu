@@ -115,6 +115,9 @@ func (b *Bridge) guestsAllowed(ctx context.Context) (bool, *refusal) {
 }
 
 // account looks a signed-in player up and returns their record if they may connect.
+// errNoAccount is the refusal for a sign-in that has no account (the accounts map says not found).
+var errNoAccount = refuse(StatusNotAllowed, "there is no account for this sign-in")
+
 func (b *Bridge) account(ctx context.Context, sub string) (Record, *refusal) {
 	m := b.roleMap("accounts")
 	if m == nil {
@@ -126,7 +129,7 @@ func (b *Bridge) account(ctx context.Context, sub string) (Record, *refusal) {
 	case ans == AnswerTempFail:
 		return nil, tryLater
 	case ans == AnswerNotFound:
-		return nil, refuse(StatusNotAllowed, "there is no account for this sign-in")
+		return nil, errNoAccount
 	case rec.Text("sub") != sub && b.cfg.StrictSub:
 		return nil, tryLater
 	case !rec.Bool("may_connect") || (rec.Has("enabled") && !rec.Bool("enabled")):
@@ -254,6 +257,7 @@ type authMessage struct {
 	Token   string `json:"token"`
 	Guest   bool   `json:"guest"`
 	Captcha string `json:"captcha"`
+	Reason  string `json:"reason"` // an admin's reason for looking (adminview.go); only read there
 }
 
 // readAuth reads the client's first message.
@@ -462,17 +466,44 @@ func (b *Bridge) authenticate(conn *websocket.Conn, r *http.Request, t target, i
 }
 
 func writeAuthOK(conn *websocket.Conn, guestToken string) error {
-	msg := `{"type":"auth","ok":true}`
-	if guestToken != "" {
-		msg = `{"type":"auth","ok":true,"guest_token":"` + guestToken + `"}`
+	return writeAuthMsg(conn, guestToken, false, false, false)
+}
+
+// writeAuth is writeAuthMsg for this relay: it adds "lock":1 when relay_control is on (lock.go), and the history announcement when the upload is on.
+func (b *Bridge) writeAuth(conn *websocket.Conn, guestToken string, control bool) error {
+	return writeAuthMsg(conn, guestToken, control, control && b.uploads != nil, control && b.cfg.Control)
+}
+
+// writeAuth admits a client. control says the relay takes the fan-out frames of fanout.go from a
+// head that attached in the new mode, which a client may rely on only when it saw "control":1.
+// history says the relay will send the account's own history key to a head that attached in the new
+// mode (the history_key frame, fanout.go): it is on only with relay_history_upload. lock says the relay
+// takes the lock frames of lock.go.
+func writeAuthMsg(conn *websocket.Conn, guestToken string, control, history, lock bool) error {
+	msg := `{"type":"auth","ok":true`
+	if control {
+		msg += controlAnnounce
+		if history {
+			msg += historyAnnounce
+		}
 	}
-	return writeText(conn, []byte(msg))
+	if lock {
+		msg += lockAnnounce
+	}
+	if guestToken != "" {
+		msg += `,"guest_token":"` + guestToken + `"`
+	}
+	return writeText(conn, []byte(msg+`}`))
 }
 
 // writeAuthJoined admits a client that asked to connect and is being given a game the player
 // already has running: it is told before any output, so that it sends no login.
-func writeAuthJoined(conn *websocket.Conn) error {
-	return writeText(conn, []byte(`{"type":"auth","ok":true,"joined":true}`))
+func (b *Bridge) writeAuthJoined(conn *websocket.Conn) error {
+	ann := controlAnnounce
+	if b.cfg.Control {
+		ann += lockAnnounce
+	}
+	return writeText(conn, []byte(`{"type":"auth","ok":true`+ann+`,"joined":true}`))
 }
 
 // refreshToken handles a text frame on an admitted session. It reports false, having closed the
@@ -532,6 +563,9 @@ func (b *Bridge) recheckSessions(ctx context.Context) {
 		if no == nil || no == tryLater {
 			continue
 		}
+		if no == errNoAccount && !s.grant.guest {
+			b.accountEnded(s.grant.sub) // removed, not just disabled: its history key goes with it
+		}
 		b.record(Event{Kind: "kicked", Session: s.sid, Device: DeviceHash(s.device), User: s.grant.sub, Host: s.target.host, Port: s.target.port, TLS: s.target.tls, Detail: no.msg})
 		s.closeWith(no.code, no.msg)
 	}
@@ -557,6 +591,9 @@ func (b *Bridge) Start() (stop func()) {
 	}
 	if b.cfg.Auth == AuthJWT {
 		done := b.adoptHandoff()
+		if done == "" {
+			done = b.takeDoneCommand() // a restart through the client's /restart
+		}
 		if id := os.Getenv(envForced); id != "" {
 			_ = os.Unsetenv(envForced)
 			done = id
@@ -574,6 +611,9 @@ func (b *Bridge) Start() (stop func()) {
 		every(limitsPoll, b.runCommands)
 		every(b.cfg.Recheck, b.recheckSessions)
 		every(time.Second, func(context.Context) { b.expireIdle() })
+		if b.cfg.Control {
+			every(time.Second, func(context.Context) { b.sweepLocks() })
+		}
 		every(limitsPoll, func(ctx context.Context) {
 			b.refreshLimits(ctx)
 			b.enforceLimits()
@@ -581,6 +621,8 @@ func (b *Bridge) Start() (stop func()) {
 		go b.refreshModeration(ctx)
 		every(limitsPoll, b.refreshModeration)
 	}
+	b.startSpill(ctx.Done()) // after a restart's games are adopted: what no game owns is lost or orphaned
+	b.startUploads(ctx.Done())
 	if b.cfg.Heartbeat > 0 {
 		every(b.cfg.Heartbeat, b.sendHeartbeat)
 	}
@@ -675,8 +717,11 @@ func (d *eventDrain) run(ctx context.Context) {
 	}
 }
 
-func (d *eventDrain) record(e Event, line []byte) Record {
-	sum := sha256.Sum256(append([]byte(d.b.cfg.ID+"\x00"), line...))
+func (d *eventDrain) record(e Event, line []byte) Record { return d.b.eventRecord(e, line) }
+
+// eventRecord is an event as the events map (or the history map's event call) takes it.
+func (b *Bridge) eventRecord(e Event, line []byte) Record {
+	sum := sha256.Sum256(append([]byte(b.cfg.ID+"\x00"), line...))
 	detail := map[string]any{"tls": e.TLS}
 	if e.IP != "" {
 		detail["ip"] = e.IP
@@ -703,11 +748,14 @@ func (d *eventDrain) record(e Event, line []byte) Record {
 		detail["seconds"] = e.Seconds
 		detail["reason"] = e.Reason
 	}
+	if e.Kind == "lost" {
+		detail["offset"] = e.Offset
+	}
 	dj, _ := json.Marshal(detail)
 	world := ""
 	if e.Host != "" {
 		world = net.JoinHostPort(e.Host, strconv.Itoa(e.Port))
 	}
-	return Record{"id": hex.EncodeToString(sum[:16]), "relay_id": d.b.cfg.ID, "at": e.Time, "source": "relay:" + d.b.cfg.ID,
+	return Record{"id": hex.EncodeToString(sum[:16]), "relay_id": b.cfg.ID, "at": e.Time, "source": "relay:" + b.cfg.ID,
 		"kind": e.Kind, "account": e.User, "device_hash": e.Device, "world": world, "detail": json.RawMessage(dj)}
 }

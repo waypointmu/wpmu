@@ -50,9 +50,9 @@ func TestEmojiLatin1World(t *testing.T) {
 	var why string
 	c.Do(func(*gtfparser.Interp) {
 		// a foreground world that is not connected: its charset setting decides
-		c.fg = &Session{World: World{Name: "old", Charset: "ISO-8859-1"}}
+		c.setFg(&Session{World: World{Name: "old", Charset: "ISO-8859-1"}})
 		ok, why = c.emojiWorld()
-		c.fg = nil
+		c.setFg(nil)
 	})
 	if ok || !strings.Contains(why, "not UTF-8") {
 		t.Fatalf("latin1 world: %v %q", ok, why)

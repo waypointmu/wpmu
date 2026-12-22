@@ -243,6 +243,7 @@ func (c *Client) cmdRoleMap(args string) bool {
 		return true
 	}
 	rm.roles.Set(m)
+	c.keepRelayDecl(d.Name, args)
 	c.out("% relaymap: " + m.Describe())
 	return true
 }

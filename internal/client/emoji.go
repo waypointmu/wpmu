@@ -41,25 +41,25 @@ type emoticonUndo struct {
 // emojiWorld reports whether the input line offers emoji now, and why not.
 func (c *Client) emojiWorld() (bool, string) {
 	on := !isOff(c.in.Var(emojiVar))
-	if c.fg != nil {
-		if v, set := c.ws.book.SettingBool(c.fg.World.Name, emojiVar); set {
+	if c.fg() != nil {
+		if v, set := c.ws.book.SettingBool(c.fg().World.Name, emojiVar); set {
 			on = v
 		}
 	}
 	if !on {
 		return false, "emoji are off (/set emoji=on, or /worldset)"
 	}
-	if c.fg == nil {
+	if c.fg() == nil {
 		return true, ""
 	}
-	if c.fg.conn != nil {
-		if !c.fg.conn.UTF8() {
-			return false, "this world's text is not UTF-8 (" + c.fg.conn.Charset() + "): emoji would arrive as ?"
+	if c.fg().conn != nil {
+		if !c.fg().conn.UTF8() {
+			return false, "this world's text is not UTF-8 (" + c.fg().conn.Charset() + "): emoji would arrive as ?"
 		}
 		return true, ""
 	}
-	if !gnet.CharsetIsUTF8(c.fg.World.Charset) {
-		return false, "this world's text is not UTF-8 (" + c.fg.World.Charset + "): emoji would arrive as ?"
+	if !gnet.CharsetIsUTF8(c.fg().World.Charset) {
+		return false, "this world's text is not UTF-8 (" + c.fg().World.Charset + "): emoji would arrive as ?"
 	}
 	return true, ""
 }
@@ -118,7 +118,7 @@ func (c *Client) cmdEmoji(in *gtfparser.Interp, args string) gtfparser.Value {
 	if args == "pick" {
 		return c.cmdEmojiPick(in) // emojipick.go
 	}
-	if ok, why := c.emojiWorld(); !ok && c.fg != nil {
+	if ok, why := c.emojiWorld(); !ok && c.fg() != nil {
 		c.echoLine("% " + why + ".")
 	}
 	if args == "" {
@@ -191,8 +191,8 @@ func (c *Client) cmdEmojitype(in *gtfparser.Interp, args string) gtfparser.Value
 // emojitypeOn reports whether typed emoticons are converted in the foreground world.
 func (c *Client) emojitypeOn() bool {
 	on := c.emojitypeVarOn()
-	if c.fg != nil {
-		if v, set := c.ws.book.SettingBool(c.fg.World.Name, emojitypeVar); set {
+	if c.fg() != nil {
+		if v, set := c.ws.book.SettingBool(c.fg().World.Name, emojitypeVar); set {
 			on = v
 		}
 	}

@@ -100,7 +100,7 @@ func (c *Client) rcConnects(a []string) bool {
 		return true
 	case 1:
 		_, saved := c.in.World(a[0])
-		return saved || c.sessions[a[0]] != nil
+		return saved || c.sess(a[0]) != nil
 	case 2:
 		ip := net.ParseIP(a[0])
 		return strings.EqualFold(a[0], "localhost") || ip != nil && ip.IsLoopback()

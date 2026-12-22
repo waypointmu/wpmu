@@ -204,8 +204,8 @@ func (c *Client) luaWorld() string {
 	if w := c.CurrentWorld(); w != "" {
 		return c.scriptWorld(w) // an attached world's relay identity (relayworld.go)
 	}
-	if c.fg != nil {
-		return c.fg.scriptWorld()
+	if c.fg() != nil {
+		return c.fg().scriptWorld()
 	}
 	return ""
 }
@@ -343,13 +343,13 @@ func (c *Client) cmdScripts(_ *gtfparser.Interp, args string) gtfparser.Value {
 			sc.allOff = false
 			clear(sc.off)
 			c.echoLine("% Scripts on.")
-			for _, s := range c.order {
+			for _, s := range c.order() {
 				c.packagesConnect(s.scriptWorld())
 			}
 		} else {
 			delete(sc.off, world)
 			c.echoLine("% Scripts on for " + world + ".")
-			if c.sessions[world] != nil {
+			if c.sess(world) != nil {
 				c.packagesConnect(world)
 			}
 		}
@@ -415,7 +415,7 @@ var (
 // luaHost adapts the client to lang/lua's Host. Every method runs on the engine loop.
 type luaHost struct{ c *Client }
 
-func (h *luaHost) screenOf(world string) *Session { return h.c.sessions[world] }
+func (h *luaHost) screenOf(world string) *Session { return h.c.sess(world) }
 
 func (h *luaHost) Echo(world string, spans []proto.Span) {
 	var b strings.Builder
@@ -440,7 +440,7 @@ func (h *luaHost) Echo(world string, spans []proto.Span) {
 // SendGMCP implements mudlet.GMCPSender: a Mudlet script's sendGMCP goes out on the world's
 // connection as the client's own GMCP does.
 func (h *luaHost) SendGMCP(world, pkg, data string) error {
-	s := h.c.sessions[world]
+	s := h.c.sess(world)
 	if s == nil || !s.open() {
 		return errors.New("not connected")
 	}
@@ -529,7 +529,7 @@ func (h *luaHost) ListScripts() ([]string, error) {
 
 // RunTF runs one line of TinyFugue for wpmu.tf, as if typed in world.
 func (h *luaHost) RunTF(world, line string) error {
-	if s := h.c.sessions[world]; s != nil {
+	if s := h.c.sess(world); s != nil {
 		h.c.withWorld(s, func() { h.c.in.ExecFull(line) })
 		return nil
 	}

@@ -14,12 +14,16 @@ package client
 
 import (
 	"fmt"
+	"github.com/waypointmu/wpmu/internal/registry"
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/session"
+	"github.com/waypointmu/waypointmu/swp/wire"
 	"github.com/waypointmu/waypointmu/world"
 )
 
@@ -114,11 +118,111 @@ func formTFType(d *dialog) string {
 	return ""
 }
 
+// displayNameSetting is the per-world setting (/worldset <world> name="Typhon Accords") that keeps
+// the name the player typed when it is not a name TinyFugue can have: TF world names carry no
+// spaces and nothing a macro cannot quote. The TF name is what commands, the world file and
+// /listworlds use; the display name is what wpmu's own screens (the world manager, the form's
+// title) show. Free-form worldset names are allowed (world.Book.Set), so no library change.
+const displayNameSetting = "name"
+
+// tfWorldName is the TinyFugue world name of a display name. Keep it in step with
+// config.TFWorldName (waypointmu app/config/worldfile.go), which the desktop client uses: blanks
+// and % $ \ ; " ' ` become "_", the ends trimmed. (wpmu does not import the desktop's app/config.)
+func tfWorldName(name string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) || r == '%' || r == '$' || r == '\\' || r == ';' || r == '"' || r == '\'' || r == '`' {
+			return '_'
+		}
+		return r
+	}, strings.TrimSpace(name))
+}
+
+// worldDisplay is the name wpmu's screens show for world name: its display name, else the name.
+func (c *Client) worldDisplay(name string) string {
+	if v, ok := c.ws.book.Setting(name, displayNameSetting); ok && v != "" {
+		return v
+	}
+	return name
+}
+
+// worldByDisplay is the world whose display name is exactly d, when there is one and only one and
+// no world is itself named d (a TF name always wins). "" otherwise.
+func (c *Client) worldByDisplay(d string) string {
+	if d == "" {
+		return ""
+	}
+	if _, ok := c.in.World(d); ok {
+		return ""
+	}
+	found := ""
+	for _, w := range c.ws.book.SettingWorlds() {
+		if v, _ := c.ws.book.Setting(w, displayNameSetting); v == d {
+			if found != "" {
+				return ""
+			}
+			found = w
+		}
+	}
+	if found != "" {
+		if _, ok := c.in.World(found); !ok {
+			return ""
+		}
+	}
+	return found
+}
+
+// setWorldDisplay keeps display as name's display name; one equal to the TF name is not kept.
+func (c *Client) setWorldDisplay(name, display string) {
+	b := c.ws.book
+	if display == name {
+		display = ""
+	}
+	if cur, _ := b.Setting(name, displayNameSetting); cur == display {
+		return
+	}
+	if display == "" {
+		b.Unset(name, displayNameSetting)
+	} else if err := b.Set(name, displayNameSetting, display); err != nil {
+		c.out("% Name: " + err.Error())
+		return
+	}
+	c.saveWorldsets()
+	c.relayWorldChanged(wire.WorldsOpPut, name, "")
+}
+
+// validDisplayName refuses what a world setting cannot hold: control characters, over 64 characters.
+func validDisplayName(d string) error {
+	if utf8.RuneCountInString(d) > 64 || !utf8.ValidString(d) {
+		return fmt.Errorf("The name may have 64 characters at most.")
+	}
+	for _, r := range d {
+		if r < 0x20 || r == 0x7f {
+			return fmt.Errorf("The name may not contain control characters.")
+		}
+	}
+	return nil
+}
+
+// installConnectDisplay lets /connect take a world's display name when it is exact and unambiguous
+// ("/connect Typhon Accords"); anything else reaches TinyFugue's /connect as typed.
+func (c *Client) installConnectDisplay() {
+	base, ok := c.in.Command("connect")
+	if !ok {
+		return
+	}
+	c.in.RegisterCommand("connect", func(in *gtfparser.Interp, args string) gtfparser.Value {
+		if w := c.worldByDisplay(strings.TrimSpace(args)); w != "" {
+			args = w
+		}
+		return base(in, args)
+	})
+}
+
 // openWorldForm opens the form: for a new world (old == nil) or to edit one.
 func (c *Client) openWorldForm(old *gtfparser.WorldInfo) bool {
 	title, ok := "Add world", "Add"
 	if old != nil {
-		title, ok = "Edit world "+old.Name, "Save"
+		title, ok = "Edit world "+c.worldDisplay(old.Name), "Save"
 	}
 	file := filepath.Base(worldFilePath(c))
 	d := &dialog{title: title, width: 66}
@@ -152,7 +256,7 @@ func (c *Client) openWorldForm(old *gtfparser.WorldInfo) bool {
 		group, _ = c.ws.book.Setting(old.Name, world.GroupSetting)
 	}
 	d.fields = []*dlgField{
-		text("Name", "no spaces", w.Name),
+		text("Name", "spaces are fine", c.worldDisplay(w.Name)),
 		text("Host", "e.g. game.example.org", w.Host),
 		text("Port", "e.g. 4201", w.Port),
 		text("Character", "optional: logs you in", w.Character),
@@ -172,7 +276,15 @@ func (c *Client) openWorldForm(old *gtfparser.WorldInfo) bool {
 // submitWorldForm checks the form and defines (and maybe saves) the world.
 func (c *Client) submitWorldForm(d *dialog, old *gtfparser.WorldInfo) {
 	get := func(l string) string { return strings.TrimSpace(d.field(l).value()) }
-	w := gtfparser.WorldInfo{Name: get("Name"), Host: get("Host"), Port: get("Port"), Character: get("Character"),
+	display := get("Name")
+	tfName := tfWorldName(display)
+	if old != nil && display == c.worldDisplay(old.Name) {
+		tfName = old.Name // not retyped: the TF name stays as it is (a world file may hold any name)
+	}
+	if tfName == display {
+		display = ""
+	}
+	w := gtfparser.WorldInfo{Name: tfName, Host: get("Host"), Port: get("Port"), Character: get("Character"),
 		Password: d.field("Password").value(), Type: formTFType(d), SSL: d.field("TLS (encrypted connection)").on}
 	fail := func(focus, msg string) {
 		d.setNote(msg, true)
@@ -186,8 +298,8 @@ func (c *Client) submitWorldForm(d *dialog, old *gtfparser.WorldInfo) {
 	case w.Name == "":
 		fail("Name", "A world needs a name.")
 		return
-	case strings.ContainsAny(w.Name, " \t") || strings.HasPrefix(w.Name, "("):
-		fail("Name", "The name may not contain spaces or start with (.")
+	case strings.HasPrefix(w.Name, "("):
+		fail("Name", "A name starting with ( is reserved for temporary worlds such as (unnamed1): choose another.")
 		return
 	case strings.EqualFold(w.Name, "default") && (w.Host != "" || w.Port != ""):
 		fail("Host", "The DEFAULT world has no host or port.")
@@ -208,6 +320,10 @@ func (c *Client) submitWorldForm(d *dialog, old *gtfparser.WorldInfo) {
 		fail("Other type", "The type may not contain spaces.")
 		return
 	}
+	if err := validDisplayName(orStr(display, w.Name)); err != nil {
+		fail("Name", err.Error())
+		return
+	}
 	group := get("Group")
 	if err := validGroup(group); err != nil {
 		fail("Group", "The group may not contain quotes, backslashes or control characters (64 at most).")
@@ -215,7 +331,7 @@ func (c *Client) submitWorldForm(d *dialog, old *gtfparser.WorldInfo) {
 	}
 	if old == nil {
 		if _, exists := c.in.World(w.Name); exists {
-			fail("Name", "A world "+w.Name+" exists already: edit it in /listworlds -g.")
+			fail("Name", clashMsg(c, orStr(display, w.Name), w.Name, "exists already: edit it in /listworlds -g"))
 			return
 		}
 	} else {
@@ -223,7 +339,7 @@ func (c *Client) submitWorldForm(d *dialog, old *gtfparser.WorldInfo) {
 		renamed := old.Name != w.Name
 		if renamed && !strings.EqualFold(old.Name, w.Name) {
 			if _, exists := c.in.World(w.Name); exists {
-				fail("Name", "A world "+w.Name+" exists already.")
+				fail("Name", clashMsg(c, orStr(display, w.Name), w.Name, "exists already"))
 				return
 			}
 		}
@@ -259,18 +375,26 @@ func (c *Client) submitWorldForm(d *dialog, old *gtfparser.WorldInfo) {
 		c.cmdWorldset(c.in, w.Name+" "+world.GameTypeSetting+"="+gt)
 	}
 	c.setWorldGroup(w.Name, group)
+	c.setWorldDisplay(w.Name, display)
 	verb := "Added"
 	if old != nil {
 		verb = "Updated"
 	}
 	msg := fmt.Sprintf("%% %s world %s", verb, w.Name)
+	if display != "" {
+		msg = fmt.Sprintf("%% Saved as %s (shown as %s)", w.Name, display)
+	}
 	if d.field("Save to " + filepath.Base(worldFilePath(c))).on {
 		path, err := c.saveWorldLine(w, old)
 		if err != nil {
 			d.setNote("Not saved: "+err.Error(), true)
 			return
 		}
-		msg += " and saved it to " + path
+		if display != "" {
+			msg += " in " + path
+		} else {
+			msg += " and saved it to " + path
+		}
 	}
 	c.echoLine(msg + ".")
 	c.closeDialog()
@@ -278,6 +402,21 @@ func (c *Client) submitWorldForm(d *dialog, old *gtfparser.WorldInfo) {
 		c.refreshWorldManager(m, w.Name)
 		m.setNote(strings.TrimPrefix(msg, "% ")+".", false)
 	}
+}
+
+// clashMsg says that the TF name tf (of the name the player typed) is taken, and by which world.
+func clashMsg(c *Client, typed, tf, what string) string {
+	if typed == tf {
+		return "A world " + tf + " " + what + "."
+	}
+	other := c.worldDisplay(tf)
+	if ow, ok := c.in.World(tf); ok {
+		other = ow.Name
+		if d := c.worldDisplay(ow.Name); d != ow.Name {
+			other += " (shown as " + d + ")"
+		}
+	}
+	return typed + " becomes the TinyFugue name " + tf + ", which clashes with the world " + other + "."
 }
 
 // worldLine is a world as /saveworld writes it (gtfparser's format, TinyFugue's).
@@ -434,14 +573,7 @@ const worldManagerTitle = "Worlds"
 
 // managerWorlds are the worlds the manager lists: the named ones, by name (DEFAULT included).
 func (c *Client) managerWorlds() []gtfparser.WorldInfo {
-	var out []gtfparser.WorldInfo
-	for _, w := range c.in.Worlds() {
-		if !w.Temp && !strings.HasPrefix(w.Name, "(") {
-			out = append(out, w)
-		}
-	}
-	sortWorlds(out)
-	return out
+	return c.worldList(registry.WorldsForManager)
 }
 
 func sortWorlds(ws []gtfparser.WorldInfo) {
@@ -466,7 +598,7 @@ func (c *Client) worldRow(w gtfparser.WorldInfo, width int) string {
 	if c.in.Exec("/test is_open(\"" + strings.ReplaceAll(w.Name, `"`, `\"`) + "\")").Truth() {
 		mark = "● "
 	}
-	return trunc(worldRowFmt(mark, w.Name, w.Type, addr, w.Character), width)
+	return trunc(worldRowFmt(mark, c.worldDisplay(w.Name), w.Type, addr, w.Character), width)
 }
 
 func worldRowFmt(mark, name, typ, addr, char string) string {
@@ -624,6 +756,13 @@ func (c *Client) installWorldDialogs() {
 // a window too small, a name wpmu does not know), with a note saying why. The new-world form says
 // nothing without a visual screen: /addworld then does what TF's does, as it always did.
 func (c *Client) openNamedDialog(name, _ string) gtfparser.Value {
+	if c.readerOn() && (name == "worlds" || name == "worlds-add") {
+		return c.readerWorldsDialog(name)
+	}
+	if c.readerOn() && name != "" {
+		c.readerAlt("dialog") // any other window a script asks for: say what to type instead
+		return gtfparser.Int(0)
+	}
 	switch name {
 	case "worlds-add":
 		if c.ui == nil || !c.ui.Visual || c.cfg.Headless {

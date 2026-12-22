@@ -193,6 +193,7 @@ func (c *Client) cmdRelayMap(_ *gtfparser.Interp, args string) gtfparser.Value {
 	case "-c":
 		rm.gen.Add(1)
 		rm.set.Clear()
+		c.relayDecls = nil
 		c.out("% relaymap: maps cleared")
 		return gtfparser.Int(1)
 	case "-r":
@@ -229,6 +230,7 @@ func (c *Client) cmdRelayMap(_ *gtfparser.Interp, args string) gtfparser.Value {
 		return gtfparser.Int(0)
 	}
 	rm.set.Add(m)
+	c.keepRelayDecl(rm.set.Source(), args)
 	c.out("% relaymap: " + rm.set.Source() + " + " + m.Spec)
 	c.refreshRelayMaps()
 	return gtfparser.Int(1)

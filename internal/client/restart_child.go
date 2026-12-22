@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/wpmu/internal/registry"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
 
@@ -25,7 +26,7 @@ func (c *Client) startRestored() {
 		c.termCheck() // first: the restored /set color_depth is what it draws with
 		c.portalComeOut()
 		c.restartScripts() // before the sockets resume, so that scripts see what arrived meanwhile
-		for _, s := range c.order {
+		for _, s := range c.order() {
 			if s.conn == nil {
 				continue
 			}
@@ -45,8 +46,12 @@ func (c *Client) startRestored() {
 			}
 			o := rc.opts
 			o.Foreground, o.Background = rc.wasFg, !rc.wasFg
-			c.echoTo(c.sessions[rc.world].scr, "", "% Reconnecting "+rc.world+" after /restart ("+rc.reason+").")
-			c.withWorld(c.sessions[rc.world], func() { _ = c.connect(w, o) })
+			rs := c.sess(registry.SockName(rc.world, max(rc.ord, 1)))
+			if rs == nil {
+				continue
+			}
+			c.echoTo(rs.scr, "", "% Reconnecting "+registry.DefaultLabel(rc.world, max(rc.ord, 1))+" after /restart ("+rc.reason+").")
+			c.withWorld(rs, func() { _ = c.connectOrd(w, o, rc.ord) })
 		}
 		c.reconnect = nil
 		if c.alert != nil && c.pendingAlert > 0 {
@@ -70,7 +75,7 @@ func (c *Client) startRestored() {
 func (c *Client) discardRestored() {
 	c.doneOnce.Do(func() { close(c.done) })
 	c.closed.Store(true)
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		if s.conn != nil {
 			s.conn.Discard()
 		}
@@ -83,7 +88,7 @@ func (c *Client) discardRestored() {
 func (c *Client) Abandon() {
 	c.doneOnce.Do(func() { close(c.done) })
 	c.closed.Store(true)
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		if s.cancel != nil {
 			s.cancel()
 		}

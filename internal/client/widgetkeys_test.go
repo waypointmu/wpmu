@@ -51,8 +51,8 @@ func TestGMCPPlusWidgetKeys(t *testing.T) {
 	var key, zone string
 	look := func() {
 		c.Do(func(*gtfparser.Interp) {
-			key = c.gpWidgetKeys(c.fg)["where"]
-			for _, x := range c.fg.gpv.world.Catalogue() {
+			key = c.gpWidgetKeys(c.fg())["where"]
+			for _, x := range c.fg().gpv.world.Catalogue() {
 				if x.ID == "where" {
 					zone = x.Zone
 				}
@@ -89,7 +89,7 @@ func TestGMCPPlusWidgetKeys(t *testing.T) {
 		press(string(r))
 	}
 	c.Do(func(*gtfparser.Interp) {
-		if x := c.fg.gpv.world.Catalogue()[c.gp.picker.sel]; x.ID != "where" {
+		if x := c.fg().gpv.world.Catalogue()[c.gp.picker.sel]; x.ID != "where" {
 			t.Error("the picker is on", x.ID)
 		}
 	})

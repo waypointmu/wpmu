@@ -359,3 +359,133 @@ func TestDialogMouse(t *testing.T) {
 		t.Fatal("click on Cancel did not close the form")
 	}
 }
+
+// fillForm types the Add world form's fields: name, host and port.
+func fillAddForm(keys func(...string), name, host, port string) {
+	keys("/addworld", "\r", name, "\t", host, "\t", port)
+}
+
+// A name TinyFugue cannot have is kept as the display name: the world is Typhon_Accords for TF
+// (world file, /listworlds, /connect), shown as "Typhon Accords" by the manager, kept across a
+// restart, and followed by /renameworld.
+func TestAddworldFormDisplayName(t *testing.T) {
+	c, keys, screen := dlgClient(t)
+	wf := worldFile(t, c)
+	fillAddForm(keys, "Typhon Accords", "typhon.example", "4201")
+	keys("\r")
+	if got := dlgOpen(c); got != "" {
+		t.Fatalf("form still open (%q):\n%s", got, screen())
+	}
+	if s := screen(); !strings.Contains(s, "Saved as Typhon_Accords (shown as Typhon Accords)") {
+		t.Fatalf("no explanation:\n%s", s)
+	}
+	var ok bool
+	var disp string
+	c.Do(func(in *gtfparser.Interp) {
+		_, ok = in.World("Typhon_Accords")
+		disp, _ = c.ws.book.Setting("Typhon_Accords", displayNameSetting)
+	})
+	if !ok || disp != "Typhon Accords" {
+		t.Fatalf("world %v, display %q", ok, disp)
+	}
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/listworlds") })
+	if s := screen(); !strings.Contains(s, "Typhon_Accords") {
+		t.Fatalf("/listworlds:\n%s", s)
+	}
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/saveworld") })
+	if b, _ := os.ReadFile(wf); !strings.Contains(string(b), `addworld("Typhon_Accords"`) || strings.Contains(string(b), "Typhon Accords") {
+		t.Fatalf("world file:\n%s", b)
+	}
+	// the manager shows the display name and edits under it
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/listworlds -g") })
+	if s := screen(); !strings.Contains(s, "Typhon Accords") {
+		t.Fatalf("manager:\n%s", s)
+	}
+	keys("e")
+	if got := dlgOpen(c); got != "Edit world Typhon Accords" {
+		t.Fatalf("edit title %q", got)
+	}
+	keys("\x1b", "\x1b")
+	// worldsets survive a restart
+	var line string
+	c.Do(func(*gtfparser.Interp) { line = c.ws.book.Line("Typhon_Accords") })
+	if !strings.Contains(line, `name="Typhon Accords"`) {
+		t.Fatalf("worldset line %q", line)
+	}
+	b, _ := os.ReadFile(c.worldsetsPath())
+	if !strings.Contains(string(b), `name="Typhon Accords"`) {
+		t.Fatalf("worldsets.tf:\n%s", b)
+	}
+	c.Do(func(*gtfparser.Interp) {
+		c.ws.book.Unset("Typhon_Accords", displayNameSetting)
+		c.loadWorldsets()
+	})
+	c.Do(func(*gtfparser.Interp) { disp = c.worldDisplay("Typhon_Accords") })
+	if disp != "Typhon Accords" {
+		t.Fatalf("after reload %q", disp)
+	}
+	// /connect takes either name; an unknown one is TF's error
+	var r1, r2 string
+	c.Do(func(*gtfparser.Interp) { r1 = c.worldByDisplay("Typhon Accords"); r2 = c.worldByDisplay("Typhon") })
+	if r1 != "Typhon_Accords" || r2 != "" {
+		t.Fatalf("worldByDisplay %q %q", r1, r2)
+	}
+	// /renameworld moves the display name with the world
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/renameworld Typhon_Accords Typhon2") })
+	c.Do(func(*gtfparser.Interp) { disp = c.worldDisplay("Typhon2") })
+	if disp != "Typhon Accords" {
+		t.Fatalf("after /renameworld: %q", disp)
+	}
+	// renaming through the form changes both
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/listworlds -g") })
+	keys("e", "\x15", "New Name", "\r")
+	c.Do(func(in *gtfparser.Interp) { _, ok = in.World("New_Name"); disp = c.worldDisplay("New_Name") })
+	if !ok || disp != "New Name" {
+		t.Fatalf("form rename: %v %q\n%s", ok, disp, screen())
+	}
+	// editing without retyping keeps the display name
+	keys("e", "\r")
+	c.Do(func(*gtfparser.Interp) { disp = c.worldDisplay("New_Name") })
+	if disp != "New Name" {
+		t.Fatalf("plain edit lost the display name: %q", disp)
+	}
+}
+
+// Two display names that make one TF name clash, a leading ( is reserved, and an empty name is refused.
+func TestAddworldFormNameChecks(t *testing.T) {
+	c, keys, screen := dlgClient(t)
+	fillAddForm(keys, "Typhon Accords", "a.example", "1")
+	keys("\r")
+	fillAddForm(keys, "Typhon Accords", "b.example", "2") // Typhon_Accords again
+	keys("\r")
+	if dlgOpen(c) == "" || !strings.Contains(screen(), "which clashes with the world Typhon_Accords") {
+		t.Fatalf("no clash message:\n%s", screen())
+	}
+	keys("\x1b")
+	fillAddForm(keys, "(unnamed9)", "c.example", "3")
+	keys("\r")
+	if dlgOpen(c) == "" || !strings.Contains(screen(), "reserved for temporary worlds") {
+		t.Fatalf("no ( message:\n%s", screen())
+	}
+	keys("\x1b")
+	keys("/addworld", "\r", "\r")
+	if !strings.Contains(screen(), "A world needs a name") {
+		t.Fatalf("no empty-name message:\n%s", screen())
+	}
+	keys("\x1b")
+	var ok bool
+	c.Do(func(in *gtfparser.Interp) { _, ok = in.World("(unnamed9)") })
+	if ok {
+		t.Fatal("refused world defined")
+	}
+	// TF's own /addworld still refuses a name with spaces
+	c.Do(func(in *gtfparser.Interp) { in.Exec(`/addworld "Bad Name" h.example 5`) })
+	c.Do(func(in *gtfparser.Interp) {
+		_, ok = in.World("Bad_Name")
+		_, ok2 := in.World("Bad Name")
+		ok = ok || ok2
+	})
+	if ok {
+		t.Fatal("/addworld with arguments accepted a name with spaces")
+	}
+}

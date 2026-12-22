@@ -88,7 +88,7 @@ func (c *Client) permSettingsApply(pm *perm.Manager) {
 		pm.SetSpeechPackages(w, d)
 	}
 	set("", c.in.Var("speech_packages"))
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		w := s.World.Name
 		if v, ok := c.ws.book.Setting(w, "speech_packages"); ok && strings.TrimSpace(v) != "" {
 			set(w, v)
@@ -114,7 +114,7 @@ func (c *Client) permSettingsCheck() {
 		return
 	}
 	sig := c.in.Var("speech_packages")
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		v, _ := c.ws.book.Setting(s.World.Name, "speech_packages")
 		sig += "\x00" + s.World.Name + "=" + v
 	}

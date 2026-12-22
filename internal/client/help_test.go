@@ -15,12 +15,27 @@ import (
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
-// The tests read the help package at the minimum version wpmu requires (testdata/libs/help, helpMinVersion), unless $WPMU_HELP names
-// another: a client cannot pass them with help older than its commands.
+// The tests read the NEXT help content (testdata/libs-next/help, made by `make help-next` from the help repository's files), unless
+// $WPMU_HELP names another: a client cannot pass them with help that lacks a page for one of its commands, so the page is written
+// with the command, not after the help release. The pinned release (testdata/libs/help, helpMinVersion) is not what they read: it
+// is the floor, and TestPinnedLibsMatchReleases keeps it exactly as released.
 func init() {
 	if os.Getenv("WPMU_HELP") == "" {
-		d, _ := filepath.Abs(filepath.Join("..", "..", "testdata", "libs", "help"))
+		d, _ := filepath.Abs(filepath.Join("..", "..", "testdata", "libs-next", "help"))
 		os.Setenv("WPMU_HELP", d)
+	}
+}
+
+// The next help holds every topic of the pinned release: help only grows between releases, so a topic missing here was dropped.
+func TestNextHelpKeepsThePinnedTopics(t *testing.T) {
+	pinned, err := os.ReadDir(filepath.Join("..", "..", "testdata", "libs", "help", "topics"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range pinned {
+		if _, err := os.Stat(filepath.Join("..", "..", "testdata", "libs-next", "help", "topics", e.Name())); err != nil {
+			t.Errorf("topic %s is in the pinned help release but not in the next help: %v", e.Name(), err)
+		}
 	}
 }
 
@@ -145,8 +160,11 @@ func TestEveryCommandHasAHelpPage(t *testing.T) {
 		t.Fatal(strings.Join(errs, "\n"))
 	}
 	for _, n := range commandNames(t, c.in) {
-		if n == "widget" || n == "widgets" || n == "snapregion" || n == "snapregions" || n == "inputsize" || n == "remote" || n == "relayadmin" || n == "relay" || n == "relaymap" || n == "developertools" || n == "emojitype" || n == "paths" || n == "override" {
+		if n == "widget" || n == "widgets" || n == "snapregion" || n == "snapregions" || n == "inputsize" || n == "remote" || n == "relayadmin" || n == "developertools" || n == "emojitype" || n == "paths" || n == "override" {
 			continue // their pages belong in the help library; they explain themselves until then
+		}
+		if n == "wpmu_last" {
+			continue // the name tf-lib's /last calls (reader.go); /last has its pages, and nobody types this
 		}
 		tp, ok := ix.Lookup("/" + n)
 		if !ok {

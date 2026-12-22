@@ -435,10 +435,10 @@ func (a *snapArr) place(offered []string) {
 
 // snapSplitter is the line between two neighbours of a split.
 type snapSplitter struct {
-	node  *snapNode
-	i, j  int // the kids on either side (indexes into node.Kids)
-	a, b  layout.Rect
-	eff   []float64 // the shares the kids were drawn with
+	node *snapNode
+	i, j int // the kids on either side (indexes into node.Kids)
+	a, b layout.Rect
+	eff  []float64 // the shares the kids were drawn with
 }
 
 type snapSolved struct {

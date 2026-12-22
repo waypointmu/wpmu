@@ -19,7 +19,7 @@ var errNoWorldSession = errors.New("no session for this world")
 // sessCharset is the session's charset: the connection's while connected, else the one a script
 // chose, else the world's setting.
 func (c *Client) sessCharset(world string) string {
-	s := c.sessions[world]
+	s := c.sess(world)
 	if s == nil {
 		return "UTF-8"
 	}
@@ -43,7 +43,7 @@ func (c *Client) sessSetCharset(world, name string) error {
 	if err != nil {
 		return err
 	}
-	s := c.sessions[world]
+	s := c.sess(world)
 	if s == nil {
 		return errNoWorldSession
 	}
@@ -60,7 +60,7 @@ func (c *Client) sessSetCharset(world, name string) error {
 // sessFeed parses data as if the game had sent it, through the session's own event path (telnet,
 // charset, lines, triggers, display). Only while the world is not connected.
 func (c *Client) sessFeed(world string, data []byte) error {
-	s := c.sessions[world]
+	s := c.sess(world)
 	if s == nil {
 		return errNoWorldSession
 	}
@@ -81,7 +81,7 @@ func (h *luaHost) Disconnect(world string) error        { return h.c.sessDisconn
 
 // sessDisconnect closes the world's connection as /dc does; nothing when it is not connected.
 func (c *Client) sessDisconnect(world string) error {
-	if s := c.sessions[world]; s == nil || !s.open() {
+	if s := c.sess(world); s == nil || !s.open() {
 		return nil
 	}
 	return c.Disconnect(world)
@@ -102,7 +102,7 @@ var (
 
 // sessCharacter is the world's login character ("" when none).
 func (c *Client) sessCharacter(world string) string {
-	if s := c.sessions[world]; s != nil {
+	if s := c.sess(world); s != nil {
 		return s.World.Character
 	}
 	return ""
@@ -110,7 +110,7 @@ func (c *Client) sessCharacter(world string) string {
 
 // sessLatency is the connection's last measured reply time (net.Conn.Latency).
 func (c *Client) sessLatency(world string) time.Duration {
-	if s := c.sessions[world]; s != nil && s.conn != nil {
+	if s := c.sess(world); s != nil && s.conn != nil {
 		return s.conn.Latency()
 	}
 	return 0

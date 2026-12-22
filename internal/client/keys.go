@@ -130,7 +130,7 @@ func (c *Client) onKeys(s string) {
 		last := seg[len(seg)-1]
 		if last == '\r' || last == '\n' {
 			if len(seg) > 1 {
-				c.in.KeyPressed(seg[:len(seg)-1])
+				c.keyEcho(func() { c.in.KeyPressed(seg[:len(seg)-1]) })
 			}
 			seg = seg[len(seg)-1:]
 		}
@@ -140,6 +140,7 @@ func (c *Client) onKeys(s string) {
 		}
 		before := c.in.Input().Text()
 		at := c.ui.Scr.Vis()
+		wasHidden := c.fg() != nil && !c.localEchoOf(c.fg())
 		secret := (last == '\r' || last == '\n') && c.secretInputLine(before)
 		if secret { // a /package settings line setting a secret: kept out of the history (pkgsettings.go)
 			w := c.ForegroundWorld() // the world LocalEcho("") reads
@@ -149,9 +150,12 @@ func (c *Client) onKeys(s string) {
 			c.in.SetLocalEcho(w, was)
 			before = ""
 		} else if last == '\r' || last == '\n' {
-			c.attachTyped(c.fg, func() { c.in.KeyPressed(seg) }) // in an attached world, the user's sends (attachlocal.go)
+			c.attachTyped(c.fg(), func() { c.keyEcho(func() { c.in.KeyPressed(seg) }) }) // in an attached world, the user's sends (attachlocal.go)
 		} else {
-			c.in.KeyPressed(seg)
+			c.keyEcho(func() { c.in.KeyPressed(seg) })
+		}
+		if last == '\r' || last == '\n' {
+			c.readerSent(wasHidden)
 		}
 		c.emoticonTyped(seg)
 		c.suggestUpdate()

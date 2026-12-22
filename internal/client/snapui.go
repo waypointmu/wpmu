@@ -27,10 +27,10 @@ import (
 // snapSyncSurface draws the foreground world's widgets and gives the game text what they leave.
 func (c *Client) snapSyncSurface() {
 	c.snap.drawn = false
-	if c.ui.Surf != nil || !c.ui.Visual || c.fg == nil {
+	if c.ui.Surf != nil || !c.ui.Visual || c.fg() == nil {
 		return
 	}
-	world := c.fg.scriptWorld()
+	world := c.fg().scriptWorld()
 	if c.snap.world != world {
 		c.snap = snapState{world: world}
 	}
@@ -177,10 +177,10 @@ var snapSources = []widgetSource{pkgWidgets{}, gpWidgets{}}
 
 // snapCollect lists the foreground world's widgets from every source, in default order.
 func (c *Client) snapCollect() []snapWidget {
-	if c.fg == nil || !c.ui.Visual {
+	if c.fg() == nil || !c.ui.Visual {
 		return nil
 	}
-	if c.ls != nil && c.ls.mudlet[c.fg.scriptWorld()] != nil {
+	if c.ls != nil && c.ls.mudlet[c.fg().scriptWorld()] != nil {
 		return nil // a Mudlet-mode world's windows are the package's own to place
 	}
 	var out []snapWidget
@@ -279,7 +279,7 @@ func (pkgWidgets) draw(c *Client, w snapWidget, r layout.Rect, focused bool, g *
 			continue
 		}
 		hits = append(hits, snapHit{r: layout.Rect{X: tg.Rect.X, Y: tg.Rect.Y, W: tg.Rect.W, H: tg.Rect.H}, click: func() {
-			c.mui.world, c.mui.targets = c.fg.scriptWorld(), []tui.Target{tg}
+			c.mui.world, c.mui.targets = c.fg().scriptWorld(), []tui.Target{tg}
 			c.mudletClick(tg.Rect.X, tg.Rect.Y)
 		}})
 	}
@@ -291,7 +291,7 @@ func (pkgWidgets) draw(c *Client, w snapWidget, r layout.Rect, focused bool, g *
 type gpWidgets struct{}
 
 func (gpWidgets) widgets(c *Client) []snapWidget {
-	s := c.fg
+	s := c.fg()
 	if !c.gpArranged(s) {
 		return nil
 	}
@@ -307,7 +307,7 @@ func (gpWidgets) widgets(c *Client) []snapWidget {
 }
 
 func (gpWidgets) draw(c *Client, w snapWidget, r layout.Rect, focused bool, g *layout.Grid) []snapHit {
-	s := c.fg
+	s := c.fg()
 	v := s.gpv
 	res := gpcell.WidgetBody(c.gpModel(v), w.id, gpcell.Options{W: max(r.W-2, 1), H: max(r.H-2, 1), Depth: c.ui.Depth, ASCII: c.asciiOnly(), State: v.state})
 	a := layout.Attr{Dim: true}
@@ -471,7 +471,7 @@ func (c *Client) snapRef(ref string) (snapWidget, bool) {
 
 // snapRing are the widgets on the screen as places of the focus ring.
 func (c *Client) snapRing() []wm.RingPlace {
-	if c.ui == nil || !c.ui.Visual || c.fg == nil || c.snap.world != c.fg.scriptWorld() {
+	if c.ui == nil || !c.ui.Visual || c.fg() == nil || c.snap.world != c.fg().scriptWorld() {
 		return nil
 	}
 	var out []wm.RingPlace
@@ -547,7 +547,7 @@ func (c *Client) snapPlace(a *snapArr) {
 // snapDraw draws the widgets of a frame into grid and returns where the game text goes.
 func (c *Client) snapDraw(widgets []snapWidget, grid *layout.Grid, over []bool) layout.Rect {
 	st := &c.snap
-	if world := c.fg.scriptWorld(); st.world != world {
+	if world := c.fg().scriptWorld(); st.world != world {
 		*st = snapState{world: world}
 	}
 	st.widgets = widgets
@@ -656,8 +656,8 @@ func (c *Client) snapDraw(widgets []snapWidget, grid *layout.Grid, over []bool) 
 	}
 	ascii := c.asciiOnly()
 	var shortKeys map[string]string
-	if c.gpKeysShown() && c.fg.gpv != nil {
-		shortKeys = c.gpWidgetKeys(c.fg)
+	if c.gpKeysShown() && c.fg().gpv != nil {
+		shortKeys = c.gpWidgetKeys(c.fg())
 	}
 	bars := func(float bool) {
 		for i := range st.shown {
@@ -765,11 +765,11 @@ func (c *Client) snapDrawDrop(g *layout.Grid, over []bool) {
 // ---- the region editor ----
 
 func (c *Client) snapEditOpen() bool {
-	if c.fg == nil || !c.ui.Visual {
+	if c.fg() == nil || !c.ui.Visual {
 		return false
 	}
-	if c.snap.world != c.fg.scriptWorld() {
-		c.snap = snapState{world: c.fg.scriptWorld()}
+	if c.snap.world != c.fg().scriptWorld() {
+		c.snap = snapState{world: c.fg().scriptWorld()}
 	}
 	a := c.snapNow()
 	if len(a.Root.regions()) == 0 {
@@ -778,7 +778,7 @@ func (c *Client) snapEditOpen() bool {
 	}
 	c.snap.mode, c.snap.drag, c.snap.zoom = nil, nil, ""
 	c.snap.edit = &snapEdit{arr: a, sel: a.Root.regions()[0].ID}
-	c.mudletWM(c.fg.scriptWorld())
+	c.mudletWM(c.fg().scriptWorld())
 	c.afterTask()
 	return true
 }
@@ -1194,7 +1194,7 @@ func (c *Client) snapDo(verb, key string) bool {
 			return false
 		}
 		if done, err := w.src.remove(c, w); done {
-			c.gpError(c.fg, err)
+			c.gpError(c.fg(), err)
 			if c.wfocus == key {
 				c.setFocus("world")
 			}
@@ -1237,7 +1237,7 @@ func (c *Client) snapDo(verb, key string) bool {
 
 // snapWinnav is /winnav on a widget. handled is false when the command is not about one.
 func (c *Client) snapWinnav(verb, rest string) (handled, ok bool) {
-	if len(c.snap.widgets) == 0 || c.fg == nil || c.snap.world != c.fg.scriptWorld() {
+	if len(c.snap.widgets) == 0 || c.fg() == nil || c.snap.world != c.fg().scriptWorld() {
 		return false, false
 	}
 	target := func(ref string) (string, bool) {
@@ -1355,7 +1355,7 @@ func (c *Client) snapWinnav(verb, rest string) (handled, ok bool) {
 
 func (c *Client) snapMouse(b, x, y int, release bool) bool {
 	st := &c.snap
-	if c.fg == nil || !c.ui.Visual {
+	if c.fg() == nil || !c.ui.Visual {
 		return false
 	}
 	motion := b&32 != 0
@@ -1379,7 +1379,7 @@ func (c *Client) snapMouse(b, x, y int, release bool) bool {
 		}
 		return c.snapEditOpen()
 	}
-	if len(st.shown) == 0 && st.edit == nil || st.world != c.fg.scriptWorld() || !c.snapDrawn() {
+	if len(st.shown) == 0 && st.edit == nil || st.world != c.fg().scriptWorld() || !c.snapDrawn() {
 		return false
 	}
 	if e := st.edit; e != nil {
@@ -1705,7 +1705,7 @@ func (c *Client) snapDragEnd(x, y int) {
 func (c *Client) snapStatus(rows [][]layout.Cell) {
 	st := &c.snap
 	st.button = layout.Rect{}
-	if len(rows) == 0 || !c.ui.Visual || !st.drawn || c.fg == nil || st.world != c.fg.scriptWorld() || len(st.widgets) == 0 && st.edit == nil {
+	if len(rows) == 0 || !c.ui.Visual || !st.drawn || c.fg() == nil || st.world != c.fg().scriptWorld() || len(st.widgets) == 0 && st.edit == nil {
 		return
 	}
 	row := rows[0]
@@ -1757,13 +1757,13 @@ func (pkgWidgets) remove(*Client, snapWidget) (bool, error) { return false, nil 
 func (gpWidgets) moved(c *Client, w snapWidget, zone string) {
 	switch zone {
 	case gplus.ZoneLeft, gplus.ZoneRight, gplus.ZoneTop, gplus.ZoneBottom, gplus.ZoneFloat:
-		c.gpError(c.fg, c.fg.gpv.world.Move(w.id, zone, 0, 0, -1))
-		c.fg.gpv.dirty = true
+		c.gpError(c.fg(), c.fg().gpv.world.Move(w.id, zone, 0, 0, -1))
+		c.fg().gpv.dirty = true
 	}
 }
 
 func (gpWidgets) remove(c *Client, w snapWidget) (bool, error) {
-	return true, c.gpRemove(c.fg, w.id, true)
+	return true, c.gpRemove(c.fg(), w.id, true)
 }
 
 // snapMoved tells a widget's source where it is now.

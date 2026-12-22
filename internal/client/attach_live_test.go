@@ -126,7 +126,7 @@ func TestHeadlessAttachLive(t *testing.T) {
 	eng.Do(func(in *gtfparser.Interp) { in.Exec("/send -wlive say while head A was away") })
 	waitFor(t, "the engine's session still running", 15*time.Second, func() bool {
 		ok := false
-		eng.Do(func(*gtfparser.Interp) { s := eng.sessions["live"]; ok = s != nil && s.open() })
+		eng.Do(func(*gtfparser.Interp) { s := eng.sess("live"); ok = s != nil && s.open() })
 		return ok
 	})
 	time.Sleep(2 * time.Second)
@@ -155,7 +155,7 @@ func TestHeadlessAttachLive(t *testing.T) {
 	b.link.Close()
 	a.link.Close()
 	eng.Do(func(*gtfparser.Interp) {
-		if s := eng.sessions["live"]; s == nil || !s.open() {
+		if s := eng.sess("live"); s == nil || !s.open() {
 			t.Error("the session ended when the heads left")
 		}
 	})

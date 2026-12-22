@@ -292,7 +292,7 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 	if handled, res := c.snapWidgetCmd(sub, argv); handled {
 		return res
 	}
-	s := c.fg
+	s := c.fg()
 	if mine > 0 && (s == nil || s.gpv == nil || len(s.gpv.world.Packages()) == 0) {
 		return ok() // the list was the player's own widgets alone
 	}
@@ -308,6 +308,9 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 	list := w.Catalogue()
 	switch sub {
 	case "", "pick", "picker":
+		if c.readerAlt("widget") {
+			return ok()
+		}
 		if len(list) == 0 {
 			return fail("no widgets are offered here.")
 		}
@@ -558,7 +561,7 @@ const pickerHelp = "space on/off  left/right zone  s style  p pin  v view  a1 ju
 // gpDrawPicker puts the open picker over the screen.
 func (c *Client) gpDrawPicker() {
 	p := c.gp.picker
-	if p == nil || p.s != c.fg || p.s.gpv == nil {
+	if p == nil || p.s != c.fg() || p.s.gpv == nil {
 		return
 	}
 	list := p.s.gpv.world.Catalogue()
@@ -636,7 +639,7 @@ func (c *Client) gpPickerKeys(raw string) bool {
 	if p == nil {
 		return false
 	}
-	if p.s != c.fg || p.s.gpv == nil {
+	if p.s != c.fg() || p.s.gpv == nil {
 		c.gpClosePicker()
 		return false
 	}

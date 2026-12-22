@@ -52,7 +52,7 @@ func TestGMCPPlusDragWidget(t *testing.T) {
 	zone := func() string {
 		z := ""
 		c.Do(func(*gtfparser.Interp) {
-			for _, x := range c.fg.gpv.world.Catalogue() {
+			for _, x := range c.fg().gpv.world.Catalogue() {
 				if x.ID == "where" {
 					z = x.Zone
 				}

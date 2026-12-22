@@ -103,8 +103,8 @@ func (c *Client) devtoolsOpen(panel int, focus bool) {
 		return
 	}
 	v := &dtView{panel: panel, open: map[string]bool{}, lang: "lua", feed: &dtFeed{}}
-	if c.fg != nil {
-		v.world = c.fg.scriptWorld()
+	if c.fg() != nil {
+		v.world = c.fg().scriptWorld()
 	}
 	for i := range v.follow {
 		v.follow[i] = true
@@ -772,7 +772,7 @@ func (c *Client) dtRowWidth(v *dtView) int { return c.dtPanelRect().W - 2 }
 
 func (c *Client) dtNextWorld(v *dtView) {
 	var names []string
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		names = append(names, s.World.Name)
 	}
 	for _, s := range v.sessions {

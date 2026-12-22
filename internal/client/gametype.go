@@ -88,7 +88,7 @@ func (c *Client) gameTypeSent(s *Session, text string) {
 }
 
 func (c *Client) gameTypeProbe(s *Session, gen int) {
-	if c.sessions[s.World.Name] != s || !s.open() || s.gtGen != gen || !s.gt.ProbeDue() {
+	if c.sess(s.sockKey()) != s || !s.open() || s.gtGen != gen || !s.gt.ProbeDue() {
 		return
 	}
 	if err := s.sendLine(s.gt.Probe()); err != nil {
@@ -106,7 +106,7 @@ func (c *Client) gameTypeProbe(s *Session, gen int) {
 
 // GameType is a world's game type (its connection's; false when it has none).
 func (c *Client) GameType(name string) (wsess.GameType, bool) {
-	s := c.sessions[name]
+	s := c.sess(name)
 	if s == nil || s.gt == nil {
 		return wsess.GameType{}, false
 	}
@@ -115,7 +115,7 @@ func (c *Client) GameType(name string) (wsess.GameType, bool) {
 
 // SetGameType chooses the game type for a world's connection ("" or auto: detect).
 func (c *Client) SetGameType(name, t string) error {
-	s := c.sessions[name]
+	s := c.sess(name)
 	if s == nil || s.gt == nil {
 		return errors.New(name + " is not connected")
 	}
@@ -128,7 +128,7 @@ func (c *Client) SetGameType(name, t string) error {
 
 // gameTypeWorldSetting follows /worldset game_type for a live connection of that world.
 func (c *Client) gameTypeWorldSetting(name string) {
-	s := c.sessions[name]
+	s := c.sess(name)
 	if s == nil || s.gt == nil {
 		return
 	}

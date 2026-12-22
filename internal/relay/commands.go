@@ -87,7 +87,7 @@ func (b *Bridge) runCommands(ctx context.Context) {
 		var err error
 		switch action {
 		case "restart":
-			err = b.Handoff(startExe, id)
+			err = b.restartWith(startExe, id)
 		case "force_restart":
 			b.Shutdown()
 			time.Sleep(time.Second)
@@ -182,7 +182,7 @@ func (b *Bridge) update(ctx context.Context, tag, id string) error {
 	if err := os.Rename(fresh, exe); err != nil {
 		return fmt.Errorf("the new program could not be put in place: %v", err)
 	}
-	if err := b.Handoff(exe, id); err != nil {
+	if err := b.restartWith(exe, id); err != nil {
 		if rerr := os.Rename(prev, exe); rerr != nil {
 			return fmt.Errorf("%v; and the old program could not be put back: %v", err, rerr)
 		}

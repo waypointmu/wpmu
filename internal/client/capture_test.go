@@ -74,7 +74,7 @@ func TestRelayCapture(t *testing.T) {
 	}
 	got := make(chan res, 2)
 	c.Do(func(*gtfparser.Interp) {
-		c.sessionOf("w").squatID = "s1"
+		c.setSquat(c.sessionOf("w"), "s1")
 		c.relayCapture(nil, "nosuch", []string{"x"}, wsess.CaptureOptions{}, func(l []string, err error) { got <- res{l, err} })
 		c.relayCapture(nil, "s1", []string{"examine me"}, wsess.CaptureOptions{}, func(l []string, err error) { got <- res{l, err} })
 	})

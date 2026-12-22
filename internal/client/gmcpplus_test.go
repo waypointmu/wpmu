@@ -139,7 +139,7 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 
 	// the text keeps at least half of the screen above the status line
 	c.Do(func(*gtfparser.Interp) {
-		text, rows := c.fg.gpv.result.Text, c.ui.OutRows()
+		text, rows := c.fg().gpv.result.Text, c.ui.OutRows()
 		if text.H*2 < rows-2 || text.W < 80 {
 			t.Errorf("text %+v of %d rows", text, rows)
 		}
@@ -179,14 +179,14 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 		time.Sleep(250 * time.Millisecond) // the transition's four steps
 		c.Flush()
 	}
-	c.Do(func(*gtfparser.Interp) { resting = c.fg.gpv.result.Text.H })
+	c.Do(func(*gtfparser.Interp) { resting = c.fg().gpv.result.Text.H })
 	raise()
 	c.Do(func(*gtfparser.Interp) {
-		if h := c.fg.gpv.result.Text.H; h <= resting {
+		if h := c.fg().gpv.result.Text.H; h <= resting {
 			t.Errorf("raised text %d rows, resting %d", h, resting)
 		}
-		c.fg.gpv.world.RaiseTextport(false)
-		c.fg.gpv.dirty = true
+		c.fg().gpv.world.RaiseTextport(false)
+		c.fg().gpv.dirty = true
 		c.scheduleRender()
 	})
 	keys("\x1bOR") // F3 does nothing to the screen
@@ -198,11 +198,11 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	waitScreen(t, c, scr, "DevTools")
 	waitScreen(t, c, scr, "SCRIPTED TITLE")
 	c.Do(func(*gtfparser.Interp) {
-		text, panel := c.fg.gpv.result.Text, c.dtPanelRect()
+		text, panel := c.fg().gpv.result.Text, c.dtPanelRect()
 		if panel.W == 0 || text.X+text.W > panel.X {
 			t.Errorf("text %+v under DevTools %+v", text, panel)
 		}
-		for _, k := range c.fg.gpv.result.Controls {
+		for _, k := range c.fg().gpv.result.Controls {
 			if k.Rect.W > 0 && k.Rect.X+k.Rect.W > panel.X {
 				t.Errorf("control %q %+v under DevTools %+v", k.ID, k.Rect, panel)
 			}
@@ -217,7 +217,7 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	waitScreen(t, c, scr, "[Show screen F4]")
 	gone(t, c, scr, "SCRIPTED TITLE")
 	c.Do(func(*gtfparser.Interp) {
-		if text, rows := c.fg.gpv.result.Text, c.ui.OutRows(); text.H != rows-1 {
+		if text, rows := c.fg().gpv.result.Text, c.ui.OutRows(); text.H != rows-1 {
 			t.Errorf("hidden: text %+v of %d rows", text, rows)
 		}
 	})

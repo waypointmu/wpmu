@@ -187,7 +187,16 @@ func parseAnnouncement(ex wire.Extender) (v, minV int, feats []string, offered m
 		return 0, 0, nil, nil, false
 	}
 	if len(feats) == 0 { // "gtf" alone (or with bare feature names): those names, else every feature
+		// Only gtf's own feature names select. The wire client always adds its own features to hello.offer
+		// (ids, notices, zlink: swp/wire client.go); counted as a selection they left "gtf" with no feature at all.
+		isGTF := map[string]bool{}
+		for _, f := range gtfServerFeatures(Config{}) {
+			isGTF[f] = true
+		}
 		for _, n := range bare {
+			if !isGTF[n] {
+				continue
+			}
 			offered[n] = n
 			feats = append(feats, n)
 		}

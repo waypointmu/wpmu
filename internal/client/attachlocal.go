@@ -46,7 +46,7 @@ func (c *Client) attachNameFor(st *attachState, info proto.SessionInfo) string {
 		return n
 	}
 	name := attachWorldName(info.Name, st.host)
-	if old := c.sessions[name]; old != nil && old.remote == nil {
+	if old := c.sess(name); old != nil && old.remote == nil {
 		name = attachWorldName(info.Name+"-"+info.ID, st.host)
 	}
 	if st.names == nil {
@@ -88,7 +88,7 @@ func (r attachRunner) Session(world string, info proto.SessionInfo) {
 // then attachCommit, which hands back what to show and keeps it in the world's history (/recall).
 func (r attachRunner) Line(world string, l line.Line, live bool) []line.Line {
 	c := r.c
-	s := c.sessions[world]
+	s := c.sess(world)
 	if s == nil || s.remote == nil || !live || l.Prompt || c.att != r.st {
 		return []line.Line{l}
 	}
@@ -151,7 +151,7 @@ func (c *Client) attachCommit(l *recvLine, res *gtfparser.LineResult, lr luaResu
 // message's events would repeat what already ran).
 func (r attachRunner) Data(world string, msg any, live bool) {
 	c := r.c
-	s := c.sessions[world]
+	s := c.sess(world)
 	if s == nil || s.remote == nil || !live || c.att != r.st {
 		return
 	}

@@ -13,12 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
-	"strings"
-
-	"github.com/waypointmu/waypointmu/ledger"
-	"github.com/waypointmu/waypointmu/pkg/mpkg"
-	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
 // worldRenamed moves everything keyed by world old to newName. The TF record is renamed already.
@@ -26,132 +20,52 @@ func (c *Client) worldRenamed(old, newName string) {
 	if old == "" || newName == "" || old == newName {
 		return
 	}
-	var errs []error
-	note := func(what string, err error) {
-		if err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", what, err))
-		}
-	}
-	move := func(m map[string]bool) {
-		if v, ok := m[old]; ok {
-			delete(m, old)
-			m[newName] = v
-		}
-	}
 
-	// the session and its screen
-	s := c.sessions[old]
-	if s != nil {
-		delete(c.sessions, old)
+	// the session and its screen: the registry moves the name (the script-key alias stays put)
+	s := c.sess(old)
+	if extra := c.worldSessions(old); len(extra) > 0 {
+		// every session of the world follows: the first keeps the plain name, the others "name#N"
+		for _, x := range extra {
+			oldKey := x.sockKey()
+			x.World.Name = newName
+			newKey := x.sockKey()
+			if x.ordinal() > 1 {
+				if scr, ok := c.reg().MoveScreen(oldKey, newKey); ok && scr != nil {
+					scr.Name = newKey
+				}
+				if c.bf.st != nil {
+					_ = c.bf.st.Rename(oldKey, newKey)
+				}
+			}
+		}
+		c.reg().RenameWorldSessions(old, newName)
+		if c.xsock != nil && c.xsock.World.Name == newName {
+			c.xworld = newName
+		}
+	} else if s != nil {
+		if rec := c.reg().Rename(old, newName); rec != nil {
+			rec.World = newName
+		}
 		s.World.Name = newName
-		c.sessions[newName] = s
 	}
-	if scr := c.wscreens[old]; scr != nil {
-		delete(c.wscreens, old)
+	if scr, ok := c.reg().MoveScreen(old, newName); ok && scr != nil {
 		scr.Name = newName
-		c.wscreens[newName] = scr
 	}
 	if c.xworld == old {
 		c.xworld = newName
 	}
-	if v, ok := c.completions[old]; ok {
-		delete(c.completions, old)
-		c.completions[newName] = v
-	}
-	if v, ok := c.items[old]; ok {
-		delete(c.items, old)
-		c.items[newName] = v
-	}
-	move(c.mudletOffered)
-	for k, v := range c.cmdAsks {
-		if rest, ok := strings.CutPrefix(k, old+"\x00"); ok {
-			delete(c.cmdAsks, k)
-			c.cmdAsks[newName+"\x00"+rest] = v
-		}
-	}
-	for k, v := range c.cmdAnswered {
-		if rest, ok := strings.CutPrefix(k, old+"\x00"); ok {
-			delete(c.cmdAnswered, k)
-			c.cmdAnswered[newName+"\x00"+rest] = v
-		}
-	}
-	if c.panels != nil {
-		if v, ok := c.panels.world[old]; ok {
-			delete(c.panels.world, old)
-			c.panels.world[newName] = v
-		}
-	}
-	if v, ok := c.wprof[old]; ok {
-		delete(c.wprof, old)
-		c.wprof[newName] = v
-	}
 
-	// the persistent scrollback, the protocols, DevTools, TLS pins, per-world settings
-	if c.bf.st != nil {
-		note("scrollback", c.bf.st.Rename(old, newName))
+	// everything else keyed by the world's name, in the order it registered (worldstores.go)
+	c.rnMudlet, c.rnExtra = false, nil
+	var errs []error
+	for _, e := range c.reg().RenameWorld(old, newName) {
+		errs = append(errs, fmt.Errorf("%s: %w", e.Store, e.Err))
 	}
-	if c.gm != nil {
-		c.gpRename(old, newName) // the GNext session and the widget choices (gmcpplus.go)
-		c.gm.Rename(old, newName)
+	for _, n := range c.rnExtra {
+		errs = append(errs, fmt.Errorf("%s: %w", n.what, n.err))
 	}
-	if c.dt != nil {
-		c.dt.Rename(old, newName)
-	}
-	note("TLS pin", c.pins().Rename(old, newName))
-	c.ws.book.Renamed(old, newName)
-	c.saveWorldsets()
-
-	// scripts: the trigger dispatch, Lua, JS
-	if c.sc != nil {
-		c.sc.reg.RenameWorld(old, newName)
-		move(c.sc.off)
-	}
-	mudletMode := false
-	if c.ls != nil {
-		if c.ls.mudlet[old] != nil {
-			// a Mudlet layer has its world's folders and names in many places: it starts again
-			// under the new name (as on a profile switch) once its folders moved
-			mudletMode = true
-			c.ls.worlds.Close(old)
-			delete(c.ls.mudlet, old)
-			if h := c.ls.homes[old]; h != nil {
-				_ = h.Close()
-				delete(c.ls.homes, old)
-			}
-		} else if !c.ls.worlds.Rename(old, newName) {
-			note("Lua", errors.New(newName+" has a Lua state of its own"))
-		}
-	}
-	if c.js != nil {
-		c.jsWorldRenamed(c.js, old, newName, note)
-	}
-	if c.http != nil {
-		for p, jar := range c.http.jars {
-			if p.World == old {
-				delete(c.http.jars, p)
-				p.World = newName
-				c.http.jars[p] = jar
-			}
-		}
-	}
-
-	// packages (their folders, data, settings, grants, activations) and the scripts' databases
-	note("packages", c.pkgManager().RenameWorld(old, newName))
-	data := wpmuHome(c.cfg.HomeDir)
-	note("script databases", renameDir(filepath.Join(data, "db", mpkg.SafeWorld(old)), filepath.Join(data, "db", mpkg.SafeWorld(newName))))
-
-	note("saved element layouts", renameDir(c.layoutStore(old).dir, c.layoutStore(newName).dir))
-	if renameWorldKeys(filepath.Join(data, "extensions.json"), mpkg.SafeWorld(old), mpkg.SafeWorld(newName), rewriteExtSwitches) {
-		c.exts = nil // read again
-	}
-
-	// layouts: the panel-layouts file and the active profile's name
-	note("layouts", wm.RenameLayouts(dataDirFor(c.cfg.HomeDir), orStr(old, "_none"), newName))
-	led := ledger.Open(dataDirFor(c.cfg.HomeDir))
-	if p := led.String(ledger.TUI, "worlds", old, "profile"); p != "" {
-		_ = led.Set(ledger.TUI, []string{"worlds", newName, "profile"}, p)
-		_ = led.Set(ledger.TUI, []string{"worlds", old}, nil)
-	}
+	mudletMode := c.rnMudlet
+	c.rnExtra = nil
 
 	if mudletMode && s != nil {
 		c.luaRuntime(newName)
@@ -159,8 +73,15 @@ func (c *Client) worldRenamed(old, newName string) {
 	}
 
 	// attached displays: the squatter tells them the session's new name (session.state)
-	if s != nil && s.squatID != "" && c.sq != nil && c.sq.active() {
+	for _, x := range c.worldSessions(newName) {
+		if x.squatID != "" && c.sq != nil && c.sq.active() {
+			c.sq.sq.RenameSession(x.squatID, newName)
+			c.squatWorldRef(x) // a rename keeps the id; it saves a temp world
+		}
+	}
+	if s != nil && len(c.worldSessions(newName)) == 0 && s.squatID != "" && c.sq != nil && c.sq.active() {
 		c.sq.sq.RenameSession(s.squatID, newName)
+		c.squatWorldRef(s)
 	}
 	for _, e := range errs {
 		c.echoLine("% Renaming " + old + " to " + newName + ": " + e.Error())

@@ -76,7 +76,7 @@ func TestGMCPPlusRemoveWidget(t *testing.T) {
 	run("/widget undo")
 	waitScreen(t, c, scr, "in the bar room")
 	c.Do(func(*gtfparser.Interp) {
-		for _, x := range c.fg.gpv.world.Catalogue() {
+		for _, x := range c.fg().gpv.world.Catalogue() {
 			if x.ID == "where" && (!x.Pinned || !x.Chosen || x.Zone != "left") {
 				t.Errorf("after undo: %+v", x)
 			}

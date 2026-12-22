@@ -49,7 +49,7 @@ func TestRenameConnectedWorld(t *testing.T) {
 	var pmgr *perm.Manager
 	pkgPrincipal := perm.Principal{Kind: perm.WorldPkg, ID: "mapper", World: "w", Hash: "ed25519:K"}
 	c.Do(func(in *gtfparser.Interp) {
-		before = c.sessions["w"]
+		before = c.sess("w")
 		in.Exec("/worldset w ui_place=deny")
 		_ = os.MkdirAll(c.pkgManager().DataDir("w", "mapper"), 0o700)
 		_ = os.WriteFile(filepath.Join(c.pkgManager().DataDir("w", "mapper"), "rooms.json"), []byte("{}"), 0o600)
@@ -67,9 +67,9 @@ func TestRenameConnectedWorld(t *testing.T) {
 	var oldThere bool
 	var world, fg string
 	c.Do(func(in *gtfparser.Interp) {
-		s, oldThere = c.sessions["haven"], c.sessions["w"] != nil
+		s, oldThere = c.sess("haven"), c.sess("w") != nil
 		world = in.Exec("/test fg_world()").String()
-		fg = c.fg.World.Name
+		fg = c.fg().World.Name
 	})
 	if s == nil || s != before || oldThere || fg != "haven" {
 		t.Fatalf("session after the rename: %p (was %p), old there %v, fg %q, fg_world %q", s, before, oldThere, fg, world)
@@ -154,7 +154,7 @@ func TestWorldFormRenamesConnectedWorld(t *testing.T) {
 	var ok bool
 	var w gtfparser.WorldInfo
 	c.Do(func(in *gtfparser.Interp) {
-		_, ok = c.sessions["renamed"]
+		ok = c.sess("renamed") != nil
 		w, _ = in.World("renamed")
 	})
 	if !ok || w.Host != "w.example" || w.Type != "tiny" {

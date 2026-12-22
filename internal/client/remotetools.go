@@ -223,10 +223,10 @@ func (c *Client) rcWindows() any {
 	}
 	out["panes"] = panes
 	world := ""
-	if c.fg != nil {
-		world = c.fg.scriptWorld()
-		out["world"] = c.fg.World.Name
-		if v := c.fg.gpv; v != nil {
+	if c.fg() != nil {
+		world = c.fg().scriptWorld()
+		out["world"] = c.fg().World.Name
+		if v := c.fg().gpv; v != nil {
 			g := map[string]any{"hidden": v.off, "keyboardOnScreen": v.focus, "drawn": c.gp.active}
 			if v.model != nil {
 				g["presentation"], g["place"] = v.model.Presentation, v.model.Place
@@ -295,7 +295,7 @@ func (c *Client) rcQuestions() any {
 	}
 	if c.pkgs != nil {
 		worlds := []string{""}
-		for _, s := range c.order {
+		for _, s := range c.order() {
 			worlds = append(worlds, s.scriptWorld())
 		}
 		slices.Sort(worlds)

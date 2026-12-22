@@ -52,8 +52,8 @@ func (c *Client) secretInputLine(line string) bool {
 		return false
 	}
 	world, global := "", false
-	if c.fg != nil {
-		world = c.fg.scriptWorld()
+	if c.fg() != nil {
+		world = c.fg().scriptWorld()
 	}
 	// options before and after the subcommand: -w <world>, -g, -l
 	rest := f[1:]

@@ -65,6 +65,8 @@ const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--s
               logged under the data folder's logs/; stops on SIGINT or SIGTERM (or /quit)
   --single  run as one process, which cannot /detach (so do --headless and -c; --detachable
             overrides -c)
+  -s, --reader[=on|off|auto]  screen-reader mode: plain lines that only append, no panels or redraws, and games told
+            MTTS "screen reader" (also /set screenreader=on|off|auto, $WPMU_SCREENREADER; default off)
   --no-buffer  keep no scrollback on disk (the buffer under the data folder's buffer/; /scrollback)
   -L<dir>   use <dir> as the tf library directory (default: $TFLIBDIR, the installed library,
             or tf-lib in the data folder's libs/; see wpmu --fetch-libs)
@@ -188,6 +190,16 @@ func Main(args []string) int {
 			cfg.NoSystemRC = true
 		case a == "--headless":
 			headless = true
+		case a == "-s" || a == "--reader" || strings.HasPrefix(a, "--reader="):
+			v := "on"
+			if k, w, ok := strings.Cut(a, "="); ok && k == "--reader" {
+				if v = readerWord(w); v == "auto" && strings.ToLower(strings.TrimSpace(w)) != "auto" {
+					fmt.Fprintln(os.Stderr, "wpmu: --reader takes on, off or auto")
+					return 2
+				}
+			}
+			cfg.Reader = v
+			os.Setenv("WPMU_SCREENREADER", v) // the client that runs behind the doorway reads it
 		case a == "--single":
 			single = true
 		case a == "--detachable":

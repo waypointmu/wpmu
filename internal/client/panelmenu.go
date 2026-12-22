@@ -72,6 +72,9 @@ func (c *Client) menuTarget(ref string) string {
 
 // openPanelMenu opens the menu bar on the focused panel (or the one given).
 func (c *Client) openPanelMenu(ref ...string) bool {
+	if c.readerOn() {
+		return false // panels are not drawn for a reader (readerplus.go)
+	}
 	r := ""
 	if len(ref) > 0 {
 		r = strings.TrimSpace(ref[0])

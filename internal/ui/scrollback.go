@@ -249,6 +249,14 @@ func (s *Scrollback) Owner(i int) int {
 	return s.owner[i] + s.drop
 }
 
+// LogicalOf returns the logical line that physical line i belongs to.
+func (s *Scrollback) LogicalOf(i int) []layout.Cell {
+	if i < 0 || i >= len(s.owner) {
+		return nil
+	}
+	return s.lines[s.owner[i]].Cells
+}
+
 // Phys returns physical line i.
 func (s *Scrollback) Phys(i int) []layout.Cell { return s.phys[i] }
 

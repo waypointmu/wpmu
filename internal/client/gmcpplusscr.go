@@ -106,7 +106,7 @@ func gpShift(res *gpcell.Result, area layout.Rect, w, h int, beside bool) {
 func (c *Client) gpSyncSurface() {
 	c.gp.active = false
 	c.gpSettings()
-	s := c.fg
+	s := c.fg()
 	if p := c.gp.picker; p != nil && p.s != s {
 		c.gpClosePicker()
 	}
@@ -253,10 +253,10 @@ func gpIndex(list []gpcell.Control, id string) int {
 // gpMouseRegions makes the drawn controls clickable (after the host layer, which owns the mouse
 // regions of a frame).
 func (c *Client) gpMouseRegions() {
-	if !c.gp.active || c.dtv != nil && c.dtv.zoom || c.fg == nil || c.fg.gpv == nil || c.gp.picker != nil {
+	if !c.gp.active || c.dtv != nil && c.dtv.zoom || c.fg() == nil || c.fg().gpv == nil || c.gp.picker != nil {
 		return
 	}
-	s, v := c.fg, c.fg.gpv
+	s, v := c.fg(), c.fg().gpv
 	// below the host layer's regions: a panel floating over the screen takes its own clicks
 	n := len(c.hits)
 	defer func() { c.hits = append(slices.Clone(c.hits[n:]), c.hits[:n]...) }()
@@ -355,7 +355,7 @@ func (c *Client) gpKeys(s string) string {
 
 // gpKey offers one key to the screen; true means it was taken.
 func (c *Client) gpKey(raw string) bool {
-	s := c.fg
+	s := c.fg()
 	if s == nil || s.gpv == nil {
 		return false
 	}

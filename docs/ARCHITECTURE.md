@@ -42,6 +42,9 @@ internal/squatter/   squatter daemon + tf bridge built into wpmu (SquatClient pa
 internal/relay/      relay mode for the browser client: the telnet-over-WebSocket bridge, its admin API, player
                      accounts and the dial firewall; imports nothing from wpmu; only
                      internal/client imports it
+internal/registry/   the one owner of the session set and the world index (sessions, their order, foreground and
+                     screens, per-world store hooks, one enumerator per audience); generic, imports nothing
+                     from wpmu or the engine; only internal/client imports it
 internal/svgpix/     paints the subset of SVG that compiled package art uses into a pixel buffer (untrusted input)
 internal/cellpix/    pixels behind one cell -> block character and two colours: the one place that decides it
 internal/keyname/    names of the byte sequences a terminal sends for a key
@@ -76,7 +79,8 @@ internal/layout  -> nothing internal
 internal/keyname -> nothing internal
 internal/raster  -> nothing internal
 (internal/client also imports internal/keyname and internal/raster)
-internal/relay   -> nothing internal (internal/client imports it)
+internal/relay   -> nothing internal (internal/client imports it); of the waypointmu module only head, head/control and swp/proto (the control lock)
+internal/registry -> nothing internal (internal/client imports it)
 internal/update  -> nothing internal
 help             -> nothing internal
 cmd/helpwiki     -> help

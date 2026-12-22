@@ -114,7 +114,7 @@ func (c *Client) restoreChoices(cs clientSection) {
 // restartScripts starts again what ran for the carried worlds: their packages, and the files the
 // player loaded. Their Lua and JavaScript states start fresh.
 func (c *Client) restartScripts() {
-	for _, s := range c.order {
+	for _, s := range c.order() {
 		if s.conn != nil && s.open() {
 			c.packagesConnect(s.scriptWorld())
 		}

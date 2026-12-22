@@ -34,6 +34,9 @@ type session struct {
 
 	mu          sync.Mutex
 	world       string
+	ord         int    // 2.. for a further session of the same world (see SessionMeta.Ordinal)
+	worldID     string // the holder's record id of the world (feature "ids"); "" when none
+	temp        bool   // that record is a temp one
 	host        string
 	port        int
 	tls         bool
@@ -56,11 +59,16 @@ type session struct {
 // SessionMeta describes a connection when the squatter first hears of it.
 type SessionMeta struct {
 	World     string
+	WorldID   string // the engine's record id of the world ("" when it keeps none)
+	Temp      bool   // the world is a temp record
 	Host      string
 	Port      int
 	TLS       bool
 	StartedAt int64 // unix ms (0 = now)
 	State     string
+	// Ordinal is 2.. for a further session of a world that already has one (a fresh connect); it
+	// shows in the session's name as "<world> (N)". 0 and 1 are the world's first session.
+	Ordinal int `json:"ordinal,omitempty"`
 }
 
 func (s *Squatter) newSession(id string, m SessionMeta, ring int) (*session, error) {
@@ -74,7 +82,7 @@ func (s *Squatter) newSession(id string, m SessionMeta, ring int) (*session, err
 	if m.State == "" {
 		m.State = proto.StateConnecting
 	}
-	return &session{s: s, id: id, store: st, world: m.World, host: m.Host, port: m.Port, tls: m.TLS, state: m.State,
+	return &session{s: s, id: id, store: st, world: m.World, ord: m.Ordinal, worldID: m.WorldID, temp: m.Temp, host: m.Host, port: m.Port, tls: m.TLS, state: m.State,
 		startedAt: m.StartedAt, acks: map[string]uint64{}, attached: map[uint64]wire.Peer{},
 		gmcpLatest: map[string]json.RawMessage{}, msdpLatest: map[string]any{}}, nil
 }
@@ -228,6 +236,14 @@ func (s *Squatter) RenameSession(id, world string) {
 	ss.broadcastLocked()
 }
 
+// name is what the session is called in lists: the world's name, "world (N)" for a further one.
+func (ss *session) name() string {
+	if ss.ord > 1 {
+		return fmt.Sprintf("%s (%d)", ss.world, ss.ord)
+	}
+	return ss.world
+}
+
 func (ss *session) update(f func()) {
 	ss.mu.Lock()
 	defer ss.mu.Unlock()
@@ -253,11 +269,34 @@ func (ss *session) infoLocked(device string) proto.SessionInfo {
 	if ack := ss.acks[device]; last > ack {
 		unread = last - ack
 	}
-	return proto.SessionInfo{ID: ss.id, Name: ss.world, Host: ss.host, Port: ss.port, TLS: ss.tls, State: ss.state,
+	return proto.SessionInfo{ID: ss.id, Name: ss.name(), WorldID: ss.worldID, Temp: ss.temp, Host: ss.host, Port: ss.port, TLS: ss.tls, State: ss.state,
 		StartedAt: ss.startedAt, FirstSeq: first, LastSeq: last, Unread: unread, Attached: len(ss.attached),
 		RemoteEcho: ss.remoteEcho, EndedAt: ss.endedAt, EndReason: ss.endReason, EndDetail: ss.endDetail, LastText: ss.lastText,
 		GameType: ss.gameType, GameTypeSource: ss.gameTypeSrc,
 		TF: &proto.TFInfo{World: ss.world, Fg: ss.s.isLocalView(ss.id), Input: wire.ModeBoth, Automation: wire.ModeTF}}
+}
+
+// gateIDs removes the record-id fields from a session frame for a peer that did not agree feature "ids".
+func gateIDs(p wire.Peer, in proto.SessionInfo) proto.SessionInfo {
+	if !wire.AgreedIDs(p) {
+		in.WorldID, in.Temp = "", false
+	}
+	return in
+}
+
+// SetSessionWorld records the world record a session is (id and temp flag) and tells the peers when it changed.
+func (s *Squatter) SetSessionWorld(id, worldID string, temp bool) {
+	ss := s.session(id)
+	if ss == nil {
+		return
+	}
+	ss.mu.Lock()
+	defer ss.mu.Unlock()
+	if ss.closed || ss.worldID == worldID && ss.temp == temp {
+		return
+	}
+	ss.worldID, ss.temp = worldID, temp
+	ss.broadcastLocked()
 }
 
 func (ss *session) info(device string) proto.SessionInfo {
@@ -268,7 +307,7 @@ func (ss *session) info(device string) proto.SessionInfo {
 
 func (ss *session) broadcastLocked() {
 	for _, p := range ss.s.peerList() {
-		p.Send(wire.SessionMsg{V: proto.Version, T: wire.TSessionState, Session: ss.infoLocked(p.DeviceID())})
+		p.Send(wire.SessionMsg{V: proto.Version, T: wire.TSessionState, Session: gateIDs(p, ss.infoLocked(p.DeviceID()))})
 	}
 }
 
@@ -284,6 +323,8 @@ func (ss *session) appendLocked(e scrollback.Entry) {
 		e.Gmcp.Seq = seq
 	case e.Msdp != nil:
 		e.Msdp.Seq = seq
+	case e.Control != nil:
+		e.Control.Seq = seq
 	}
 	raw, err := entryJSON(e, true)
 	if err != nil {
@@ -296,6 +337,12 @@ func (ss *session) appendLocked(e scrollback.Entry) {
 		}
 	}
 	for _, p := range ss.attached {
+		if e.Control != nil { // a control record goes only to a peer that agreed feature notices
+			if wire.AgreedNotices(p) {
+				p.SendRaw(raw)
+			}
+			continue
+		}
 		if ss.s.peerHasFeature(p, FeatAuthor) {
 			p.SendRaw(raw)
 		} else {
