@@ -41,7 +41,7 @@ var rules = []rule{
 	{prefix: "cmd/wpmu", allow: []string{"internal/client"}},
 	{prefix: "cmd/vtdump", allow: []string{"internal/ui/vt"}},
 	{prefix: "cmd/helpwiki", allow: []string{"help"}}, // builds the GitHub wiki pages from the help topics
-	{prefix: "internal/client", allow: []string{"internal/ui", "internal/layout", "internal/gpcell", "internal/cellpix", "internal/update", "internal/handoff", "internal/squatter", "internal/detach", "internal/keyname", "internal/raster", "internal/relay", "internal/registry", "help"}, engine: true, core: true},
+	{prefix: "internal/client", allow: []string{"internal/ui", "internal/layout", "internal/gpcell", "internal/cellpix", "internal/update", "internal/handoff", "internal/squatter", "internal/detach", "internal/keyname", "internal/raster", "internal/relay", "internal/registry", "internal/readerfilter", "help"}, engine: true, core: true},
 	{prefix: "internal/gpcell", allow: []string{"internal/ui", "internal/layout", "internal/svgpix", "internal/cellpix"}, core: true}, // GMCP+ screens in cells: no terminal I/O
 	{prefix: "internal/svgpix", allow: nil},                                      // package art (SVG) into pixels
 	{prefix: "internal/cellpix", allow: []string{"internal/svgpix"}, core: true}, // pixels into block characters
@@ -55,7 +55,8 @@ var rules = []rule{
 	// own state machine and wire (the lock the single-user relay uses too, docs/design/38), so it imports exactly head, head/control
 	// and swp/proto from the waypointmu module and nothing else of it.
 	{prefix: "internal/relay", allow: nil, coreOnly: []string{"head", "head/control", "swp/proto"}},
-	{prefix: "internal/ui", allow: []string{"internal/layout"}},
+	{prefix: "internal/readerfilter", allow: nil}, // what a screen reader is told: plain-text rules over one line; no wpmu package, no engine
+	{prefix: "internal/ui", allow: []string{"internal/layout", "internal/readerfilter"}},
 	{prefix: "internal/layout", allow: nil, core: true}, // colour reduction comes from waypointmu/display
 	{prefix: "internal/update", allow: nil},             // releases, checksums, replacing the binary and library; no gtf imports
 	{prefix: "help", allow: nil},                        // gtf's own documentation: Markdown topics, the /help renderer and the wiki generator; no gtf package, no engine

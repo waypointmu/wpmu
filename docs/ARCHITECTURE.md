@@ -33,6 +33,7 @@ internal/ui/         terminal UI: raw tty, compositor, scrollback, wrapping, mor
                      window, status line, panels; term_unix.go (termios) and term_windows.go +
                      conin.go (the Windows console, its input records as VT bytes; docs/WINDOWS.md)
 internal/ui/vt       small VT100/ANSI screen model used by tests (and by scripts/compare_tf.py)
+internal/readerfilter the speech filter for reader mode: pure plain-text rules over one line (off, plain, summary)
 internal/update/     self-update: GitHub releases lookup, checksums, atomic replacement of the binary and
                      library directory, install record (used by /update and wpmu --update)
 internal/squatter/   squatter daemon + tf bridge built into wpmu (SquatClient pairs with it); the wpmu-specific
@@ -70,7 +71,8 @@ internal/client  -> internal/ui, github.com/waypointmu/waypointmu/net(/...), int
 internal/handoff -> nothing internal
 internal/client  -> internal/ui, github.com/waypointmu/waypointmu/{net,swp}(/...), internal/layout, internal/squatter, help, the engine module
 internal/squatter -> github.com/waypointmu/waypointmu/swp/... only (no wpmu package, no engine)
-internal/ui      -> internal/layout
+internal/ui      -> internal/layout, internal/readerfilter
+internal/readerfilter -> nothing internal
 internal/gpcell  -> internal/ui, internal/layout, internal/svgpix, internal/cellpix, the waypointmu module
 internal/cellpix -> internal/svgpix, waypointmu/display
 internal/svgpix  -> nothing internal
