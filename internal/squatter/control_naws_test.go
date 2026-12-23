@@ -112,3 +112,57 @@ func TestControlChangeKeepsNAWSLocal(t *testing.T) {
 		t.Fatalf("local policy was overruled: %v", c)
 	}
 }
+
+// A WaypointMU head is a plain swp peer (no gtf extension): its window size reaches the game through
+// squatter_naws, per policy; it used to be dropped, leaving the game with the relay terminal's width.
+func TestPlainHeadResizeFeedsNAWS(t *testing.T) {
+	fastTimers(t)
+	h := newFakeHost(t)
+	s := New(h, Options{Home: t.TempDir(), Heads: &remote.Server{}, LocalHead: "local"})
+	h.sq = s
+	s.active.Store(true)
+	s.cfg.NAWS = NAWSActive
+	s.local.cols = 232 // the relay's own terminal, wider than the head's window
+	id := s.SessionOpened(SessionMeta{World: "w"})
+	h.Do(func() { s.SessionCols(id, 232) })
+
+	p := fakePeer{7, "operator"}
+	s.pmu.Lock()
+	s.peers[7] = &peerInfo{p: p, role: "operator"}
+	s.pmu.Unlock()
+	b := &backend{s: s}
+	waitCols := func(n, cols int) {
+		t.Helper()
+		waitFor(t, "naws call", func() bool { c := h.nawsCalls(); return len(c) == n && c[n-1].cols == cols })
+	}
+
+	// the head resizes, but has not typed: the local terminal still has the latest input only after it
+	// typed, so with no input anywhere the tie keeps the local width ...
+	if err := b.Resize(p, id, 150, 40); err != nil {
+		t.Fatal(err)
+	}
+	// ... until the head types: then it is the active client and the game is told its width
+	s.pmu.Lock()
+	s.peers[7].head.lastInput[id] = time.Now()
+	s.pmu.Unlock()
+	s.nawsTouch(id)
+	waitCols(1, 150)
+
+	// a dock opens: a narrower window is sent again, and the game gets the new count
+	if err := b.Resize(p, id, 105, 40); err != nil {
+		t.Fatal(err)
+	}
+	waitCols(2, 105)
+
+	// the same width again sends nothing
+	_ = b.Resize(p, id, 105, 40)
+	time.Sleep(4 * nawsDebounce())
+	if n := len(h.nawsCalls()); n != 2 {
+		t.Fatalf("a repeated width was sent again: %v", h.nawsCalls())
+	}
+
+	// min policy: the smaller of the relay terminal and the head
+	s.cfg.NAWS = NAWSMin
+	_ = b.Resize(p, id, 120, 40)
+	waitCols(3, 120)
+}

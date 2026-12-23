@@ -289,6 +289,7 @@ func (b *backend) send(p wire.Peer, session, text string, secret bool) error {
 		return wire.Errf(proto.ErrBadRequest, err.Error())
 	}
 	b.s.noteInput(p, g, session)
+	b.s.noteHeadInput(p, session)
 	return nil
 }
 
@@ -308,14 +309,15 @@ func (b *backend) Ack(p wire.Peer, session string, seq uint64) error {
 	return nil
 }
 
-// Resize is ignored for a plain peer: the game keeps being told the size of gtf's own terminal, where
-// the local user is. A peer that negotiated the gtf extension (naws) feeds the NAWS policy
-// (squatter_naws, naws.go).
+// Resize feeds the NAWS policy (squatter_naws, naws.go). A peer that negotiated the gtf extension (naws)
+// does it through its gtf state; any other peer (a WaypointMU head, which speaks swp resize and not
+// the gtf extension) through its own size record, so the game is told the width the head really shows.
+// It used to be ignored for a plain peer, and the game kept the width of gtf's own terminal.
 func (b *backend) Resize(p wire.Peer, session string, cols, rows int) error {
 	if g := b.s.gtfOf(p); g.has(FeatNAWS) {
 		return b.resizeFrom(p, g, session, cols)
 	}
-	return nil
+	return b.resizeHead(p, session, cols)
 }
 
 // CapsChanged: capabilities toward the game are fixed by gtf's own terminal.
