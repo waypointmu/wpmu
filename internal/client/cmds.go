@@ -22,7 +22,7 @@ type (
 // here, through the engine's public registration points.
 func (c *Client) install() {
 	in := c.in
-	for n, f := range map[string]cmdf{"panel": c.cmdPanel, "snapregion": c.cmdSnapRegion, "snapregions": c.cmdSnapRegion, "layout": c.cmdLayout, "canvas": c.cmdCanvas, "sprite": c.cmdSprite, "update": c.cmdUpdate, "fetch_libs": c.cmdFetchLibs, "paths": c.cmdPaths, "override": c.cmdOverride, "version": c.cmdVersion, "restart": c.cmdRestart, "reboot": c.cmdReboot,
+	for n, f := range map[string]cmdf{"panel": c.cmdPanel, "snapregion": c.cmdSnapRegion, "snapregions": c.cmdSnapRegion, "layout": c.cmdLayout, "canvas": c.cmdCanvas, "sprite": c.cmdSprite, "update": c.cmdUpdate, "fetch_libs": c.cmdFetchLibs, "paths": c.cmdPaths, "override": c.cmdOverride, "restart": c.cmdRestart, "reboot": c.cmdReboot,
 		"relay": c.cmdSquatter, "scrollback": c.cmdScrollback, "attach": c.cmdAttach, "detach": c.cmdDetach, "worldset": c.cmdWorldset,
 		"lua": c.cmdLua, "loadlua": c.cmdLoadLua, "lua_reload": c.cmdLuaReload, "scripts": c.cmdScripts, "js": c.cmdJS, "loadjs": c.cmdLoadJS,
 		"emoji": c.cmdEmoji, "speech": c.cmdSpeech, "devtools": c.cmdDevtools, "developertools": c.cmdDevtools, "emojitype": c.cmdEmojitype, "winnav": c.cmdWinnav, "hints": c.cmdHints, "copy": c.cmdCopy,
@@ -67,19 +67,6 @@ func (c *Client) install() {
 	for n, f := range funcs {
 		in.RegisterFunction(n, f)
 	}
-}
-
-// /version prints our version and our own copyright line. (The engine's /version mirrors real tf and
-// names TinyFugue's author; credit to him is in the startup banner, /help copyright and the README.)
-// The two lines keep the shape the tf library's /ver parses: "% <version>." then "% Copyright ...".
-func (c *Client) cmdVersion(in *gtfparser.Interp, args string) gtfparser.Value {
-	in.Host.Echo("% " + versionDetail() + ".")
-	in.Host.Echo("% Copyright (C) " + Year + " " + Holder + ".")
-	// after the two lines the library's /ver parses
-	if v := coreVersion(); v != "" {
-		in.Host.Echo("% Engine: waypointmu " + v + ", gtfparser " + EngineVersion() + ".")
-	}
-	return gtfparser.Int(1)
 }
 
 func arg(a []gtfparser.Value, i int) string {

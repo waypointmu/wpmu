@@ -4,6 +4,7 @@
 package client
 
 import (
+	"cmp"
 	"context"
 	"github.com/waypointmu/wpmu"
 	"github.com/waypointmu/wpmu/internal/update"
@@ -192,8 +193,8 @@ func TestIdentityBannerVersionAndCopyright(t *testing.T) {
 		}
 	}
 	c.Do(func(in *gtfparser.Interp) {
-		if v := in.Var("version"); v != VersionVar() {
-			t.Errorf("version = %q", v)
+		if v := in.Var("version"); v != wantIdentityLine() || in.Var("app_version") != Version || in.Var("TFVERSION") != "5.0 beta 8" {
+			t.Errorf("version = %q, app_version = %q, TFVERSION = %q", v, in.Var("app_version"), in.Var("TFVERSION"))
 		}
 		in.Exec("/version")
 		in.Exec("/ver")
@@ -201,7 +202,7 @@ func TestIdentityBannerVersionAndCopyright(t *testing.T) {
 	})
 	c.Flush()
 	txt = scr.Text()
-	for _, w := range []string{"% " + versionDetail() + ".", "\n5.0 beta 8\n"} {
+	for _, w := range []string{"% " + wantIdentityLine() + "\n", "script compatibility", "\n5.0 beta 8\n"} {
 		if !strings.Contains(txt, w) {
 			t.Errorf("missing %q:\n%s", w, scr.Dump())
 		}
@@ -270,14 +271,22 @@ func TestUpdateCheckSkippedForDevBuild(t *testing.T) {
 	c.startUpdateCheck() // must neither panic nor contact anything
 }
 
-// /version names us, not TinyFugue's author, and keeps the shape the library's /ver parses.
+// wantIdentityLine is the first line of /version: wpmu's own version (and commit), never TinyFugue's.
+func wantIdentityLine() string {
+	if src := cmp.Or(buildSource, stampedSource()); src != "" {
+		return ShortName + " " + Version + " [" + src + "]"
+	}
+	return ShortName + " " + Version
+}
+
+// /version names us, not TinyFugue's author or release.
 func TestVersionCommandHasNoKenKeys(t *testing.T) {
 	c, scr, _ := newTestClient(t)
 	c.Do(func(in *gtfparser.Interp) { in.Exec("/version") })
 	waitScreen(t, c, scr, "Copyright (C) "+Year+" "+Holder)
 	var text string
 	c.Do(func(*gtfparser.Interp) { text = scr.Text() })
-	i := strings.Index(text, "% "+versionDetail()+".")
+	i := strings.Index(text, "% "+wantIdentityLine()+"\n")
 	if i < 0 {
 		t.Fatalf("version line missing:\n%s", text)
 	}

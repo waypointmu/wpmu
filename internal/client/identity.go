@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"runtime/debug"
 
+	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/wpmu"
 )
 
@@ -20,7 +21,7 @@ const (
 	// ("GTF" before the rename). TTYPE's last answer is its upper-case form.
 	WireName = "wpmu"
 	// TFVersion is the TinyFugue release wpmu is compatible with.
-	TFVersion = "5.0 beta 8"
+	TFVersion = gtfparser.TFVersion
 
 	Holder    = "Rick Bird"
 	Year      = "2026"
@@ -52,16 +53,14 @@ func VersionLine() string {
 	return Name + " version " + Version + " (" + ShortName + ")"
 }
 
-// VersionVar is the value of the tf `version' variable.
-func VersionVar() string { return VersionLine() }
-
-// versionDetail is what /version prints: the version line with the branch and commit built.
-func versionDetail() string {
-	src := cmp.Or(buildSource, stampedSource())
-	if src == "" {
-		return VersionLine()
+// identity is what /version and the version variable report: wpmu's own version and the commit built,
+// with the engine under it. Never TinyFugue's: that is only the language level (%TFVERSION, /ver).
+func identity() gtfparser.Identity {
+	id := gtfparser.Identity{Name: ShortName, Version: Version, Source: cmp.Or(buildSource, stampedSource())}
+	if v := coreVersion(); v != "" {
+		id.Engine = "engine " + v
 	}
-	return Name + " version " + Version + " [" + src + "] (" + ShortName + ")"
+	return id
 }
 
 // stampedSource is the commit Go recorded, for a build made without the scripts.

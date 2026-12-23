@@ -302,7 +302,7 @@ func New(cfg Config) (*Client, error) {
 
 	c.host = tf.NewHost(c)
 	c.eh = engineHost{Host: c.host, c: c}
-	in := gtfparser.New(c.eh, gtfparser.WithoutEnvironment())
+	in := gtfparser.New(c.eh, gtfparser.WithoutEnvironment(), gtfparser.WithIdentity(identity()))
 	c.host.Attach(in)
 	c.in = in
 	// Screens page exactly when %more is on (tf's default is off), checked as each line arrives:
@@ -445,7 +445,7 @@ func (c *Client) setLibVars() {
 		c.in.SetVar("TFHELP", filepath.Join(c.libDir, "tf-help"))
 	}
 	c.in.SetVar("HOME", c.cfg.HomeDir)
-	c.in.SetVar("version", VersionVar())
+	c.in.SetIdentity(identity()) // %version, %app_version: this binary's, not the previous one's
 	if d := gtfLibDir(); d != "" {
 		c.in.SetVar("WPMULIBDIR", d)
 		c.in.SetVar("GTFLIBDIR", d) // the name scripts used before the rename
