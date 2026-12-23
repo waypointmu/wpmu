@@ -74,18 +74,12 @@ func (s *Squatter) chooseLocked(policy, session string) (int, *candidate) {
 		cands = cands[:0]
 	}
 	for _, pi := range s.peers {
-		g := pi.gtf
-		if g == nil || !g.has(FeatNAWS) || !g.attached[session] || rank(pi.p) < rankOperator {
+		if rank(pi.p) < rankOperator {
 			continue
 		}
-		w := g.widths[session]
-		if w == 0 {
-			w = g.lastWidth
+		if w, last, ok := s.peerWidthLocked(pi, session); ok {
+			cands = append(cands, candidate{w, last, pi.p})
 		}
-		if w == 0 {
-			continue
-		}
-		cands = append(cands, candidate{w, g.lastInput[session], pi.p})
 	}
 	if len(cands) == 0 {
 		return clampCols(local), nil // headless with no display: nobody's
@@ -131,20 +125,98 @@ func (s *Squatter) controllerChoiceLocked(session string, local int) (candidate,
 		return candidate{cols: local, last: s.local.lastInput}, true
 	}
 	for _, pi := range s.peers {
-		g := pi.gtf
-		if g == nil || string(remote.HeadID(pi.p)) != c || !g.has(FeatNAWS) || !g.attached[session] {
+		if string(remote.HeadID(pi.p)) != c {
 			continue
+		}
+		w, last, ok := s.peerWidthLocked(pi, session)
+		if !ok {
+			break
+		}
+		return candidate{cols: w, last: last, p: pi.p}, true
+	}
+	return candidate{}, false
+}
+
+// peerWidthLocked is the window width a peer has for a session and when it last typed there: a gtf peer's
+// (naws feature, attached to the session), else a plain head's own record (headSize). ok=false when the
+// peer has no width to give. Caller holds pmu.
+func (s *Squatter) peerWidthLocked(pi *peerInfo, session string) (int, time.Time, bool) {
+	if g := pi.gtf; g.has(FeatNAWS) {
+		if !g.attached[session] {
+			return 0, time.Time{}, false
 		}
 		w := g.widths[session]
 		if w == 0 {
 			w = g.lastWidth
 		}
-		if w == 0 {
-			break
-		}
-		return candidate{cols: w, last: g.lastInput[session], p: pi.p}, true
+		return w, g.lastInput[session], w != 0
 	}
-	return candidate{}, false
+	if h := pi.head; h != nil {
+		w := h.widths[session]
+		if w == 0 {
+			w = h.lastWidth
+		}
+		return w, h.lastInput[session], w != 0
+	}
+	return 0, time.Time{}, false
+}
+
+// headSize is a plain swp peer's reported window size (guarded by Squatter.pmu).
+type headSize struct {
+	widths    map[string]int
+	lastWidth int
+	lastInput map[string]time.Time
+	lim       *bucket
+}
+
+func (pi *peerInfo) headRec() *headSize {
+	if pi.head == nil {
+		pi.head = &headSize{widths: map[string]int{}, lastInput: map[string]time.Time{}, lim: &bucket{rate: 5, burst: 10}}
+	}
+	return pi.head
+}
+
+// resizeHead records the window width a plain peer reported for a session and schedules the (debounced)
+// re-evaluation. A head that only watches (viewer) is recorded too but never chosen (rank check above).
+func (b *backend) resizeHead(p wire.Peer, session string, cols int) error {
+	s := b.s
+	if s.session(session) == nil {
+		return wire.Errf(proto.ErrNoSuchSession, "no such session")
+	}
+	if cols < 1 || cols > maxPeerWidth {
+		return wire.Errf(proto.ErrBadRequest, "cols must be 1..1000")
+	}
+	s.pmu.Lock()
+	pi := s.peers[p.ID()]
+	if pi == nil {
+		s.pmu.Unlock()
+		return nil
+	}
+	h := pi.headRec()
+	ok := h.lim.allow(time.Now())
+	if ok {
+		h.widths[session] = cols
+		h.lastWidth = cols
+	}
+	s.pmu.Unlock()
+	if !ok {
+		return wire.Errf(proto.ErrRateLimited, "too many resize messages")
+	}
+	s.nawsTouch(session)
+	return nil
+}
+
+// noteHeadInput makes a plain peer the "active" client of a session when it types there.
+func (s *Squatter) noteHeadInput(p wire.Peer, session string) {
+	s.pmu.Lock()
+	pi := s.peers[p.ID()]
+	if pi == nil || pi.gtf.has(FeatNAWS) || pi.head == nil {
+		s.pmu.Unlock()
+		return
+	}
+	pi.head.lastInput[session] = time.Now()
+	s.pmu.Unlock()
+	s.nawsTouch(session)
 }
 
 // primaryHead is a session's primary head for the scripts focus (front/remote Server.Primary): the

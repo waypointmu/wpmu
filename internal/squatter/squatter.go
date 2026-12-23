@@ -177,6 +177,9 @@ type peerInfo struct {
 	role   string
 	joined time.Time
 	gtf    *gtfPeer // the gtf extension state; nil for a plain peer
+	// head: the window size a plain swp peer (a WaypointMU head, which has no gtf extension) reported with
+	// resize, per session, and when it last typed into it. It feeds squatter_naws like a gtf peer's width.
+	head *headSize
 	// kicked: Kick (or Unpair) closed it; it stays in peers until its connection has ended, but a
 	// later Kick does not count it (nor its device, when that has no other connection)
 	kicked bool
