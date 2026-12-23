@@ -21,7 +21,7 @@ const (
 	// ("GTF" before the rename). TTYPE's last answer is its upper-case form.
 	WireName = "wpmu"
 	// TFVersion is the TinyFugue release wpmu is compatible with.
-	TFVersion = gtfparser.TFVersion
+	TFVersion = "5.0 beta 8"
 
 	Holder    = "Rick Bird"
 	Year      = "2026"
@@ -54,11 +54,11 @@ func VersionLine() string {
 }
 
 // identity is what /version and the version variable report: wpmu's own version and the commit built,
-// with the engine under it. Never TinyFugue's: that is only the language level (%TFVERSION, /ver).
+// with the engine under it. Never TinyFugue's: %TFVERSION is the engine version, /ver is /version.
 func identity() gtfparser.Identity {
-	id := gtfparser.Identity{Name: ShortName, Version: Version, Source: cmp.Or(buildSource, stampedSource())}
+	id := gtfparser.Identity{Name: Name, Version: Version, Variant: ShortName, Source: cmp.Or(buildSource, stampedSource())}
 	if v := coreVersion(); v != "" {
-		id.Engine = "engine " + v
+		id.Engine, id.EngineVersion = "waypointmu "+v, v
 	}
 	return id
 }

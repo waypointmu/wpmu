@@ -193,7 +193,7 @@ func TestIdentityBannerVersionAndCopyright(t *testing.T) {
 		}
 	}
 	c.Do(func(in *gtfparser.Interp) {
-		if v := in.Var("version"); v != wantIdentityLine() || in.Var("app_version") != Version || in.Var("TFVERSION") != "5.0 beta 8" {
+		if v := in.Var("version"); v != VersionLine() || in.Var("app_version") != Version || in.Var("TFVERSION") != cmp.Or(coreVersion(), Version) {
 			t.Errorf("version = %q, app_version = %q, TFVERSION = %q", v, in.Var("app_version"), in.Var("TFVERSION"))
 		}
 		in.Exec("/version")
@@ -202,7 +202,7 @@ func TestIdentityBannerVersionAndCopyright(t *testing.T) {
 	})
 	c.Flush()
 	txt = scr.Text()
-	for _, w := range []string{"% " + wantIdentityLine() + "\n", "script compatibility", "\n5.0 beta 8\n"} {
+	for _, w := range []string{"% " + wantIdentityLine() + "\n", "% Engine: "} {
 		if !strings.Contains(txt, w) {
 			t.Errorf("missing %q:\n%s", w, scr.Dump())
 		}
@@ -271,12 +271,13 @@ func TestUpdateCheckSkippedForDevBuild(t *testing.T) {
 	c.startUpdateCheck() // must neither panic nor contact anything
 }
 
-// wantIdentityLine is the first line of /version: wpmu's own version (and commit), never TinyFugue's.
+// wantIdentityLine is the first line of /version: "WaypointMU version 0.4.5-beta.4 [main:abc1234] (wpmu).",
+// wpmu's own version and commit, never TinyFugue's. The variable is the same without source and period.
 func wantIdentityLine() string {
 	if src := cmp.Or(buildSource, stampedSource()); src != "" {
-		return ShortName + " " + Version + " [" + src + "]"
+		return Name + " version " + Version + " [" + src + "] (" + ShortName + ")."
 	}
-	return ShortName + " " + Version
+	return Name + " version " + Version + " (" + ShortName + ")."
 }
 
 // /version names us, not TinyFugue's author or release.
@@ -286,6 +287,9 @@ func TestVersionCommandHasNoKenKeys(t *testing.T) {
 	waitScreen(t, c, scr, "Copyright (C) "+Year+" "+Holder)
 	var text string
 	c.Do(func(*gtfparser.Interp) { text = scr.Text() })
+	if strings.Contains(text, "script compatibility") {
+		t.Fatalf("/version shows the tf compatibility text:\n%s", text)
+	}
 	i := strings.Index(text, "% "+wantIdentityLine()+"\n")
 	if i < 0 {
 		t.Fatalf("version line missing:\n%s", text)
