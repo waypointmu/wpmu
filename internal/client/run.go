@@ -149,7 +149,7 @@ func Main(args []string) int {
 		case a == "-v" || a == "--version":
 			fmt.Println(VersionLine())
 			if ev := EngineVersion(); ev != "" {
-				fmt.Println("engine: gtfparser " + ev + ", TinyFugue " + TFVersion + " compatible")
+				fmt.Println("engine: gtfparser " + ev)
 			}
 			return 0
 		case a == "--fetch-libs":
