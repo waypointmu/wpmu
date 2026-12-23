@@ -146,7 +146,7 @@ func TestLockNoticesFollowTheOwnersWording(t *testing.T) {
 	c := startFan(cc)
 	c.frame(t, "lock.state")
 	b.lock(t, "take", `,"force":true`)
-	// the head that lost control is told "moved to another client"; the actor is told nothing
+	// the head that lost control is told "moved" (another client application has taken control); the actor is told nothing
 	if m := a.changed(t, "b"); m["notice"] != "moved" {
 		t.Fatalf("a: %v", m)
 	}

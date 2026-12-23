@@ -84,7 +84,8 @@ The wording never names a device, and each client fills in its own label for the
 % Relay1 has released control of your session (still viewing).
 % Session activity has moved to Relay1 background.
 % Session control has returned to your client.
-% Session control has moved to another client application.
+% Another client application has taken control of this session. Type /control take to take it back.
+% Relay1 (the relay) now controls this session: its scripts run there. Type /control take to take over.
 % Session control has returned to Relay1 (your client stopped answering).
 ```
 

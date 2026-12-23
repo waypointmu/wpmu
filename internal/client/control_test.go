@@ -388,7 +388,7 @@ func TestControlRecordsAndNotices(t *testing.T) {
 		t.Errorf("notices.since: %v %v", recs, err)
 	}
 	// the local user's terminal was told of the other client's act, in TF's % style
-	waitScreen(t, r.c, r.scr, "% Session control has moved to another client application.")
+	waitScreen(t, r.c, r.scr, "% Another client application has taken control of this session. Type /control take to take it back.")
 }
 
 // ctlTape records what a wire peer is sent.

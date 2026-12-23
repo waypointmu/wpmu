@@ -23,7 +23,7 @@ import (
 
 func (c *Client) userWidgets() *widgetset.Set {
 	if c.uw == nil {
-		c.uw = widgetset.New(wpmuHome(c.cfg.HomeDir), widgetHost{c})
+		c.uw = widgetset.New(wpmuHome(c.cfg.HomeDir), widgetset.FrontTUI, widgetHost{c})
 	}
 	return c.uw
 }
