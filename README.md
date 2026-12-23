@@ -6,6 +6,8 @@ home from the first line. And it brings you into the modern day: remote relays t
 and panels, mouse support, 256 and true colour, and the protocols today's games speak.
 It is built to work hand in hand with the WaypointMU family of clients, which share its engine.
 
+**Website: [www.waypointmu.net](https://www.waypointmu.net)**
+
 The name is the idea: a *waypoint* is a stop on the way. wpmu can sit on a server that looks forward, as a
 waypoint between you and the game, holding the connection and relaying you to it.
 
@@ -243,6 +245,8 @@ commands work.
 Then `/update` checks for a newer version and `/update -y` installs it. See [`docs/INSTALL.md`](docs/INSTALL.md).
 
 ## Documentation
+
+The WaypointMU family is introduced at [www.waypointmu.net](https://www.waypointmu.net).
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) layout, import rules and the merge checklist
 - [`docs/PROTOCOLS.md`](docs/PROTOCOLS.md), [`docs/LAYOUTS.md`](docs/LAYOUTS.md), [`docs/GMCPPLUS-PIXELS.md`](docs/GMCPPLUS-PIXELS.md) protocols, panels, graphical screens
