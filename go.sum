@@ -60,8 +60,8 @@ github.com/waypointmu/gtfparser v0.2.1 h1:HlOehNROjItbL+REuUO9BSE430hl8RXuSmvkGt
 github.com/waypointmu/gtfparser v0.2.1/go.mod h1:i13VXr3GDtOu4+Wrqmi3Wwc2uKkx2UtwwEevvdkpsLY=
 github.com/waypointmu/waypointmu v0.4.6 h1:Abf7GDs75TBSiSQJlSFtK3/QePKQ86hxu/2EwB73hBM=
 github.com/waypointmu/waypointmu v0.4.6/go.mod h1:movGHovR9KJmC02KTO2nc4kalBne9/qN3rYBqSyiLHU=
-github.com/waypointmu/waypointmu/help v0.0.29 h1:9El9HDxOv675dGaCeeJt8uS4wQ82IlYlcOeltf3csD0=
-github.com/waypointmu/waypointmu/help v0.0.29/go.mod h1:NDKICE6YXDomdgIOCwRmQZ6gnk8Q33zdTM1g9RKsneI=
+github.com/waypointmu/waypointmu/help v0.0.30 h1:5FqknwtkWsqNPhbIP6BAUiAg9sQFcn/M1Un4JHIKoUs=
+github.com/waypointmu/waypointmu/help v0.0.30/go.mod h1:NDKICE6YXDomdgIOCwRmQZ6gnk8Q33zdTM1g9RKsneI=
 github.com/yosida95/uritemplate/v3 v3.0.2 h1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=
 github.com/yosida95/uritemplate/v3 v3.0.2/go.mod h1:ILOh0sOhIJR3+L/8afwt/kE++YT040gmv5BQTMR2HP4=
 golang.org/x/crypto v0.59.0 h1:xS2jhqYbzNrpvkWP2YTDf4TJwBy3ykR03i8vFDxEc7c=

@@ -9,7 +9,7 @@ require (
 	github.com/waypointmu/gmcpkg v0.1.0-beta3
 	github.com/waypointmu/gtfparser v0.2.1
 	github.com/waypointmu/waypointmu v0.4.6
-	github.com/waypointmu/waypointmu/help v0.0.29
+	github.com/waypointmu/waypointmu/help v0.0.30
 	golang.org/x/crypto v0.59.0
 	golang.org/x/image v0.48.0
 	golang.org/x/sys v0.50.0
