@@ -64,7 +64,7 @@ func req(name string, t FieldType) FieldDef { return FieldDef{Name: name, Type: 
 var Roles = map[string]Role{
 	"accounts": {Name: "accounts", Key: "sub", Fields: []FieldDef{
 		req("sub", TText), f("name", TText), req("may_connect", TBool), f("reason", TText), f("enabled", TBool),
-		f("expires", TTime), f("group", TText), f("max_sessions", TInt), f("per_device", TInt), f("hold", TInt), f("idle", TInt), f("worlds", TList), f("admin_view", TBool), f("admin_control", TBool), f("admin_labels", TBool)}},
+		f("expires", TTime), f("group", TText), f("max_sessions", TInt), f("per_device", TInt), f("hold", TInt), f("idle", TInt), f("worlds", TList), f("admin_view", TBool), f("admin_control", TBool), f("admin_labels", TBool), f("play_any", TBool)}},
 	"policy": {Name: "policy", Key: "name", Fields: []FieldDef{req("name", TText), req("value", TText)}},
 	"worlds": {Name: "worlds", Key: "addr", Fields: []FieldDef{
 		req("id", TText), f("name", TText), req("host", TText), req("port", TInt), f("tls", TBool),
@@ -103,6 +103,11 @@ var Roles = map[string]Role{
 	// released, left), label, note, at.
 	"notices": {Name: "notices", Fields: []FieldDef{
 		f("session", TText), f("change", TText), f("label", TText), f("note", TText), f("at", TTime)}},
+	// suggest is called, not only sent to: an anonymous visitor's suggestion for the World Catalog, after
+	// the relay has checked the CAPTCHA. The request is the body template's names (entry: the world as
+	// JSON, client: a hash of the visitor's address); the answer says whether the platform took it.
+	"suggest": {Name: "suggest", Fields: []FieldDef{
+		req("ok", TBool), f("id", TText), f("error", TText)}},
 	"events": {Name: "events", Fields: []FieldDef{
 		f("id", TText), f("relay_id", TText), f("at", TTime), f("source", TText), f("kind", TText), f("account", TText),
 		f("device_hash", TText), f("world", TText), f("detail", TJSON)}},

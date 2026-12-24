@@ -428,3 +428,70 @@ func TestLimitsHoldOutlastsTheReloadGrace(t *testing.T) {
 		t.Fatal("still held after the relay's time")
 	}
 }
+
+// user_games=permitted: the catalog for an account without play.any, any game for one with it; guests are
+// untouched by it (their setting is any or catalog).
+func TestLimitsPermittedByAccount(t *testing.T) {
+	r := newLimitsRig(t, openLimits())
+	r.account("alice", `,"group":"members"`)
+	r.account("bob", `,"group":"members","play_any":true`)
+	r.set(map[string]any{"user_games": "permitted"})
+	if code, _ := r.user("alice", "d1"); code != StatusNotAllowed {
+		t.Fatalf("an account without play.any, a game outside the catalog: %d", code)
+	}
+	if code, c := r.user("bob", "d2"); code != 0 {
+		t.Fatalf("an account with play.any, a game outside the catalog: %d", code)
+	} else {
+		echoes(t, c, "any game")
+	}
+	r.worlds.Store(`[{"id":"w1","host":"127.0.0.1","port":` + strconv.Itoa(r.port) + `}]`)
+	if code, _ := r.user("alice", "d3"); code != 0 {
+		t.Fatalf("an account without play.any, a catalog game: %d", code)
+	}
+	r.worlds.Store(`[]`)
+	if code, _, _ := r.guest(site, "human", "g1"); code != 0 {
+		t.Fatalf("guests follow guest_games, which is any: %d", code)
+	}
+	// Taking the capability away takes effect on the next connection; the grant is read each time.
+	r.account("bob", `,"group":"members","play_any":false`)
+	if code, _ := r.user("bob", "d4"); code != StatusNotAllowed {
+		t.Fatalf("play.any taken away: %d", code)
+	}
+	// any and catalog are unchanged by the capability.
+	r.set(map[string]any{"user_games": "any"})
+	if code, _ := r.user("alice", "d5"); code != 0 {
+		t.Fatalf("any: %d", code)
+	}
+	r.set(map[string]any{"user_games": "catalog"})
+	r.account("alice", `,"group":"members","play_any":true`)
+	if code, _ := r.user("alice", "d6"); code != StatusNotAllowed {
+		t.Fatalf("catalog ignores play.any: %d", code)
+	}
+}
+
+func TestLimitsPermittedParse(t *testing.T) {
+	a := openLimits()
+	a["user_games"] = "permitted"
+	rec := Record{}
+	for k, v := range a {
+		switch x := v.(type) {
+		case int:
+			rec[k] = int64(x)
+		case []string:
+			rec[k] = x
+		default:
+			rec[k] = v
+		}
+	}
+	if l, err := parseLimits(rec); err != nil || !l.user.permitted || l.user.catalog {
+		t.Fatalf("user permitted: %+v %v", l, err)
+	}
+	rec["guest_games"] = "permitted"
+	if _, err := parseLimits(rec); err == nil {
+		t.Fatal("guest_games=permitted must be refused")
+	}
+	rec["guest_games"], rec["user_games"] = "any", "nonsense"
+	if _, err := parseLimits(rec); err == nil {
+		t.Fatal("an unknown value must be refused")
+	}
+}

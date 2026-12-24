@@ -174,7 +174,7 @@ func NewRoleMap(d MapDecl, eval Evaluator) (*RoleMap, error) {
 // isSinkRole is a role the relay sends to (a -w map), not one it looks up.
 func isSinkRole(name string) bool {
 	switch name {
-	case "heartbeat", "events", "results", "history", "audit", "notices":
+	case "heartbeat", "events", "results", "history", "audit", "notices", "suggest":
 		return true
 	}
 	return false

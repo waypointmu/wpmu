@@ -29,12 +29,13 @@ import (
 const limitsPoll = 3 * time.Second
 
 type kindLimits struct {
-	players  int
-	catalog  bool
-	sessions int
-	perIP    int
-	idle     time.Duration
-	hold     time.Duration // negative: no limit
+	players   int
+	catalog   bool
+	permitted bool // user_games=permitted: any game for an account that holds play.any, the catalog for the rest
+	sessions  int
+	perIP     int
+	idle      time.Duration
+	hold      time.Duration // negative: no limit
 }
 
 type relayLimits struct {
@@ -73,8 +74,14 @@ func parseLimits(rec Record) (*relayLimits, error) {
 		case "any":
 		case "catalog":
 			k.catalog = true
+		case "permitted":
+			// Only signed-in players have an account to hold the capability; a guest's setting is any or catalog.
+			if prefix != "user_" {
+				return errors.New(prefix + "games must be any or catalog")
+			}
+			k.permitted = true
 		default:
-			return errors.New(prefix + "games must be any or catalog")
+			return errors.New(prefix + "games must be any, catalog or permitted")
 		}
 		k.players, k.sessions, k.perIP = rec.Int(prefix+"players"), rec.Int(prefix+"sessions"), rec.Int(prefix+"per_ip")
 		idle, hold := rec.Int(prefix+"idle"), rec.Int(prefix+"hold")
@@ -223,7 +230,8 @@ func (b *Bridge) applyLimits(ctx context.Context, g *grant, t target, device str
 		return no
 	}
 	k := l.kind(g.guest)
-	if k.catalog && !b.hasSession(g.sub, device, t, bySession) { // a game already open may be returned to
+	// permitted is the catalog unless the account holds play.any (the accounts map's play_any).
+	if (k.catalog || (k.permitted && !g.playAny)) && !b.hasSession(g.sub, device, t, bySession) { // a game already open may be returned to
 		m := b.roleMap("worlds")
 		if m == nil {
 			b.log.Warn("relay: a worlds map is needed for this connection and none is declared")

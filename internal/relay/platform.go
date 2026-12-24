@@ -62,6 +62,7 @@ type grant struct {
 	sub       string
 	guest     bool
 	group     string        // a signed-in player's group, from the accounts map; under Bridge.mu once admitted
+	playAny   bool          // the account holds play.any: a relay whose user_games is permitted lets it connect to any game
 	keep      bool          // hold is a time the limits map gave: a closed page's games are kept for all of it
 	maxUser   int           // game sessions this player may hold at once; -1: the relay's default
 	perDevice int           // per device for this player; -1: the relay's default
@@ -172,6 +173,7 @@ func (b *Bridge) admit(ctx context.Context, c Claims, t target, site bool) (*gra
 			return nil, no
 		}
 		g.group = rec.Text("group")
+		g.playAny = rec.Bool("play_any")
 		// The account's limits apply below this relay's own ceilings, never above them.
 		if rec.Has("max_sessions") {
 			g.maxUser = max(rec.Int("max_sessions"), 0)

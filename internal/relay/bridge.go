@@ -232,6 +232,10 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 		b.servePass(w, r, ip)
 		return
 	}
+	if jwtMode && r.URL.Query().Get("suggest") == "1" {
+		b.serveSuggest(w, r, ip)
+		return
+	}
 	if jwtMode && r.URL.Query().Get("sessions") == "1" {
 		b.serveSessions(w, r, ip)
 		return
