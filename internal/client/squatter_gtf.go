@@ -28,16 +28,49 @@ func (c *Client) nawsCols(s *Session) int {
 	return c.wrapCols()
 }
 
-// wrapCols is the column gtf wraps game output at: wrapsize when it is set and narrower than the
-// terminal (tf's default is the width minus one, so the cursor never lands in the last column), else
-// the terminal width. NAWS reports this, not the terminal width: a game that pads lines to its NAWS
-// width (pictures, tables) would otherwise have every full line wrapped one column early.
+// wrapCols is the width gtf tells a game it has (NAWS) when it is the one terminal: TinyFugue's rule
+// (socket.c do_naws), %wrapsize when %wrap is on, the emulation is not raw and %wrapsize is set, else the
+// terminal width. gtf sets %wrapsize to the width less one (so the cursor never lands in the last
+// column) and follows resizes, so by default that is the width told, as before; /wrap N, /set wrapsize=N
+// and /set wrap=off change it.
 func (c *Client) wrapCols() int {
 	w := c.ui.W
-	if ws := c.in.TermSettings().WrapSize; ws > 0 && ws < w {
-		w = ws
+	if ts := c.in.TermSettings(); ts.Wrap && ts.WrapSize > 0 && c.in.Var("emulation") != "raw" {
+		w = ts.WrapSize
 	}
 	return max(w, 1)
+}
+
+// explicitWrap is the wrap width the player chose, 0 when there is none: %wrap on, the emulation not
+// raw and %wrapsize set to something other than the width gtf follows by itself (autoWrap). Attached
+// clients' panes are the width told by default (squatter_naws); a chosen width replaces it.
+func (c *Client) explicitWrap() int {
+	ts := c.in.TermSettings()
+	if !ts.Wrap || ts.WrapSize <= 0 || ts.WrapSize == c.autoWrap || c.in.Var("emulation") == "raw" {
+		return 0
+	}
+	return ts.WrapSize
+}
+
+// wrapChanged tells the games a change of %wrap or %wrapsize made (TinyFugue's ch_wrap sends NAWS to every
+// world): the squatter is given the player's width and re-evaluates, or, without it or with
+// squatter_naws=local, the games are told gtf's own width at once.
+func (c *Client) wrapChanged() {
+	sqOn := c.sq != nil && c.sq.active()
+	if sqOn {
+		if ew := c.explicitWrap(); ew != c.sqWrap {
+			c.sqWrap = ew
+			c.sq.sq.SetWrapSize(ew)
+		}
+	}
+	if w := c.wrapCols(); w != c.nawsWrap {
+		c.nawsWrap = w
+		if !sqOn || c.sq.sq.Config().NAWS == squatter.NAWSLocal { // otherwise the squatter decides the width (squatter_naws)
+			for _, s := range c.order() {
+				s.resize(c.nawsCols(s), c.ui.H)
+			}
+		}
+	}
 }
 
 // squatLocalView reports the foreground world to the squatter (presence).

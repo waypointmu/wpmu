@@ -218,6 +218,8 @@ type Client struct {
 	mxpOff        atomic.Bool               // always true: MXP is refused (read by the dialer goroutine)
 	wheelHold     bool                      // the player scrolled back with the wheel or PgUp: keep it there even with `more` off
 	nawsWrap      int                       // the wrap column the games were last told (NAWS); a /set wrapsize that changes it re-sends NAWS
+	autoWrap      int                       // the %wrapsize gtf set itself (terminal width less one, following resizes); any other value is the player's (explicitWrap)
+	sqWrap        int                       // the explicit wrap width last handed to the squatter (SetWrapSize)
 	mouseOn       bool                      // terminal mouse reporting is on
 	// squatter plumbing (squatter.go): command output capture for tf.exec, what kind of line is
 	// being added to a world screen, and remote sends in progress
@@ -459,7 +461,8 @@ func (c *Client) loadLibrary() error {
 	dir := c.libDir
 	c.setLibVars()
 	c.in.SetVar("TERM", envOr("TERM", "xterm"))
-	c.in.Exec(fmt.Sprintf("/set wrapsize=%d", c.ui.W-1))
+	c.autoWrap = c.ui.W - 1
+	c.in.Exec(fmt.Sprintf("/set wrapsize=%d", c.autoWrap))
 	if c.cfg.Interactive {
 		c.in.Exec("/set visual=on")
 	}
@@ -768,6 +771,9 @@ func (c *Client) onResize() {
 	if nw < 1 {
 		nw = max(c.ui.W-1, 1)
 	}
+	if ws == c.autoWrap { // still the width gtf follows by itself; a width the player chose keeps its offset but stays theirs
+		c.autoWrap = nw
+	}
 	c.in.Exec(fmt.Sprintf("/set wrapsize=%d", nw))
 	if !(c.sq != nil && c.sq.active() && c.sq.sq.LocalResized(c.ui.W, c.ui.H)) {
 		// squatter_naws=local (or no squatter): the game is told the size of this terminal at once; with
@@ -871,14 +877,7 @@ func (c *Client) syncUI() {
 	u.Wrap.Size = ts.WrapSize
 	u.Wrap.Space = ts.WrapSpace
 	u.Wrap.Punct = ts.WrapPunct
-	if w := c.wrapCols(); w != c.nawsWrap {
-		c.nawsWrap = w
-		if !(c.sq != nil && c.sq.active()) { // with a squatter, it decides the width (squatter_naws)
-			for _, s := range c.order() {
-				s.resize(w, c.ui.H)
-			}
-		}
-	}
+	c.wrapChanged()
 	for _, s := range c.screens() {
 		s.More = ts.More
 		if !ts.More && s.Paused && !(c.wheelHold && s == c.ui.Scr) {

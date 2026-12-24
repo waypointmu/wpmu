@@ -35,12 +35,31 @@ func clampCols(n int) int {
 	return n
 }
 
-// computeNAWS is the width the policy gives for a session now.
+// computeNAWS is the width the game is told for a session now: the wrap width when the player set one
+// (SetWrapSize), else what the policy gives.
 func (s *Squatter) computeNAWS(session string) int {
+	if w := int(s.wrapSize.Load()); w > 0 {
+		return clampCols(w)
+	}
 	policy := s.Config().NAWS
 	s.pmu.Lock()
 	defer s.pmu.Unlock()
 	return s.computeLocked(policy, session)
+}
+
+// SetWrapSize is the wrap width the player chose with /wrap N or /set wrapsize=N while %wrap is on, as
+// TinyFugue tells its games (socket.c's NAWS): the game is told this width, for every session, in
+// place of the one squatter_naws picks, whoever is attached. 0 (never set, %wrap off, or %wrapsize back
+// at the width gtf follows by itself) gives the policy's width again. A change re-evaluates every
+// session, debounced like any other width change, and the games that need it are told.
+func (s *Squatter) SetWrapSize(n int) {
+	if n < 0 {
+		n = 0
+	}
+	if int(s.wrapSize.Swap(int64(n))) == n {
+		return
+	}
+	s.nawsTouch()
 }
 
 type candidate struct {

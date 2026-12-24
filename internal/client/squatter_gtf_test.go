@@ -450,3 +450,48 @@ func TestAdhocConnectKeepsNameAndFgFlag(t *testing.T) {
 		t.Fatalf("%+v %v", info3, err)
 	}
 }
+
+// /wrap N and /set wrapsize=N tell the game that width at once, over the width of whichever attached
+// pane squatter_naws picks; /set wrap=off gives the pane's width back; left alone, nothing changes.
+func TestGTFNAWSFollowsWrapSizeThroughTheClient(t *testing.T) {
+	c, _, d := squatClient(t, "/set squatter_naws=active")
+	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld w god pw localhost 4000"); in.Exec("/connect w") })
+	srv := <-d.srv
+	srv.Expect([]byte("connect god pw\r\n"))
+	pc := gtfPeer(t, c, "operator", "phone")
+	id := pc.Sessions()[0].ID
+	cols := func() int {
+		var n int
+		c.Do(func(*gtfparser.Interp) {
+			if s := c.squatSession(id); s != nil && s.conn != nil {
+				n = s.conn.Env().Snapshot().Cols
+			}
+		})
+		return n
+	}
+	run := func(line string) {
+		c.Do(func(in *gtfparser.Interp) { in.Exec(line); c.afterTask() })
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := pc.Attach(ctx, id, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := pc.Resize(ctx, id, 150, 40); err != nil {
+		t.Fatal(err)
+	}
+	if err := pc.Send(ctx, id, "hi"); err != nil {
+		t.Fatal(err)
+	}
+	srv.Expect([]byte("hi\r\n"))
+	eventually(t, "the pane's width", func() bool { return cols() == 150 })
+
+	run("/wrap 90")
+	eventually(t, "/wrap 90", func() bool { return cols() == 90 })
+	run("/set wrapsize=70")
+	eventually(t, "/set wrapsize=70", func() bool { return cols() == 70 })
+	run("/set wrap=off")
+	eventually(t, "wrap off: the pane's width", func() bool { return cols() == 150 })
+	run("/set wrap=on")
+	eventually(t, "wrap on again", func() bool { return cols() == 70 })
+}

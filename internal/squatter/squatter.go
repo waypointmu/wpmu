@@ -155,11 +155,12 @@ type Squatter struct {
 	peers map[uint64]*peerInfo
 	local localState
 
-	noLocal atomic.Bool // headless: no terminal of its own (SetNoLocal)
-	nmu     sync.Mutex  // NAWS debounce
-	ntimers map[string]*time.Timer
-	ctlUsed sync.Map       // session -> true once control changed hands on it (naws.go controllerChoiceLocked)
-	nsent   map[string]int // the width last handed to the game, per session
+	noLocal  atomic.Bool  // headless: no terminal of its own (SetNoLocal)
+	wrapSize atomic.Int64 // the wrap width the player chose, 0 for none (SetWrapSize, naws.go)
+	nmu      sync.Mutex   // NAWS debounce
+	ntimers  map[string]*time.Timer
+	ctlUsed  sync.Map       // session -> true once control changed hands on it (naws.go controllerChoiceLocked)
+	nsent    map[string]int // the width last handed to the game, per session
 
 	ctl       *ctlState      // control and observing (control.go); nil without ext.head
 	heads     *remote.Server // ext.head (nil: not served)
