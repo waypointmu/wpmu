@@ -37,14 +37,30 @@ func clampCols(n int) int {
 
 // computeNAWS is the width the game is told for a session now: the wrap width when the player set one
 // (SetWrapSize), else what the policy gives.
+//
+// The effective width owner is whoever the rule below picks now (control first, else squatter_naws): a
+// render client (a head that sends the width it wants told, ResizeReq.NAWS) that is the owner rules the
+// width, its own %wrap/%wrapsize/%emulation already applied, and the relay's wrap size is not put on top;
+// any other owner (the relay's terminal, a gtf peer, a head that sends only its columns) gets today's rule.
+// It is evaluated on every control change, resize, input, attach and detach (nawsTouch), so the owner
+// can change at any moment without a reconnect.
 func (s *Squatter) computeNAWS(session string) int {
-	if w := int(s.wrapSize.Load()); w > 0 {
-		return clampCols(w)
-	}
 	policy := s.Config().NAWS
 	s.pmu.Lock()
 	defer s.pmu.Unlock()
+	if w := int(s.wrapSize.Load()); w > 0 {
+		if _, c := s.chooseLocked(policy, session); c != nil && c.p != nil && s.renderPeerLocked(c.p) {
+			return clampCols(c.cols)
+		}
+		return clampCols(w)
+	}
 	return s.computeLocked(policy, session)
+}
+
+// renderPeerLocked says p is a render client: a plain head that has sent a width to tell the game.
+func (s *Squatter) renderPeerLocked(p wire.Peer) bool {
+	pi := s.peers[p.ID()]
+	return pi != nil && pi.head != nil && pi.head.render
 }
 
 // SetWrapSize is the wrap width the player chose with /wrap N or /set wrapsize=N while %wrap is on, as
@@ -186,6 +202,7 @@ type headSize struct {
 	lastWidth int
 	lastInput map[string]time.Time
 	lim       *bucket
+	render    bool // it has sent the width it wants told (ResizeReq.NAWS): its widths are those, wrap applied
 }
 
 func (pi *peerInfo) headRec() *headSize {
@@ -198,6 +215,19 @@ func (pi *peerInfo) headRec() *headSize {
 // resizeHead records the window width a plain peer reported for a session and schedules the (debounced)
 // re-evaluation. A head that only watches (viewer) is recorded too but never chosen (rank check above).
 func (b *backend) resizeHead(p wire.Peer, session string, cols int) error {
+	return b.resizeHeadAs(p, session, cols, false)
+}
+
+// ResizeNAWS is a render client's resize: naws is the width it wants the game told while it is in charge
+// (its own %wrap rule applied), and is what the relay uses for it. A gtf peer keeps its own protocol.
+func (b *backend) ResizeNAWS(p wire.Peer, session string, cols, rows, naws int) error {
+	if g := b.s.gtfOf(p); g.has(FeatNAWS) {
+		return b.resizeFrom(p, g, session, cols)
+	}
+	return b.resizeHeadAs(p, session, naws, true)
+}
+
+func (b *backend) resizeHeadAs(p wire.Peer, session string, cols int, render bool) error {
 	s := b.s
 	if s.session(session) == nil {
 		return wire.Errf(proto.ErrNoSuchSession, "no such session")
@@ -214,6 +244,9 @@ func (b *backend) resizeHead(p wire.Peer, session string, cols int) error {
 	h := pi.headRec()
 	ok := h.lim.allow(time.Now())
 	if ok {
+		if render {
+			h.render = true
+		}
 		h.widths[session] = cols
 		h.lastWidth = cols
 	}

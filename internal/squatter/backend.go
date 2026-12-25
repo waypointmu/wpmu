@@ -98,8 +98,17 @@ func (b *backend) PeerLeft(p wire.Peer) {
 			was = append(was, id)
 		}
 	}
+	var headSessions []string
+	if pi := s.peers[p.ID()]; pi != nil && pi.head != nil {
+		for id := range pi.head.widths {
+			headSessions = append(headSessions, id)
+		}
+	}
 	delete(s.peers, p.ID())
 	s.pmu.Unlock()
+	if len(headSessions) > 0 {
+		s.nawsTouch(headSessions...) // a render client that was in charge is gone: the next owner's width
+	}
 	for _, ss := range s.sessionList() {
 		ss.detach(p)
 	}
@@ -239,6 +248,7 @@ func (b *backend) Detach(p wire.Peer, session string) error {
 		ss.detach(p)
 	}
 	b.s.setAttached(p, session, false)
+	b.s.headDetached(p, session)
 	return nil
 }
 
@@ -320,6 +330,21 @@ func (b *backend) Resize(p wire.Peer, session string, cols, rows int) error {
 	return b.resizeHead(p, session, cols)
 }
 
+// headDetached forgets a plain head's width for a session it left, and re-evaluates it.
+func (s *Squatter) headDetached(p wire.Peer, session string) {
+	s.pmu.Lock()
+	pi := s.peers[p.ID()]
+	had := false
+	if pi != nil && pi.head != nil {
+		_, had = pi.head.widths[session]
+		delete(pi.head.widths, session)
+	}
+	s.pmu.Unlock()
+	if had {
+		s.nawsTouch(session)
+	}
+}
+
 // CapsChanged: capabilities toward the game are fixed by gtf's own terminal.
 func (b *backend) CapsChanged(p wire.Peer) {}
 
@@ -327,4 +352,7 @@ var (
 	_ wire.Backend      = (*backend)(nil)
 	_ wire.SecretSender = (*backend)(nil)
 	_ wire.ExtBackend   = (*backend)(nil)
+	_ interface {
+		ResizeNAWS(wire.Peer, string, int, int, int) error
+	} = (*backend)(nil)
 )

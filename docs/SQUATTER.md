@@ -135,7 +135,7 @@ reference packages (below), not a reimplementation.
 | **session.tf.fg** | true for the session of the world wpmu's own terminal shows (the foreground world); changes with `/fg`, and a `session.state` goes out when it does |
 | **world.list** | wpmu's world database (never passwords: `passSet` only, never macro files). Peers with the extension also get each world's `rev` |
 | **tf.exec** | admin only, `squatter_commands=on`: one line starting with `/`, run on the engine goroutine with its output captured and returned (`ok=false` when the command reported an error or the command is unknown); nothing is displayed locally or recorded |
-| **resize** | ignored for a plain peer. With the extension it feeds the `squatter_naws` policy (below). `caps` is ignored: capabilities toward the game stay those of wpmu's own terminal |
+| **resize** | a plain peer's (a WaypointMU head) feeds the policy with its columns; with the optional field `naws` (the width it wants the game told, its own `%wrap`/`%wrapsize`/`%emulation` applied) it is a render client, see "Width the game is told". With the extension it feeds the `squatter_naws` policy (below). `caps` is ignored: capabilities toward the game stay those of wpmu's own terminal |
 | roles | `viewer` (read only), `operator` (send, connect, disconnect, dismiss, GMCP/MSDP), `admin` (and legacy full-trust `owner`: commands and `tf.exec`) |
 | features announced | `tf control worlds state gmcp msdp noEcho` and `tfexec` when commands are on |
 
@@ -173,7 +173,9 @@ one shared number is the NAWS width, per session: `active` = the client that las
 terminal. Corner cases: a peer that detaches or disconnects drops out at once; no peers attached means this
 terminal; sizes are clamped to 10..1000 and zero, negative or over-1000 sizes are refused; a viewer cannot
 resize; changes are debounced (300 ms) and sent once per session; the rows the game is told are always this
-terminal's. Only peers that negotiated the extension take part; a plain peer's `resize` stays ignored.
+terminal's. Only peers that negotiated the extension take part; a plain peer's `resize` feeds the policy with its columns.
+
+**A render client in charge rules the width.** A WaypointMU head (desktop, web) sends `resize` with `naws`: the width the game should be told while that head is in charge. Whoever the rules above pick for the session is the effective owner (control first once it was used, else the `squatter_naws` policy). When the owner is such a head, the game is told its `naws` and this terminal's `/wrap N` is not put on top; with any other owner (this terminal, a gtf peer, a head that sends only columns, an older head) this terminal's `/wrap`/`%wrapsize` and the policy apply as before. The owner is re-evaluated at every control change, resize, input, attach, detach and disconnect, so it moves live without a reconnect. Old relays ignore `naws`; old heads omit it.
 
 **World edits by peers.** An admin peer with the extension can add, update, rename and delete worlds
 (`world.put` / `world.rename` / `world.delete`), with optimistic concurrency: each world has a `rev`
