@@ -133,7 +133,7 @@ func (c *Client) cmdAttach(_ *gtfparser.Interp, args string) gtfparser.Value {
 			return mpkg.RelayWorld(info.Host, info.Port, st.host)
 		}})
 	st.link = remote.NewLink(remote.LinkConfig{
-		URL: url, InsecureLoopback: insecure, Key: key, PairCode: code, DeviceName: "wpmu on " + name, ClientName: "wpmu",
+		URL: url, InsecureLoopback: insecure, Key: key, PairCode: code, DeviceName: "wpmu on " + name, ClientName: "wpmu", Label: c.in.Var("client_label"),
 		Fingerprint: pin, Display: &caps, Sink: st.local, AutoReconnect: true,
 	})
 	st.local.SetLink(st.link)
