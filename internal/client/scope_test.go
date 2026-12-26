@@ -21,7 +21,7 @@ func TestPermAskChoices(t *testing.T) {
 		c.permAsk(perm.Question{Principal: perm.Principal{Kind: perm.WorldPkg, ID: "gamepkg", World: "w", Pushed: true}, Cap: perm.Capability("net:example.com")},
 			func(a perm.Answer) { got = append(got, a) })
 	})
-	waitScreen(t, c, scr, "3 in every world where it is active")
+	waitScreen(t, c, scr, "3 in every game that uses it")
 	c.Do(func(*gtfparser.Interp) {
 		if rest := c.answerKey("x"); rest != "x" {
 			t.Errorf("a key that is no choice was taken: %q", rest)

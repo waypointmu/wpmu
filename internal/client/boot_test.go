@@ -26,6 +26,7 @@ func newTestClientCfg(t *testing.T, extra Config) (*Client, *vt.Screen, Dialer) 
 		t.Fatal(err)
 	}
 	t.Cleanup(c.Close)
+	askInText(c)
 	return c, scr, cfg.Dialer
 }
 

@@ -28,6 +28,9 @@ func (c *Client) onKeys(s string) {
 		}
 		s = rest
 	}
+	if c.consentReopen(s) { // Enter on an empty line brings a set-aside dialog back (consentdlg.go)
+		return
+	}
 	if len(c.asks) > 0 { // a start-up question (/wpask, /lib offer) takes the next key
 		if s = c.answerKey(s); s == "" {
 			return
@@ -96,6 +99,9 @@ func (c *Client) onKeys(s string) {
 		return
 	}
 	if c.mudletKey(s) {
+		return
+	}
+	if c.scriptKey(s) { // wpmu.keys (scriptkeys.go)
 		return
 	}
 	if c.panelKey(s) {

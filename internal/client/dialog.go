@@ -29,6 +29,7 @@ const (
 	fChoice
 	fList
 	fButton
+	fBody // read-only text that scrolls (consentdlg.go)
 )
 
 type dlgField struct {
@@ -48,6 +49,8 @@ type dlgField struct {
 	act     func()                     // a button; a list's Enter and double click
 	desc    func(choice string) string // a choice's description, shown dim on the rows under it
 	changed func()                     // a choice was changed by the user
+	lines   []bodyLine                 // fBody's text, wrapped when it is drawn (top, height: what shows)
+	total   int                        // fBody's rows once wrapped
 	at      layout.Rect
 }
 
@@ -90,6 +93,12 @@ type dialog struct {
 	onKey   func(k string) bool // keys the dialog's owner takes first
 	before  func()              // run before every draw
 	guard   bool                // only the player's own keys and clicks act on it
+	stack   bool                // the buttons one under another, not in a row
+	noteMin int                 // rows kept for the note, so the box does not move as it changes
+	keys    string              // the key hint in the bottom border ("": the usual one)
+	armed   func() bool         // false: this key or click came too soon to count (consentdlg.go)
+	single  bool                // several keys read at once (a paste, type-ahead) do nothing
+	dropped func(s string)      // they were thrown away
 }
 
 // choiceDescRows are the rows a choice's description takes under it.
@@ -187,7 +196,9 @@ func (c *Client) dlgDraw(d *dialog) *ui.Overlay {
 	if len(d.tabs) > 0 {
 		rows = 2
 	}
-	buttons := false
+	buttons := 0
+	var body *dlgField
+	var wrapped []bodyLine
 	for _, f := range d.fields {
 		switch f.kind {
 		case fText, fPassword, fChoice:
@@ -204,7 +215,10 @@ func (c *Client) dlgDraw(d *dialog) *ui.Overlay {
 				rows++
 			}
 		case fButton:
-			buttons = true
+			buttons++
+		case fBody:
+			body = f
+			wrapped = wrapBody(f.lines, max(w-4, 1))
 		}
 	}
 	// a long note wraps at the box's inner width instead of being cut at the border
@@ -212,12 +226,28 @@ func (c *Client) dlgDraw(d *dialog) *ui.Overlay {
 	if d.note != "" {
 		note = wrapWords(d.note, max(w-4, 1))
 	}
-	h := 2 + rows + 1 + len(note) // border, fields, blank, note
+	for len(note) < d.noteMin {
+		note = append(note, "")
+	}
+	if body != nil && d.note == "" && d.noteMin == 0 {
+		note = nil // only the blank row over the buttons
+	}
+	buttonRows := min(buttons, 1)
+	if d.stack {
+		buttonRows = buttons
+	}
+	if body != nil { // the text takes what is left, and scrolls
+		room := sh - (2 + rows + 1 + len(note) + buttonRows)
+		if room < min(3, len(wrapped)) {
+			return nil
+		}
+		body.total, body.height = len(wrapped), min(len(wrapped), room)
+		body.top = max(min(body.top, body.total-body.height), 0)
+		rows += body.height
+	}
+	h := 2 + rows + 1 + len(note) + buttonRows // border, fields, blank, note
 	if rows == 0 {
 		h-- // a question: the note and the buttons only
-	}
-	if buttons {
-		h++
 	}
 	if w < 30 || h > sh {
 		return nil
@@ -252,6 +282,19 @@ func (c *Client) dlgDraw(d *dialog) *ui.Overlay {
 			la = pickBold
 		}
 		switch f.kind {
+		case fBody:
+			for r := 0; r < f.height; r++ {
+				l := wrapped[f.top+r]
+				boxPut(gr, 2+l.indent, y+r, l.text, l.a)
+			}
+			if f.top > 0 {
+				boxPut(gr, w-2, y, "▲", pickTitle)
+			}
+			if f.top+f.height < f.total {
+				boxPut(gr, w-2, y+f.height-1, "▼", pickTitle)
+			}
+			f.at = layout.Rect{X: 2, Y: y, W: w - 4, H: f.height}
+			y += f.height
 		case fText, fPassword:
 			boxPut(gr, 2, y, f.label, la)
 			fw := w - 2 - fx
@@ -368,13 +411,27 @@ func (c *Client) dlgDraw(d *dialog) *ui.Overlay {
 		if i == d.focus {
 			a = pickSel
 		}
-		end := boxPut(gr, bx, y, " "+f.label+" ", a)
+		label := " " + f.label + " "
+		if d.stack || d.armed != nil { // the chosen button is marked, not only coloured
+			label = "  " + f.label + "  "
+			if i == d.focus {
+				label = "> " + f.label + " <"
+			}
+		}
+		end := boxPut(gr, bx, y, label, a)
 		f.at = layout.Rect{X: bx, Y: y, W: end - bx, H: 1}
 		bx = end + 2
+		if d.stack {
+			bx = 2
+			y++
+		}
 	}
 	keys := " Tab next · Enter OK · Esc cancel "
 	if f := d.focused(); f != nil && f.kind == fList {
 		keys = " ↑↓ choose · Tab buttons · Esc close "
+	}
+	if d.keys != "" {
+		keys = d.keys
 	}
 	if utf8.RuneCountInString(keys)+4 < w {
 		boxPut(gr, w-2-utf8.RuneCountInString(keys), h-1, keys, pickDim)
@@ -411,6 +468,14 @@ func nextKey(s string) (string, string) {
 func (c *Client) dialogKeys(s string) bool {
 	if c.dlg == nil {
 		return false
+	}
+	if d := c.dlg; d.single {
+		if _, more := nextKey(s); more != "" {
+			if d.dropped != nil {
+				d.dropped(s)
+			}
+			return true
+		}
 	}
 	for s != "" && c.dlg != nil {
 		var k string
@@ -588,7 +653,15 @@ func (c *Client) dialogMouse(b, x, y int) {
 		if !inRect(f.at, lx, ly) {
 			continue
 		}
-		if b&64 != 0 { // the wheel over a list
+		if b&64 != 0 { // the wheel over a list or a text
+			if f.kind == fBody {
+				dir := -1
+				if b&3 == 1 {
+					dir = 1
+				}
+				c.scrollBody(f, dir)
+				c.dlgRefresh()
+			}
 			if f.kind == fList {
 				dir := -1
 				if b&3 == 1 {
@@ -601,6 +674,9 @@ func (c *Client) dialogMouse(b, x, y int) {
 		}
 		if b&32 != 0 || b&3 != 0 {
 			return // motion, other buttons
+		}
+		if f.kind == fBody || d.armed != nil && !d.armed() {
+			return
 		}
 		d.focus = i
 		switch f.kind {

@@ -45,8 +45,13 @@ func newTestClientWith(t *testing.T, d Dialer) (*Client, *vt.Screen, Dialer) {
 		t.Fatal(err)
 	}
 	t.Cleanup(c.Close)
+	askInText(c)
 	return c, scr, d
 }
+
+// askInText makes questions be asked in the output and the bar, as where no dialog can be drawn
+// (consentdlg_test.go covers the dialogs).
+func askInText(c *Client) { c.Do(func(*gtfparser.Interp) { c.consent.off = true }) }
 
 func waitScreen(t *testing.T, c *Client, scr *vt.Screen, want string) {
 	t.Helper()

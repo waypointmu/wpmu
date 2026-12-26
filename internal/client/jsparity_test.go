@@ -52,6 +52,7 @@ func TestStdPackageParity(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				askInText(c)
 				c.Do(func(in *gtfparser.Interp) {
 					in.Exec("/addworld w localhost 4000")
 					in.Exec("/connect w")

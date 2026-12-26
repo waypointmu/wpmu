@@ -250,9 +250,11 @@ type Client struct {
 
 	// start-up (boot.go)
 	boot         *boot.Boot
-	worldsLoaded bool     // the saved worlds were loaded before the startup files (cairn-tf's step 5)
-	artAt        int      // where the startup art goes, above the banner
-	asks         []keyAsk // questions waiting for a one-key answer
+	worldsLoaded bool         // the saved worlds were loaded before the startup files (cairn-tf's step 5)
+	artAt        int          // where the startup art goes, above the banner
+	asks         []keyAsk     // questions waiting for a one-key answer
+	consent      consentState // the package and permission dialogs (consentdlg.go)
+	card         installCard  // an install's progress (installcard.go)
 	askSeq       int
 	startCalled  bool // Start ran: the restore step's work may run
 	restoreReady bool // the boot reached its restore step
@@ -290,6 +292,7 @@ func New(cfg Config) (*Client, error) {
 		migrated = migrateDataDir(cfg.HomeDir) // ~/.gtf -> ~/.wpmu, before anything reads the data directory
 	}
 	c := &Client{cfg: cfg, done: make(chan struct{}), started: cfg.Now(), migrateNote: migrated}
+	c.consent.arm, c.consent.quiet = consentArm, consentQuiet
 	c.gm = c.newGMCP()
 	c.ws.book = world.NewBook(world.Options{})
 	if nd, ok := cfg.Dialer.(NetDialer); cfg.Dialer == nil || (ok && nd.Env == nil) { // wpmu's own dialer
@@ -837,6 +840,7 @@ func (c *Client) Render() {
 	c.renderMu.Lock()
 	c.renderPending = false
 	c.renderMu.Unlock()
+	c.consentSync() // a waiting package or permission question's dialog (consentdlg.go)
 	c.syncUI()
 	c.ui.Render()
 }
@@ -857,6 +861,7 @@ func (c *Client) syncUI() {
 	c.devtoolsSyncSurface()
 	c.gpMouseRegions()
 	c.askSyncSurface()
+	c.cardSyncSurface()
 	c.drawBadges()
 	c.drawPanelMenu()
 	if t := c.terminalName(); c.in.Var("wpmu_terminal") != t {

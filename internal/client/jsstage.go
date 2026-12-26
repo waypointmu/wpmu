@@ -101,6 +101,8 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 		Settings:    scriptSettings{c}, // wpmu.settings
 		Storage:     st.stores.Open,
 		Events:      bus,
+		Keys:        c.scripts().keys, // wpmu.keys (scriptkeys.go)
+		KeyCommand:  c.keyCommand,
 		Loop:        c.run.loop,
 		Src:         srcEngine,
 		Front:       tf.FrontTUI, // wpmu.front

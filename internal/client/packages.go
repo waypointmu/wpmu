@@ -70,6 +70,9 @@ func (c *Client) pkgManager() *mpkg.Manager {
 		Forget:      c.forgetPackageGrant,
 		Output:      c.pkgOutput,
 		Progress:    c.setProgress,
+		Steps:       c.pkgStep,       // the progress card (installcard.go)
+		Busy:        c.pkgBusy,       // "Loading packages 1 of 3" while they start
+		Asker:       consentAsker{c}, // the text prompt of Commands, quietly when a dialog asks
 		PushPolicy:  c.mudletPush,
 		MudletMode:  c.packageMudletMode,
 		Extensions:  extHost{c},       // /package install|-e|-d of a client extension
@@ -135,6 +138,9 @@ func (c *Client) Packages() *mpkg.Commands { return c.pkgManager().Commands() }
 
 // pkgOutput shows a package notice in the world's window.
 func (c *Client) pkgOutput(world, text string) {
+	if c.consent.hush {
+		return // the dialog shows it (consentdlg.go)
+	}
 	scr := c.screenFor()
 	if s := c.sess(world); s != nil && world != "" {
 		scr = s.scr

@@ -46,6 +46,14 @@ func (c *Client) keyboardKeys(s string) {
 		c.playerKeys(s, func() { c.onKeys(s) })
 		return
 	}
+	if !strings.HasPrefix(s, "\x1b[<") && !strings.HasPrefix(s, "\x1b[M") {
+		defer func() { c.consent.typed = c.cfg.Now() }() // a dialog waits for a pause in typing
+	}
+	// several keys read at once (a paste, type-ahead) are no answer to a question's dialog
+	if d := c.dlg; d != nil && d.single && s != "" && firstKey(s) < len(s) && !strings.HasPrefix(s, "\x1b[<") {
+		c.playerKeys(s, func() { c.onKeys(s) })
+		return
+	}
 	for s != "" {
 		k := s[:firstKey(s)]
 		s = s[len(k):]

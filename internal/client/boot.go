@@ -19,7 +19,9 @@ import (
 	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
 	"github.com/waypointmu/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/wpmu/internal/update"
 )
 
@@ -279,6 +281,9 @@ type keyAsk struct {
 	world   string // the world it is about ("": none); only the foreground world's is answered
 	pkg     bool   // a y/n package question: /package yes|no answers it too
 	wait    string // what waits for the answer, for the bar (askbar.go)
+	// what the dialog shows (consentdlg.go): a permission question, or a consent
+	perm *perm.Question
+	con  *mpkg.Consent
 }
 
 // keyChoice is one answer of a question with choices: the key that picks it and what it does.
@@ -318,6 +323,11 @@ func (c *Client) enqueueAsk(a keyAsk) {
 func (c *Client) showAsk(a keyAsk) {
 	q, scr := a.q, c.askScreen(a)
 	say := func(text string) { c.echoTo(scr, "", text) }
+	if a.dialogable() && c.dialogCapable() { // the dialog asks: the output keeps one line of record
+		say("% " + q.Title + ".")
+		c.scheduleRender()
+		return
+	}
 	if q.Title != "" {
 		say("% " + q.Title + ":")
 	}
@@ -345,6 +355,9 @@ func (c *Client) answerKey(s string) (rest string) {
 	i := c.frontAsk()
 	if i < 0 || s == "" {
 		return s
+	}
+	if c.asks[i].dialogable() && c.dialogCapable() {
+		return s // answered in its dialog only: no key typed at the input line grants anything
 	}
 	if c.asks[i].choices != nil {
 		return c.answerChoice(i, s)

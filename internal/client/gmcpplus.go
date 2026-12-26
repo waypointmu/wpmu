@@ -281,7 +281,7 @@ func (a gpAsker) Confirm(con mpkg.Consent, answer func(bool)) {
 	}
 	c.enqueueAsk(keyAsk{q: boot.Question{Title: title, Details: details, Text: text},
 		choices: []keyChoice{{'y', yes, func() { answer(true) }}, {'n', no, func() { answer(false) }}}, def: 'n',
-		idle: true, pkg: true, world: con.World, wait: waitText(con)})
+		idle: true, pkg: true, world: con.World, wait: waitText(con), con: &con})
 }
 
 // gpOption follows telnet option 201 of a world: called before GMCP is enabled, so the first

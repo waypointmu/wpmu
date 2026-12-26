@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/keys"
 	"github.com/waypointmu/waypointmu/lang/lua"
 	"github.com/waypointmu/waypointmu/lang/lua/mudlet"
 	"github.com/waypointmu/waypointmu/lang/tf"
@@ -41,6 +42,7 @@ type luaStage struct {
 // order TF, Lua, JS of decision C14) and the /scripts kill switch.
 type scriptState struct {
 	reg    *trigger.Registry
+	keys   *keys.Registry  // wpmu.keys (scriptkeys.go)
 	allOff bool            // /scripts off
 	off    map[string]bool // /scripts off -w <world>
 }
@@ -48,7 +50,8 @@ type scriptState struct {
 // scripts returns the shared state, creating it on first use.
 func (c *Client) scripts() *scriptState {
 	if c.sc == nil {
-		c.sc = &scriptState{off: map[string]bool{}, reg: trigger.New(trigger.Options{Timers: c.run.loop})}
+		c.sc = &scriptState{off: map[string]bool{}, reg: trigger.New(trigger.Options{Timers: c.run.loop}),
+			keys: c.newScriptKeys()}
 	}
 	return c.sc
 }

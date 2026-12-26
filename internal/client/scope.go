@@ -157,18 +157,18 @@ func (c *Client) permAsk(q perm.Question, answer func(perm.Answer)) {
 	if q.Why != "" {
 		details = append(details, "Why: "+q.Why)
 	}
-	choices := []keyChoice{{'1', "once", func() { answer(perm.AllowOnce) }}}
+	choices := []keyChoice{{'1', "just this time", func() { answer(perm.AllowOnce) }}}
 	always := "always"
 	if q.Principal.World != "" {
 		always = "always in " + q.Principal.World
 	}
 	choices = append(choices, keyChoice{'2', always, func() { answer(perm.AllowAlways) }})
 	if q.Principal.Kind == perm.WorldPkg && !q.Principal.Pushed && q.Principal.World != "" {
-		choices = append(choices, keyChoice{'3', "in every world where it is active", func() { answer(perm.AllowEveryWorld) }})
+		choices = append(choices, keyChoice{'3', "in every game that uses it", func() { answer(perm.AllowEveryWorld) }})
 	}
-	choices = append(choices, keyChoice{'n', "no", func() { answer(perm.DenyAnswer) }})
+	choices = append(choices, keyChoice{'n', "don't allow", func() { answer(perm.DenyAnswer) }})
 	c.enqueueAsk(keyAsk{q: boot.Question{Title: title, Details: details, Text: "Allow it?"}, choices: choices, def: 'n',
-		idle: true, world: q.Principal.World, wait: "It waits for your answer."})
+		idle: true, world: q.Principal.World, wait: "It waits for your answer.", perm: &q})
 }
 
 // permWording is the prompt's line for a capability (the engine's wording; session:capture says it

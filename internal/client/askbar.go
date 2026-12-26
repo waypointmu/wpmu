@@ -128,6 +128,11 @@ func (c *Client) askNotice() *askNotice {
 		return nil
 	}
 	typing := c.in.Input().Text() != ""
+	if c.dialogCapable() {
+		if v := c.consentPending(); v != nil {
+			return c.consentNotice(v, typing)
+		}
+	}
 	if i := c.frontAsk(); i >= 0 {
 		a := c.asks[i]
 		if !a.idle {
@@ -140,12 +145,16 @@ func (c *Client) askNotice() *askNotice {
 			switch {
 			case a.pkg && k.key == 'y':
 				label = "yes"
-			case k.key == 'n':
+			case a.pkg:
 				label = "no"
+			case k.key == 'n':
+				label = "don't allow"
+			case k.key == '1':
+				label = "just this time"
 			case k.key == '2':
 				label = "always"
 			case k.key == '3':
-				label = "every world"
+				label = "every game"
 			}
 			keys = append(keys, string(k.key))
 			id, key := a.id, k.key
@@ -249,7 +258,7 @@ func (c *Client) progress() string {
 // that a screen keeps higher up), and gives the text pane that much less.
 func (c *Client) askSyncSurface() {
 	n := c.askNotice()
-	if n == nil {
+	if n == nil && !c.cardShown() {
 		// an install's progress is one line above the input, with no buttons: it never takes focus
 		if t := c.progress(); t != "" {
 			n = &askNotice{title: t}
