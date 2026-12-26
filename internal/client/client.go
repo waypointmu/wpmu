@@ -173,19 +173,20 @@ type Client struct {
 	ui          *ui.UI
 	base        *ui.Screen
 
-	regs        *sessReg        // the session set (registry.go)
-	rnMudlet    bool            // worldRenamed: the Lua store found a Mudlet layer to start again
-	rnExtra     []storeNote     // worldRenamed: errors a store reports under a label of its own
-	speechM     *speech.Manager // speech.go
-	emo         emojiState      // emoji.go
-	alert       *alertState
-	alertSeq    uint64
-	alertUntil  time.Time
-	completions map[string]*head.Completions // per world: words scripts suggest or block for Tab (scriptinput.go)
-	snap        snapState                    // the foreground world's widgets as arranged and drawn (snapui.go)
-	mui         mudletUI                     // the foreground world's Mudlet windows as last drawn (mudletui.go)
-	xworld      string                       // world whose text/event is being processed
-	xsock       *Session                     // the session whose text/event is being processed (sockets.go)
+	regs         *sessReg        // the session set (registry.go)
+	rnMudlet     bool            // worldRenamed: the Lua store found a Mudlet layer to start again
+	rnExtra      []storeNote     // worldRenamed: errors a store reports under a label of its own
+	speechM      *speech.Manager // speech.go
+	emo          emojiState      // emoji.go
+	alert        *alertState
+	alertSeq     uint64
+	alertUntil   time.Time
+	completions  map[string]*head.Completions // per world: words scripts suggest or block for Tab (scriptinput.go)
+	pkgLayoutSig string                       // the widgets the package layout was last checked against
+	snap         snapState                    // the foreground world's widgets as arranged and drawn (snapui.go)
+	mui          mudletUI                     // the foreground world's Mudlet windows as last drawn (mudletui.go)
+	xworld       string                       // world whose text/event is being processed
+	xsock        *Session                     // the session whose text/event is being processed (sockets.go)
 
 	panels        *panelState
 	help          *helpData

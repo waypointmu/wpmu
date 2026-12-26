@@ -81,6 +81,7 @@ func (c *Client) lua() *luaStage {
 		Script:   c.ScriptLimits(),
 		Watchdog: c.run.loop.Watchdog(),
 		Front:    tf.FrontTUI,                                // wpmu.front
+		GMCP:     c.gm,                                       // wpmu.gmcp.send, as JavaScript has it
 		GNext:    &lua.GNextBinding{Client: c.gnextClient()}, // GMCP+ packages' gnext (gmcpplus.go)
 	})
 	// each world's state in its world context (contexts.go); a package active in a world is
@@ -111,6 +112,9 @@ func (c *Client) luaRuntime(world string) *lua.Runtime {
 		rt.SetClipboard(c.scriptClipboard) // wpmu.clipboard.set
 		rt.SetWM(c.mudletWM)               // wpmu.ui.el over the world's window manager (wmel.go)
 		rt.SetUse(c.luaUse)                // wpmu.use (userwidgets.go)
+		// wpmu.ui.arrangement (pkgarrange.go)
+		rt.SetArrangement(lua.ArrangementHost{Path: c.layoutsPath, Default: c.pkgLayoutDefault, WM: c.mudletWM, Front: tf.FrontTUI,
+			Changed: func(world string) { c.adoptArrangement(world); c.afterTask() }})
 	}
 	if !existed {
 		c.syncDebug() // the debugger's agent, before the world's scripts load (debugger.go)

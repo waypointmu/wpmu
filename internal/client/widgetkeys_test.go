@@ -63,7 +63,7 @@ func TestGMCPPlusWidgetKeys(t *testing.T) {
 	if key == "" {
 		t.Fatal("no key")
 	}
-	shown := strings.ToUpper(key) + "[x]"
+	shown := "Where am I " + strings.ToUpper(key)
 	waitScreen(t, c, scr, shown)
 	run("/widget move " + strings.ToUpper(key) + " right")
 	if look(); zone != "right" {

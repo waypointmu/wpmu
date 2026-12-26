@@ -2,7 +2,7 @@
 
 package client
 
-// The [x] of a widget's title, x on a focused title, and /widget undo.
+// Close in a panel's "…" menu, x on a focused title, and /widget undo.
 
 import (
 	"encoding/base64"
@@ -49,21 +49,37 @@ func TestGMCPPlusRemoveWidget(t *testing.T) {
 	run("/widget pin where")
 	waitScreen(t, c, scr, "in the bar room")
 
-	// a click on the [x] beside its title
-	click := func(name string) {
-		t.Helper()
+	// a click on the "…" of its title bar, then on Close in the menu
+	at := func(text string, from int) (int, int, bool) {
 		for y, line := range strings.Split(scr.Text(), "\n") {
-			i := strings.Index(line, name)
+			i := strings.Index(line, text)
 			if i < 0 {
 				continue
 			}
-			if j := strings.Index(line[i:], "[x]"); j >= 0 {
-				x := len([]rune(line[:i+j])) + 2
-				keys(fmt.Sprintf("\x1b[<0;%d;%dM\x1b[<0;%d;%dm", x, y+1, x, y+1))
-				return
+			if from > 0 { // the first "…" after the name
+				j := strings.Index(line[i:], "…")
+				if j < 0 {
+					continue
+				}
+				i += j
 			}
+			return len([]rune(line[:i])) + 1, y + 1, true
 		}
-		t.Fatalf("no [x] for %q:\n%s", name, scr.Text())
+		return 0, 0, false
+	}
+	press := func(x, y int) { keys(fmt.Sprintf("\x1b[<0;%d;%dM\x1b[<0;%d;%dm", x, y, x, y)) }
+	click := func(name string) {
+		t.Helper()
+		x, y, ok := at(name, 1)
+		if !ok {
+			t.Fatalf("no … for %q:\n%s", name, scr.Text())
+		}
+		press(x, y)
+		waitScreen(t, c, scr, "Arrange all panels")
+		if x, y, ok = at("Close", 0); !ok {
+			t.Fatalf("no Close in the menu:\n%s", scr.Text())
+		}
+		press(x, y)
 	}
 	run("/widget lock where")
 	click("Where am I")

@@ -111,10 +111,13 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 		Triggers:    c.scripts().reg,
 		GMCP:        c.gm,
 		GNext:       c.gnextClient(), // GMCP+ packages' gnext (gmcpplus.go)
-		UI:          st.trees,
-		Perm:        st.pm,
-		Session:     func(world string) string { return world },
-		Display:     c.scriptDisplay,
+		// wpmu.ui.arrangement (pkgarrange.go)
+		ArrangementPath:    c.layoutsPath,
+		ArrangementDefault: c.pkgLayoutDefault,
+		UI:                 st.trees,
+		Perm:               st.pm,
+		Session:            func(world string) string { return world },
+		Display:            c.scriptDisplay,
 		Fetch: func(p perm.Principal) *fetch.Client {
 			// http:// only with %cmcp_dev_loopback_http
 			http := onVar(c.in.Var("cmcp_dev_loopback_http"))

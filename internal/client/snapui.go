@@ -34,9 +34,12 @@ func (c *Client) snapSyncSurface() {
 	if c.snap.world != world {
 		c.snap = snapState{world: world}
 	}
+	c.adoptArrangement(world)
 	widgets := c.snapCollect()
 	c.snap.widgets = widgets
+	c.checkPkgLayout(world, widgets)
 	if len(widgets) == 0 && c.snap.edit == nil {
+		c.snap.menu = nil
 		c.snap.shown = c.snap.shown[:0]
 		return
 	}
@@ -64,6 +67,8 @@ type snapWidget struct {
 	key, id, title, role string
 	zone                 string // where its source suggests it starts: an edge, or ""
 	cols                 int    // the width in cells it asks for, 0 for none
+	pkg                  bool   // a package's or script's window: its bar says so
+	origin               string // the package's id, "" for none
 	src                  widgetSource
 }
 
@@ -108,7 +113,7 @@ type snapShown struct {
 	rect      layout.Rect
 	float     bool
 	collapsed bool
-	parts     []gpcell.TitlePart
+	parts     []barPart
 }
 
 // snapState is the terminal's side of the arrangement.
@@ -128,6 +133,8 @@ type snapState struct {
 	edit    *snapEdit
 	drag    *snapDrag
 	button  layout.Rect // the status line's Layout button
+	menu    *snapMenu   // a panel's menu
+	hidden  int         // panels not on the screen, as the button says
 }
 
 // snapMode is ^X w on a widget.
@@ -231,7 +238,12 @@ func (pkgWidgets) widgets(c *Client) []snapWidget {
 		if v, ok := strings.CutSuffix(win.Spec.Size.W, "c"); ok {
 			cols = min(atoi(v, 0), 200)
 		}
-		out = append(out, snapWidget{key: m.PanelKey(win), id: win.Spec.ID, title: orStr(win.Spec.Title, win.Spec.ID), role: win.Spec.Role, zone: zone, cols: cols})
+		origin, _ := strings.CutPrefix(string(win.Owner), "pkg:")
+		if origin == string(win.Owner) || strings.Contains(origin, "~") {
+			origin = "" // a script of the player's own
+		}
+		out = append(out, snapWidget{key: m.PanelKey(win), id: win.Spec.ID, title: panelName(win.Spec.Title, origin, win.Spec.ID),
+			role: win.Spec.Role, zone: zone, cols: cols, pkg: true, origin: origin})
 	}
 	return out
 }
@@ -364,7 +376,27 @@ func (c *Client) snapStored() *snapArr {
 	if err != nil {
 		return nil
 	}
+	_, keys := c.snapAliases()
+	a.rename(keys)
 	return a
+}
+
+// snapAliases are the two names of each package window: its key here, and "win:<id>", which the
+// graphical client and a package's own layout use. The arrangement is kept with the second.
+func (c *Client) snapAliases() (byKey, byWin map[string]string) {
+	byKey, byWin = map[string]string{}, map[string]string{}
+	seen := map[string]int{}
+	for _, w := range c.snap.widgets {
+		if w.pkg {
+			seen[w.id]++
+		}
+	}
+	for _, w := range c.snap.widgets {
+		if w.pkg && seen[w.id] == 1 { // two packages with one window id keep their full keys
+			byKey[w.key], byWin["win:"+w.id] = "win:"+w.id, w.key
+		}
+	}
+	return byKey, byWin
 }
 
 // snapDefault is where widgets go before anyone has arranged them: stacked on the right edge,
@@ -439,6 +471,14 @@ func (c *Client) snapSave(a *snapArr) {
 	if err != nil {
 		return
 	}
+	if kept, err := decodeSnapArr(b); err == nil { // a copy: a stays in this screen's names
+		byKey, _ := c.snapAliases()
+		kept.rename(byKey)
+		if b, err = json.Marshal(kept); err != nil {
+			return
+		}
+	}
+	defer c.arrangementChanged(c.snap.world)
 	// /widget undo goes back to what there was before
 	c.snap.undo = append(c.snap.undo, slices.Clone(c.hostProfile().Widgets))
 	if len(c.snap.undo) > 30 {
@@ -542,6 +582,41 @@ func (c *Client) snapPlace(a *snapArr) {
 		}
 	}
 	a.place(c.snapKeys())
+}
+
+// snapDrawFit draws a box's panel. A docked one whose content ends well above the bottom of its
+// place is closed there, so that no tall empty frame is left.
+func (c *Client) snapDrawFit(w snapWidget, s snapShown, focus string, grid *layout.Grid, over []bool) []snapHit {
+	r := s.rect
+	images := len(c.snap.images)
+	hits := w.src.draw(c, w, r, s.active == focus, grid)
+	if s.float || c.snap.zoom != "" || c.snap.edit != nil || c.snap.drag != nil || len(c.snap.images) != images || r.H < 6 || r.W < 4 {
+		return hits
+	}
+	last := r.Y
+	for y := r.Y + 1; y < r.Y+r.H-1; y++ {
+		for x := r.X + 1; x < r.X+r.W-1; x++ {
+			if ch := grid.At(x, y).R; ch != ' ' && ch != 0 {
+				last = y
+				break
+			}
+		}
+	}
+	fit := max(last-r.Y+2, 4)
+	if fit >= r.H-2 {
+		return hits
+	}
+	clear := func(from int) {
+		for y := from; y < r.Y+r.H; y++ {
+			for x := r.X; x < r.X+r.W; x++ {
+				grid.Set(x, y, layout.Cell{R: ' '})
+			}
+		}
+	}
+	clear(r.Y)
+	short := r
+	short.H = fit
+	return w.src.draw(c, w, short, s.active == focus, grid)
 }
 
 // snapDraw draws the widgets of a frame into grid and returns where the game text goes.
@@ -651,7 +726,7 @@ func (c *Client) snapDraw(widgets []snapWidget, grid *layout.Grid, over []bool) 
 					grid.Cells[y*grid.W+x] = layout.Cell{R: ' '}
 				}
 			}
-			st.hits = append(st.hits, w.src.draw(c, w, s.rect, s.active == focus, grid)...)
+			st.hits = append(st.hits, c.snapDrawFit(w, s, focus, grid, over)...)
 		}
 	}
 	ascii := c.asciiOnly()
@@ -665,25 +740,12 @@ func (c *Client) snapDraw(widgets []snapWidget, grid *layout.Grid, over []bool) 
 			if s.float != float {
 				continue
 			}
-			var tabs []gpcell.TitleTab
+			var tabs []barTab
 			for _, k := range s.tabs {
 				w, _ := c.snapWidget(k)
-				tabs = append(tabs, gpcell.TitleTab{ID: k, Name: w.title, Key: shortKeys[k]})
+				tabs = append(tabs, barTab{key: k, name: w.title, short: shortKeys[k], pkg: w.pkg})
 			}
-			b := []gpcell.TitleButton{{Verb: "collapse", Label: "[-]"}, {Verb: "zoom", Label: "[□]"}, {Verb: "float", Label: "[^]"}}
-			if ascii {
-				b[1].Label = "[z]"
-			}
-			if s.collapsed {
-				b[0].Label = "[+]"
-			}
-			if s.float && st.zoom == "" {
-				b[2] = gpcell.TitleButton{Verb: "dock", Label: "[v]"}
-			}
-			if s.rect.W < 30 && len(tabs) > 1 || s.rect.W < 22 {
-				b = b[:1]
-			}
-			s.parts = gpcell.TitleBar(grid, layout.Rect{X: s.rect.X, Y: s.rect.Y, W: s.rect.W, H: 1}, tabs, s.active, s.collapsed, s.active == focus, b, c.ui.Depth, ascii)
+			s.parts = drawPanelBar(grid, layout.Rect{X: s.rect.X, Y: s.rect.Y, W: s.rect.W, H: 1}, tabs, s.active, s.collapsed, s.active == focus, ascii, c.ui.Depth)
 			for x := s.rect.X; x < s.rect.X+s.rect.W; x++ {
 				over[s.rect.Y*grid.W+x] = true
 			}
@@ -695,6 +757,9 @@ func (c *Client) snapDraw(widgets []snapWidget, grid *layout.Grid, over []bool) 
 	}
 	compose(true)
 	bars(true)
+	if st.menu != nil && !editing {
+		c.snapDrawMenu(grid, over)
+	}
 	if editing {
 		c.snapDrawEditor(grid, over)
 	}
@@ -989,6 +1054,10 @@ func snapSwap(a, b *snapNode) {
 // the key.
 func (c *Client) snapKey(raw string) bool {
 	st := &c.snap
+	if st.menu != nil {
+		c.snapMenuKey(raw)
+		return true
+	}
 	if st.drag != nil && raw == "\x1b" {
 		st.drag = nil
 		c.afterTask()
@@ -1280,6 +1349,9 @@ func (c *Client) snapWinnav(verb, rest string) (handled, ok bool) {
 			}
 		}
 		if found {
+			if verb == "menu" {
+				return true, c.snapOpenMenu(k)
+			}
 			return true, c.snapStartMode(k)
 		}
 	case "dock":
@@ -1372,10 +1444,17 @@ func (c *Client) snapMouse(b, x, y int, release bool) bool {
 	if release || motion || b&64 != 0 || b&3 != 0 {
 		return st.edit != nil && b&64 == 0
 	}
+	if st.menu != nil {
+		c.snapMenuClick(x, y)
+		return true
+	}
 	if st.button.W > 0 && inRect(st.button, x, y) {
 		if st.edit != nil {
 			c.snapEditDo("cancel")
 			return true
+		}
+		if st.hidden > 0 {
+			return c.snapOpenMenu("")
 		}
 		return c.snapEditOpen()
 	}
@@ -1416,19 +1495,12 @@ func (c *Client) snapMouse(b, x, y int, release bool) bool {
 		if y == s.rect.Y {
 			verb, key := "", s.active
 			for _, p := range s.parts {
-				if inRect(p.Rect, x, y) {
-					switch p.Kind {
-					case "button":
-						verb = p.ID
-					case "close":
-						verb, key = "close", p.ID
-					case "tab":
-						verb, key = "front", p.ID
+				if inRect(p.r, x, y) {
+					verb, key = "front", p.key
+					if p.menu {
+						return c.snapOpenMenu(p.key)
 					}
 				}
-			}
-			if verb != "" && verb != "front" {
-				return c.snapDo(verb, key)
 			}
 			if locked || st.zoom != "" || slices.Contains(st.arr.Pinned, key) {
 				if verb == "front" {
@@ -1713,6 +1785,9 @@ func (c *Client) snapStatus(rows [][]layout.Cell) {
 	if c.asciiOnly() {
 		label = " # Layout "
 	}
+	if st.hidden = len(c.snapHidden()); st.hidden > 0 && st.edit == nil {
+		label = strings.Replace(label, "Layout", itoa(st.hidden)+" hidden", 1)
+	}
 	n := len([]rune(label))
 	x := len(row) - n - 7 // left of the clock
 	if x < 0 {
@@ -1737,7 +1812,7 @@ func (c *Client) snapStatus(rows [][]layout.Cell) {
 	case st.mode != nil:
 		hint = "-- WINDOW --  ←→↑↓ size · Shift+←→↑↓ move · l r u d dock · f float · t tab · = reset · Enter keep · Esc cancel"
 	case c.snapFocused() != "":
-		hint = "^X w size/move · ^X z zoom · ^X 0 close · drag borders"
+		hint = "^X w size/move · ^X z zoom · ^X 0 close · ^X m menu · drag borders"
 	}
 	if hint != "" {
 		hx := 2

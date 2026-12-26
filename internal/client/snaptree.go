@@ -677,3 +677,40 @@ func (a *snapArr) moveTo(id, name string, at int) bool {
 	a.insertBeside(target.ID, edge, add, 1/float64(len(rs)+1))
 	return true
 }
+
+// rename gives widgets the names to has for them, everywhere the arrangement names one.
+func (a *snapArr) rename(to map[string]string) {
+	if len(to) == 0 {
+		return
+	}
+	one := func(k string) string {
+		if n, ok := to[k]; ok {
+			return n
+		}
+		return k
+	}
+	all := func(l []string) {
+		for i := range l {
+			l[i] = one(l[i])
+		}
+	}
+	for _, r := range a.Root.regions() {
+		all(r.Tabs)
+		r.Active = one(r.Active)
+	}
+	all(a.Closed)
+	all(a.Collapsed)
+	all(a.Pinned)
+	floats := map[string]snapBox{}
+	for k, v := range a.Floats {
+		floats[one(k)] = v
+	}
+	a.Floats = floats
+	if a.Parked != nil {
+		parked := map[string]string{}
+		for k, v := range a.Parked {
+			parked[one(k)] = v
+		}
+		a.Parked = parked
+	}
+}
