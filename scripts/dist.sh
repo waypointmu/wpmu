@@ -26,6 +26,8 @@ if [ "${1:-}" = "--sums" ]; then
   # shellcheck disable=SC2086
   if command -v sha256sum >/dev/null 2>&1; then sha256sum $files > SHA256SUMS
   else shasum -a 256 $files > SHA256SUMS; fi
+  # GitHub stores a "~" in an uploaded file's name as ".": list the names people download
+  sed 's/~/./g' SHA256SUMS > SHA256SUMS.new && mv SHA256SUMS.new SHA256SUMS
   cat SHA256SUMS
   exit 0
 fi
