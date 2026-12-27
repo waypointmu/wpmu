@@ -2,8 +2,8 @@
 
 [← wpmu README](../README.md)
 
-You can get the most out of your remote sessions with **tmux**. Run wpmu inside it and your game stays
-connected after you close the window or lose your network. Come back later and pick up where you left off,
+You can get the most out of your remote sessions with **tmux** or **screen**. Run wpmu inside it and your game
+stays connected after you close the window or lose your network. Come back later and pick up where you left off,
 with your colours, links and mouse intact.
 
 **You may not need either one.** On macOS, Linux and FreeBSD, wpmu can do this itself: type `/detach` to get your
@@ -11,11 +11,14 @@ shell back, and `wpmu -r` to return. Closing the window or losing SSH detaches t
 Nothing sits between wpmu and your terminal, so there is no multiplexer to set up. See
 [Detach and come back](DETACH.md). Use tmux if you also want splits, several programs or a session others can join.
 
-Used to GNU screen's shortcuts? You can keep them: see [Make tmux feel like screen](#make-tmux-feel-like-screen).
+Between tmux and screen, most people would be best served by tmux, as it takes full advantage of a modern
+terminal. We recommend giving it a try. If you are coming over from screen, we even have a set of settings to
+[make tmux feel like screen](#make-tmux-feel-like-screen).
 
-screen works too. It sits between wpmu and your terminal the same way, and your terminal only gets what it
-understands. It has been slower to learn what modern terminals can do, so depending on your version colours
-get flattened, links disappear and the mouse misbehaves. This page shows the best setup for each version.
+That said, screen works too. It has been slower to learn what modern terminals can do, however, and its versions
+from 4 to 5 each have their own quirks. Depending on yours, colours may be flattened, links may disappear or the
+mouse may misbehave. See [what each screen version can do](#screen-versions) and the
+[ready-made `.screenrc` for yours](#ready-made-screenrc).
 
 ## Contents
 
