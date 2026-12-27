@@ -677,7 +677,7 @@ func (r *renderer) node(cv *canvas, n *gplus.Node, at layout.Rect, c ctx) {
 			a.Reverse = true
 		}
 		var used int
-		if c.s.rich && at.W >= 5 {
+		if c.s.rich && at.W >= 3 {
 			words := strings.TrimSuffix(strings.TrimPrefix(s, "[ "), " ]")
 			fill, own := chosen(n, c.s)
 			if !own {

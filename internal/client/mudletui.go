@@ -105,7 +105,7 @@ func (c *Client) mudletSyncSurface() {
 		return
 	}
 	sc.Head.W, sc.Head.H = float64(w), float64(h)
-	sc.NoArt = c.asciiOnly() || c.ui.Depth < 256 // no character art without UTF-8 and 256 colours
+	sc.NoArt = c.asciiOnly() || c.ui.Depth < 256 || c.readerOn() // no character art without UTF-8 and 256 colours
 	mapTier := tui.MapTierFor(c.jsCaps())
 	sc.Map = &mapTier
 	buf, targets := tui.Compose(sc)

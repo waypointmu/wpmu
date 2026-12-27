@@ -154,6 +154,11 @@ type snapState struct {
 	top       int         // rows above the arrangement (the view switch); its cells start there
 	hover     string      // the widget whose title row the pointer is on
 	viewFocus string      // the view switch's control that has the keyboard
+	// where the pointer is, in the arrangement's cells, while it is followed (motion reports);
+	// lit is the package control under it, pills whether any is drawn.
+	px, py, lit int
+	pointed     bool
+	pills       bool
 }
 
 // snapMode is ^X w on a widget.
@@ -285,10 +290,11 @@ func (pkgWidgets) draw(c *Client, w snapWidget, r layout.Rect, focused bool, g *
 		return nil
 	}
 	sc.Head.W, sc.Head.H = float64(g.W), float64(g.H)
-	sc.NoArt = c.asciiOnly() || c.ui.Depth < 256
+	sc.NoArt = c.asciiOnly() || c.ui.Depth < 256 || c.readerOn()
 	tier := tui.MapTierFor(c.jsCaps())
 	sc.Map = &tier
 	sc.Frame = nil
+	sc.Pointed, sc.PointerX, sc.PointerY = c.snap.pointed, c.snap.px, c.snap.py
 	sc.Arrange.Focus = ""
 	if focused {
 		sc.Arrange.Focus = w.id
@@ -309,6 +315,7 @@ func (pkgWidgets) draw(c *Client, w snapWidget, r layout.Rect, focused bool, g *
 		if len(tg.Events) == 0 {
 			continue
 		}
+		c.snap.pills = c.snap.pills || !sc.NoArt
 		hits = append(hits, snapHit{r: layout.Rect{X: tg.Rect.X, Y: tg.Rect.Y, W: tg.Rect.W, H: tg.Rect.H}, click: func() {
 			c.mui.world, c.mui.targets = c.fg().scriptWorld(), []tui.Target{tg}
 			c.mudletClick(tg.Rect.X, tg.Rect.Y)
@@ -743,7 +750,7 @@ func (c *Client) snapDraw(widgets []snapWidget, grid *layout.Grid, over []bool) 
 	}
 
 	focus := c.snapFocused()
-	st.hits = st.hits[:0]
+	st.hits, st.pills = st.hits[:0], false
 	st.images = nil
 	compose := func(float bool) {
 		for _, s := range st.shown {
@@ -1479,7 +1486,7 @@ func (c *Client) snapMouse(b, x, y int, release bool) bool {
 	raw := y
 	if st.top > 0 && c.snapDrawn() {
 		if y -= st.top; y < 0 && st.drag == nil {
-			st.hover = ""
+			st.hover, st.pointed = "", false
 			return c.gpViewClick(b, x, raw, release)
 		}
 	}

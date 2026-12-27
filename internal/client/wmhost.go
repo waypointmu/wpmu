@@ -265,7 +265,7 @@ func (c *Client) hostSyncSurface() {
 		c.edges = c.edges[:0]
 		c.addPopupHits()
 		c.setMouse(c.mouseWant || c.popupOpen())
-		c.setMotion(c.snapHasBare())
+		c.setMotion(c.snapHasBare() || c.snap.pills)
 		return
 	}
 	full := c.ui.OutRows()
@@ -316,7 +316,7 @@ func (c *Client) hostSyncSurface() {
 	c.ui.Surf = &ui.Surface{Grid: g, Text: text, Over: over, InputAt: inputAt}
 	c.surfOwn = true
 	c.setMouse(true)
-	c.setMotion(len(hl.panels) > 0 || c.snapHasBare())
+	c.setMotion(len(hl.panels) > 0 || c.snapHasBare() || c.snap.pills)
 }
 
 // popupOpen reports whether the emoji picker or the shortcode list is on screen.

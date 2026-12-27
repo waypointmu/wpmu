@@ -185,7 +185,15 @@ func (c *Client) snapHover(x, y int) {
 			}
 		}
 	}
-	if on != c.snap.hover {
+	lit := -1
+	for i, h := range c.snap.hits {
+		if inRect(h.r, x, y) {
+			lit = i // the last is the innermost and the one on top
+		}
+	}
+	moved := !c.snap.pointed || lit != c.snap.lit
+	c.snap.px, c.snap.py, c.snap.lit, c.snap.pointed = x, y, lit, true
+	if on != c.snap.hover || moved && c.snap.pills {
 		c.snap.hover = on
 		c.scheduleRender()
 	}
