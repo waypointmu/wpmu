@@ -81,16 +81,48 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  release:
+  sign:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
+    runs-on: ubuntu-22.04
+    environment: release
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: wpmu
+          path: dist
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign the Linux and FreeBSD programs, then list the hashes again
+        run: |
+          ./scripts/elfsig.sh release dist
+          ./scripts/dist.sh --sums
+      - name: Homebrew formula (the hashes changed)
+        if: vars.PUBLISH_PACKAGES == 'true'
+        run: ./scripts/homebrew_formula.sh "$GITHUB_REF_NAME" > dist/wpmu.rb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: sign
     runs-on: ubuntu-22.04
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: wpmu
+          name: signed
           path: dist
       - uses: softprops/action-gh-release@v2
         with:
