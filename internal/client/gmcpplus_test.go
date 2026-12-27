@@ -251,9 +251,9 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 		t.Fatalf("first row %q:\n%s", row(), scr.Text())
 	}
 	press("Widgets")
-	waitScreen(t, c, scr, "Widgets here")
+	waitScreen(t, c, scr, "☐ Where am I")
 	keys("\x1b")
-	gone(t, c, scr, "Widgets here")
+	gone(t, c, scr, "☐ Where am I")
 	press("Text Only")
 	gone(t, c, scr, "Health")
 	if !strings.Contains(row(), "Text Only") {
@@ -264,15 +264,15 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	keys("\t")     // the keyboard goes to the switch, on its first control
 	keys("\x1b[C") // Widgets
 	keys("\r")
-	waitScreen(t, c, scr, "Widgets here")
+	waitScreen(t, c, scr, "☐ Where am I")
 	keys("\x1b")
-	gone(t, c, scr, "Widgets here")
+	gone(t, c, scr, "☐ Where am I")
 	run("/widget")
-	waitScreen(t, c, scr, "Widgets here")
+	waitScreen(t, c, scr, "☐ Where am I")
 	keys("\x1b[B") // down to the second widget
 	keys(" ")      // and choose it
 	keys("\x1b")
-	gone(t, c, scr, "Widgets here")
+	gone(t, c, scr, "☐ Where am I")
 	waitScreen(t, c, scr, "in the bar room")
 	data, err := os.ReadFile(filepath.Join(wpmuHome(c.cfg.HomeDir), "w.gndata.json"))
 	if err != nil || !strings.Contains(string(data), `"float"`) || !strings.Contains(string(data), `"where"`) {

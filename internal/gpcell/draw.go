@@ -354,6 +354,9 @@ func (r *renderer) viewSwitch() []item {
 		case gplus.Widgets:
 			// the mark keeps its room, so the switch does not move between views
 			mark := " "
+			if now == gplus.Immersive {
+				mark = "" // the list has a button of its own here
+			}
 			if it.on && o.Widgets {
 				mark = "▾"
 				if o.ASCII {
@@ -361,6 +364,9 @@ func (r *renderer) viewSwitch() []item {
 				}
 			}
 			it.text, it.action, it.label = "Widgets "+mark, "widgets", "show or choose widgets"
+			if now == gplus.Immersive {
+				it.text = "Widgets"
+			}
 		default:
 			it.text, it.action, it.label = "Text Only", "view:"+v, "show the text only"
 		}
@@ -376,6 +382,17 @@ func (r *renderer) viewSwitch() []item {
 			out = append(out, item{text: sep})
 		}
 		out = append(out, it)
+		if v == gplus.Widgets && now == gplus.Immersive {
+			// beside a game's screen the list opens from here; "Widgets" changes the view
+			mark := "▾"
+			if o.ASCII {
+				mark = "v"
+			}
+			if chips {
+				mark = " " + mark + " "
+			}
+			out = append(out, item{view: true, text: mark, action: "picker", label: "choose widgets"})
+		}
 	}
 	return out
 }

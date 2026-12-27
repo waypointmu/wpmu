@@ -105,6 +105,7 @@ func gpShift(res *gpcell.Result, area layout.Rect, w, h int, beside bool) {
 // gpSyncSurface draws the presentation (from syncUI).
 func (c *Client) gpSyncSurface() {
 	c.gp.active = false
+	c.imm = immState{}
 	c.gpSettings()
 	s := c.fg()
 	if p := c.gp.picker; p != nil && p.s != s {
@@ -114,7 +115,6 @@ func (c *Client) gpSyncSurface() {
 		return
 	}
 	v := s.gpv
-	defer c.gpDrawPicker()
 	if c.ui.Surf != nil || !c.ui.Visual {
 		return
 	}
@@ -161,6 +161,12 @@ func (c *Client) gpSyncSurface() {
 	if due || v.clock == 0 {
 		v.clock = now.UnixMilli()
 	}
+	var imm []immWidget
+	if m.Presentation == gplus.Immersive && len(m.Screens) > 0 && !v.off {
+		imm = c.immWidgets()
+	}
+	col := immRoom(imm, area.W)
+	area.W -= col
 	cols, _ := strconv.Atoi(c.gpVar("gmcpplus_textport_cols"))
 	noRoom := ""
 	if beside {
@@ -194,7 +200,7 @@ func (c *Client) gpSyncSurface() {
 			res = gpcell.Draw(m, o)
 		}
 		took = time.Since(start)
-		if area != (layout.Rect{W: c.ui.W, H: c.ui.OutRows()}) {
+		if col > 0 || area != (layout.Rect{W: c.ui.W, H: c.ui.OutRows()}) {
 			gpShift(&res, area, c.ui.W, c.ui.OutRows(), beside)
 		}
 		v.last, v.took = res, took
@@ -218,6 +224,7 @@ func (c *Client) gpSyncSurface() {
 	grid.Cells = slices.Clone(res.Grid.Cells)
 	res.Grid, res.Over = &grid, slices.Clone(res.Over)
 	v.result = res
+	c.immDraw(imm, area, col, res.Grid, res.Over)
 	// moving drawings: one frame at a time, only while what is drawn here moves, and never more
 	// than a fifth of the time spent drawing them. The terminal writes only the cells that
 	// changed; the input line is not redrawn for it.

@@ -380,3 +380,31 @@ func (c *Client) mudletLayerOptions(world string, o *mudlet.Options) {
 	o.CommandPermission = c.commandPermission(world)
 	o.ReflectPermission = c.reflectPermission(world) // lua_debug_reflection=ask (scope.go)
 }
+
+// showPackageName reports whether the title of a panel of package id carries its name: by
+// default only for packages nothing vouches for (not official, not signed by WaypointMU or by the
+// game that sent them); %panel_package_names=always or never says otherwise.
+func (c *Client) showPackageName(id string) bool {
+	if id == "" || strings.HasPrefix(id, "loadjs:") {
+		return false // the player's own
+	}
+	switch c.in.Var("panel_package_names") {
+	case "always":
+		return true
+	case "never":
+		return false
+	}
+	m := c.pkgManager()
+	ent, found := m.Library().Entry(id)
+	if found && ent.Trust == mpkg.TrustOfficial {
+		return false
+	}
+	if _, signed, _, ok := m.DeclaredPermissions(id); ok && signed {
+		return false
+	}
+	if !found || ent.Trust != mpkg.TrustGame {
+		return true
+	}
+	v := ent.Newest()
+	return v == nil || v.Signer == ""
+}

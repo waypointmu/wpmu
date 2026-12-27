@@ -266,7 +266,11 @@ func (pkgWidgets) widgets(c *Client) []snapWidget {
 		if origin == string(win.Owner) || strings.Contains(origin, "~") {
 			origin = "" // a script of the player's own
 		}
-		out = append(out, snapWidget{key: m.PanelKey(win), id: win.Spec.ID, title: panelName(win.Spec.Title, origin, win.Spec.ID),
+		title := panelName(win.Spec.Title, origin, win.Spec.ID)
+		if c.showPackageName(origin) {
+			title += " (" + origin[strings.LastIndex(origin, "/")+1:] + ")"
+		}
+		out = append(out, snapWidget{key: m.PanelKey(win), id: win.Spec.ID, title: title,
 			role: win.Spec.Role, zone: zone, cols: cols, pkg: true, origin: origin, bare: c.windowUntitled(m, win.Spec)})
 	}
 	return out

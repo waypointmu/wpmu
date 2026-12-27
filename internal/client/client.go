@@ -199,6 +199,7 @@ type Client struct {
 	term          termState                 // terminal detection and the local head's display record (termdetect.go)
 	gm            *gmcp.State               // the engine's GMCP layer (gmcplayer.go)
 	gp            gpState                   // GMCP+ (gmcpplus.go)
+	imm           immState                  // immersive.go
 	isz           inputState                // the input window's height per world (inputsize.go)
 	ls            *luaStage                 // Lua and the trigger dispatch after TF (luastage.go); nil until first used
 	sc            *scriptState              // the trigger dispatch and /scripts switch Lua and JS share (luastage.go); nil until first used
@@ -858,6 +859,7 @@ func (c *Client) syncUI() {
 	c.gpSyncSurface() // GMCP+ (gmcpplusscr.go)
 	c.snapSyncSurface()
 	c.mudletSyncSurface()
+	c.gpDrawPicker() // over everything they drew (widgetmenu.go)
 	if c.askNotice() != nil {
 		c.mouseWant = true // its buttons (askbar.go)
 	}

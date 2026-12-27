@@ -97,10 +97,8 @@ func TestHidden(t *testing.T) {
 			}
 		}
 		res := Draw(greedy(p), Options{W: 100, H: 40, Widgets: true})
-		shown := want
-		if p == gplus.Widgets {
-			shown = "Immersive View │ Widgets ▾ │ Text Only"
-		}
+		// the list is opened from the mark in both views
+		shown := "Immersive View │ Widgets ▾ │ Text Only"
 		if got := res.Grid.Row(0); !strings.HasPrefix(got, shown) || strings.Contains(got, "LOG") {
 			t.Errorf("bar: %q", got)
 		}

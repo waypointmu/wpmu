@@ -40,6 +40,10 @@ func (c *Client) mouseHit(b, x, y int) bool {
 		c.afterTask()
 		return true
 	}
+	if c.immMouse(b, x, y) { // the player's widgets beside a game's screen (immersive.go)
+		c.afterTask()
+		return true
+	}
 	if c.snapMouse(b, x, y, false) { // widgets (snapui.go)
 		return true
 	}
