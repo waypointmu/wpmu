@@ -6,9 +6,9 @@ require (
 	github.com/coder/websocket v1.8.15
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/modelcontextprotocol/go-sdk v1.9.0
-	github.com/waypointmu/gmcpkg v0.2.3-0.20261227052143-10979f7cd1e5
+	github.com/waypointmu/gmcpkg v0.2.3
 	github.com/waypointmu/gtfparser v0.2.5
-	github.com/waypointmu/waypointmu v0.4.19-0.20261227052347-b6208a87b042
+	github.com/waypointmu/waypointmu v0.4.19-0.20261227203855-71f5dab4c939
 	github.com/waypointmu/waypointmu/help v0.0.30
 	golang.org/x/crypto v0.61.0
 	golang.org/x/image v0.48.0
