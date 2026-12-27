@@ -347,6 +347,17 @@ than 256 colours unless you say so.
 
 ### screen versions
 
+**Reading `screen -v`:** screen pads each number to two digits. Find yours here before using the tables:
+
+| `screen -v` says | It is | Use |
+|---|---|---|
+| `4.00.03` | 4.0.3 | [macOS](#screenrc-for-macos-built-in-screen-40003) on a Mac, [Linux 4.0.3 to 4.6](#screenrc-for-linux-screen-403-to-46) elsewhere |
+| `4.01.00` to `4.06.02` | 4.1 to 4.6.2 | [Linux 4.0.3 to 4.6](#screenrc-for-linux-screen-403-to-46) |
+| `4.07.00` to `4.09.01` | 4.7 to 4.9.1 | [Linux 4.7 to 4.9](#screenrc-for-linux-screen-47-to-49) |
+| `5.00.00` and up | 5.0 and up | [5.0 and newer](#screenrc-for-screen-50-and-newer) |
+
+So `Screen version 4.09.01 (GNU) 20-Aug-23` is **4.9.1**, not 4.0.9.
+
 | | 4.00.03 (macOS built in) | 4.2 to 4.6 | 4.7 to 4.9 | 5.0.0 to 5.0.3 | 5.0.4 |
 |---|---|---|---|---|---|
 | Colours | 16 (256 is squashed) | 256 ¹ | 256 ¹ | 256, or true colour with `truecolor on` | same as 5.0.3 |
