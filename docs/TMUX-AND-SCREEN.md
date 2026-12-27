@@ -558,6 +558,9 @@ Then, for true colour, tell wpmu (PuTTY cannot be asked):
 - with tmux: use a [ready-made config](#ready-made-tmuxconf) with your terminal-type string in it;
 - with screen 5: see [True colour in screen 5](#true-colour-in-screen-5).
 
+**Mouse:** works without changing anything. Turn it on in wpmu with `/set mouse=on`; hold Shift while
+dragging to select.
+
 PuTTY sends no focus reports (resize the window after re-attaching) and takes no clipboard from programs, so copy
 with Shift-drag. Use a recent PuTTY (0.85 at the time of writing).
 
@@ -569,6 +572,10 @@ MobaXterm has had true colour since version 8.3.
 - Tell wpmu about true colour: `export COLORTERM=truecolor` in `~/.profile` on the server, or
   `/set color_depth=24`. With tmux or screen, also do their setup above.
 - To let wpmu copy to your Windows clipboard, use MobaXterm 26.7 or newer and turn on its OSC 52 option.
+- **Mouse:** works without changing anything. In wpmu type `/set mouse=on`, and with tmux keep `set -g mouse on`.
+  Hold Shift while dragging to select and copy the normal way. If the mouse misbehaves, right-click the session,
+  choose *Change terminal settings*, and under Terminal > Features make sure *Disable xterm-style mouse reporting*
+  is unticked.
 - If lines or blocks look wrong, set the session to UTF-8 and try another font.
 
 ### macOS terminals
