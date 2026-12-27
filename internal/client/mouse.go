@@ -40,6 +40,9 @@ func (c *Client) mouseHit(b, x, y int) bool {
 		c.afterTask()
 		return true
 	}
+	if b == 0 {
+		c.mui.entry.on = false // a press anywhere takes the keyboard out of a package's text box
+	}
 	if c.immMouse(b, x, y) { // the player's widgets beside a game's screen (immersive.go)
 		c.afterTask()
 		return true

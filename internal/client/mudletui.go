@@ -28,6 +28,7 @@ type mudletUI struct {
 	world   string
 	eld     *elDragState // a script's element window being dragged (wmel.go)
 	targets []tui.Target
+	entry   entryState // the text box of a package window the keyboard is in (entry.go)
 	headW   float64
 	headH   float64
 }
@@ -139,6 +140,7 @@ func (c *Client) mudletSyncSurface() {
 			}
 		}
 	}
+	c.entryPaint(grid, world, targets)
 	c.ui.Surf = &ui.Surface{Grid: grid, Text: text, Over: over, Images: c.surfaceImages(buf, mapTier.Images)}
 	c.mui.targets = targets
 	els := false
@@ -212,6 +214,10 @@ func (c *Client) mudletClick(x, y int) bool {
 		py := float64(y-t.Rect.Y)*wui.Nominal.CellH + wui.Nominal.CellH/2
 		v := map[string]wui.Value{"x": px, "y": py, "globalX": float64(x) * wui.Nominal.CellW, "globalY": float64(y) * wui.Nominal.CellH,
 			"button": "LeftButton"}
+		if t.Widget == "input" {
+			c.entryOpen(tree, t)
+			return true
+		}
 		_ = c.js.trees.Emit(tree, t.Node, t.Events[0], v)
 		c.scheduleRender()
 		return true

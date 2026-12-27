@@ -69,6 +69,10 @@ func (c *Client) onKeys(s string) {
 	if s == "\x1b" && (c.dragCancel() || c.gpDragCancel() || c.elDragCancel()) { // Esc during a mouse drag restores the layout (wmmouse.go)
 		return
 	}
+	if c.entryKey(s) { // a package window's text box has the keyboard (entry.go)
+		c.afterTask()
+		return
+	}
 	if c.snapKey(s) {
 		return
 	}

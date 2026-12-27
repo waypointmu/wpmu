@@ -311,6 +311,7 @@ func (pkgWidgets) draw(c *Client, w snapWidget, r layout.Rect, focused bool, g *
 			g.Set(x, y, tuiCell(buf.At(x, y)))
 		}
 	}
+	c.entryPaint(g, c.fg().scriptWorld(), targets)
 	if len(c.snap.images) == 0 && c.snap.edit == nil && c.snap.drag == nil {
 		c.snap.images = c.surfaceImages(buf, tier.Images)
 	}
