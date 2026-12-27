@@ -53,10 +53,10 @@ func TestInstallLibsTakesAnyPlatform(t *testing.T) {
 		}
 		return p
 	}
-	lib := put("tf-lib.mudcpk", repo.Archive(`{"format":1,"id":"waypointmu/tf-lib","kind":"library","version":"5.0.8","title":"tf",
+	lib := put("tf-lib.mudcpk", repo.Archive(`{"format":1,"id":"c/waypointmu/tf-lib","kind":"library","version":"5.0.8","title":"tf",
 		"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"none"},{"platform":"waypointmu-client","versions":"*","sandbox":"none"}],
 		"provides":[{"id":"tf-lib","lang":"tf","module":"stdlib.tf","version":"5.0.8"}]}`, map[string]string{"stdlib.tf": "/def v = 1\n"}))
-	editor := put("editor.mudcpk", repo.Archive(`{"format":1,"id":"waypointmu/object-editor-client","kind":"library","version":"1.1.5","title":"editor",
+	editor := put("editor.mudcpk", repo.Archive(`{"format":1,"id":"c/waypointmu/object-editor-client","kind":"library","version":"1.1.5","title":"editor",
 		"targets":[{"platform":"waypointmu-client","versions":"*","sandbox":"enforced"}],
 		"provides":[{"id":"editor","lang":"lua","module":"e.lua","version":"1.1.5"}]}`, map[string]string{"e.lua": "return 1\n"}))
 	var out bytes.Buffer

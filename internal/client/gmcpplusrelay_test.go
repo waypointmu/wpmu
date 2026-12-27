@@ -50,10 +50,10 @@ func TestGMCPPlusRelayWithItsOwnScreen(t *testing.T) {
 	waitFor(t, "the welcome at the display", 5*time.Second, func() bool { _, n := p.find("GNext.Core.Welcome"); return n > 0 })
 
 	// a package the display runs is the display's: the game hears of it, nothing happens here
-	if err := link.GPlusSend(p.session, "GNext.Package.State", []byte(`{"id":"game/gui","version":"1","state":"running"}`)); err != nil {
+	if err := link.GPlusSend(p.session, "GNext.Package.State", []byte(`{"id":"mu/game/gui","version":"1","state":"running"}`)); err != nil {
 		t.Fatal(err)
 	}
-	g.wait(`"game/gui"`)
+	g.wait(`"mu/game/gui"`)
 	// what the display's packages listen for is asked of the game by the relay
 	for _, say := range []struct{ names, want string }{
 		{`["Space.Event.*"]`, `Core.Supports.Add ["Space.Event 1"]`},

@@ -25,7 +25,7 @@ func gpPackage(t *testing.T) (archive []byte, sha string) {
 	t.Helper()
 	dir := t.TempDir()
 	for name, text := range map[string]string{
-		"mudpackage.json": `{"format":1,"id":"game/hud","kind":"world","version":"1.0.0","title":"HUD","scope":"world",
+		"mudpackage.json": `{"format":1,"id":"mu/game/hud","kind":"world","version":"1.0.0","title":"HUD","scope":"world",
 		  "targets":[{"platform":"gnext","versions":"1","features":["gnext-api-1","GNext.Layout"],"sandbox":"enforced"}],
 		  "entries":[{"lang":"lua","file":"main.lua","priority":1}],"profiles":{"gmcp-plus":{"file":"gmcp.xml"}}}`,
 		"main.lua": `local api
@@ -114,9 +114,9 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 
 	archive, sha := gpPackage(t)
 	g.send("GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{},
-		"packages": []any{map[string]any{"id": "game/hud", "version": "1.0.0", "manifest_sha256": sha,
+		"packages": []any{map[string]any{"id": "mu/game/hud", "version": "1.0.0", "manifest_sha256": sha,
 			"sha256": gmcpkg.Hash(archive), "size": len(archive)}}})
-	g.send("GNext.Package.Chunk", map[string]any{"id": "game/hud", "version": "1.0.0", "n": 1, "of": 1,
+	g.send("GNext.Package.Chunk", map[string]any{"id": "mu/game/hud", "version": "1.0.0", "n": 1, "of": 1,
 		"data": base64.StdEncoding.EncodeToString(archive)})
 	waitScreen(t, c, scr, "Run its code?")
 	keys("y")
@@ -172,7 +172,7 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	var resting int
 	raise := func() {
 		c.Do(func(*gtfparser.Interp) {
-			if _, err := c.pkgManager().CallExport("w", "game/hud", "raise", nil); err != nil {
+			if _, err := c.pkgManager().CallExport("w", "mu/game/hud", "raise", nil); err != nil {
 				t.Error(err)
 			}
 		})

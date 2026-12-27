@@ -37,9 +37,9 @@ func askGame(t *testing.T) (c *Client, scr *vt.Screen, g *gpGame, keys func(stri
 	g.wait(`"GNext 1"`)
 	archive, sha := gpPackage(t)
 	g.send("GNext.Core.Welcome", map[string]any{"edition": 1, "limits": map[string]any{},
-		"packages": []any{map[string]any{"id": "game/hud", "version": "1.0.0", "manifest_sha256": sha,
+		"packages": []any{map[string]any{"id": "mu/game/hud", "version": "1.0.0", "manifest_sha256": sha,
 			"sha256": gmcpkg.Hash(archive), "size": len(archive)}}})
-	g.send("GNext.Package.Chunk", map[string]any{"id": "game/hud", "version": "1.0.0", "n": 1, "of": 1,
+	g.send("GNext.Package.Chunk", map[string]any{"id": "mu/game/hud", "version": "1.0.0", "n": 1, "of": 1,
 		"data": base64.StdEncoding.EncodeToString(archive)})
 	waitScreen(t, c, scr, "[yes] [no]")
 	return c, scr, g, keys, run
