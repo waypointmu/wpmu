@@ -2,15 +2,15 @@
 
 [← wpmu README](../README.md)
 
-Run wpmu inside **tmux** or **GNU screen** and your game stays connected after you close the window or lose
-your network. Come back later and pick up where you left off.
+You can get the most out of your remote sessions with **tmux**. Run wpmu inside it and your game stays
+connected after you close the window or lose your network. Come back later and pick up where you left off,
+with your colours, links and mouse intact.
 
-**Use tmux if you can.** Both work the same basic way: they sit between wpmu and your terminal and redraw
-everything wpmu shows. Your terminal only gets what they understand. screen dates from 1987 and has been slow
-to learn what modern terminals can do, so colours get flattened, links disappear and the mouse misbehaves,
-depending on your version. tmux is newer and passes much more through.
+Used to GNU screen's shortcuts? You can keep them: see [Make tmux feel like screen](#make-tmux-feel-like-screen).
 
-If screen is all you have, this page shows the best setup for each version.
+screen works too. It sits between wpmu and your terminal the same way, and your terminal only gets what it
+understands. It has been slower to learn what modern terminals can do, so depending on your version colours
+get flattened, links disappear and the mouse misbehaves. This page shows the best setup for each version.
 
 ## Contents
 
