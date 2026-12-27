@@ -245,7 +245,7 @@ If your outer terminal cannot do true colour, leave out the `RGB`/`Tc` and `COLO
 
 ### Make tmux feel like screen
 
-If your fingers know screen, add this to `~/.tmux.conf` below the config above (or to `/etc/tmux.conf` for
+If your fingers know screen (including keeping Ctrl held: `Ctrl-A Ctrl-N`, `Ctrl-A Ctrl-D`), add this to `~/.tmux.conf` below the config above (or to `/etc/tmux.conf` for
 everyone on the machine).
 
 ```
@@ -293,6 +293,13 @@ set -g base-index 1                # count from 1
 setw -g pane-base-index 1
 set -g renumber-windows on
 set -g history-limit 50000         # scrollback lines
+# same keys with Ctrl still held down
+bind-key C-Space next-window
+bind-key C-h previous-window
+bind-key C-w choose-window
+bind-key C-k confirm-before -p "kill window #W? (y/n)" kill-window
+bind-key C-] paste-buffer
+bind-key C-l refresh-client                        # redraw the screen
 ```
 
 Then run `tmux source-file ~/.tmux.conf`, or start tmux again. One difference remains: tmux keeps your split
