@@ -18,7 +18,7 @@ If screen is all you have, this page shows the best setup for each version.
 - [Quick answers](#quick-answers)
 - [Check what you have](#check-what-you-have)
 - [Words used here](#words-used-here)
-- [tmux](#tmux): [true colour](#true-colour-first), [versions](#tmux-versions), [ready-made configs](#ready-made-tmuxconf), [mouse, copy, links, focus](#mouse-copying-links-and-focus)
+- [tmux](#tmux): [true colour](#true-colour-first), [versions](#tmux-versions), [ready-made configs](#ready-made-tmuxconf), [screen-style keys](#make-tmux-feel-like-screen), [mouse, copy, links, focus](#mouse-copying-links-and-focus)
 - [GNU screen](#gnu-screen): [versions](#screen-versions), [history](#screen-history-what-arrived-when), [ready-made configs](#ready-made-screenrc), [true colour](#true-colour-in-screen-5), [mouse and copying](#mouse-and-copying-in-screen)
 - [Your terminal](#your-terminal): [what each can do](#what-terminals-can-do), [PuTTY](#putty), [MobaXterm](#mobaxterm), [macOS](#macos-terminals), [Linux desktop terminals](#gnome-kde-konsole-and-other-linux-terminals)
 - [SSH and nested sessions](#ssh-and-nested-sessions)
@@ -274,6 +274,83 @@ If programs complain about an unknown terminal `tmux-256color` (test with `infoc
 `screen-256color` instead. Inside tmux wpmu still knows it is tmux.
 
 If your outer terminal cannot do true colour, leave out the `RGB`/`Tc` and `COLORTERM` lines.
+
+### Make tmux feel like screen
+
+If your fingers know screen, add this to `~/.tmux.conf` below the config above (or to `/etc/tmux.conf` for
+everyone on the machine).
+
+```
+# use Ctrl-A as the command key, like screen
+set -g prefix C-a
+set -g prefix2 None
+unbind-key C-b
+# Ctrl-A a sends a real Ctrl-A to wpmu (start of line)
+bind-key a send-prefix
+# Ctrl-A Ctrl-A or Ctrl-A l: the window you were in last
+bind-key C-a last-window
+bind-key l last-window
+# new window; Ctrl-A C (capital) starts a whole new session
+bind-key c new-window
+bind-key C-c new-window
+bind-key C new-session
+# next window
+bind-key n next-window
+bind-key Space next-window
+bind-key C-n next-window
+# previous window
+bind-key p previous-window
+bind-key BSpace previous-window
+bind-key C-p previous-window
+# pick a window from a list
+bind-key '"' choose-window
+bind-key w choose-window
+# go to a window by number or name
+bind-key "'" command-prompt -p "window:" "select-window -t '%%'"
+# rename this window
+bind-key A command-prompt -I "#W" "rename-window '%%'"
+# close this window, or this pane
+bind-key k confirm-before -p "kill window #W? (y/n)" kill-window
+bind-key x kill-pane
+# split: S gives top and bottom, | or % gives left and right
+bind-key S split-window -v
+bind-key | split-window -h
+bind-key % split-window -h
+# move between panes
+bind-key Tab select-pane -t :.+
+bind-key o select-pane -t :.+
+bind-key Up select-pane -U
+bind-key Down select-pane -D
+bind-key Left select-pane -L
+bind-key Right select-pane -R
+# resize panes: Ctrl-A then Shift+arrow (can be repeated)
+bind-key -r S-Up resize-pane -U 4
+bind-key -r S-Down resize-pane -D 4
+bind-key -r S-Left resize-pane -L 8
+bind-key -r S-Right resize-pane -R 8
+# copy and scroll mode, paste
+bind-key [ copy-mode
+bind-key Escape copy-mode
+bind-key ] paste-buffer
+# detach
+bind-key d detach-client
+bind-key C-d detach-client
+# list all keys
+bind-key ? list-keys
+# windows and panes count from 1, with no gaps
+set -g base-index 1
+setw -g pane-base-index 1
+set -g renumber-windows on
+# keep more scrollback
+set -g history-limit 50000
+```
+
+Then run `tmux source-file ~/.tmux.conf`, or start tmux again. One difference remains: tmux keeps your split
+panes when you detach.
+
+**Prefer your terminal's own mouse selection and copy?** Use `set -g mouse off` and `set -s set-clipboard off`
+in place of the `on` lines above. You then drag to select and copy as usual, but the wheel no longer scrolls wpmu.
+This suits macOS Terminal.
 
 ### Mouse, copying, links and focus
 
