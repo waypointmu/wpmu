@@ -108,8 +108,7 @@ tmux does true colour. You only have to tell it that your outer terminal can.
 2. Put that name in `~/.tmux.conf`:
 
 ```
-# RGB = your terminal does 24-bit colour (xterm-256color is your terminal's name)
-set -as terminal-features ",xterm-256color:RGB"
+set -as terminal-features ",xterm-256color:RGB"  # 24-bit colour; use your $TERM
 ```
 
 `xterm-256color` here is **not** tmux being limited to 256 colours. It is just the name of your outer terminal.
@@ -118,8 +117,7 @@ The `:RGB` part after it switches on 24-bit colour. If `echo $TERM` prints anoth
 To cover every terminal at once:
 
 ```
-# RGB = your terminal does 24-bit colour (* = every terminal)
-set -as terminal-features ",*:RGB"
+set -as terminal-features ",*:RGB"  # 24-bit colour, any terminal
 ```
 
 Careful: this promises true colour even when you attach from a terminal that cannot show it (macOS Terminal before
@@ -128,16 +126,14 @@ macOS 26, PuTTY before 0.71). Colours then come out wrong.
 **tmux older than 3.2** has no `terminal-features`. Use this instead (2.2 or newer):
 
 ```
-# Tc = 24-bit colour, the older way of saying it
-set -ga terminal-overrides ",xterm-256color:Tc"
+set -ga terminal-overrides ",xterm-256color:Tc"  # 24-bit colour, older tmux
 ```
 
 **tmux older than 3.6 needs one more line.** wpmu cannot ask these versions about true colour, so it stays at
 256 colours unless something tells it:
 
 ```
-# tells wpmu your terminal does 24-bit colour
-set-environment -g COLORTERM truecolor
+set-environment -g COLORTERM truecolor  # wpmu uses 24-bit colour
 ```
 
 This is safe: tmux still reduces the colours for any attached terminal that has no `RGB`. From 3.6, tmux sets
@@ -192,82 +188,54 @@ Change `xterm-256color` to what `echo $TERM` shows outside tmux.
 #### .tmux.conf for tmux 3.6 and newer
 
 ```
-# the terminal type programs inside tmux see
-set -g default-terminal "tmux-256color"
-# RGB = 24-bit colour, hyperlinks = clickable links (xterm-256color is your terminal's name)
-set -as terminal-features ",xterm-256color:RGB:hyperlinks"
-# wheel scrolls, drag selects and copies, click and resize panes
-set -g mouse on
-# tells programs when you switch to or away from the window
-set -g focus-events on
-# copies can reach your computer's clipboard (see the table below)
-set -g set-clipboard on
-# lets wpmu's own questions reach your terminal through tmux
-set -g allow-passthrough on
+set -g default-terminal "tmux-256color"  # what programs see
+set -as terminal-features ",xterm-256color:RGB:hyperlinks"  # colour and links; use your $TERM
+set -g mouse on                          # scroll, select, click
+set -g focus-events on                   # window focus reports
+set -g set-clipboard on                  # copy to your computer
+set -g allow-passthrough on              # wpmu can ask your terminal
 ```
 
 #### .tmux.conf for tmux 3.4 and 3.5
 
 ```
-# the terminal type programs inside tmux see
-set -g default-terminal "tmux-256color"
-# RGB = 24-bit colour, hyperlinks = clickable links (xterm-256color is your terminal's name)
-set -as terminal-features ",xterm-256color:RGB:hyperlinks"
-# tells wpmu your terminal does 24-bit colour
-set-environment -g COLORTERM truecolor
-# wheel scrolls, drag selects and copies, click and resize panes
-set -g mouse on
-# copies can reach your computer's clipboard (see the table below)
-set -g set-clipboard on
-# lets wpmu's own questions reach your terminal through tmux
-set -g allow-passthrough on
+set -g default-terminal "tmux-256color"  # what programs see
+set -as terminal-features ",xterm-256color:RGB:hyperlinks"  # colour and links; use your $TERM
+set-environment -g COLORTERM truecolor   # wpmu uses 24-bit colour
+set -g mouse on                          # scroll, select, click
+set -g set-clipboard on                  # copy to your computer
+set -g allow-passthrough on              # wpmu can ask your terminal
 ```
 
 #### .tmux.conf for tmux 3.3
 
 ```
-# the terminal type programs inside tmux see
-set -g default-terminal "tmux-256color"
-# RGB = your terminal does 24-bit colour (xterm-256color is your terminal's name)
-set -as terminal-features ",xterm-256color:RGB"
-# tells wpmu your terminal does 24-bit colour
-set-environment -g COLORTERM truecolor
-# wheel scrolls, drag selects and copies, click and resize panes
-set -g mouse on
-# copies can reach your computer's clipboard (see the table below)
-set -g set-clipboard on
-# lets wpmu's own questions reach your terminal through tmux
-set -g allow-passthrough on
+set -g default-terminal "tmux-256color"          # what programs see
+set -as terminal-features ",xterm-256color:RGB"  # 24-bit colour; use your $TERM
+set-environment -g COLORTERM truecolor           # wpmu uses 24-bit colour
+set -g mouse on                                  # scroll, select, click
+set -g set-clipboard on                          # copy to your computer
+set -g allow-passthrough on                      # wpmu can ask your terminal
 ```
 
 #### .tmux.conf for tmux 3.2
 
 ```
-# the terminal type programs inside tmux see
-set -g default-terminal "tmux-256color"
-# RGB = your terminal does 24-bit colour (xterm-256color is your terminal's name)
-set -as terminal-features ",xterm-256color:RGB"
-# tells wpmu your terminal does 24-bit colour
-set-environment -g COLORTERM truecolor
-# wheel scrolls, drag selects and copies, click and resize panes
-set -g mouse on
-# copies can reach your computer's clipboard (see the table below)
-set -g set-clipboard on
+set -g default-terminal "tmux-256color"          # what programs see
+set -as terminal-features ",xterm-256color:RGB"  # 24-bit colour; use your $TERM
+set-environment -g COLORTERM truecolor           # wpmu uses 24-bit colour
+set -g mouse on                                  # scroll, select, click
+set -g set-clipboard on                          # copy to your computer
 ```
 
 #### .tmux.conf for tmux 2.2 to 3.1
 
 ```
-# the terminal type programs inside tmux see (older tmux)
-set -g default-terminal "screen-256color"
-# Tc = 24-bit colour, the older way of saying it
-set -ga terminal-overrides ",xterm-256color:Tc"
-# tells wpmu your terminal does 24-bit colour
-set-environment -g COLORTERM truecolor
-# wheel scrolls, drag selects and copies, click and resize panes
-set -g mouse on
-# copies can reach your computer's clipboard (see the table below)
-set -g set-clipboard on
+set -g default-terminal "screen-256color"        # what programs see
+set -ga terminal-overrides ",xterm-256color:Tc"  # 24-bit colour, older tmux
+set-environment -g COLORTERM truecolor           # wpmu uses 24-bit colour
+set -g mouse on                                  # scroll, select, click
+set -g set-clipboard on                          # copy to your computer
 ```
 
 If programs complain about an unknown terminal `tmux-256color` (test with `infocmp tmux-256color`), use
@@ -281,68 +249,50 @@ If your fingers know screen, add this to `~/.tmux.conf` below the config above (
 everyone on the machine).
 
 ```
-# use Ctrl-A as the command key, like screen
-set -g prefix C-a
+set -g prefix C-a                  # Ctrl-A, like screen
 set -g prefix2 None
 unbind-key C-b
-# Ctrl-A a sends a real Ctrl-A to wpmu (start of line)
-bind-key a send-prefix
-# Ctrl-A Ctrl-A or Ctrl-A l: the window you were in last
-bind-key C-a last-window
+bind-key a send-prefix             # Ctrl-A a types Ctrl-A
+bind-key C-a last-window           # last window
 bind-key l last-window
-# new window; Ctrl-A C (capital) starts a whole new session
-bind-key c new-window
+bind-key c new-window              # new window
 bind-key C-c new-window
-bind-key C new-session
-# next window
-bind-key n next-window
+bind-key C new-session             # new session
+bind-key n next-window             # next window
 bind-key Space next-window
 bind-key C-n next-window
-# previous window
-bind-key p previous-window
+bind-key p previous-window         # previous window
 bind-key BSpace previous-window
 bind-key C-p previous-window
-# pick a window from a list
-bind-key '"' choose-window
+bind-key '"' choose-window         # window list
 bind-key w choose-window
-# go to a window by number or name
-bind-key "'" command-prompt -p "window:" "select-window -t '%%'"
-# rename this window
-bind-key A command-prompt -I "#W" "rename-window '%%'"
-# close this window, or this pane
-bind-key k confirm-before -p "kill window #W? (y/n)" kill-window
-bind-key x kill-pane
-# split: S gives top and bottom, | or % gives left and right
-bind-key S split-window -v
-bind-key | split-window -h
+bind-key "'" command-prompt -p "window:" "select-window -t '%%'"  # go to window
+bind-key A command-prompt -I "#W" "rename-window '%%'"  # rename window
+bind-key k confirm-before -p "kill window #W? (y/n)" kill-window  # close window
+bind-key x kill-pane               # close pane
+bind-key S split-window -v         # split top/bottom
+bind-key | split-window -h         # split left/right
 bind-key % split-window -h
-# move between panes
-bind-key Tab select-pane -t :.+
+bind-key Tab select-pane -t :.+    # move between panes
 bind-key o select-pane -t :.+
 bind-key Up select-pane -U
 bind-key Down select-pane -D
 bind-key Left select-pane -L
 bind-key Right select-pane -R
-# resize panes: Ctrl-A then Shift+arrow (can be repeated)
-bind-key -r S-Up resize-pane -U 4
+bind-key -r S-Up resize-pane -U 4  # resize: Shift+arrows
 bind-key -r S-Down resize-pane -D 4
 bind-key -r S-Left resize-pane -L 8
 bind-key -r S-Right resize-pane -R 8
-# copy and scroll mode, paste
-bind-key [ copy-mode
+bind-key [ copy-mode               # copy and scroll
 bind-key Escape copy-mode
 bind-key ] paste-buffer
-# detach
-bind-key d detach-client
+bind-key d detach-client           # detach
 bind-key C-d detach-client
-# list all keys
-bind-key ? list-keys
-# windows and panes count from 1, with no gaps
-set -g base-index 1
+bind-key ? list-keys               # list keys
+set -g base-index 1                # count from 1
 setw -g pane-base-index 1
 set -g renumber-windows on
-# keep more scrollback
-set -g history-limit 50000
+set -g history-limit 50000         # scrollback lines
 ```
 
 Then run `tmux source-file ~/.tmux.conf`, or start tmux again. One difference remains: tmux keeps your split
@@ -477,18 +427,12 @@ Put one of these in `~/.screenrc`. Check your version with `screen -v`. New sett
 16 colours only, so it does not claim 256.
 
 ```
-# don't show the welcome page
-startup_message off
-# the terminal type programs inside screen see (no 256 colours in this build)
-term screen
-# new windows use UTF-8, so box and block characters draw
-defutf8 on
-# clearing the screen keeps the background colour
-defbce on
-# full-screen programs give the old screen back when they end
-altscreen on
-# lines kept for scrolling back in screen's copy mode
-defscrollback 10000
+startup_message off  # no welcome page
+term screen          # 16 colours
+defutf8 on           # box and block characters
+defbce on            # keep background on clear
+altscreen on         # restore screen after full-screen apps
+defscrollback 10000  # scrollback lines
 ```
 
 #### .screenrc for Linux screen 4.0.3 to 4.6
@@ -501,18 +445,12 @@ Leave `/set mouse` alone; `/set mouse=on` may type junk. No `.screenrc` line cha
 or move to tmux.
 
 ```
-# don't show the welcome page
-startup_message off
-# the terminal type programs inside screen see (256 colours)
-term screen-256color
-# new windows use UTF-8, so box and block characters draw
-defutf8 on
-# clearing the screen keeps the background colour
-defbce on
-# full-screen programs give the old screen back when they end
-altscreen on
-# lines kept for scrolling back in screen's copy mode
-defscrollback 10000
+startup_message off   # no welcome page
+term screen-256color  # 256 colours
+defutf8 on            # box and block characters
+defbce on             # keep background on clear
+altscreen on          # restore screen after full-screen apps
+defscrollback 10000   # scrollback lines
 ```
 
 #### .screenrc for Linux screen 4.7 to 4.9
@@ -521,37 +459,24 @@ defscrollback 10000
 in wpmu. The lines are the same as for older versions.
 
 ```
-# don't show the welcome page
-startup_message off
-# the terminal type programs inside screen see (256 colours)
-term screen-256color
-# new windows use UTF-8, so box and block characters draw
-defutf8 on
-# clearing the screen keeps the background colour
-defbce on
-# full-screen programs give the old screen back when they end
-altscreen on
-# lines kept for scrolling back in screen's copy mode
-defscrollback 10000
+startup_message off   # no welcome page
+term screen-256color  # 256 colours
+defutf8 on            # box and block characters
+defbce on             # keep background on clear
+altscreen on          # restore screen after full-screen apps
+defscrollback 10000   # scrollback lines
 ```
 
 #### .screenrc for screen 5.0 and newer
 
 ```
-# don't show the welcome page
-startup_message off
-# the terminal type programs inside screen see (256 colours)
-term screen-256color
-# new windows use UTF-8, so box and block characters draw
-defutf8 on
-# clearing the screen keeps the background colour
-defbce on
-# full-screen programs give the old screen back when they end
-altscreen on
-# lines kept for scrolling back in screen's copy mode
-defscrollback 10000
-# pass 24-bit colour through (leave out if your terminal cannot show it)
-truecolor on
+startup_message off   # no welcome page
+term screen-256color  # 256 colours
+defutf8 on            # box and block characters
+defbce on             # keep background on clear
+altscreen on          # restore screen after full-screen apps
+defscrollback 10000   # scrollback lines
+truecolor on          # screen 5 can do true 24-bit colour
 ```
 
 ### True colour in screen 5
