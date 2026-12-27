@@ -247,7 +247,7 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 		keys(fmt.Sprintf("\x1b[<0;%d;1M\x1b[<0;%d;1m", x, x))
 	}
 	waitScreen(t, c, scr, "Widgets ▾")
-	if !strings.Contains(row(), "Immersive View │ Widgets ▾ │ Text Only") {
+	if !strings.Contains(row(), "Immersive View   Widgets ▾   Text Only") {
 		t.Fatalf("first row %q:\n%s", row(), scr.Text())
 	}
 	press("Widgets")

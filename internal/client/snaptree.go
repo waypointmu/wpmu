@@ -99,6 +99,10 @@ type snapArr struct {
 	// Look: how the player has each widget look, as the graphical client keeps it. Only "bare"
 	// (no title bar) means something here; the rest is kept as it is.
 	Look map[string]map[string]any `json:"look,omitempty"`
+	// Fit: which way of placing widgets this was arranged under (snapplace.go).
+	Fit int `json:"fit,omitempty"`
+	// the screen it is shown on, in cells, for place
+	cols, rows int
 }
 
 func textNode() *snapNode { return &snapNode{Kind: "text"} }
@@ -173,7 +177,7 @@ func (a *snapArr) clone() *snapArr {
 }
 
 func newSnapArr(root *snapNode) *snapArr {
-	return &snapArr{V: 1, Mode: "snap", Root: root, Floats: map[string]snapBox{}, Closed: []string{}, Collapsed: []string{}, Input: "text"}
+	return &snapArr{V: 1, Fit: snapFit, Mode: "snap", Root: root, Floats: map[string]snapBox{}, Closed: []string{}, Collapsed: []string{}, Input: "text"}
 }
 
 func (n *snapNode) leaves() []*snapNode {
@@ -381,57 +385,6 @@ func (a *snapArr) dropBeside(id, target, edge string) bool {
 		a.detach("", "")
 	}
 	return true
-}
-
-// place gives every offered widget a place: one nobody placed yet goes to the first empty
-// region, else the emptiest. With no regions at all (text only) it stays out of sight.
-func (a *snapArr) place(offered []string) {
-	placed := map[string]bool{}
-	for _, r := range a.Root.regions() {
-		for _, t := range r.Tabs {
-			placed[t] = true
-		}
-	}
-	for id := range a.Floats {
-		placed[id] = true
-	}
-	for _, id := range a.Closed {
-		placed[id] = true
-	}
-	for id := range a.Parked {
-		placed[id] = true
-	}
-	load := func(r *snapNode) int {
-		n := 0
-		for _, t := range r.Tabs {
-			if slices.Contains(offered, t) {
-				n++
-			}
-		}
-		return n
-	}
-	for _, id := range offered {
-		if placed[id] {
-			continue
-		}
-		var to *snapNode
-		from := a.group("right")
-		if len(from) == 0 {
-			from = a.Root.regions()
-		}
-		for _, r := range from {
-			if to == nil || load(r) < load(to) {
-				to = r
-			}
-		}
-		if to == nil {
-			return
-		}
-		if load(to) == 0 {
-			to.Active = id
-		}
-		to.Tabs = append(to.Tabs, id)
-	}
 }
 
 // ---- solving a tree into cells ----

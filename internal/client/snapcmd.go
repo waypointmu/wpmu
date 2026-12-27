@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/wpmu/internal/gpcell"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
 
@@ -396,7 +397,7 @@ func (c *Client) snapWidgetCmd(sub string, argv []string) (handled bool, v gtfpa
 			if slices.Contains(a.Pinned, w.key) {
 				extra += "  locked"
 			}
-			c.out(fmt.Sprintf("%%    [x] %s  %s%s", w.title, where, extra))
+			c.out(fmt.Sprintf("%%    %s %s  %s%s", gpcell.CheckMark(true, c.asciiOnly()), w.title, where, extra))
 		}
 		if hasGP {
 			return false, v // and the game's list

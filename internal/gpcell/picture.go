@@ -646,7 +646,7 @@ func (f fitted) letter(cv *canvas, x0, y0 int, taken []int) {
 	for _, i := range taken {
 		used[i] = true
 	}
-	for _, t := range f.p.text {
+	for _, t := range joined(f.p.text) {
 		s := Clean(t.s)
 		n := textWidth(s)
 		if n == 0 || t.y < 0 || t.y >= f.p.rows || t.x >= f.p.cols || t.x+t.w <= 0 {
@@ -669,7 +669,8 @@ func (f fitted) letter(cv *canvas, x0, y0 int, taken []int) {
 			if row < 0 || row >= h {
 				return false
 			}
-			return !slices.Contains(used[row*w+x:row*w+min(x+n, w)], true)
+			// a cell stays between two words, or they read as one
+			return !slices.Contains(used[row*w+max(x-1, 0):row*w+min(x+n+1, w)], true)
 		}
 		if !free(row) {
 			switch {
@@ -685,6 +686,7 @@ func (f fitted) letter(cv *canvas, x0, y0 int, taken []int) {
 		limit := min(x+n, w)
 		cut := n > w-x
 		col := x
+		back := behindWord(cv, x0+x, x0+limit, y0+row)
 		for _, r := range s {
 			rw := ui.RuneWidth(r)
 			if col+rw > limit {
@@ -695,11 +697,6 @@ func (f fitted) letter(cv *canvas, x0, y0 int, taken []int) {
 			}
 			cx, cy := x0+col, y0+row
 			if cx >= 0 && cy >= 0 && cx < cv.g.W && cy < cv.g.H {
-				c := cv.g.At(cx, cy)
-				back := c.A.BG
-				if c.R == '█' {
-					back = c.A.FG
-				}
 				ink := fg
 				if back.Kind == layout.RGB && fg.Kind == layout.RGB {
 					// words the shapes under them would swallow take a colour that reads
@@ -716,4 +713,39 @@ func (f fitted) letter(cv *canvas, x0, y0 int, taken []int) {
 			col += rw
 		}
 	}
+}
+
+// joined are the runs of lettering with those that carry straight on made one: a compiler cuts a
+// word where the shapes under it change, and each piece placed by itself comes apart ("AL ERT").
+func joined(text []lettering) []lettering {
+	out := make([]lettering, 0, len(text))
+next:
+	for _, t := range text {
+		for i := range out {
+			if a := &out[i]; a.y == t.y && a.x+a.w == t.x && a.w == textWidth(Clean(a.s)) && t.w == textWidth(Clean(t.s)) && a.fg == t.fg && a.align == t.align {
+				a.s, a.w = a.s+t.s, a.w+t.w
+				continue next
+			}
+		}
+		out = append(out, t)
+	}
+	return out
+}
+
+// behindWord is the one background a word is written on: what most of its cells have behind them,
+// so that a lamp or a star under part of it does not break it up.
+func behindWord(cv *canvas, from, to, y int) layout.Color {
+	var best layout.Color
+	seen, most := map[layout.Color]int{}, 0
+	for x := max(from, 0); x < min(to, cv.g.W) && y >= 0 && y < cv.g.H; x++ {
+		c := cv.g.At(x, y)
+		back := c.A.BG
+		if c.R == '█' {
+			back = c.A.FG
+		}
+		if seen[back]++; seen[back] > most {
+			best, most = back, seen[back]
+		}
+	}
+	return best
 }

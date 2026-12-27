@@ -106,6 +106,7 @@ type widgetSource interface {
 type snapHit struct {
 	r     layout.Rect
 	click func()
+	owner string // the widget whose box it is in
 }
 
 func snapRank(w snapWidget) int {
@@ -411,6 +412,7 @@ func (c *Client) snapStored() *snapArr {
 	}
 	_, keys := c.snapAliases()
 	a.rename(keys)
+	a.spread(c.snapKeys())
 	return a
 }
 
@@ -441,11 +443,6 @@ func snapDefault(cols int, keys []string) *snapArr {
 		return newSnapArr(textNode())
 	case cols < 100:
 		return snapNarrow(a, keys)
-	}
-	if len(keys) > 4 {
-		a.place(keys[:4])
-		top := a.region("top")
-		top.Tabs, top.Active = append([]string{}, keys[4:]...), keys[4]
 	}
 	return a
 }
@@ -603,6 +600,7 @@ func (c *Client) snapPlace(a *snapArr) {
 			}
 		}
 	}
+	a.cols, a.rows = c.ui.W, c.ui.H
 	for _, w := range c.snap.widgets {
 		if w.zone == "" || len(a.Root.regions()) == 0 || a.regionOf(w.key) != nil || slices.Contains(a.Closed, w.key) {
 			continue
@@ -759,7 +757,10 @@ func (c *Client) snapDraw(widgets []snapWidget, grid *layout.Grid, over []bool) 
 					grid.Cells[y*grid.W+x] = layout.Cell{R: ' '}
 				}
 			}
-			st.hits = append(st.hits, c.snapDrawFit(w, s, focus, grid, over)...)
+			for _, h := range c.snapDrawFit(w, s, focus, grid, over) {
+				h.owner = s.active
+				st.hits = append(st.hits, h)
+			}
 		}
 	}
 	ascii := c.asciiOnly()
@@ -951,11 +952,15 @@ func (c *Client) snapDrawEditor(g *layout.Grid, over []bool) {
 	x := 1
 	for _, b := range [][2]string{{"splith", "Split ─"}, {"splitv", "Split │"}, {"delete", "Delete"}, {"new", "New"}, {"mode", mode}, {"lock", lock}, {"reset", "Reset"}, {"keep", "Keep"}, {"cancel", "Cancel"}} {
 		label := "[" + b[1] + "]"
+		a := layout.Attr{FG: snapYellow, BG: bg, Bold: true}
+		if !c.asciiOnly() {
+			label, a = " "+b[1]+" ", gpcell.Chip(c.ui.Depth, gpcell.ChipIdle)
+		}
 		n := len([]rune(label))
 		if x+n > g.W {
 			break
 		}
-		snapText(g, over, x, y, g.W, label, layout.Attr{FG: snapYellow, BG: bg, Bold: true})
+		snapText(g, over, x, y, g.W, label, a)
 		e.bar = append(e.bar, snapButton{verb: b[0], r: layout.Rect{X: x, Y: y, W: n, H: 1}})
 		x += n + 1
 	}
@@ -1578,8 +1583,10 @@ func (c *Client) snapMouse(b, x, y int, release bool) bool {
 				}
 			}
 		}
-		for _, h := range st.hits { // the body: the widget's own buttons and links
-			if inRect(h.r, x, y) && h.click != nil {
+		// the body: the widget's own buttons and links. They come in drawing order, a whole box
+		// before what is in it, so the last one under the pointer is the one meant
+		for _, h := range slices.Backward(st.hits) {
+			if h.owner == s.active && inRect(h.r, x, y) && h.click != nil {
 				h.click()
 				c.scheduleRender()
 				break

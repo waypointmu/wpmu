@@ -145,7 +145,7 @@ func TestFloatsAndTabs(t *testing.T) {
 	st := NewState()
 	res := Draw(m, Options{W: 100, H: 30, State: st})
 	s := text(res.Grid)
-	if !strings.Contains(s, "alpha [x]  beta [x]") || !strings.Contains(s, "a button 0") || strings.Contains(s, "b button 0") || !strings.Contains(s, "on top") {
+	if !strings.Contains(s, "alpha  ✕   beta  ✕ ") || !strings.Contains(s, "a button 0") || strings.Contains(s, "b button 0") || !strings.Contains(s, "on top") {
 		t.Fatalf("tabs:\n%s", s)
 	}
 	over := 0
@@ -163,7 +163,7 @@ func TestFloatsAndTabs(t *testing.T) {
 	}
 }
 
-// Every title has the client's [x], for the mouse: it is not among the Tab stops, does not lie
+// Every title has the client's  ✕ , for the mouse: it is not among the Tab stops, does not lie
 // over the title, and a locked widget's is disabled.
 func TestCloseBoxes(t *testing.T) {
 	m := &gplus.Model{Presentation: gplus.Widgets, Available: []string{"widgets", "text"}}
@@ -189,7 +189,7 @@ func TestCloseBoxes(t *testing.T) {
 		for i := range x.Rect.W {
 			got += string(res.Grid.At(x.Rect.X+i, x.Rect.Y).R)
 		}
-		if got != "[x]" {
+		if got != " ✕ " {
 			t.Fatalf("at %+v: %q\n%s", x.Rect, got, text(res.Grid))
 		}
 	}

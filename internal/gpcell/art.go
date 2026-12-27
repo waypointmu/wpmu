@@ -272,7 +272,15 @@ func (r *renderer) drawing(cv *canvas, n *gplus.Node, area layout.Rect, c ctx) {
 		if r.focused(id) {
 			a.Reverse = true
 		}
-		used := cv.text(area.X, area.Y+i, area.W, "[ "+nz(h.Name, h.Value)+" ]", a)
+		label := "[ " + nz(h.Name, h.Value) + " ]"
+		if !cv.ascii && r.o.Depth >= layout.Depth256 {
+			tone := ChipIdle
+			if r.focused(id) {
+				tone = ChipOn
+			}
+			label, a = " "+nz(h.Name, h.Value)+" ", Chip(r.o.Depth, tone)
+		}
+		used := cv.text(area.X, area.Y+i, area.W, label, a)
 		cv.ctl = append(cv.ctl, Control{ID: id, Kind: "hit", Label: nz(h.Name, h.Value), Letter: h.Key, Why: h.Unavailable,
 			Disabled: h.Unavailable != "", Event: gplus.Event{Target: d.Target, Event: "click", Ref: h.Ref, Key: h.Value},
 			Rect: layout.Rect{X: area.X, Y: area.Y + i, W: used, H: 1}})

@@ -41,7 +41,7 @@ func askGame(t *testing.T) (c *Client, scr *vt.Screen, g *gpGame, keys func(stri
 			"sha256": gmcpkg.Hash(archive), "size": len(archive)}}})
 	g.send("GNext.Package.Chunk", map[string]any{"id": "mu/game/hud", "version": "1.0.0", "n": 1, "of": 1,
 		"data": base64.StdEncoding.EncodeToString(archive)})
-	waitScreen(t, c, scr, "[yes] [no]")
+	waitScreen(t, c, scr, "yes   no")
 	return c, scr, g, keys, run
 }
 
@@ -49,7 +49,7 @@ func askGame(t *testing.T) (c *Client, scr *vt.Screen, g *gpGame, keys func(stri
 func clickButton(t *testing.T, scr *vt.Screen, keys func(string), button string) {
 	t.Helper()
 	for y, line := range strings.Split(scr.Text(), "\n") {
-		if i := strings.Index(line, button); i >= 0 && strings.Contains(line, "[no]") {
+		if i := strings.Index(line, button); i >= 0 && strings.Contains(line, " no ") {
 			x := len([]rune(line[:i])) + 2
 			keys(fmt.Sprintf("\x1b[<0;%d;%dM\x1b[<0;%d;%dm", x, y+1, x, y+1))
 			return
@@ -64,7 +64,7 @@ func TestAskBarStaysAndClicks(t *testing.T) {
 		g.srv.Send(fmt.Appendf(nil, "room text %d\r\n", i))
 	}
 	waitScreen(t, c, scr, "room text 79")
-	waitScreen(t, c, scr, "[yes] [no]")
+	waitScreen(t, c, scr, "yes   no")
 	waitScreen(t, c, scr, "Screens are waiting for your answer. Press y or n")
 	run("/widgets")
 	waitScreen(t, c, scr, "answer the question above the input line first")
@@ -73,35 +73,35 @@ func TestAskBarStaysAndClicks(t *testing.T) {
 	waitScreen(t, c, scr, "The input line is not empty")
 	keys("y") // typed, not an answer
 	waitScreen(t, c, scr, "looky")
-	waitScreen(t, c, scr, "[yes] [no]")
+	waitScreen(t, c, scr, "yes   no")
 	keys("\x15")
 	waitScreen(t, c, scr, "Press y or n")
 
 	// another world's screen does not show it, and its keys do not answer it
 	run("/addworld other localhost 4001")
 	run("/connect other")
-	gone(t, c, scr, "[yes] [no]")
+	gone(t, c, scr, "yes   no")
 	keys("y")
 	keys("\x15")
 	run("/fg w")
-	waitScreen(t, c, scr, "[yes] [no]")
+	waitScreen(t, c, scr, "yes   no")
 
 	// The clicks' times are the test's: how long a question takes to appear (a few hundred
 	// milliseconds, varying with the machine) must not decide what counts as a double click.
 	var clock atomic.Int64
 	clock.Store(time.Now().UnixNano())
 	c.Do(func(*gtfparser.Interp) { c.cfg.Now = func() time.Time { return time.Unix(0, clock.Load()) } })
-	clickButton(t, scr, keys, "[yes]") // trust
+	clickButton(t, scr, keys, " yes ") // trust
 	waitScreen(t, c, scr, "Install ")
-	waitScreen(t, c, scr, "[yes] [no]")
+	waitScreen(t, c, scr, "yes   no")
 	// a double click (within 400 ms on one spot) selects a word: it never answers the next question
 	clock.Add(int64(100 * time.Millisecond))
-	clickButton(t, scr, keys, "[yes]")
-	waitScreen(t, c, scr, "[yes] [no]")
+	clickButton(t, scr, keys, " yes ")
+	waitScreen(t, c, scr, "yes   no")
 	clock.Add(int64(500 * time.Millisecond))
-	clickButton(t, scr, keys, "[yes]")
+	clickButton(t, scr, keys, " yes ")
 	g.wait(`"state":"running"`)
-	gone(t, c, scr, "[yes] [no]")
+	gone(t, c, scr, "yes   no")
 }
 
 func TestAskBarOnlyThePlayerAnswers(t *testing.T) {
@@ -149,10 +149,10 @@ func TestAskBarForATypedQuestion(t *testing.T) {
 		c.Flush()
 	}
 	keys("/package developer on\r")
-	waitScreen(t, c, scr, "[yes] [no]")
+	waitScreen(t, c, scr, "yes   no")
 	waitScreen(t, c, scr, "Nothing changes until you answer. Type /package yes or /package no")
-	clickButton(t, scr, keys, "[no]")
-	gone(t, c, scr, "[yes] [no]")
+	clickButton(t, scr, keys, " no ")
+	gone(t, c, scr, "yes   no")
 	c.Do(func(*gtfparser.Interp) {
 		if c.pkgManager().Developer() {
 			t.Error("developer mode went on after no")

@@ -880,6 +880,10 @@ func (c *composer) button(n *gplus.Node, room frect, cx ctx) {
 		}
 	}
 	label := strings.TrimSuffix(strings.TrimPrefix(buttonText(n), "[ "), " ]")
+	if n.Widget == "toggle" {
+		v, _ := n.Props["value"].(bool)
+		label = CheckMark(v, false) + label[3:]
+	}
 	switch value, _ := n.Props["value"].(bool); {
 	case disabled && cx.flat:
 		fill = mix(cx.s.panel, cx.s.ink, 0.07)

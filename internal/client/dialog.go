@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/waypointmu/wpmu/internal/gpcell"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
@@ -317,10 +318,7 @@ func (c *Client) dlgDraw(d *dialog) *ui.Overlay {
 			f.at = layout.Rect{X: fx, Y: y, W: max(fw, 1), H: 1}
 			y++
 		case fCheck:
-			mark := "[ ] "
-			if f.on {
-				mark = "[x] "
-			}
+			mark := gpcell.CheckMark(f.on, false) + " "
 			a := pickText
 			if focus {
 				a = pickSel

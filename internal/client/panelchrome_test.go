@@ -28,7 +28,7 @@ func TestPanelBar(t *testing.T) {
 	for x := 0; x < g.W; x++ {
 		row.WriteRune(g.At(x, 0).R)
 	}
-	for _, want := range []string{"◇ Quest", "Where A1", "[-][^][□] … [x]"} {
+	for _, want := range []string{"◇ Quest", "Where A1", " ▾  ⧉  ⤢  ⋯  ✕ "} {
 		if !strings.Contains(row.String(), want) {
 			t.Fatalf("no %q in %q", want, row.String())
 		}

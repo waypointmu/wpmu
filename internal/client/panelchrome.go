@@ -14,6 +14,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/waypointmu/wpmu/internal/gpcell"
 	"github.com/waypointmu/wpmu/internal/keyname"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
@@ -34,7 +35,7 @@ func panelName(title, origin, id string) string {
 	t = strings.TrimPrefix(t, "[package] ")
 	t = strings.Map(func(r rune) rune {
 		switch {
-		case r == '…' || r == '◇' || r == '│' || r == '─' || r == '▸' || r == '•':
+		case r == '…' || r == '⋯' || r == '✕' || r == '◇' || r == '│' || r == '─' || r == '▸' || r == '•':
 			return -1
 		case unicode.IsControl(r) || unicode.Is(unicode.Cf, r):
 			return -1
@@ -72,20 +73,23 @@ type barState struct {
 // barButtons are the window buttons: the ones the menu can stand in for first (before the menu
 // button), and close (after it).
 func barButtons(st barState, ascii bool) (spare []barPart, labels []string, shut string) {
-	fold, float, zoom := "[-]", "[^]", "[□]"
+	fold, float, zoom, dock := " ▾ ", " ⧉ ", " ⤢ ", " ⤓ "
+	if ascii {
+		fold, float, zoom, dock = "[-]", "[^]", "[z]", "[v]"
+	}
 	if st.collapsed {
-		fold = "[+]"
+		fold = " ▸ "
+		if ascii {
+			fold = "[+]"
+		}
 	}
 	verb := "float"
 	if st.floating {
-		float, verb = "[v]", "dock"
-	}
-	if ascii {
-		zoom = "[z]"
+		float, verb = dock, "dock"
 	}
 	spare, labels = []barPart{{verb: "collapse"}}, []string{fold}
 	if !st.held {
-		spare, labels, shut = append(spare, barPart{verb: verb}), append(labels, float), "[x]"
+		spare, labels, shut = append(spare, barPart{verb: verb}), append(labels, float), gpcell.CloseMark(ascii)
 	}
 	return append(spare, barPart{verb: "zoom"}), append(labels, zoom), shut
 }
@@ -97,24 +101,29 @@ func drawPanelBar(g *layout.Grid, at layout.Rect, tabs []barTab, active string, 
 	if len(tabs) == 0 || at.W <= 0 || at.Y < 0 || at.Y >= g.H {
 		return nil
 	}
-	line, more, sep := '─', "…", " │ "
+	line, more := '─', "⋯"
 	if ascii {
-		line, more, sep = '-', "...", " | "
+		line, more = '-', "..."
 	}
 	rule := layout.Attr{Dim: true}
-	on := layout.Attr{Bold: true}
-	off := layout.Attr{Dim: true}
+	on, off := gpcell.Chip(depth, gpcell.ChipFront), gpcell.Chip(depth, gpcell.ChipQuiet)
 	if focused {
-		on = layout.Attr{Reverse: true, Bold: true}
-		if depth >= 256 {
-			on = layout.Attr{FG: layout.Color{Kind: layout.RGB}, BG: snapYellow, Bold: true}
-		}
+		on = gpcell.Chip(depth, gpcell.ChipOn)
 		rule = layout.Attr{}
 		if depth >= 256 {
 			rule = layout.Attr{FG: snapYellow}
 		}
 	}
 	end := min(at.X+at.W, g.W)
+	// with colours the bar is a tinted strip and each tab a filled shape standing on it
+	tinted := !ascii && depth >= 256
+	if tinted {
+		line = ' '
+		rule = layout.Attr{BG: layout.Color{Kind: layout.RGB, R: 24, G: 26, B: 36}}
+		if focused {
+			rule.BG = layout.Color{Kind: layout.RGB, R: 52, G: 44, B: 14}
+		}
+	}
 	for x := at.X; x < end; x++ {
 		g.Set(x, at.Y, layout.Cell{R: line, A: rule})
 	}
@@ -137,6 +146,10 @@ func drawPanelBar(g *layout.Grid, at layout.Rect, tabs []barTab, active string, 
 			}
 			s = mark + s
 		}
+		// without colour the tab in front of several is told by brackets
+		if ascii && len(tabs) > 1 && t.key == active {
+			return "[" + s + "]"
+		}
 		return " " + s + " "
 	}
 	var out []barPart
@@ -151,7 +164,7 @@ func drawPanelBar(g *layout.Grid, at layout.Rect, tabs []barTab, active string, 
 	for i, t := range tabs {
 		full += len([]rune(name(t)))
 		if i > 0 {
-			full += len([]rune(sep)) - 2
+			full++
 		}
 	}
 	// all of the spare buttons or none: they show only while every name still reads in full
@@ -170,7 +183,7 @@ func drawPanelBar(g *layout.Grid, at layout.Rect, tabs []barTab, active string, 
 		for i := from; i <= to; i++ {
 			n += len([]rune(name(tabs[i])))
 			if i > from {
-				n += len([]rune(sep)) - 2
+				n++
 			}
 		}
 		if left := len(tabs) - (to - from + 1); left > 0 {
@@ -200,7 +213,7 @@ func drawPanelBar(g *layout.Grid, at layout.Rect, tabs []barTab, active string, 
 	for i := from; i <= to; i++ {
 		t := tabs[i]
 		if i > from {
-			put(strings.TrimSpace(sep), rule)
+			put(string(line), rule) // the bar shows between two tabs
 		}
 		a := off
 		if t.key == active {
@@ -212,6 +225,12 @@ func drawPanelBar(g *layout.Grid, at layout.Rect, tabs []barTab, active string, 
 			s = string([]rune(s)[:limit-x-1]) + "~"
 		}
 		w := put(s, a)
+		if tinted && w > 2 {
+			// half blocks round the ends off
+			edge := layout.Attr{FG: a.BG, BG: rule.BG}
+			g.Set(x0, at.Y, layout.Cell{R: '▐', A: edge})
+			g.Set(x0+w-1, at.Y, layout.Cell{R: '▌', A: edge})
+		}
 		out = append(out, barPart{key: t.key, r: layout.Rect{X: x0, Y: at.Y, W: w, H: 1}})
 	}
 	if left := len(tabs) - (to - from + 1); left > 0 {
@@ -223,7 +242,11 @@ func drawPanelBar(g *layout.Grid, at layout.Rect, tabs []barTab, active string, 
 		x, limit = end-bn-sn-sw-1, end
 		add := func(s string, p barPart) {
 			x0 := x
-			w := put(s, layout.Attr{Bold: true})
+			a := gpcell.Chip(depth, gpcell.ChipIdle)
+			if p.verb == "close" && focused {
+				a = gpcell.Chip(depth, gpcell.ChipDanger)
+			}
+			w := put(s, a)
 			p.key, p.r = active, layout.Rect{X: x0, Y: at.Y, W: w, H: 1}
 			out = append(out, p)
 		}
@@ -461,6 +484,13 @@ func (c *Client) snapDrawMenu(g *layout.Grid, over []bool) {
 			over[py*g.W+px] = true
 		}
 	}
+	fill, info, pick := layout.Attr{}, layout.Attr{Dim: true}, layout.Attr{Reverse: true, Bold: true}
+	if c.ui.Depth >= 256 {
+		fill = gpcell.Chip(c.ui.Depth, gpcell.ChipIdle)
+		fill.Bold = false
+		info, pick = gpcell.Chip(c.ui.Depth, gpcell.ChipQuiet), gpcell.Chip(c.ui.Depth, gpcell.ChipOn)
+		info.BG = fill.BG
+	}
 	for py := 0; py < h; py++ {
 		for px := 0; px < w; px++ {
 			r := ' '
@@ -478,18 +508,19 @@ func (c *Client) snapDrawMenu(g *layout.Grid, over []bool) {
 			case px == 0 || px == w-1:
 				r = vl
 			}
-			set(x+px, y+py, r, layout.Attr{})
+			set(x+px, y+py, r, fill)
 		}
 	}
 	for row := 0; row < rows && m.top+row < len(m.items); row++ {
 		it := m.items[m.top+row]
-		a := layout.Attr{Bold: true}
+		a := fill
+		a.Bold = true
 		if it.run == nil {
-			a = layout.Attr{Dim: true}
+			a = info
 		}
 		label := []rune(" " + it.label)
 		if m.top+row == m.sel {
-			a = layout.Attr{Reverse: true, Bold: true}
+			a = pick
 		}
 		for px := 1; px < w-1; px++ {
 			r := ' '

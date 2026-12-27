@@ -70,7 +70,7 @@ func TestGMCPPlusWidgetKeys(t *testing.T) {
 		t.Fatal("move by key:", zone)
 	}
 	run("/widget list")
-	waitScreen(t, c, scr, strings.ToUpper(key)+"  [x] Where am I")
+	waitScreen(t, c, scr, strings.ToUpper(key)+"  ☑ Where am I")
 	run("/hints off")
 	gone(t, c, scr, shown)
 	run("/hints on")

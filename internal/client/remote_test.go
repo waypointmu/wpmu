@@ -91,7 +91,7 @@ func TestRemoteControlIsThePlayers(t *testing.T) {
 	c.Flush()
 	var x, y int
 	for row, l := range strings.Split(scr.Text(), "\n") {
-		if i := strings.Index(l, "[install]"); i >= 0 {
+		if i := strings.Index(l, " install "); i >= 0 {
 			x, y = len([]rune(l[:i]))+1, row
 		}
 	}

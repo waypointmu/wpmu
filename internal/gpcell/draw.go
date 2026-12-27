@@ -364,7 +364,11 @@ func (r *renderer) viewSwitch() []item {
 		default:
 			it.text, it.action, it.label = "Text Only", "view:"+v, "show the text only"
 		}
-		if len(out) > 0 {
+		chips := !o.ASCII && o.Depth >= layout.Depth256
+		if chips {
+			it.text = " " + it.text + " "
+		}
+		if len(out) > 0 && !chips {
 			sep := "│"
 			if o.ASCII {
 				sep = "|"
@@ -399,7 +403,16 @@ func (r *renderer) flowItems(w, rows int, items []item, a layout.Attr) *canvas {
 				s.Reverse = true
 			}
 		}
-		if it.action != "" && r.focused("bar:"+it.action) {
+		focus := it.action != "" && r.focused("bar:"+it.action)
+		if it.view && !r.o.ASCII && r.o.Depth >= layout.Depth256 {
+			// a segmented control: what is seen is filled
+			tone := ChipIdle
+			if it.on {
+				tone = ChipOn
+			}
+			s = Chip(r.o.Depth, tone)
+			s.Underline = focus
+		} else if focus {
 			s.Reverse = !s.Reverse
 		}
 		if p.y < cv.g.H {
@@ -717,7 +730,7 @@ func closeBox(cv *canvas, p *gplus.PlacedWidget, x, y int, under bool) {
 		why = p.Name + " is locked: /widget unlock " + p.ID + " first."
 	}
 	a.Underline = under // the title's underline runs on under its key and [x]
-	cv.text(x, y, closeWidth, "[x]", a)
+	cv.text(x, y, closeWidth, CloseMark(cv.ascii), a)
 	id := "remove:" + p.ID
 	cv.ctl = append(cv.ctl, Control{ID: id, Kind: "close", Action: id, Label: p.Name, Disabled: p.Locked, Why: why,
 		Rect: layout.Rect{X: x, Y: y, W: closeWidth, H: 1}})
@@ -812,7 +825,11 @@ func (r *renderer) widget(cv *canvas, b box, at layout.Rect) {
 		}
 		name := Clean(heading)
 		if p.Collapsed {
-			name += " [+]"
+			if cv.ascii {
+				name += " [+]"
+			} else {
+				name += " ▸"
+			}
 		}
 		key := r.keyOf(p)
 		if key != "" && at.W < len(key)+closeWidth {

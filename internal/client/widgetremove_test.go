@@ -56,8 +56,8 @@ func TestGMCPPlusRemoveWidget(t *testing.T) {
 			if i < 0 {
 				continue
 			}
-			if from > 0 { // the first "…" after the name
-				j := strings.Index(line[i:], "…")
+			if from > 0 { // the first "⋯" after the name
+				j := strings.Index(line[i:], "⋯")
 				if j < 0 {
 					continue
 				}

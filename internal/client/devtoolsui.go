@@ -296,10 +296,13 @@ func (c *Client) dtDraw(v *dtView, g *layout.Grid, x0, x1 int) {
 	}
 	// the title's close and zoom buttons, clickable
 	btn := "[z] [x]"
-	dtPut(g, x1-len(btn)-1, 0, x1, btn, title)
-	v.hit(layout.Rect{X: x1 - len(btn) - 1, Y: 0, W: 3, H: 1}, func() { v.zoom = !v.zoom })
+	if !c.asciiOnly() {
+		btn = " ⤢  ✕ "
+	}
+	dtPut(g, x1-len([]rune(btn))-1, 0, x1, btn, title)
+	v.hit(layout.Rect{X: x1 - len([]rune(btn)) - 1, Y: 0, W: 3, H: 1}, func() { v.zoom = !v.zoom })
 	v.hit(layout.Rect{X: x1 - 4, Y: 0, W: 3, H: 1}, func() { c.devtoolsClose() })
-	x1t := x1 - len(btn) - 2
+	x1t := x1 - len([]rune(btn)) - 2
 	x := dtPut(g, x0, 0, x1t, mark+v.focusText()+" ", title)
 	state := "● rec"
 	if v.paused {

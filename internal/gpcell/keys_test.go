@@ -35,17 +35,17 @@ func TestKeysInTitles(t *testing.T) {
 	for _, x := range []struct {
 		w    int
 		want string
-	}{{20, "Helm stick     A1[x]"}, {12, "Helm … A1[x]"}, {6, " A1[x]"}, {5, "A1[x]"}} {
+	}{{20, "Helm stick     A1 ✕ "}, {12, "Helm … A1 ✕ "}, {6, " A1 ✕ "}, {5, "A1 ✕ "}} {
 		if got := line(x.w, keys, helm); got != x.want {
 			t.Errorf("%d: %q, want %q", x.w, got, x.want)
 		}
 	}
-	if got := line(20, nil, helm); got != "Helm stick       [x]" {
+	if got := line(20, nil, helm); got != "Helm stick        ✕ " {
 		t.Errorf("hints off: %q", got)
 	}
 	for _, w := range []int{60, 34, 30} {
 		got := line(w, keys, tabs...)
-		for _, k := range []string{"A1[x]", "A2[x]", "A12[x]"} {
+		for _, k := range []string{"A1 ✕ ", "A2 ✕ ", "A12 ✕ "} {
 			if !strings.Contains(got, k) {
 				t.Errorf("tabs at %d: %q lacks %s", w, got, k)
 			}

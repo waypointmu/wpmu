@@ -270,7 +270,11 @@ func (c *Client) askSyncSurface() {
 	}
 	var head []askWord
 	for i, b := range n.buttons {
-		head = append(head, askWord{"[" + b.label + "]", i + 1})
+		label := "[" + b.label + "]"
+		if !c.asciiOnly() {
+			label = " " + b.label + " "
+		}
+		head = append(head, askWord{label, i + 1})
 	}
 	for _, f := range strings.Fields(n.title) {
 		head = append(head, askWord{text: f})
@@ -305,7 +309,7 @@ func (c *Client) askSyncSurface() {
 		text.H = max(y0-text.Y, 1)
 	}
 	base := layout.Attr{FG: layout.Color{Kind: layout.ANSI, N: 0}, BG: layout.Color{Kind: layout.ANSI, N: 11}}
-	button := layout.Attr{FG: layout.Color{Kind: layout.ANSI, N: 15}, BG: layout.Color{Kind: layout.ANSI, N: 4}, Bold: true}
+	button := gpcell.Chip(c.ui.Depth, gpcell.ChipFront)
 	if c.ui.Depth < layout.Depth256 {
 		base, button = layout.Attr{Reverse: true}, layout.Attr{Bold: true, Underline: true}
 	}

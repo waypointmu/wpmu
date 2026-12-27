@@ -115,10 +115,7 @@ func gpWidget(list []gplus.WidgetInfo, keys map[string]string, args []string) (w
 }
 
 func widgetLine(x gplus.WidgetInfo, key string) string {
-	mark := "[ ]"
-	if x.Chosen {
-		mark = "[x]"
-	}
+	mark := gpcell.CheckMark(x.Chosen, false)
 	extra := ""
 	if x.Chosen {
 		extra = "  " + x.Zone
@@ -646,10 +643,7 @@ func (c *Client) gpDrawPicker() {
 		if len(list)+i == p.sel {
 			at = len(lines)
 		}
-		mark := "[ ]"
-		if x.Enabled && len(c.gpOwnClosed(x)) == 0 {
-			mark = "[x]"
-		}
+		mark := gpcell.CheckMark(x.Enabled && len(c.gpOwnClosed(x)) == 0, c.asciiOnly())
 		lines = append(lines, line{fmt.Sprintf("     %s %s", mark, x.Title()), len(list) + i})
 	}
 	w := max(min(c.ui.W-2, 72), 10)
@@ -674,7 +668,7 @@ func (c *Client) gpDrawPicker() {
 			g.Set(x, y, cl)
 		}
 	}
-	put(0, "Widgets here", layout.Attr{Reverse: true, Bold: true})
+	put(0, " Widgets here", gpcell.Chip(c.ui.Depth, gpcell.ChipFront))
 	cur := 1
 	p.rows = p.rows[:0]
 	for i := 0; i < rows; i++ {
@@ -687,7 +681,7 @@ func (c *Client) gpDrawPicker() {
 		case l.item < 0:
 			a.Bold = true
 		case l.item == p.sel:
-			a.Reverse = true
+			a = gpcell.Chip(c.ui.Depth, gpcell.ChipOn)
 			cur = i + 1
 		}
 		put(i+1, l.text, a)

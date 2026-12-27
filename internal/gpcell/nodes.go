@@ -663,6 +663,10 @@ func (r *renderer) node(cv *canvas, n *gplus.Node, at layout.Rect, c ctx) {
 		}
 	case "button", "toggle":
 		s := buttonText(n)
+		if !cv.ascii && n.Widget == "toggle" {
+			v, _ := n.Props["value"].(bool)
+			s = CheckMark(v, false) + s[3:]
+		}
 		a := r.toned(n, c.s, c.s.accent)
 		on, ok := n.Props["enabled"].(bool)
 		disabled := n.Disabled || ok && !on

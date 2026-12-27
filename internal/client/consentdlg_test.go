@@ -53,7 +53,7 @@ func TestPermDialog(t *testing.T) {
 	}
 	// "/" sets it aside for a command; Enter on the empty line brings it back
 	press(time.Second, "/")
-	waitScreen(t, c, scr, "[Review]")
+	waitScreen(t, c, scr, " Review ")
 	press(time.Second, "\x7f", "\r")
 	waitScreen(t, c, scr, "> Don't allow <")
 	if len(got) != 0 {
