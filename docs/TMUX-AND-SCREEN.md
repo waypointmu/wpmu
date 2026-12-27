@@ -254,52 +254,57 @@ set -g prefix2 None
 unbind-key C-b
 bind-key a send-prefix             # Ctrl-A a types Ctrl-A
 bind-key C-a last-window           # last window
-bind-key l last-window
+# Each pair below works with Ctrl let go or held down, as in screen
 bind-key c new-window              # new window
 bind-key C-c new-window
-bind-key C new-session             # new session
 bind-key n next-window             # next window
-bind-key Space next-window
 bind-key C-n next-window
+bind-key Space next-window
+bind-key C-Space next-window
 bind-key p previous-window         # previous window
-bind-key BSpace previous-window
 bind-key C-p previous-window
+bind-key BSpace previous-window
+bind-key C-h previous-window
+bind-key w choose-window           # window list
+bind-key C-w choose-window
+bind-key k confirm-before -p "kill window #W? (y/n)" kill-window
+bind-key C-k confirm-before -p "kill window #W? (y/n)" kill-window
+bind-key d detach-client           # detach
+bind-key C-d detach-client
+bind-key D detach-client -P        # detach and log out
+bind-key l refresh-client          # redraw
+bind-key C-l refresh-client
+bind-key x lock-session            # lock (needs the lock program)
+bind-key C-x lock-session
+bind-key z suspend-client          # suspend
+bind-key C-z suspend-client
+bind-key t clock-mode              # clock
+bind-key C-t clock-mode
+bind-key m show-messages           # past messages
+bind-key C-m show-messages
+bind-key [ copy-mode               # copy and scroll
+bind-key Escape copy-mode          # also Ctrl-A Ctrl-[
+bind-key ] paste-buffer            # paste
+bind-key C-] paste-buffer
+# the rest
 bind-key '"' choose-window         # window list
-bind-key w choose-window
-bind-key "'" command-prompt -p "window:" "select-window -t '%%'"  # go to window
-bind-key A command-prompt -I "#W" "rename-window '%%'"  # rename window
-bind-key k confirm-before -p "kill window #W? (y/n)" kill-window  # close window
-bind-key x kill-pane               # close pane
+bind-key "'" command-prompt -p "window:" "select-window -t '%%'"
+bind-key A command-prompt -I "#W" "rename-window '%%'"
+bind-key C-\\ confirm-before -p "quit and close everything? (y/n)" kill-session
+bind-key ? list-keys               # list keys
 bind-key S split-window -v         # split top/bottom
 bind-key | split-window -h         # split left/right
-bind-key % split-window -h
 bind-key Tab select-pane -t :.+    # move between panes
-bind-key o select-pane -t :.+
-bind-key Up select-pane -U
-bind-key Down select-pane -D
-bind-key Left select-pane -L
-bind-key Right select-pane -R
+bind-key Q resize-pane -Z          # show only this pane
+bind-key X break-pane -d           # take this pane out of the split
 bind-key -r S-Up resize-pane -U 4  # resize: Shift+arrows
 bind-key -r S-Down resize-pane -D 4
 bind-key -r S-Left resize-pane -L 8
 bind-key -r S-Right resize-pane -R 8
-bind-key [ copy-mode               # copy and scroll
-bind-key Escape copy-mode
-bind-key ] paste-buffer
-bind-key d detach-client           # detach
-bind-key C-d detach-client
-bind-key ? list-keys               # list keys
-set -g base-index 1                # count from 1
+set -g base-index 1                # count from 1 (screen starts at 0)
 setw -g pane-base-index 1
 set -g renumber-windows on
 set -g history-limit 50000         # scrollback lines
-# same keys with Ctrl still held down
-bind-key C-Space next-window
-bind-key C-h previous-window
-bind-key C-w choose-window
-bind-key C-k confirm-before -p "kill window #W? (y/n)" kill-window
-bind-key C-] paste-buffer
-bind-key C-l refresh-client                        # redraw the screen
 ```
 
 Then run `tmux source-file ~/.tmux.conf`, or start tmux again. One difference remains: tmux keeps your split
