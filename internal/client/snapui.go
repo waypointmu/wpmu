@@ -38,7 +38,9 @@ func (c *Client) snapSyncSurface() {
 	widgets := c.snapCollect()
 	c.snap.widgets = widgets
 	c.checkPkgLayout(world, widgets)
-	if len(widgets) == 0 && c.snap.edit == nil {
+	// the game's view switch has its row over the widgets (gpview.go)
+	arranged := c.gpArranged(c.fg())
+	if len(widgets) == 0 && c.snap.edit == nil && !arranged {
 		c.snap.menu = nil
 		c.snap.shown = c.snap.shown[:0]
 		return
@@ -53,10 +55,9 @@ func (c *Client) snapSyncSurface() {
 	if w < 20 || h < 5 {
 		return
 	}
-	// the game's view switch has its row over the widgets (gpview.go)
 	top := 0
-	if c.gpArranged(c.fg()) {
-		top = 1
+	if arranged {
+		top = c.gpViewBar(c.fg(), w).Grid.H
 	}
 	c.snap.top = top
 	grid, over := layout.NewGrid(w, h-top), make([]bool, w*(h-top))
@@ -321,7 +322,7 @@ type gpWidgets struct{}
 
 func (gpWidgets) widgets(c *Client) []snapWidget {
 	s := c.fg()
-	if !c.gpArranged(s) {
+	if !c.gpArranged(s) || c.gpModel(s.gpv).Presentation == gplus.TextOnly {
 		return nil
 	}
 	var out []snapWidget
@@ -382,13 +383,20 @@ func (gpWidgets) draw(c *Client, w snapWidget, r layout.Rect, focused bool, g *l
 	return hits
 }
 
-// gpArranged reports whether s's GMCP+ presentation is widgets alone, which the arrangement shows.
+// gpArranged reports whether s's GMCP+ presentation has no screen, so the arrangement shows it:
+// the game's widgets and the player's own, or in the text view the player's own alone.
 func (c *Client) gpArranged(s *Session) bool {
 	if s == nil || s.gpv == nil || s.gpv.off || len(s.gpv.world.Packages()) == 0 {
 		return false
 	}
 	m := c.gpModel(s.gpv)
-	return len(m.Screens) == 0 && len(m.Notices) == 0 && len(m.Widgets) > 0 && m.Presentation != gplus.TextOnly
+	if len(m.Screens) > 0 {
+		return false
+	}
+	if m.Presentation != gplus.TextOnly && len(m.Widgets) > 0 {
+		return true
+	}
+	return len((pkgWidgets{}).widgets(c)) > 0
 }
 
 // snapStored is the world's saved arrangement, nil when the player has not arranged anything.

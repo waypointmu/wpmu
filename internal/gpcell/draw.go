@@ -317,14 +317,20 @@ type item struct {
 	view   bool // one of the view switch: the current one is shown pressed
 }
 
-// ViewBar is the client's line alone, for a host that lays out what is under it itself. Controls
-// are in the returned grid's cells.
+// ViewBar is the client's line alone, with the first notice under it, for a host that lays out
+// what is under it itself. Controls are in the returned grid's cells.
 func ViewBar(m *gplus.Model, o Options) Result {
 	if o.State == nil {
 		o.State = NewState()
 	}
 	r := &renderer{o: o, rev: m.Rev, m: m, budget: Budget, sizes: map[string][2]int{}, deadline: time.Now().Add(Budget)}
 	cv := r.bar2(max(o.W, 1), 1)
+	if len(m.Notices) > 0 {
+		bar, note := cv, r.notice(max(o.W, 1))
+		cv = newCanvas(max(o.W, 1), bar.g.H+note.g.H, o.ASCII, layout.Attr{})
+		cv.blit(bar, layout.Rect{W: cv.g.W, H: bar.g.H}, 0)
+		cv.blit(note, layout.Rect{Y: bar.g.H, W: cv.g.W, H: note.g.H}, 0)
+	}
 	return Result{Grid: cv.g, Controls: cv.ctl}
 }
 

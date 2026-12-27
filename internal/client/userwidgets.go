@@ -6,6 +6,7 @@ package client
 // new|on|off|delete does, and how a script of theirs is loaded and unloaded.
 
 import (
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -100,6 +101,14 @@ func (h widgetHost) ScriptLoaded(world, path string) bool {
 }
 
 func (h widgetHost) Packages() *mpkg.Manager { return h.c.pkgManager() }
+
+// WidgetDescriptors makes the installed packages' own widgets (Chat, Vitals, Map, Room) known.
+func (h widgetHost) WidgetDescriptors() map[string]json.RawMessage {
+	if h.c.run == nil { // no loop yet, so no package manager
+		return nil
+	}
+	return h.c.pkgManager().WidgetDescriptors()
+}
 
 func (h widgetHost) Worlds() []string {
 	var out []string

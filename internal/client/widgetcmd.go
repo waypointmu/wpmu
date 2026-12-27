@@ -7,6 +7,7 @@ package client
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -311,7 +312,7 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 		if c.readerAlt("widget") {
 			return ok()
 		}
-		if len(list) == 0 {
+		if len(list) == 0 && len(c.gpOwnWidgets()) == 0 {
 			return fail("no widgets are offered here.")
 		}
 		c.gpOpenPicker(s)
@@ -535,11 +536,57 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 
 // ---- the picker ----
 
+// It lists the game's widgets and, under a rule, the player's own (userwidgets.go).
 type gpPicker struct {
 	s     *Session
 	sel   int
 	off   int
-	typed string // the start of a key being typed
+	typed string      // the start of a key being typed
+	at    layout.Rect // where it was drawn
+	rows  []int       // the entry on each of its rows under the title, -1 for none
+}
+
+// gpOwnWidgets are the player's own widgets as the graphical client's picker lists them: what
+// can be switched here.
+func (c *Client) gpOwnWidgets() []widgetset.Status {
+	list, err := c.userWidgets().List(c.jsWorld())
+	if err != nil {
+		return nil
+	}
+	return slices.DeleteFunc(list, func(w widgetset.Status) bool { return w.Missing != "" && !w.Enabled })
+}
+
+// gpOwnClosed are the panels of a widget of the player's that the arrangement holds closed.
+func (c *Client) gpOwnClosed(w widgetset.Status) []string {
+	if c.snap.arr == nil {
+		return nil
+	}
+	var out []string
+	for _, x := range c.snap.widgets {
+		if x.pkg && slices.Contains(c.snap.arr.Closed, x.key) &&
+			(w.Package != "" && x.origin == w.Package || w.Script != "" && x.origin == "" && strings.EqualFold(x.title, w.Title())) {
+			out = append(out, x.key)
+		}
+	}
+	return out
+}
+
+// gpOwnSwitch turns a widget of the player's on or off in this world; one that is on but closed
+// comes back.
+func (c *Client) gpOwnSwitch(w widgetset.Status) error {
+	closed := c.gpOwnClosed(w)
+	var err error
+	switch {
+	case !w.Enabled:
+		_, err = c.userWidgets().On(c.jsWorld(), w.ID, false)
+	case len(closed) == 0:
+		_, err = c.userWidgets().Off(c.jsWorld(), w.ID, false)
+		return err
+	}
+	for _, key := range closed {
+		c.snapDo("show", key)
+	}
+	return err
 }
 
 func (c *Client) gpOpenPicker(s *Session) {
@@ -564,12 +611,13 @@ func (c *Client) gpDrawPicker() {
 	if p == nil || p.s != c.fg() || p.s.gpv == nil {
 		return
 	}
-	list := p.s.gpv.world.Catalogue()
-	if len(list) == 0 {
+	list, own := p.s.gpv.world.Catalogue(), c.gpOwnWidgets()
+	n := len(list) + len(own)
+	if n == 0 {
 		c.gpClosePicker()
 		return
 	}
-	p.sel = max(min(p.sel, len(list)-1), 0)
+	p.sel = max(min(p.sel, n-1), 0)
 	type line struct {
 		text string
 		item int
@@ -587,9 +635,26 @@ func (c *Client) gpDrawPicker() {
 		}
 		lines = append(lines, line{" " + widgetLine(x, keys[x.ID]), i})
 	}
+	if len(list) > 0 && len(own) > 0 {
+		rule := "─"
+		if c.asciiOnly() {
+			rule = "-"
+		}
+		lines = append(lines, line{strings.Repeat(rule, 72), -1})
+	}
+	for i, x := range own {
+		if len(list)+i == p.sel {
+			at = len(lines)
+		}
+		mark := "[ ]"
+		if x.Enabled && len(c.gpOwnClosed(x)) == 0 {
+			mark = "[x]"
+		}
+		lines = append(lines, line{fmt.Sprintf("     %s %s", mark, x.Title()), len(list) + i})
+	}
 	w := max(min(c.ui.W-2, 72), 10)
 	h := max(min(len(lines)+3, c.ui.OutRows()), 4)
-	rows := h - 3
+	rows := h - 2
 	p.off = max(min(p.off, at, len(lines)-rows), 0, min(at-rows+1, len(lines)-rows))
 	g := layout.NewGrid(w, h)
 	side := '│'
@@ -611,8 +676,9 @@ func (c *Client) gpDrawPicker() {
 	}
 	put(0, "Widgets here", layout.Attr{Reverse: true, Bold: true})
 	cur := 1
+	p.rows = p.rows[:0]
 	for i := 0; i < rows; i++ {
-		var l line
+		l := line{item: -1}
 		if p.off+i < len(lines) {
 			l = lines[p.off+i]
 		}
@@ -625,12 +691,29 @@ func (c *Client) gpDrawPicker() {
 			cur = i + 1
 		}
 		put(i+1, l.text, a)
+		p.rows = append(p.rows, l.item)
 	}
-	put(h-2, pickerHelp, layout.Attr{Dim: true})
-	view := p.s.gpv.world.Model()
-	p.s.gpv.model, p.s.gpv.dirty = view, false
-	put(h-1, "view: "+view.Presentation+"   (shown in the widgets view, or when pinned)", layout.Attr{Dim: true})
-	c.ui.Overlay = &ui.Overlay{X: max((c.ui.W-w)/2, 0), Y: max((c.ui.OutRows()-h)/2, 0), Grid: g, CurX: 1, CurY: cur}
+	put(h-1, pickerHelp, layout.Attr{Dim: true})
+	p.at = layout.Rect{X: max((c.ui.W-w)/2, 0), Y: max((c.ui.OutRows()-h)/2, 0), W: w, H: h}
+	c.ui.Overlay = &ui.Overlay{X: p.at.X, Y: p.at.Y, Grid: g, CurX: 1, CurY: cur}
+}
+
+// gpPickerMouse: a click switches an entry, the wheel moves, a click outside closes.
+func (c *Client) gpPickerMouse(b, x, y int) {
+	p := c.gp.picker
+	switch {
+	case b&64 != 0:
+		p.sel = max(p.sel+b&3*2-1, 0)
+		c.scheduleRender()
+	case b&(3|32) != 0:
+	case !inRect(p.at, x, y):
+		c.gpClosePicker()
+	default:
+		if i := y - p.at.Y - 1; i >= 0 && i < len(p.rows) && p.rows[i] >= 0 {
+			p.sel = p.rows[i]
+			c.gpPickerKeys(" ")
+		}
+	}
 }
 
 // gpPickerKeys takes every key while the picker is open.
@@ -644,13 +727,17 @@ func (c *Client) gpPickerKeys(raw string) bool {
 		return false
 	}
 	s, w := p.s, p.s.gpv.world
-	list := w.Catalogue()
-	if len(list) == 0 {
+	list, own := w.Catalogue(), c.gpOwnWidgets()
+	n := len(list) + len(own)
+	if n == 0 {
 		c.gpClosePicker()
 		return true
 	}
-	p.sel = max(min(p.sel, len(list)-1), 0)
-	x := list[p.sel]
+	p.sel = max(min(p.sel, n-1), 0)
+	var x gplus.WidgetInfo // the game's entry under the cursor, none on the player's own
+	if p.sel < len(list) {
+		x = list[p.sel]
+	}
 	var err error
 	name := gpKeyNames[raw]
 	if c.gpPickerJump(p, list, raw) {
@@ -664,7 +751,13 @@ func (c *Client) gpPickerKeys(raw string) bool {
 	case name == "up":
 		p.sel = max(p.sel-1, 0)
 	case name == "down":
-		p.sel = min(p.sel+1, len(list)-1)
+		p.sel = min(p.sel+1, n-1)
+	case name == "space" && p.sel >= len(list):
+		err = c.gpOwnSwitch(own[p.sel-len(list)])
+	case raw == "v":
+		m := w.Model()
+		err = w.SetView(nextOf(m.Available, m.Presentation))
+	case p.sel >= len(list): // the rest is about a game's widget
 	case name == "space":
 		if x.Chosen {
 			err = c.gpRemove(s, x.ID, false)
@@ -694,9 +787,6 @@ func (c *Client) gpPickerKeys(raw string) bool {
 		}
 	case raw == "p":
 		err = w.Pin(x.ID, !x.Pinned)
-	case raw == "v":
-		m := w.Model()
-		err = w.SetView(nextOf(m.Available, m.Presentation))
 	}
 	c.gpError(s, err)
 	s.gpv.dirty = true

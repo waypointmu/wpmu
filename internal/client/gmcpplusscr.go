@@ -528,9 +528,7 @@ func (c *Client) gpAction(s *Session, action string) {
 		c.gpError(s, v.world.SetView(arg))
 	case "widgets":
 		if !v.off && c.gpModel(v).Presentation == gplus.Widgets {
-			if len(v.world.Catalogue()) > 0 {
-				c.gpOpenPicker(s)
-			}
+			c.gpOpenPicker(s) // it closes itself when there is nothing to list
 			break
 		}
 		v.off = false

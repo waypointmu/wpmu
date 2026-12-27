@@ -638,7 +638,8 @@ func writeStarter(path, kind string) bool {
 // Start begins event processing (keys, resizes, startup connection and
 // commands). It returns immediately; wait on Done.
 func (c *Client) Start() {
-	c.rcStart() // remotectl.go: before any connection
+	c.rcStart()                                            // remotectl.go: before any connection
+	c.Post(func(*gtfparser.Interp) { c.installShipped() }) // packages.go: the standard widgets
 	if c.restored != nil {
 		c.startRestored()
 		c.Post(func(*gtfparser.Interp) {

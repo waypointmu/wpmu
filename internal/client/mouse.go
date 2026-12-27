@@ -35,6 +35,11 @@ func (c *Client) mouseHit(b, x, y int) bool {
 		c.afterTask()
 		return true
 	}
+	if c.gp.picker != nil { // modal too (widgetcmd.go)
+		c.gpPickerMouse(b, x, y)
+		c.afterTask()
+		return true
+	}
 	if c.snapMouse(b, x, y, false) { // widgets (snapui.go)
 		return true
 	}

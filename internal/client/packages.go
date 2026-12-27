@@ -15,6 +15,7 @@ package client
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/waypointmu/gmcpkg"
@@ -25,6 +26,7 @@ import (
 	"github.com/waypointmu/waypointmu/lang/lua/mudlet"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/pkg"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/wpmu/internal/gpcell"
@@ -65,7 +67,7 @@ func (c *Client) pkgManager() *mpkg.Manager {
 		},
 		JS:         c.jsPackageTarget,
 		TF:         clientTF{c},
-		Std:        mpkg.StdOptions{HTTP: gmcpkg.HTTPOptions{Client: c.cfg.HTTP}, Version: Version, Skins: true}, // GMCP+ looks are drawn too
+		Std:        mpkg.StdOptions{HTTP: gmcpkg.HTTPOptions{Client: c.cfg.HTTP}, Version: Version, Skins: true, Shipped: pkg.ShippedIDs()}, // GMCP+ looks are drawn too
 		Stopped:    c.scriptsDisabled,
 		Forget:     c.forgetPackageGrant,
 		Output:     c.pkgOutput,
@@ -218,6 +220,40 @@ func (c *Client) startClientWide() {
 		}
 	}
 	c.pkgManager().StartClientWide()
+}
+
+// installShipped installs the packages that came with the program (the standard widgets), as the
+// graphical client does: all but the libraries, which seedShippedLibs has put in place. Call it
+// on the loop.
+func (c *Client) installShipped() {
+	if c.boot != nil {
+		if mode := c.boot.Mode(); mode.Safe || mode.NoExt {
+			return
+		}
+	}
+	var archives [][]byte
+	for _, sp := range pkg.ReadShipped() {
+		if !slices.ContainsFunc(libNeeds, func(n pkg.Need) bool { return sp.ID == pkg.LibNamespace+n.ID }) {
+			archives = append(archives, sp.Data)
+		}
+	}
+	if len(archives) == 0 {
+		return
+	}
+	c.pkgManager().InstallShippedSet(archives, func(id, msg string, err error) {
+		switch {
+		case err != nil:
+			c.pkgOutput("", "% The package "+id+" that came with wpmu could not be installed: "+err.Error())
+		case msg != "":
+			c.pkgOutput("", msg)
+		}
+	}, func([]string) {
+		c.startClientWide()
+		for _, world := range (widgetHost{c}).Worlds() {
+			c.syncUserWidgets(world)
+		}
+		c.afterTask()
+	})
 }
 
 // jsPackageTarget is a world's JavaScript runtime as the package manager loads into it (""

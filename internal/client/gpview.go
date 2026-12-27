@@ -24,27 +24,30 @@ func (c *Client) gpViewBar(s *Session, w int) gpcell.Result {
 		Focused: c.snap.viewFocus != "", Developer: c.gpDeveloper(), Widgets: len(v.world.Catalogue()) > 0})
 }
 
-// gpViewRow puts the switch in a row above a drawn arrangement.
+// gpViewRow puts the switch (and a notice under it) in rows above a drawn arrangement.
 func (c *Client) gpViewRow(g *layout.Grid, over []bool) (*layout.Grid, []bool) {
-	full, all := layout.NewGrid(g.W, g.H+1), make([]bool, g.W*(g.H+1))
-	bar := c.gpViewBar(c.fg(), g.W)
+	bar := c.gpViewBar(c.fg(), g.W).Grid
+	top := bar.H
+	full, all := layout.NewGrid(g.W, g.H+top), make([]bool, g.W*(g.H+top))
 	for x := range g.W {
-		if bar.Grid != nil && x < bar.Grid.W {
-			full.Set(x, 0, bar.Grid.At(x, 0))
+		for y := range top {
+			if x < bar.W {
+				full.Set(x, y, bar.At(x, y))
+			}
+			all[y*g.W+x] = true
 		}
-		all[x] = true
 		for y := range g.H {
-			full.Set(x, y+1, g.At(x, y))
-			all[(y+1)*g.W+x] = over[y*g.W+x]
+			full.Set(x, y+top, g.At(x, y))
+			all[(y+top)*g.W+x] = over[y*g.W+x]
 		}
 	}
 	return full, all
 }
 
-// gpViewClick is a press on the switch's row.
+// gpViewClick is a press on the switch's rows.
 func (c *Client) gpViewClick(b, x, y int, release bool) bool {
 	s := c.fg()
-	if release || b&(3|32|64) != 0 || y != 0 || s == nil || s.gpv == nil {
+	if release || b&(3|32|64) != 0 || y < 0 || y >= c.snap.top || s == nil || s.gpv == nil {
 		return false
 	}
 	c.snap.menu, c.snap.viewFocus = nil, ""

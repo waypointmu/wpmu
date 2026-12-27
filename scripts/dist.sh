@@ -75,7 +75,8 @@ cp docs/*.md "$stage/$d/lib/wpmu/docs/"
 printf '%s\n' "$ver" > "$stage/$d/lib/wpmu/VERSION"
 # the signed base libraries ride beside the program, in share/waypointmu/libs: a first start installs them with
 # no download, and what the user downloaded or updated in ~/.wpmu overrides them (waypointmu/pkg shipped.go)
-./scripts/shipped.sh "$stage/$d/share/waypointmu/libs" tf-lib cairn-tf help
+./scripts/shipped.sh "$stage/$d/share/waypointmu/libs" tf-lib cairn-tf help \
+  layout-core waypoint-art-kit waypoint-contrib waypoint-chat waypoint-vitals waypoint-mapper waypoint-room
 if [ "$os" = windows ]; then
   cp README.md LICENSE "$stage/$d/"
   # the unpacked folder is the install: lib/wpmu next to bin/ is found
