@@ -17,15 +17,16 @@ import (
 )
 
 type gpPicker struct {
-	s     *Session
-	sel   int    // the game's entries, then the player's own
-	typed string // the start of a key being typed
-	off   int
-	at    layout.Rect // where it was drawn
-	rows  []int       // the entry on each row inside it, -1 for none
-	sub   bool        // the choices of the selected entry are open
-	pick  int         // the choice selected in them
-	subAt layout.Rect
+	s      *Session
+	layout bool   // the menu under "Layout ▾" (layoutmenu.go), not the widgets'
+	sel    int    // the game's entries, then the player's own
+	typed  string // the start of a key being typed
+	off    int
+	at     layout.Rect // where it was drawn
+	rows   []int       // the entry on each row inside it, -1 for none
+	sub    bool        // the choices of the selected entry are open
+	pick   int         // the choice selected in them
+	subAt  layout.Rect
 }
 
 // menuChoice is one line of the menu beside a row.
@@ -87,7 +88,11 @@ func (c *Client) gpMenuAnchor(s *Session) (x, y int) {
 		lists = append(lists, c.gpViewBar(s, c.ui.W).Controls)
 	}
 	lists = append(lists, s.gpv.result.Controls)
-	for _, id := range []string{"bar:picker", "bar:widgets"} {
+	ids := []string{"bar:picker", "bar:widgets"}
+	if c.gp.picker != nil && c.gp.picker.layout {
+		ids = []string{"bar:layout"}
+	}
+	for _, id := range ids {
 		for _, list := range lists {
 			for _, k := range list {
 				if k.ID == id && k.Rect.W > 0 {
@@ -142,6 +147,10 @@ func (c *Client) menuBox(w, h int, fill layout.Attr, line func(row int) (string,
 func (c *Client) gpDrawPicker() {
 	p := c.gp.picker
 	if p == nil || p.s != c.fg() || p.s.gpv == nil {
+		return
+	}
+	if p.layout {
+		c.layoutMenuDraw(p)
 		return
 	}
 	game, own := c.gpMenuLists(p.s)
@@ -277,6 +286,10 @@ func (c *Client) gpDrawPicker() {
 // gpPickerMouse: pointing selects, a click switches or opens the choices, a click outside closes.
 func (c *Client) gpPickerMouse(b, x, y int) {
 	p := c.gp.picker
+	if p.layout {
+		c.layoutMenuMouse(p, b, x, y)
+		return
+	}
 	motion := b&32 != 0
 	switch {
 	case b&64 != 0:
@@ -325,6 +338,10 @@ func (c *Client) gpPickerKeys(raw string) bool {
 	if p.s != c.fg() || p.s.gpv == nil {
 		c.gpClosePicker()
 		return false
+	}
+	if p.layout {
+		c.layoutMenuKey(p, raw)
+		return true
 	}
 	s, w := p.s, p.s.gpv.world
 	game, own := c.gpMenuLists(s)

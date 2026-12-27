@@ -86,13 +86,13 @@ func TestTextKeepsItsSize(t *testing.T) {
 }
 
 func TestHidden(t *testing.T) {
-	for p, want := range map[string]string{gplus.Immersive: "Immersive View │ Widgets   │ Text Only", gplus.Widgets: "Immersive View │ Widgets   │ Text Only"} {
+	for p, want := range map[string]string{gplus.Immersive: "Immersive View │ Widgets   │ Text Only │ Layout ▾", gplus.Widgets: "Immersive View │ Widgets   │ Text Only │ Layout ▾"} {
 		for _, h := range []int{10, 20, 40} {
 			res := Draw(greedy(p), Options{W: 100, H: h, Hidden: true})
 			if res.Text.H != h-1 || res.Text.W != 100 {
 				t.Errorf("%s height %d: text %+v", p, h, res.Text)
 			}
-			if got := strings.TrimSpace(res.Grid.Row(0)); got != want || len(res.Controls) != 3 {
+			if got := strings.TrimSpace(res.Grid.Row(0)); got != want || len(res.Controls) != 4 {
 				t.Errorf("strip: %q, %d controls", got, len(res.Controls))
 			}
 		}

@@ -394,6 +394,23 @@ func (r *renderer) viewSwitch() []item {
 			out = append(out, item{view: true, text: mark, action: "picker", label: "choose widgets"})
 		}
 	}
+	if len(out) > 0 {
+		mark := "▾"
+		if o.ASCII {
+			mark = "v"
+		}
+		text := "Layout " + mark
+		if !o.ASCII && o.Depth >= layout.Depth256 {
+			text = " " + text + " "
+		} else {
+			sep := "│"
+			if o.ASCII {
+				sep = "|"
+			}
+			out = append(out, item{text: sep})
+		}
+		out = append(out, item{view: true, text: text, action: "layout", label: "arrange the panels"})
+	}
 	return out
 }
 

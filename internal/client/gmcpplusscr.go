@@ -536,6 +536,8 @@ func (c *Client) gpAction(s *Session, action string) {
 		c.gpScreenToggle(s)
 	case "picker":
 		c.gpOpenPicker(s)
+	case "layout":
+		c.gpOpenLayoutMenu(s)
 	case "view":
 		v.off = false
 		c.gpError(s, v.world.SetView(arg))
@@ -562,6 +564,7 @@ func (c *Client) gpAction(s *Session, action string) {
 		c.gpError(s, v.world.NeverOffer(arg, true))
 	case "remove":
 		c.gpError(s, c.gpRemove(s, arg, true))
+		v.focus = false // the next space or Enter typed must not remove the next one
 	case "title":
 		for _, p := range c.gpModel(v).Widgets {
 			if p.ID == arg {
@@ -621,6 +624,7 @@ func (c *Client) gpTitleKey(s *Session, k gpcell.Control, r rune) bool {
 			return true
 		}
 		err = c.gpRemove(s, id, true)
+		v.focus = false // as with its [x]
 	case '+', '=', '-':
 		d := 2.0
 		if r == '-' {
