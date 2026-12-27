@@ -4,6 +4,9 @@
 
 tmux and screen keep your game connection alive while you are away. wpmu works in both. **tmux is the better
 choice:** it does true colour, clickable links and focus reports, which screen does poorly or not at all.
+Underneath they work the same way (each is a pretend terminal that redraws onto yours). tmux is better because
+it is newer and understands more of what modern terminals can do, so less gets lost in the middle.
+screen can also open a serial port, which tmux cannot.
 
 ## Contents
 
