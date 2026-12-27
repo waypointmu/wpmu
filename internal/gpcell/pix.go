@@ -713,7 +713,7 @@ func (c *composer) node(n *gplus.Node, room frect, cx ctx, depth int) {
 				// a button that is a drawing fills its place, however flat: its words are
 				// the terminal's own, whatever the shape does
 				vb := f.ViewBox
-				b = bands{ox: room.x0, kx: room.w() / vb[2], vx: vb[0], list: []band{{vb[1], vb[1] + vb[3], room.y0, room.y1}}}
+				b = bands{ox: room.x0, kx: room.w() / vb[2], vx: vb[0], list: []band{{vb[1], vb[1] + vb[3], room.y0, room.y0 + oddRows(room.h())}}}
 			}
 			// a table: in the room it was given, not the shape it was drawn
 			if rows := c.drawing(f, b, at, true); rows != nil {
@@ -865,6 +865,15 @@ func (c *composer) take(cv, own *canvas) {
 	clear(own.g.Cells)
 }
 
+// oddRows is the height of a button in a place h high: an even number of rows has no middle one
+// for the words, which would sit on an edge of the shape, so it gives one up.
+func oddRows(h float64) float64 {
+	if n := int(math.Round(h / sy)); n > 0 && n%2 == 0 {
+		return h - sy
+	}
+	return h
+}
+
 // button is a plain button: a rounded shape in the skin's colour with its words on it.
 func (c *composer) button(n *gplus.Node, room frect, cx ctx) {
 	r := c.r
@@ -893,8 +902,11 @@ func (c *composer) button(n *gplus.Node, room frect, cx ctx) {
 		fill = mix(fill, cx.s.panel, 0.6)
 	}
 	// no taller than a button is: three rows, and a gap to its neighbours
-	h := math.Min(room.h(), 3*sy)
+	h := oddRows(math.Min(room.h(), 3*sy))
 	box := frect{room.x0 + 1, room.y0 + 0.5, room.x1 - 1, room.y0 + h - 0.5}
+	if h <= sy {
+		box.y0, box.y1 = room.y0, room.y0+h
+	}
 	c.shape(box, rgbOf(fill, svgpix.RGB{R: 90, G: 120, B: 160}), math.Min(box.h()/2.4, 6), 0)
 	if r.focused(id) {
 		c.focusRing(box)
