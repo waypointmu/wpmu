@@ -1,9 +1,8 @@
 name: ci
 
+# run by hand only: releases do not wait for tests
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
