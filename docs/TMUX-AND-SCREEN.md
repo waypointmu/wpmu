@@ -395,7 +395,7 @@ than 256 colours unless you say so.
 | Clipboard | very short copies only ² | short copies only ² | short copies only ² | short copies only ² | short copies only ² |
 | UTF-8, box, block, Braille | yes, with UTF-8 on | yes | yes | yes | yes |
 | Newer block characters (sextants) | shown as `�` | yes | yes | yes | yes |
-| Best `.screenrc` | [macOS](#screenrc-for-macos-built-in-screen-40003) | [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) | [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) | [5.0+](#screenrc-for-screen-50-and-newer) | [5.0+](#screenrc-for-screen-50-and-newer) |
+| Best `.screenrc` | [macOS](#screenrc-for-macos-built-in-screen-40003) | [4.0.3 to 4.6](#screenrc-for-screen-403-to-46) | [4.7 to 4.9](#screenrc-for-screen-47-to-49) | [5.0+](#screenrc-for-screen-50-and-newer) | [5.0+](#screenrc-for-screen-50-and-newer) |
 
 ¹ If screen was built with 256-colour support. Debian's package is.
 
@@ -429,13 +429,13 @@ Release by release:
 |---|---|---|---|
 | 3.9 to 3.9.7 | from 1999 | split (top and bottom); 3.9.4 has no mouse, no UTF-8, no 256 colours | none here |
 | 3.9.8 to 3.9.10 | to 2001 | mouse passed to programs (3.9.8), UTF-8 (3.9.9) | none here |
-| 3.9.11 to 3.9.15 | 2002 to 2003 | 256 colours as a build option | [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) ¹ |
-| 4.0.0 to 4.0.3 (also written 4.00.0x) | to 2006 | nothing new for colour, mouse or UTF-8 | [macOS](#screenrc-for-macos-built-in-screen-40003) or [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) |
-| 4.1.0 | never released | snapshots: vertical split, layouts, `mousetrack` | [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) |
-| 4.2.0, 4.2.1 | 2014 | first release with those three | [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) |
-| 4.3.x to 4.6.x | 2015 to 2017 | nothing new for the features above | [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) |
-| 4.7.0 | 2019 | SGR mouse | [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) |
-| 4.8.0, 4.9.x | 2020 to 2023 | nothing new for the features above | [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) |
+| 3.9.11 to 3.9.15 | 2002 to 2003 | 256 colours as a build option | [4.0.3 to 4.6](#screenrc-for-screen-403-to-46) ¹ |
+| 4.0.0 to 4.0.3 (also written 4.00.0x) | to 2006 | nothing new for colour, mouse or UTF-8 | [macOS](#screenrc-for-macos-built-in-screen-40003) or [4.0.3 to 4.6](#screenrc-for-screen-403-to-46) |
+| 4.1.0 | never released | snapshots: vertical split, layouts, `mousetrack` | [4.0.3 to 4.6](#screenrc-for-screen-403-to-46) |
+| 4.2.0, 4.2.1 | 2014 | first release with those three | [4.0.3 to 4.6](#screenrc-for-screen-403-to-46) |
+| 4.3.x to 4.6.x | 2015 to 2017 | nothing new for the features above | [4.0.3 to 4.6](#screenrc-for-screen-403-to-46) |
+| 4.7.0 | 2019 | SGR mouse | [4.7 to 4.9](#screenrc-for-screen-47-to-49) |
+| 4.8.0, 4.9.x | 2020 to 2023 | nothing new for the features above | [4.7 to 4.9](#screenrc-for-screen-47-to-49) |
 | 5.0.0 to 5.0.3 | 2024 to 2026 | true colour, bracketed paste, 256 colours always built in | [5.0+](#screenrc-for-screen-50-and-newer) |
 | 5.0.4 | December 2026 | OSC 52 clipboard | [5.0+](#screenrc-for-screen-50-and-newer) |
 
@@ -491,10 +491,33 @@ altscreen on
 defscrollback 10000
 ```
 
-#### .screenrc for screen 4.0.3 to 4.9
+#### .screenrc for screen 4.0.3 to 4.6
 
-For Linux and other builds with 256 colours. 4.7 to 4.9 need the same lines: their only difference for wpmu,
-the mouse, needs no setting here (use `/set mouse=on` in wpmu).
+For Linux and other builds with 256 colours.
+
+**Mouse: not in wpmu.** These versions only pass on the old kind of mouse report, which wpmu does not read.
+Leave `/set mouse` alone; `/set mouse=on` may type junk. No `.screenrc` line changes this. Use the keyboard,
+or move to tmux.
+
+```
+# don't show the welcome page
+startup_message off
+# the terminal type programs inside screen see (256 colours)
+term screen-256color
+# new windows use UTF-8, so box and block characters draw
+defutf8 on
+# clearing the screen keeps the background colour
+defbce on
+# full-screen programs give the old screen back when they end
+altscreen on
+# lines kept for scrolling back in screen's copy mode
+defscrollback 10000
+```
+
+#### .screenrc for screen 4.7 to 4.9
+
+**Mouse: works.** screen 4.7 added the modern mouse reports and passes them on by itself. Type `/set mouse=on`
+in wpmu. The lines are the same as for older versions.
 
 ```
 # don't show the welcome page
