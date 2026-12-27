@@ -272,3 +272,27 @@ func TestLockHistoryRecordsReplayToAHeadThatAsks(t *testing.T) {
 		t.Fatalf("%v", last)
 	}
 }
+
+// The head that takes control is named to the one it displaced by the class of client it said it is
+// (&kind=) and the name its player gave it (&label=), cleaned; a head that said neither, or whose
+// kind is not one the notices know, adds nothing (the generic wording).
+func TestLockChangedNamesTheTakingClient(t *testing.T) {
+	rig, g, tok, _ := newLockRig(t)
+	a, sid := lockHead(t, rig, g, tok, "a", "laptop", "")
+	bc, _ := rig.dialFan(t, tok, "device=phone&announce=1&compress=0&head=1&lock=1&notices=1&hid=b&kind=web&label=Work%0A%20%20PC&session="+sid)
+	b := startFan(bc)
+	b.frame(t, "lock.state")
+	b.lock(t, "take", `,"force":true`)
+	m := a.changed(t, "b")
+	if m["notice"] != "moved" || m["client_kind"] != "web" || m["client_name"] != "Work PC" {
+		t.Fatalf("%v", m)
+	}
+	cc, _ := rig.dialFan(t, tok, "device=tablet&announce=1&compress=0&head=1&lock=1&notices=1&hid=c&kind=toaster&session="+sid)
+	c := startFan(cc)
+	c.frame(t, "lock.state")
+	c.lock(t, "take", `,"force":true`)
+	m = b.changed(t, "c")
+	if m["notice"] != "moved" || m["client_kind"] != nil || m["client_name"] != nil {
+		t.Fatalf("a head that did not name itself: %v", m)
+	}
+}

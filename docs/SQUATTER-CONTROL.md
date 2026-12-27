@@ -89,6 +89,21 @@ The wording never names a device, and each client fills in its own label for the
 % Session control has returned to Relay1 (your client stopped answering).
 ```
 
+The "another client application" and "now controls this session" lines say who acted when the record names a
+client. The record (and `lock.changed`) may carry `client_kind` (`desktop`, `web`, `terminal`, `mobile`, `relay`, from
+the application the client said it is) and `client_name` (what the player typed as that client's name; never filled in
+automatically, never a host name or address; cleaned to 40 characters without control characters):
+
+```
+% WaypointMU Desktop has taken control of this session. Type /control take to take it back.
+% WaypointMU Desktop (Home Mac) has taken control of this session. Type /control take to take it back.
+% Relay1 (the relay) now controls this session because WaypointMU Web let go of it: its scripts run there. Type /control take to take over.
+```
+
+A record without them (an older relay) renders the generic lines above, and a client that does not know the fields
+ignores them. A client names itself with `hello.label` over SWP, or `&kind=` and `&label=` on a head's attach to the
+hosted relay; wpmu's own setting is the variable `client_label`.
+
 Nobody is told about their own act. A notice is a control record, not game text, so a game cannot forge one. Records go
 into the session's history with the time; a client that agreed the `notices` feature gets the replay when it attaches,
 and a client that is not attached to the session is sent the notice directly. The relay's own terminal gets the line
@@ -133,7 +148,8 @@ plain client never does, so nothing changes for it).
 
 ```
 relay -> window   lock.state   on attach, on query and after every operation
-                  lock.changed every change (with reason, actor, level, sequence number; "notice" with &notices=1)
+                  lock.changed every change (with reason, actor, level, sequence number; "notice" with &notices=1;
+                               "client_kind" and "client_name" when a client that named itself made it)
                   lock.requested  to the controller: another window asked while it was held
                   lock.error   op and code: held, forbidden, not_held, no_head, not_allowed, not_observer, refused
                   lock.history the last control records (on attach with &history=1 and &notices=1)

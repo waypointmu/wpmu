@@ -167,7 +167,8 @@ func (s *Squatter) lockHead(p wire.Peer) control.Head {
 	if s.heads.Account != nil {
 		acct = s.heads.Account(p)
 	}
-	return control.Head{ID: string(remote.HeadID(p)), Role: remote.RoleOf(p), Kind: kind, Account: acct, Device: p.DeviceID()}
+	who := wire.ClientOf(p)
+	return control.Head{ID: string(remote.HeadID(p)), Role: remote.RoleOf(p), Kind: kind, Account: acct, Device: p.DeviceID(), Class: who.Kind, Name: who.Name}
 }
 
 // controlRemote says whether a client other than the holder controls the session: its game-effect
@@ -400,14 +401,18 @@ func (s *Squatter) localNoticeLine(c control.Change, local string) string {
 	if local != "" && c.ActorHead == local {
 		return ""
 	}
+	who := control.Client{} // which client acted, when it was one the player named or whose kind is known
+	if c.Actor == control.ActorClient {
+		who = control.Client{Kind: c.ActorClass, Name: c.ActorName}
+	}
 	if k, ok := control.NoticeFor(c, local); ok {
-		return control.Text(k, name, true)
+		return control.TextFor(k, name, who, true)
 	}
 	switch {
 	case c.Reason == control.ReasonAdminView || c.Controller == c.Previous:
 		return ""
 	case c.Controller != "" && c.Controller != local && (c.Previous == "" || c.Previous == local):
-		return control.Text(control.NoticeMoved, name, true) // a client took control from the holder
+		return control.TextFor(control.NoticeMoved, name, who, true) // a client took control from the holder
 	case c.Controller == "" && c.Previous != "" && c.Previous != local && c.Actor == control.ActorClient:
 		return control.Text(control.NoticeReturned, name, true) // the client let go: it is back here
 	}

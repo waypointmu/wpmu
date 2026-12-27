@@ -169,7 +169,7 @@ func (s *bridgeSession) lockJoin(h *head, history bool) {
 	if m == nil {
 		return
 	}
-	rebound := m.Attach(control.Head{ID: h.id, Role: lockRole(h), Kind: lockKind(h), Account: s.accountOf(h), Device: h.device})
+	rebound := m.Attach(control.Head{ID: h.id, Role: lockRole(h), Kind: lockKind(h), Account: s.accountOf(h), Device: h.device, Class: h.kind, Name: h.label})
 	if len(rebound) > 0 {
 		s.mu.Lock()
 		s.takeControlLocked(h.id, nil)
@@ -288,6 +288,12 @@ func (s *bridgeSession) lockChangedFrame(h *head, c control.Change, rec proto.Co
 		"you": c.Controller == h.id, "controllerKind": s.kindOf(c.Controller)}
 	if told != "" {
 		m["told"] = toldFor(told, h.id)
+	}
+	if rec.ClientKind != "" {
+		m["client_kind"] = rec.ClientKind
+	}
+	if rec.ClientName != "" {
+		m["client_name"] = rec.ClientName
 	}
 	if h.notices {
 		if k, ok := control.NoticeFor(c, h.id); ok {

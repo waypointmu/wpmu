@@ -84,7 +84,8 @@ type headMode struct {
 	on, observe, typing, history bool
 	lock, notices                bool // &lock=1, &notices=1: the lock frames of lock.go (only when the relay announced them)
 	hid                          string
-	from                         int64 // history offset the head has seen up to; -1: not said
+	kind, label                  string // &kind= (the client's class: control.ClientKinds) and &label= (the name its player gave it), cleaned; for the control notices
+	from                         int64  // history offset the head has seen up to; -1: not said
 }
 
 func headModeOf(q url.Values, g *grant) headMode {
@@ -107,6 +108,7 @@ func headModeOf(q url.Values, g *grant) headMode {
 	if id := q.Get("hid"); validHeadID(id) {
 		m.hid = id
 	}
+	m.kind, m.label = control.CleanKind(q.Get("kind")), control.CleanName(q.Get("label"))
 	return m
 }
 
@@ -138,6 +140,8 @@ type head struct {
 	lock    bool   // speaks the lock frames (lock.go)
 	notices bool   // gets the notice kind in lock.changed
 	device  string // the device it came from, for rebinding after a drop
+	kind    string // the client's class, from &kind= (control.ClientKinds), "" when it did not say
+	label   string // the name its player gave it, from &label=; never a host name
 	// admin heads (adminview.go): a mirror of another account's session, never a player's window
 	admin    bool
 	adminSub string
@@ -443,7 +447,7 @@ func (s *bridgeSession) attachHead(conn *websocket.Conn, done chan struct{}, o a
 		id = newHeadID()
 	}
 	h := &head{s: s, id: id, conn: conn, observe: m.observe, typing: m.typing, done: done, stop: make(chan struct{}),
-		q: make(chan headItem, headQueueItems), lock: m.lock && s.lock != nil, notices: m.notices && s.lock != nil, device: o.device}
+		q: make(chan headItem, headQueueItems), lock: m.lock && s.lock != nil, notices: m.notices && s.lock != nil, device: o.device, kind: m.kind, label: m.label}
 	pre, preStart := s.diskBefore(id, m)
 	keyFrame := s.historyKeyFrame(o) // made before the lock: the first key of an account is written to disk
 	s.mu.Lock()

@@ -92,12 +92,17 @@ func newCtlRig(t *testing.T, extra ...string) *ctlRig {
 
 // link attaches an ext.head peer of the given role, and waits until the relay has told it who controls.
 func (r *ctlRig) link(role, name string) (*remote.Link, *ctlSink) {
+	return r.linkAs(role, name, "", "")
+}
+
+// linkAs is link for an application that says what it is (hello.client) and the name its player gave it (hello.label).
+func (r *ctlRig) linkAs(role, name, product, label string) (*remote.Link, *ctlSink) {
 	r.t.Helper()
 	key, _ := auth.GenerateKey()
 	caps := display.GUICaps(120, 40, false)
 	sink := &ctlSink{id: name}
 	l := remote.NewLink(remote.LinkConfig{URL: "wss://" + v(r.c, "squatter_addr"), Key: key, PairCode: pairCode(r.t, r.c, role),
-		DeviceName: name, Fingerprint: v(r.c, "squatter_fingerprint"), Sink: sink, Display: &caps})
+		DeviceName: name, ClientName: product, Label: label, Fingerprint: v(r.c, "squatter_fingerprint"), Sink: sink, Display: &caps})
 	r.t.Cleanup(l.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -502,4 +507,37 @@ func TestControlLeavesAPlainPeerAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.srv.Expect([]byte("from plain\r\n"))
+}
+
+// A client that takes control from the relay's own terminal is named to it, by the class of
+// application it said it is and the name its player gave it (and only that: not the device name,
+// which is a host name); the control record carries the same two fields for the others.
+func TestControlNoticeNamesTheTakingClient(t *testing.T) {
+	r := newCtlRig(t)
+	d, _ := r.linkAs("operator", "wpmu-host-name", "WaypointMU Client", "Home Mac")
+	if _, err := d.Assume(ctx5(t), r.sid); err != nil {
+		t.Fatal(err)
+	}
+	r.typed("/assume w") // the terminal takes it, then holds control
+	eventually(t, "the terminal controls", func() bool { return r.c.sq.sq.ControlOf(r.sid).Local })
+	if _, err := d.TakeControl(ctx5(t), r.sid, true); err != nil {
+		t.Fatal(err)
+	}
+	waitScreen(t, r.c, r.scr, "% WaypointMU Desktop (Home Mac) has taken control of this session.")
+	if strings.Contains(r.scr.Text(), "wpmu-host-name") {
+		t.Error("the device name was shown")
+	}
+	recs, err := d.NoticesSince(ctx5(t), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, rec := range recs {
+		if rec.Kind == "moved" && rec.ClientKind == "desktop" && rec.ClientName == "Home Mac" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("no record names the client: %+v", recs)
+	}
 }
