@@ -85,7 +85,7 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 	})
 	st.trees.Subscribe(func(u wui.Update) { c.scheduleRender(); c.postTreeUpdate(u) })
 	st.pm = c.newPerm() // scope.go
-	bus := &hostBus{subs: map[string]map[int]func(args ...any){}, hook: c.jsBusRaised}
+	bus := c.scripts().bus
 	st.bus = bus
 	st.stores = js.NewStores(c.jsStorageDir())
 	rs, err := js.New(js.Options{
@@ -101,6 +101,8 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 		Settings:    scriptSettings{c}, // wpmu.settings
 		Storage:     st.stores.Open,
 		Events:      bus,
+		Keys:        c.scripts().keys, // wpmu.keys (scriptkeys.go)
+		KeyCommand:  c.keyCommand,
 		Loop:        c.run.loop,
 		Src:         srcEngine,
 		Front:       tf.FrontTUI, // wpmu.front
@@ -505,7 +507,8 @@ func (c *Client) jsBusRaised(world, name string, args []any) {
 	c.devtoolsEvent(world, name, "js", args...)
 }
 
-// hostBus is the event bus of wpmu's JavaScript: wpmu.events between scripts of a world.
+// hostBus is the scripts' event bus: wpmu.events between the Lua and JavaScript of a world, and
+// the GMCP messages wpmu.gmcp.on listens for.
 type hostBus struct {
 	subs map[string]map[int]func(args ...any)
 	n    int

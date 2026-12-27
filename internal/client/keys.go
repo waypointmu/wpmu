@@ -98,6 +98,9 @@ func (c *Client) onKeys(s string) {
 	if c.mudletKey(s) {
 		return
 	}
+	if c.scriptKey(s) { // wpmu.keys (scriptkeys.go)
+		return
+	}
 	if c.panelKey(s) {
 		return
 	}

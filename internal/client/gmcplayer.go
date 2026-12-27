@@ -22,16 +22,25 @@ import (
 func (c *Client) newGMCP() *gmcp.State {
 	g := gmcp.New(gmcp.Options{Client: WireName, Version: Version, Sender: gmcpSender{c}, Emitter: gmcpEmitter{c}})
 	g.Observe(c.userWidgetSaw) // a game may suggest a widget, nothing more (userwidgets.go)
+	g.Observe(c.gameOfferSaw)  // Client.Package, Client.GUI (gameoffers.go)
 	g.RegisterSupports("engine", gmcp.DefaultSupports...)
+	g.RegisterSupports("packages", "Client.Package 1") // gameoffers.go
 	return g
 }
 
 type gmcpEmitter struct{ c *Client }
 
-// Emit hands GMCP's events to JavaScript's wpmu.gmcp.on.
+// Emit hands GMCP's events to wpmu.gmcp.on, in Lua and JavaScript.
 func (g gmcpEmitter) Emit(world, name string, args ...any) {
-	if st := g.c.js; st != nil && st.bus != nil {
-		st.bus.Raise(world, name, args...)
+	var bus *hostBus
+	if st := g.c.js; st != nil {
+		bus = st.bus // the same bus as the scripts' (jsStageGet)
+	}
+	if sc := g.c.sc; sc != nil {
+		bus = sc.bus
+	}
+	if bus != nil {
+		bus.Raise(world, name, args...)
 	}
 }
 

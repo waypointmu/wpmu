@@ -4,8 +4,10 @@ package client
 
 import (
 	"errors"
+	"strconv"
 	"time"
 
+	"github.com/waypointmu/waypointmu/abi"
 	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/lang/lua"
 	gnet "github.com/waypointmu/waypointmu/net"
@@ -114,6 +116,22 @@ func (c *Client) sessLatency(world string) time.Duration {
 		return s.conn.Latency()
 	}
 	return 0
+}
+
+func (c *Client) sessConnection(world string) (abi.ConnectionInfo, bool) {
+	s := c.sess(world)
+	if s == nil {
+		return abi.ConnectionInfo{}, false
+	}
+	port, _ := strconv.Atoi(s.World.Port)
+	return abi.ConnectionInfo{Host: s.World.Host, Port: port, Connected: s.open(), TLS: s.World.SSL}, true
+}
+
+func (h *luaHost) Connection(world string) (abi.ConnectionInfo, bool) {
+	return h.c.sessConnection(world)
+}
+func (j jsSessions) Connection(world string) (abi.ConnectionInfo, bool) {
+	return j.c.sessConnection(world)
 }
 
 func (h *luaHost) CharacterName(world string) string    { return h.c.sessCharacter(world) }

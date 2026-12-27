@@ -100,6 +100,7 @@ func (c *Client) mudletSyncSurface() {
 	if l != nil {
 		b = l.Borders()
 	}
+	b = reservedBorders(b, views, float64(w)*wui.Nominal.CellW, float64(h)*wui.Nominal.CellH)
 	if len(views) == 0 && b == [4]int{} {
 		return
 	}
@@ -216,4 +217,24 @@ func (c *Client) mudletClick(x, y int) bool {
 		return true
 	}
 	return false
+}
+
+// reservedBorders is b (top, right, bottom, left px) widened to what main-area layers keep for
+// themselves (wpmu.ui.el.reserve): at most 30% of a side, so most of the game text always shows.
+func reservedBorders(b [4]int, views []wm.View, w, h float64) [4]int {
+	for _, v := range views {
+		if !strings.HasPrefix(v.Window, "elmain:") || v.Root == nil {
+			continue
+		}
+		in, _ := v.Root.Props["inset"].(map[string]wui.Value)
+		for i, side := range []string{"top", "right", "bottom", "left"} {
+			px, _ := in[side].(float64)
+			room := h
+			if i%2 == 1 {
+				room = w
+			}
+			b[i] = max(b[i], int(min(px, room*0.3)))
+		}
+	}
+	return b
 }
