@@ -31,6 +31,16 @@ however good your terminal is.
 wpmu  ->  tmux or screen (keeps its own copy of the screen)  ->  your terminal
 ```
 
+**What attaching does.** The session runs in a background server. When you attach, the `screen` or `tmux`
+command you typed finds that server through a local socket and hands it your terminal; the server then draws on it.
+
+- **screen 4.0.x and older:** hands over the *name* of your terminal device (such as `/dev/pts/0`), and the server
+  opens it itself. That is why `screen -r` after `su` to another user fails with `Cannot open your terminal`.
+  Running `script /dev/null` first works around it.
+- **screen 4.2 and newer, and tmux:** can pass the already-open terminal through the socket.
+- **Where the socket is:** screen has one per session (`screen -ls` shows the folder). tmux has one per server,
+  usually `/tmp/tmux-<your user number>/default`.
+
 | | GNU screen | tmux |
 |---|---|---|
 | Age | 1987 | 2007 |
