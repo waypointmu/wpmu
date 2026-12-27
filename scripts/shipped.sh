@@ -2,7 +2,7 @@
 # Puts the signed base packages that come with a program into DEST (a libs folder beside it,
 # waypointmu/pkg shipped.go): scripts/shipped.sh DEST [name ...]
 # With names, only those packages (tf-lib, cairn-tf, help, ...); without, every one.
-# They come from $WPMU_PACKAGES, a waypointmu-packages checkout beside this one, or else are downloaded from
+# They come from $WPMU_PACKAGES, a packages checkout beside this one, or else are downloaded from
 # the public repository (checked against its index). The program checks each against the built-in root when it installs it, so a
 # wrong file here is refused, not trusted.
 set -eu
@@ -16,13 +16,13 @@ want() { # is this file one of the names asked for?
   return 1
 }
 here=$(cd "$(dirname "$0")/.." && pwd)
-for d in "${WPMU_PACKAGES:-}" "$here/../waypointmu-packages/packages"; do
+for d in "${WPMU_PACKAGES:-}" "$here/../packages/packages"; do
   [ -n "$d" ] && ls "$d"/*.mudcpk >/dev/null 2>&1 || continue
   for f in "$d"/*.mudcpk; do want "$(basename "$f")" "$@" && cp "$f" "$dest/"; done
   exit 0
 done
 # downloaded: the repository's own index (raw.githubusercontent.com has no API rate limit, unlike api.github.com on a shared CI runner)
-base=${WPMU_PACKAGES_URL:-https://raw.githubusercontent.com/waypointmu/waypointmu-packages/main}
+base=${WPMU_PACKAGES_URL:-https://raw.githubusercontent.com/waypointmu/packages/main}
 curl -fsSL --retry 3 "$base/index.json" | python3 -c 'import json,sys
 for i in json.load(sys.stdin)["items"]: print(i["id"].split("/")[-1], i["latest"], i["path"])' > "$dest/.list"
 while read -r name ver path; do
