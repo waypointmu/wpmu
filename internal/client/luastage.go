@@ -42,6 +42,7 @@ type luaStage struct {
 // order TF, Lua, JS of decision C14) and the /scripts kill switch.
 type scriptState struct {
 	reg    *trigger.Registry
+	bus    *hostBus        // wpmu.events and GMCP, shared by Lua and JavaScript
 	keys   *keys.Registry  // wpmu.keys (scriptkeys.go)
 	allOff bool            // /scripts off
 	off    map[string]bool // /scripts off -w <world>
@@ -51,6 +52,7 @@ type scriptState struct {
 func (c *Client) scripts() *scriptState {
 	if c.sc == nil {
 		c.sc = &scriptState{off: map[string]bool{}, reg: trigger.New(trigger.Options{Timers: c.run.loop}),
+			bus:  &hostBus{subs: map[string]map[int]func(args ...any){}, hook: c.jsBusRaised},
 			keys: c.newScriptKeys()}
 	}
 	return c.sc
@@ -80,8 +82,9 @@ func (c *Client) lua() *luaStage {
 	ls.worlds = lua.NewWorlds(func(world string) lua.Host { return &luaHost{c: c} }, lua.Options{
 		Script:   c.ScriptLimits(),
 		Watchdog: c.run.loop.Watchdog(),
-		Front:    tf.FrontTUI,                                // wpmu.front
-		GMCP:     c.gm,                                       // wpmu.gmcp.send, as JavaScript has it
+		Front:    tf.FrontTUI, // wpmu.front
+		GMCP:     c.gm,        // wpmu.gmcp.send, as JavaScript has it
+		Events:   c.scripts().bus,
 		GNext:    &lua.GNextBinding{Client: c.gnextClient()}, // GMCP+ packages' gnext (gmcpplus.go)
 	})
 	// each world's state in its world context (contexts.go); a package active in a world is
@@ -383,6 +386,7 @@ func (l *luaCursor) Gag()         { l.gag = true }
 func (l *luaCursor) Gagged() bool { return l.gag }
 func (l *luaCursor) Replace(text string) {
 	l.text = text
+	l.spans = nil // read again from the new text (Spans)
 	if l.styled {
 		l.spans = []proto.Span{{S: text}}
 	}
