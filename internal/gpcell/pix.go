@@ -709,6 +709,12 @@ func (c *composer) node(n *gplus.Node, room frect, cx ctx, depth int) {
 	case "drawing":
 		if f := c.frame(n.Drawing); f.ok {
 			b := fitArt(f.ViewBox, room, c.ay)
+			if n.Anchor != "" && room.w() > 0 && room.h() > 0 {
+				// what is anchored fills its place, as on the desktop, whatever the shape of
+				// either: a view fills its window from edge to edge
+				vb := f.ViewBox
+				b = bands{ox: room.x0, kx: room.w() / vb[2], vx: vb[0], list: []band{{vb[1], vb[1] + vb[3], room.y0, room.y1}}}
+			}
 			if cx.flat && at.H <= 4 && len(n.Drawing.Hits) > 0 {
 				// a button that is a drawing fills its place, however flat: its words are
 				// the terminal's own, whatever the shape does
@@ -1290,26 +1296,17 @@ func (r *renderer) pixels(cv *canvas, area layout.Rect) (layout.Rect, bool) {
 	}
 	room, side := area, layout.Rect{}
 	scratch := newCanvas(cv.g.W, cv.g.H, false, layout.Attr{})
-	if m := r.o.Textport; (m == "left" || m == "right") && r.textMode(area.W) != "stacked" {
+	if m := r.beside(area.W); m != "" {
 		room, side = r.sideColumn(scratch, area, m)
+		// text nobody asked to have beside does not cost the screen its painting
+		if room.W < least && r.o.Textport != "left" && r.o.Textport != "right" {
+			room, side = area, layout.Rect{}
+		}
 	}
 	if room.W < least || room.H < pixRows {
 		return layout.Rect{}, false
 	}
-	if p.parsed == nil {
-		p.parsed = map[string]Vector{}
-	}
-	if p.im == nil || p.im.W != room.W*sx || p.im.H != room.H*sy {
-		p.im = svgpix.NewImage(room.W*sx, room.H*sy)
-		p.cells = make([]cellpix.Cell, room.W*room.H)
-		p.means = make([]svgpix.RGB, room.W*room.H)
-		p.last = nil
-	}
-	aspect := p.CellAspect
-	if !(aspect >= 1.2 && aspect <= 3) {
-		aspect = 2
-	}
-	c := &composer{r: r, p: p, ay: float64(sy) / float64(sx) / aspect, area: room, solid: make([]bool, room.W*room.H)}
+	c := r.composer(p, room)
 	cx := r.screenCtx(s)
 	cx.minCol, cx.painted = pixColumn, true
 	var f pixFrame
@@ -1397,7 +1394,28 @@ func (r *renderer) pixels(cv *canvas, area layout.Rect) (layout.Rect, bool) {
 			bg = svgpix.RGB{R: 13, G: 17, B: 22}
 		}
 	}
-	c.render(bg, r.o.Depth < layout.DepthTrue)
+	c.emit(cv, bg)
+	if s.Unavailable != "" {
+		cv.text(room.X, room.Y, room.W, "("+s.Unavailable+")", cx.s.dim)
+	}
+	if side.W > 0 {
+		sep := side.X - 1
+		if side.X == area.X {
+			sep = side.X + side.W
+		}
+		cv.fill(layout.Rect{X: sep, Y: area.Y, W: 1, H: area.H}, '│', layout.Attr{Dim: true})
+		return side, true
+	}
+	text := c.text
+	text.X, text.Y = text.X+room.X, text.Y+room.Y
+	return text, true
+}
+
+// emit paints and converts what was composed, puts it on cv in the composer's room, writes the
+// words over it and hands over the controls, kept inside the room.
+func (c *composer) emit(cv *canvas, bg svgpix.RGB) {
+	room, p := c.area, c.p
+	c.render(bg, c.r.o.Depth < layout.DepthTrue)
 	for y := range room.H {
 		for x := range room.W {
 			q := p.cells[y*room.W+x]
@@ -1425,20 +1443,6 @@ func (r *renderer) pixels(cv *canvas, area layout.Rect) (layout.Rect, bool) {
 		cv.ctl = append(cv.ctl, k)
 	}
 	cv.ctl = append(cv.ctl, drawn...)
-	if s.Unavailable != "" {
-		cv.text(room.X, room.Y, room.W, "("+s.Unavailable+")", cx.s.dim)
-	}
-	if side.W > 0 {
-		sep := side.X - 1
-		if side.X == area.X {
-			sep = side.X + side.W
-		}
-		cv.fill(layout.Rect{X: sep, Y: area.Y, W: 1, H: area.H}, '│', layout.Attr{Dim: true})
-		return side, true
-	}
-	text := c.text
-	text.X, text.Y = text.X+room.X, text.Y+room.Y
-	return text, true
 }
 
 // flowed lays out screens that have no drawing, the text where their textport is (else below

@@ -363,7 +363,13 @@ func (d *Doc) shape(im *Image, o *Options, path []segment, in inherited) {
 	if stroked {
 		w := in.strokeWidth * in.m.scale()
 		if w < o.MinStroke {
-			sa *= math.Max(w/o.MinStroke, 0.55)
+			// A near black line is shading or an edge, not one that has to survive: widened
+			// over a small shape it paints it out. It keeps only the weight it really has.
+			least := 0.55
+			if in.stroke.kind == paintColour && darker(in.stroke.c, RGB{R: 32, G: 32, B: 32}) {
+				least = 0
+			}
+			sa *= math.Max(w/o.MinStroke, least)
 			w = o.MinStroke
 		}
 		paintWith(in.stroke, Stroke(line.parts, line.closed, w, in.roundCap), false, sa)
@@ -420,4 +426,10 @@ func Stroke(parts [][]Point, closed []bool, w float64, roundCap bool) [][]Point 
 		}
 	}
 	return out
+}
+
+// darker reports whether a is the darker of two colours to the eye.
+func darker(a, b RGB) bool {
+	luma := func(c RGB) int { return 299*int(c.R) + 587*int(c.G) + 114*int(c.B) }
+	return luma(a) < luma(b)
 }

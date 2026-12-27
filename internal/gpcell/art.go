@@ -206,6 +206,9 @@ func hits(cv *canvas, scope string, d *gplus.Drawing, f mudart.Frame, rect func(
 
 // drawingHeight is what a package's own widget asks for.
 func (r *renderer) drawingHeight(n *gplus.Node, w int, c ctx) int {
+	if rows, ok := r.paintedRows(n.Drawing, w); ok {
+		return rows
+	}
 	if f, ok := r.frame(n.Drawing); ok {
 		if _, _, rows, ok := f.sized(w, f.natural(w)); ok {
 			return rows
@@ -227,6 +230,9 @@ func (r *renderer) drawing(cv *canvas, n *gplus.Node, area layout.Rect, c ctx) {
 	if d == nil {
 		return
 	}
+	if r.paintedHere(cv, n, area, c) {
+		return
+	}
 	if f, ok := r.frame(d); ok {
 		h := area.H
 		switch {
@@ -245,6 +251,18 @@ func (r *renderer) drawing(cv *canvas, n *gplus.Node, area layout.Rect, c ctx) {
 					q := shown.rect([]float64{h.X, h.Y, h.W, h.H})
 					return layout.Rect{X: x0 + q.X, Y: y0 + q.Y, W: max(q.W, 1), H: max(q.H, 1)}
 				}, r.focused)
+				// what is anchored to a layer of the drawing is drawn over it (3.2.21)
+				inner := c
+				inner.s = over(c.s)
+				for _, k := range n.Children {
+					if box := f.Boxes[k.Anchor]; k.Anchor != "" && len(box) == 4 {
+						q := shown.rect(box)
+						q.X, q.Y = q.X+x0, q.Y+y0
+						if q.W > 0 && q.H > 0 {
+							r.anchorPart(cv, k, q, inner)
+						}
+					}
+				}
 				return
 			}
 		}

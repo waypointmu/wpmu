@@ -16,10 +16,26 @@ The terminal draws it in pixels when:
   layers), 100 x 28 where it has none;
 - the text keeps the player's size where the layout puts its textport.
 
+## A drawing with no character art
+
+A package's widget needs no character art for a terminal. Where characters would be drawn (a small terminal, a
+widget's box) a drawing without `cells` is painted from its SVG layers, with what is anchored on it. A drawing
+with `cells` keeps them there. A screen's own drawing still needs 116 x 28 to be painted.
+
+A package gives a terminal something of its own with another layout in the list (`requires` is a minimum:
+`ansi256`, `truecolor`; the most requirements win, the first of equals), with `audience: "client"` for one
+client, or with `<when>` and `<variant>` inside a layout. A terminal with 16 colours or without UTF-8 gets the
+layout and fallbacks for `ansi16`.
+
+## Where the text goes
+
+With `/set gmcpplus_textport=auto` a screen that has no textport has the text beside it, on the left, from
+120 columns up, as on the desktop, where the screen still has room to be painted; else above or below.
+
 ## How it is drawn
 
 The art is fitted to the room as on the desktop (stretched by at most 18%). Anchored parts sit at their
-boxes, to the pixel. Where the player's text size asks for more rows than the textport has, the parts above
+boxes, to the pixel; an anchored drawing fills its box. Where the player's text size asks for more rows than the textport has, the parts above
 and below it are squeezed (to 62% at the least; 56% while a script has raised the text).
 
 - Shapes: painted by `internal/svgpix` at 4 x 8 pixels a cell. Supported: `path rect circle ellipse line

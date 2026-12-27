@@ -93,6 +93,8 @@ type State struct {
 	Slide  map[string]float64 // a slider being moved
 	hist   map[string]*series
 	cache  *artCache
+	// painters are the drawings painted where characters would be drawn (painted.go).
+	painters map[string]*Pixels
 }
 
 type series struct {
@@ -1320,6 +1322,25 @@ func (r *renderer) textMode(w int) string {
 	return "left"
 }
 
+// beside is where the text goes beside a screen that is a drawing or is painted: the side the
+// player asked for, or, when the screen has no textport of its own, the side the desktop would
+// put it on. "": the screen has the whole width.
+func (r *renderer) beside(w int) string {
+	switch m := r.o.Textport; m {
+	case "left", "right":
+	case "stacked":
+		return ""
+	default:
+		if !r.m.Textport.Supplied || r.o.Raised {
+			return ""
+		}
+	}
+	if m := r.textMode(w); m != "stacked" {
+		return m
+	}
+	return ""
+}
+
 func (r *renderer) portion(compact, balanced, large float64) float64 {
 	switch r.o.Size {
 	case "compact":
@@ -1450,9 +1471,13 @@ func (r *renderer) art(cv *canvas, area layout.Rect, s *gplus.Screen) (layout.Re
 		return layout.Rect{}, false
 	}
 	room, side := area, layout.Rect{}
-	if m := r.o.Textport; (m == "left" || m == "right") && r.textMode(area.W) != "stacked" {
+	if m := r.beside(area.W); m != "" {
 		scratch := newCanvas(cv.g.W, cv.g.H, r.o.ASCII, layout.Attr{})
 		room, side = r.sideColumn(scratch, area, m)
+		// text nobody asked to have beside does not cost the screen its drawing
+		if room.W < artCols && r.o.Textport != "left" && r.o.Textport != "right" {
+			room, side = area, layout.Rect{}
+		}
 	}
 	anchor, textRows := "", r.needH
 	if side.W == 0 {

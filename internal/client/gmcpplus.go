@@ -110,6 +110,9 @@ func (c *Client) gnextClient() *gnext.Client {
 func (c *Client) gpCaps() gplus.Caps {
 	colour := "truecolor"
 	switch {
+	case c.asciiOnly() && c.ui.Depth >= layout.Depth16:
+		// no UTF-8: no art either, so a pack's layout for plain terminals is the one to use
+		colour = "ansi16"
 	case c.ui.Depth <= layout.DepthMono:
 		colour = "mono"
 	case c.ui.Depth < layout.Depth256:
