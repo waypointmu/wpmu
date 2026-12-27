@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -46,10 +47,15 @@ type fetchAnswer struct {
 }
 
 func (rig *platformRig) dialFetch(token string) (*websocket.Conn, error) {
+	return rig.dialFetchFrom(token, "")
+}
+
+// dialFetchFrom is dialFetch from another address, on a relay that trusts its proxy.
+func (rig *platformRig) dialFetchFrom(token, from string) (*websocket.Conn, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	u := "ws" + strings.TrimPrefix(rig.relay.URL, "http") + "/telnet?fetch=1&host=127.0.0.1&port=" + strconv.Itoa(rig.port)
-	c, _, err := websocket.Dial(ctx, u, &websocket.DialOptions{Subprotocols: []string{"telnet"}, HTTPHeader: http.Header{"Origin": {site}}})
+	c, _, err := websocket.Dial(ctx, u, &websocket.DialOptions{Subprotocols: []string{"telnet"}, HTTPHeader: http.Header{"Origin": {site}, "X-Forwarded-For": {from}}})
 	if err != nil {
 		return nil, err
 	}
@@ -374,4 +380,111 @@ func TestFetchProbe(t *testing.T) {
 	}
 	echoes(t, again, "look\r\n")
 	want(g.srv.URL+"/", `"trusted":true`)
+}
+
+// With every download stuck at the caps, and probes of a web server that never answers on every
+// other fetch socket, a new player still signs in, connects and trades text at once, and one
+// download too many is refused at once, not queued.
+func TestFetchStallsBlockNobody(t *testing.T) {
+	rig := newRig(t, func(c *Config) {
+		_, local, _ := net.ParseCIDR("127.0.0.1/32")
+		c.TrustedProxies = []*net.IPNet{local}
+		c.MaxPerIP = 100 // the games all come from this one address
+	})
+	g := newWebGame(t)
+	g.hold, g.gone = make(chan struct{}), make(chan struct{}, 32)
+	defer close(g.hold)
+	silent, err := net.Listen("tcp", "127.0.0.1:0") // takes connections and says nothing
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer silent.Close()
+	var mu sync.Mutex
+	var taken []net.Conn
+	go func() {
+		for {
+			c, err := silent.Accept()
+			if err != nil {
+				return
+			}
+			mu.Lock()
+			taken = append(taken, c)
+			mu.Unlock()
+		}
+	}()
+	defer func() {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, c := range taken {
+			c.Close()
+		}
+	}()
+
+	player := func(i int) (string, *websocket.Conn) {
+		sub := fmt.Sprint("p", i)
+		rig.account(sub, "")
+		tok := rig.token(sub, nil)
+		code, game := rig.connect(site, tok, fmt.Sprint("dev", i))
+		if code != 0 {
+			t.Fatal("not admitted", code)
+		}
+		return tok, game
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	start := func(tok, from string, ask fetchAsk) *websocket.Conn {
+		c, err := rig.dialFetchFrom(tok, from)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(ask)
+		if err := c.Write(ctx, websocket.MessageText, b); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	var tokens []string
+	var games []*websocket.Conn
+	for i := range fetchBusy {
+		tok, game := player(i)
+		tokens, games = append(tokens, tok), append(games, game)
+	}
+	get := fetchAsk{"fetch", g.url(), g.sum, int64(len(g.blob))}
+	for i := range fetchBusy { // two each for four players: every place taken, none of it read
+		start(tokens[i/2], fmt.Sprintf("10.0.0.%d", i/2), get)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		rig.b.fetches.mu.Lock()
+		busy := rig.b.fetches.busy
+		rig.b.fetches.mu.Unlock()
+		if busy == fetchBusy {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("downloads running:", busy)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	probe := fetchAsk{Type: "probe", URL: "https://" + silent.Addr().String() + "/"}
+	for i := range fetchSockets - fetchBusy - 2 { // two sockets stay for the refusals below
+		start(tokens[i%fetchBusy], fmt.Sprintf("10.0.1.%d", i%4), probe)
+	}
+
+	at := time.Now()
+	_, game := player(100)
+	echoes(t, game, "look\r\n")
+	echoes(t, games[0], "say still here\r\n")
+	fresh := time.Since(at)
+	at = time.Now()
+	c := start(tokens[7], "10.0.2.1", get)
+	_, p, err := c.Read(ctx)
+	if err != nil || !strings.Contains(string(p), "busy") {
+		t.Fatalf("one too many: %s %v", p, err)
+	}
+	refused := time.Since(at)
+	t.Logf("sign in, connect and two round trips: %v; refusal: %v", fresh, refused)
+	if fresh > 2*time.Second || refused > 2*time.Second {
+		t.Errorf("held up: %v, %v", fresh, refused)
+	}
 }
