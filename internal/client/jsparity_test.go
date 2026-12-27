@@ -87,7 +87,7 @@ func TestStdPackageParity(t *testing.T) {
 			waitScreen(t, c, scr, "Installed dev/me/parity")
 			// "input" is not given by installing: the client asks when it is first used, and nothing
 			// is delivered before the answer. Typing in progress does not answer it.
-			waitScreen(t, c, scr, "passwords included")
+			waitScreen(t, c, scr, "asks to read and change")
 			g, err := c.pkgManager().Std()
 			if err != nil {
 				t.Fatal(err)

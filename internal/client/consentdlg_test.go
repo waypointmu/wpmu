@@ -104,10 +104,13 @@ func TestScriptKeys(t *testing.T) {
 	var hit []string
 	c.Do(func(in *gtfparser.Interp) {
 		reg := c.scripts().keys
-		for _, chord := range []string{"Ctrl+Alt+F9", "Alt+1", "Alt+F8", "a", "Ctrl+o"} {
+		for _, chord := range []string{"Ctrl+Alt+F9", "Alt+1", "Alt+F8", "Ctrl+o"} {
 			if _, err := reg.Bind("test", chord, func() {}); err != nil {
 				t.Error(err)
 			}
+		}
+		if _, err := reg.Bind("test", "a", func() {}); err == nil {
+			t.Error("a bare letter was bound")
 		}
 		in.Exec("/def -b'^[[19;3~' = /echo mine") // Alt+F8 is the player's
 		for _, seq := range []string{"\x1b[20;7~", "\x1b1", "\x1b[19;3~", "a", "\x0f"} {
