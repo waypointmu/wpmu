@@ -10,10 +10,18 @@ import (
 	"maps"
 	"strings"
 
+	"github.com/waypointmu/waypointmu/gplus"
 	"github.com/waypointmu/waypointmu/ui/wm"
 	"github.com/waypointmu/wpmu/internal/gpcell"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
+
+// textOnly reports whether the world in front is in Text Only, where no widget shows, the
+// game's or the player's own.
+func (c *Client) textOnly() bool {
+	s := c.fg()
+	return s != nil && s.gpv != nil && len(s.gpv.world.Packages()) > 0 && c.gpModel(s.gpv).Presentation == gplus.TextOnly
+}
 
 // gpViewBar draws the switch for s, w cells wide.
 func (c *Client) gpViewBar(s *Session, w int) gpcell.Result {

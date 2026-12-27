@@ -208,7 +208,7 @@ var snapSources = []widgetSource{pkgWidgets{}, gpWidgets{}}
 
 // snapCollect lists the foreground world's widgets from every source, in default order.
 func (c *Client) snapCollect() []snapWidget {
-	if c.fg() == nil || !c.ui.Visual {
+	if c.fg() == nil || !c.ui.Visual || c.textOnly() {
 		return nil
 	}
 	if c.ls != nil && c.ls.mudlet[c.fg().scriptWorld()] != nil {
@@ -335,7 +335,7 @@ type gpWidgets struct{}
 
 func (gpWidgets) widgets(c *Client) []snapWidget {
 	s := c.fg()
-	if !c.gpArranged(s) || c.gpModel(s.gpv).Presentation == gplus.TextOnly {
+	if !c.gpArranged(s) || c.textOnly() {
 		return nil
 	}
 	var out []snapWidget
@@ -397,16 +397,16 @@ func (gpWidgets) draw(c *Client, w snapWidget, r layout.Rect, focused bool, g *l
 }
 
 // gpArranged reports whether s's GMCP+ presentation has no screen, so the arrangement shows it:
-// the game's widgets and the player's own, or in the text view the player's own alone.
+// the game's widgets and the player's own.
 func (c *Client) gpArranged(s *Session) bool {
 	if s == nil || s.gpv == nil || s.gpv.off || len(s.gpv.world.Packages()) == 0 {
 		return false
 	}
 	m := c.gpModel(s.gpv)
-	if len(m.Screens) > 0 {
+	if len(m.Screens) > 0 || m.Presentation == gplus.TextOnly {
 		return false
 	}
-	if m.Presentation != gplus.TextOnly && len(m.Widgets) > 0 {
+	if len(m.Widgets) > 0 {
 		return true
 	}
 	return len((pkgWidgets{}).widgets(c)) > 0

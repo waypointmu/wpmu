@@ -69,7 +69,7 @@ func (c *Client) mudletResized() {
 // of packages (cairn's) into the UI's surface (after a GMCP+ screen, which wins when both exist).
 func (c *Client) mudletSyncSurface() {
 	c.mui.targets = nil
-	if c.ui.Surf != nil || !c.ui.Visual || c.fg() == nil || c.js == nil {
+	if c.ui.Surf != nil || !c.ui.Visual || c.fg() == nil || c.js == nil || c.textOnly() {
 		return
 	}
 	world := c.fg().scriptWorld()

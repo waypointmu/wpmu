@@ -161,6 +161,12 @@ func (c *Client) gpSyncSurface() {
 	if due || v.clock == 0 {
 		v.clock = now.UnixMilli()
 	}
+	if m.Presentation == gplus.TextOnly {
+		// the text and the switch alone: no lists of the game's data, no offers of widgets
+		bare := *m
+		bare.Panels, bare.Notices = nil, nil
+		m = &bare
+	}
 	var imm []immWidget
 	if m.Presentation == gplus.Immersive && len(m.Screens) > 0 && !v.off {
 		imm = c.immWidgets()
