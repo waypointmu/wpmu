@@ -60,6 +60,8 @@ github.com/waypointmu/gtfparser v0.2.5 h1:zO1bfLRSKJzVaoVBJ+vnBY7vCYh8GAWkjW5PCQ
 github.com/waypointmu/gtfparser v0.2.5/go.mod h1:i13VXr3GDtOu4+Wrqmi3Wwc2uKkx2UtwwEevvdkpsLY=
 github.com/waypointmu/waypointmu v0.4.19-0.20261227013937-3da2509d3efb h1:BrTRlgqpEgna5IesKkzOya+kL5rX96TgZkP+FT1cs+4=
 github.com/waypointmu/waypointmu v0.4.19-0.20261227013937-3da2509d3efb/go.mod h1:obDps9AB66H8EjOXTcuU7tDYHnOtZJN/aMNC1vQwgnU=
+github.com/waypointmu/waypointmu v0.4.19-0.20261227020129-c99f398d24f8 h1:nTMcA6hvxQbzrfhA8UVIT8RptoATPrP0gmtnEgBMkXc=
+github.com/waypointmu/waypointmu v0.4.19-0.20261227020129-c99f398d24f8/go.mod h1:obDps9AB66H8EjOXTcuU7tDYHnOtZJN/aMNC1vQwgnU=
 github.com/waypointmu/waypointmu/help v0.0.30 h1:5FqknwtkWsqNPhbIP6BAUiAg9sQFcn/M1Un4JHIKoUs=
 github.com/waypointmu/waypointmu/help v0.0.30/go.mod h1:NDKICE6YXDomdgIOCwRmQZ6gnk8Q33zdTM1g9RKsneI=
 github.com/yosida95/uritemplate/v3 v3.0.2 h1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=
