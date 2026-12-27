@@ -9,6 +9,7 @@ package client
 //
 //	gmcpplus               on (default) or off: announce GNext to games
 //	gmcpplus_packages      ask (default), never or automatic: the packages a game offers
+//	gmcpplus_signed        on (default) or off: install what the game signed without asking
 //	gmcpplus_view          immersive (default) or widgets: for a place not chosen for before
 //	gmcpplus_look          auto (default) or a look's name
 //	gmcpplus_textport      auto (default), left, right or stacked
@@ -164,7 +165,7 @@ func (c *Client) gpClient() *gplus.Client {
 	caps := c.gpCaps()
 	c.gp.client = gplus.NewClient(gplus.ClientOptions{
 		Engine: gplus.Options{Caps: caps, DataDir: wpmuHome(c.cfg.HomeDir), LayoutMode: c.gpVar("gmcpplus_view"),
-			Look: c.gpVar("gmcpplus_look")},
+			Look: c.gpVar("gmcpplus_look"), Viewed: c.diag().View},
 		GNext: c.gnextClient(), GMCP: c.gm, Packages: c.pkgManager(), Asker: gpAsker{c},
 		Policy: func(world string) perm.PushPolicy { return c.gpPolicy(c.tfWorld(world)) },
 		Show: func(session, text string) {

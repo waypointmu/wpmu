@@ -52,6 +52,7 @@ func (c *Client) diagInstall() {
 		l.Script(e.Level, e.Source, e.Owner, e.Session, e.Text, stack)
 	})
 	diaglog.Bind(c.in, l, func(s string) { c.privateLine("% " + s) })
+	l.Watch(c.run.loop.Watchdog())
 }
 
 // diag is the log (nil: none; every method of a nil log does nothing).
@@ -73,6 +74,7 @@ func (c *Client) diagEnded(s *Session) {
 	if l == nil {
 		return
 	}
+	l.Summary()
 	why := s.endReason
 	if s.endDetail != "" {
 		why += ": " + s.endDetail

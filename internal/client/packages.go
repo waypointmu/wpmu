@@ -63,21 +63,24 @@ func (c *Client) pkgManager() *mpkg.Manager {
 			}
 			return mudlet.TargetFor(rt)
 		},
-		JS:          c.jsPackageTarget,
-		TF:          clientTF{c},
-		Std:         mpkg.StdOptions{HTTP: gmcpkg.HTTPOptions{Client: c.cfg.HTTP}, Version: Version, Skins: true}, // GMCP+ looks are drawn too
-		Stopped:     c.scriptsDisabled,
-		Forget:      c.forgetPackageGrant,
-		Output:      c.pkgOutput,
-		Progress:    c.setProgress,
-		Transfer:    c.setTransfer,   // the download line and its status message (transfer.go)
-		Steps:       c.pkgStep,       // the progress card (installcard.go)
-		Busy:        c.pkgBusy,       // "Loading packages 1 of 3" while they start
-		Asker:       consentAsker{c}, // the text prompt of Commands, quietly when a dialog asks
-		PushPolicy:  c.mudletPush,
-		MudletMode:  c.packageMudletMode,
-		Extensions:  extHost{c},       // /package install|-e|-d of a client extension
-		ForceMudlet: c.luaForceMudlet, // lua_force_mudlet: the resolver's forced Mudlet modules
+		JS:         c.jsPackageTarget,
+		TF:         clientTF{c},
+		Std:        mpkg.StdOptions{HTTP: gmcpkg.HTTPOptions{Client: c.cfg.HTTP}, Version: Version, Skins: true}, // GMCP+ looks are drawn too
+		Stopped:    c.scriptsDisabled,
+		Forget:     c.forgetPackageGrant,
+		Output:     c.pkgOutput,
+		Progress:   c.setProgress,
+		Transfer:   c.setTransfer,    // the download line and its status message (transfer.go)
+		Record:     c.diag().Package, // and both in the diagnostics log
+		Steps:      c.pkgStep,        // the progress card (installcard.go)
+		Busy:       c.pkgBusy,        // "Loading packages 1 of 3" while they start
+		Asker:      consentAsker{c},  // the text prompt of Commands, quietly when a dialog asks
+		PushPolicy: c.mudletPush,
+		// what the game signed installs without a question, as in the window, unless the player turned that off
+		AutoInstallSigned: func(world string) bool { return c.guardedSetting(c.tfWorld(world), "gmcpplus_signed") != "off" },
+		MudletMode:        c.packageMudletMode,
+		Extensions:        extHost{c},       // /package install|-e|-d of a client extension
+		ForceMudlet:       c.luaForceMudlet, // lua_force_mudlet: the resolver's forced Mudlet modules
 	})
 	if c.boot != nil {
 		c.pkgs.SetLibraries(c.boot) // which Lua library a Mudlet package runs on; mudlet-lua on demand

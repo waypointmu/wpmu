@@ -269,6 +269,7 @@ func Main(args []string) int {
 	// the diagnostics log (diaglog.go): an earlier crash goes in, this run's is caught
 	cfg.DiagLog = OpenDiagLog(cfg.HomeDir)
 	defer func() {
+		cfg.DiagLog.Summary()
 		cfg.DiagLog.ReleaseCrashes() // a clean exit: no crash to keep
 		cfg.DiagLog.Close()
 	}()

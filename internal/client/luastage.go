@@ -297,7 +297,7 @@ func (c *Client) cmdScripts(_ *gtfparser.Interp, args string) gtfparser.Value {
 		case verb == "":
 			verb = f[i]
 		default:
-			c.echoLine("% usage: /scripts [on|off] [-w world]")
+			c.echoLine("% usage: /scripts [on|off|timing] [-w world]")
 			return gtfparser.Int(0)
 		}
 	}
@@ -308,6 +308,10 @@ func (c *Client) cmdScripts(_ *gtfparser.Interp, args string) gtfparser.Value {
 		return gtfparser.Int(0)
 	}
 	switch verb {
+	case "timing":
+		for _, l := range c.run.loop.Watchdog().TimingLines(40) {
+			c.echoLine("% " + l)
+		}
 	case "":
 		state := "on"
 		if sc.allOff {
