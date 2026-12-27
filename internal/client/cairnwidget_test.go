@@ -104,7 +104,7 @@ func installWidgets(t *testing.T, env string) widgetRun {
 		t.Skip("set WPMU_STAGING and " + env)
 	}
 	t.Setenv("WPMU_REPOSITORY", filepath.Join(staging, "repo"))
-	t.Setenv("WPMU_REPOSITORY_ROOT", filepath.Join(staging, "test-keys", "root-1.json"))
+	t.Setenv("WPMU_REPOSITORY_ROOT", filepath.Join(staging, "test-keys-format2", "root-1.json"))
 	manifest, files := "", map[string]string{}
 	err := fs.WalkDir(os.DirFS(src), ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {

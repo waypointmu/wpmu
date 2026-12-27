@@ -40,7 +40,7 @@ func TestStdPackageParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			file := stdtest.File(t, key, "p.mudcpk", `{"format":1,"id":"me/parity","kind":"world","version":"1.0.0","title":"Parity","scope":"world",
+			file := stdtest.File(t, key, "p.mudcpk", `{"format":1,"id":"dev/me/parity","kind":"world","version":"1.0.0","title":"Parity","scope":"world",
 				"targets":[{"platform":"waypointmu-engine","versions":"*","sandbox":"enforced"}],
 				"permissions":[{"name":"lines","reason":"r"},{"name":"send","reason":"r"},{"name":"input","reason":"r"}],
 				"entries":[{"lang":"`+lang+`","file":"main.`+lang+`","priority":1}]}`, map[string]string{"main." + lang: parityEntries[lang]})
@@ -84,7 +84,7 @@ func TestStdPackageParity(t *testing.T) {
 			c.Do(func(*gtfparser.Interp) { c.Packages().Package("w", `install "`+file+`"`) })
 			waitScreen(t, c, scr, "/package yes")
 			c.Do(func(*gtfparser.Interp) { c.Packages().Package("w", "yes") })
-			waitScreen(t, c, scr, "Installed me/parity")
+			waitScreen(t, c, scr, "Installed dev/me/parity")
 			// "input" is not given by installing: the client asks when it is first used, and nothing
 			// is delivered before the answer. Typing in progress does not answer it.
 			waitScreen(t, c, scr, "passwords included")
@@ -93,7 +93,7 @@ func TestStdPackageParity(t *testing.T) {
 				t.Fatal(err)
 			}
 			allowed := func() (yes bool) {
-				c.Do(func(*gtfparser.Interp) { yes, _ = g.Allowed("w", "me/parity", "input") })
+				c.Do(func(*gtfparser.Interp) { yes, _ = g.Allowed("w", "dev/me/parity", "input") })
 				return
 			}
 			c.Do(func(*gtfparser.Interp) { c.onKeys("say ") })
