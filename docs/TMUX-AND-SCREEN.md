@@ -6,6 +6,11 @@ You can get the most out of your remote sessions with **tmux**. Run wpmu inside 
 connected after you close the window or lose your network. Come back later and pick up where you left off,
 with your colours, links and mouse intact.
 
+**You may not need either one.** On macOS, Linux and FreeBSD, wpmu can do this itself: type `/detach` to get your
+shell back, and `wpmu -r` to return. Closing the window or losing SSH detaches too, so your connections stay up.
+Nothing sits between wpmu and your terminal, so there is no multiplexer to set up. See
+[Detach and come back](DETACH.md). Use tmux if you also want splits, several programs or a session others can join.
+
 Used to GNU screen's shortcuts? You can keep them: see [Make tmux feel like screen](#make-tmux-feel-like-screen).
 
 screen works too. It sits between wpmu and your terminal the same way, and your terminal only gets what it
