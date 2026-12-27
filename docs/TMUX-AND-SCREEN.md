@@ -17,7 +17,8 @@ terminal. We recommend giving it a try. If you are coming over from screen, we e
 
 That said, screen works too. It has been slower to learn what modern terminals can do, however, and its versions
 from 4 to 5 each have their own quirks. Depending on yours, colours may be flattened, links may disappear or the
-mouse may misbehave. This page shows you the best setup for each version.
+mouse may misbehave. See [what each screen version can do](#screen-versions) and the
+[ready-made `.screenrc` for yours](#ready-made-screenrc).
 
 ## Contents
 
