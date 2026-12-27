@@ -12,7 +12,7 @@ choice:** it does true colour, clickable links and focus reports, which screen d
 - [Check what you have](#check-what-you-have)
 - [Words used here](#words-used-here)
 - [tmux](#tmux): [true colour](#true-colour-first), [versions](#tmux-versions), [ready-made configs](#ready-made-tmuxconf), [mouse, copy, links, focus](#mouse-copying-links-and-focus)
-- [GNU screen](#gnu-screen): [versions](#screen-versions), [ready-made configs](#ready-made-screenrc), [true colour](#true-colour-in-screen-5), [mouse and copying](#mouse-and-copying-in-screen)
+- [GNU screen](#gnu-screen): [versions](#screen-versions), [history](#screen-history-what-arrived-when), [ready-made configs](#ready-made-screenrc), [true colour](#true-colour-in-screen-5), [mouse and copying](#mouse-and-copying-in-screen)
 - [Your terminal](#your-terminal): [what each can do](#what-terminals-can-do), [PuTTY](#putty), [MobaXterm](#mobaxterm), [macOS](#macos-terminals), [Linux desktop terminals](#gnome-kde-konsole-and-other-linux-terminals)
 - [SSH and nested sessions](#ssh-and-nested-sessions)
 - [Problems and fixes](#problems-and-fixes)
@@ -141,14 +141,14 @@ Then run the [colour test](#check-what-you-have).
 
 What changes for you, by version:
 
-| tmux | True colour | Links | Clipboard through tmux | Passthrough | wpmu notices a re-attach by focus |
-|---|---|---|---|---|---|
-| older than 2.2 | no | no | not checked | always allowed | no |
-| 2.2 to 3.1 | `Tc` + `COLORTERM` line | no | wpmu sends it itself; needs `set-clipboard on` | always allowed | no |
-| 3.2 | `RGB` + `COLORTERM` line | no | yes | always allowed | no |
-| 3.3 | `RGB` + `COLORTERM` line | no | yes | `allow-passthrough on` needed | no |
-| 3.4 and 3.5 | `RGB` + `COLORTERM` line | yes | yes | `allow-passthrough on` needed | no |
-| 3.6 and newer | `RGB` | yes | yes | `allow-passthrough on` needed | yes, with `focus-events on` |
+| tmux | True colour | Links | Clipboard through tmux | Passthrough | wpmu notices a re-attach by focus | `.tmux.conf` |
+|---|---|---|---|---|---|---|
+| older than 2.2 | no | no | not checked | always allowed | no | none here |
+| 2.2 to 3.1 | `Tc` + `COLORTERM` line | no | wpmu sends it itself; needs `set-clipboard on` | always allowed | no | [2.2 to 3.1](#tmuxconf-for-tmux-22-to-31) |
+| 3.2 | `RGB` + `COLORTERM` line | no | yes | always allowed | no | [3.2](#tmuxconf-for-tmux-32) |
+| 3.3 | `RGB` + `COLORTERM` line | no | yes | `allow-passthrough on` needed | no | [3.3](#tmuxconf-for-tmux-33) |
+| 3.4 and 3.5 | `RGB` + `COLORTERM` line | yes | yes | `allow-passthrough on` needed | no | [3.4 and 3.5](#tmuxconf-for-tmux-34-and-35) |
+| 3.6 and newer | `RGB` | yes | yes | `allow-passthrough on` needed | yes, with `focus-events on` | [3.6+](#tmuxconf-for-tmux-36-and-newer) |
 
 From tmux 3.8 the mouse is on by default. The single `mouse` option exists since 2.1.
 
@@ -172,7 +172,7 @@ For any other system, ask it: `tmux -V`, `screen -v`.
 
 Change `xterm-256color` to what `echo $TERM` shows outside tmux.
 
-**tmux 3.6 and newer**
+#### .tmux.conf for tmux 3.6 and newer
 
 ```
 # the terminal type programs inside tmux see
@@ -189,7 +189,7 @@ set -g set-clipboard on
 set -g allow-passthrough on
 ```
 
-**tmux 3.4 and 3.5**
+#### .tmux.conf for tmux 3.4 and 3.5
 
 ```
 # the terminal type programs inside tmux see
@@ -206,9 +206,24 @@ set -g set-clipboard on
 set -g allow-passthrough on
 ```
 
-**tmux 3.3**: as for 3.4, but use `",xterm-256color:RGB"` (no `hyperlinks`).
+#### .tmux.conf for tmux 3.3
 
-**tmux 3.2**
+```
+# the terminal type programs inside tmux see
+set -g default-terminal "tmux-256color"
+# RGB = your terminal does 24-bit colour (xterm-256color is your terminal's name)
+set -as terminal-features ",xterm-256color:RGB"
+# tells wpmu your terminal does 24-bit colour
+set-environment -g COLORTERM truecolor
+# wheel scrolls, drag selects and copies, click and resize panes
+set -g mouse on
+# copies can reach your computer's clipboard (see the table below)
+set -g set-clipboard on
+# lets wpmu's own questions reach your terminal through tmux
+set -g allow-passthrough on
+```
+
+#### .tmux.conf for tmux 3.2
 
 ```
 # the terminal type programs inside tmux see
@@ -223,7 +238,7 @@ set -g mouse on
 set -g set-clipboard on
 ```
 
-**tmux 2.2 to 3.1**
+#### .tmux.conf for tmux 2.2 to 3.1
 
 ```
 # the terminal type programs inside tmux see (older tmux)
@@ -286,6 +301,7 @@ than 256 colours unless you say so.
 | Clipboard | very short copies only ² | short copies only ² | short copies only ² | short copies only ² | short copies only ² |
 | UTF-8, box, block, Braille | yes, with UTF-8 on | yes | yes | yes | yes |
 | Newer block characters (sextants) | shown as `�` | yes | yes | yes | yes |
+| Best `.screenrc` | [macOS](#screenrc-for-macos-built-in-screen-40003) | [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) | [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) | [5.0+](#screenrc-for-screen-50-and-newer) | [5.0+](#screenrc-for-screen-50-and-newer) |
 
 ¹ If screen was built with 256-colour support. Debian's package is.
 
@@ -294,32 +310,131 @@ and about 550 on newer versions; longer copies arrive broken and leave stray let
 clipboard requests from programs directly, but wpmu uses the older method. On your own computer wpmu uses the
 system clipboard and has no such limit.
 
-GNU released no 4.1 version.
+GNU released no 4.1 version, but some systems shipped development snapshots called 4.1.0.
+
+### screen history: what arrived when
+
+| Feature | First in | Notes |
+|---|---|---|
+| Passing clipboard codes through to your terminal | 3.9.4 or earlier | short copies only |
+| Split window, top and bottom | 3.9 | |
+| **Mouse passed to programs** (xterm style) | **3.9.8** (3.9.4 has none) | old-style reports only; wpmu cannot read them |
+| UTF-8 | 3.9.9 | wide characters from 3.9.11 |
+| **256 colours** | **3.9.11** (2002), "experimental" | only if built with `--enable-colors256`; always built in from 5.0.0 |
+| Side by side (vertical) split, layouts | 4.2.0 (2014) | also in 4.1.0 snapshots and some patched 4.0.3 packages |
+| Mouse for screen itself (`mousetrack`: pick a region, copy mode) | 4.2.0 | also in 4.1.0 snapshots |
+| **Newer (SGR) mouse reports, needed for wpmu's mouse** | **4.7.0** (2019) | |
+| **True colour** (`truecolor on`) | **5.0.0** (2024) | |
+| Bracketed paste (pasted text is marked as pasted) | 5.0.0 | |
+| Clipboard requests from programs (OSC 52) | 5.0.4 (2026) | |
+| Clickable links, focus reports | never (up to 5.0.4) | |
+
+Release by release:
+
+| Release | When | What matters here | `.screenrc` |
+|---|---|---|---|
+| 3.9 to 3.9.7 | from 1999 | split (top and bottom); 3.9.4 has no mouse, no UTF-8, no 256 colours | none here |
+| 3.9.8 to 3.9.10 | to 2001 | mouse passed to programs (3.9.8), UTF-8 (3.9.9) | none here |
+| 3.9.11 to 3.9.15 | 2002 to 2003 | 256 colours as a build option | [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) ¹ |
+| 4.0.0 to 4.0.3 (also written 4.00.0x) | to 2006 | nothing new for colour, mouse or UTF-8 | [macOS](#screenrc-for-macos-built-in-screen-40003) or [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) |
+| 4.1.0 | never released | snapshots: vertical split, layouts, `mousetrack` | [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) |
+| 4.2.0, 4.2.1 | 2014 | first release with those three | [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) |
+| 4.3.x to 4.6.x | 2015 to 2017 | nothing new for the features above | [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) |
+| 4.7.0 | 2019 | SGR mouse | [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) |
+| 4.8.0, 4.9.x | 2020 to 2023 | nothing new for the features above | [4.0.3 to 4.9](#screenrc-for-screen-403-to-49) |
+| 5.0.0 to 5.0.3 | 2024 to 2026 | true colour, bracketed paste, 256 colours always built in | [5.0+](#screenrc-for-screen-50-and-newer) |
+| 5.0.4 | December 2026 | OSC 52 clipboard | [5.0+](#screenrc-for-screen-50-and-newer) |
+
+¹ Only if built with 256 colours; otherwise use the [macOS one](#screenrc-for-macos-built-in-screen-40003). 3.9.11 does not know the `altscreen`
+line, so delete it there.
+
+Who shipped what:
+
+| System | screen | 256 colours built in |
+|---|---|---|
+| macOS (built in) | 4.00.03 | **no** (16 colours) |
+| Red Hat / CentOS 6 | 4.0.3 | yes |
+| Red Hat / CentOS 7 | 4.1.0 snapshot | yes |
+| EPEL 8 / 9 (add-on packages) | 4.6.2 / 4.8.0 | not checked |
+| CentOS 5 | 4.0.3 | not checked |
+| Debian 6 | 4.0.3 | not checked |
+| Debian 7 | 4.1.0 snapshot | not checked |
+| Debian 8, 9, 10 | 4.2.1, 4.5.0, 4.6.2 | not checked |
+| Ubuntu 12.04 | 4.0.3, patched: vertical split and layouts | yes |
+| Ubuntu 16.04, 18.04 | 4.3.1, 4.6.x | not checked |
+| Debian 11 to 13, Ubuntu 20.04 and newer | 4.8.0 to 4.9.1 (table [above](#tmux-versions)) | yes on Debian 11 and 13; others not checked |
+| Homebrew | 5.0.4 | yes |
+
+Distributions can add their own patches, so a package may do more or less than its number says.
+
+**Old Linux systems with 4.0.3:** wpmu takes any 4.00.03 to be macOS's and picks 16 colours. If yours was built
+with 256 colours, say `/set color_depth=256`.
+
+This history comes from screen's NEWS and ChangeLog files, release source archives, its git history, and the
+distributions' package files. Releases 3.9.5 to 3.9.7 and 4.0.0 to 4.0.1 were not checked.
 
 ### Ready-made `.screenrc`
 
-**screen 4 (including macOS's)**
+Put one of these in `~/.screenrc`. Check your version with `screen -v`. New settings apply to new sessions.
+`screen -U` also forces UTF-8.
+
+#### .screenrc for macOS built-in screen 4.00.03
+
+16 colours only, so it does not claim 256.
 
 ```
+# don't show the welcome page
+startup_message off
+# the terminal type programs inside screen see (no 256 colours in this build)
+term screen
+# new windows use UTF-8, so box and block characters draw
+defutf8 on
+# clearing the screen keeps the background colour
+defbce on
+# full-screen programs give the old screen back when they end
+altscreen on
+# lines kept for scrolling back in screen's copy mode
+defscrollback 10000
+```
+
+#### .screenrc for screen 4.0.3 to 4.9
+
+For Linux and other builds with 256 colours. 4.7 to 4.9 need the same lines: their only difference for wpmu,
+the mouse, needs no setting here (use `/set mouse=on` in wpmu).
+
+```
+# don't show the welcome page
+startup_message off
 # the terminal type programs inside screen see (256 colours)
 term screen-256color
 # new windows use UTF-8, so box and block characters draw
 defutf8 on
+# clearing the screen keeps the background colour
+defbce on
+# full-screen programs give the old screen back when they end
+altscreen on
+# lines kept for scrolling back in screen's copy mode
+defscrollback 10000
 ```
 
-**screen 5**
+#### .screenrc for screen 5.0 and newer
 
 ```
+# don't show the welcome page
+startup_message off
 # the terminal type programs inside screen see (256 colours)
 term screen-256color
 # new windows use UTF-8, so box and block characters draw
 defutf8 on
-# screen 5 only: pass 24-bit colour through
+# clearing the screen keeps the background colour
+defbce on
+# full-screen programs give the old screen back when they end
+altscreen on
+# lines kept for scrolling back in screen's copy mode
+defscrollback 10000
+# pass 24-bit colour through (leave out if your terminal cannot show it)
 truecolor on
 ```
-
-Leave out `truecolor on` if your outer terminal cannot do 24-bit colour. New settings apply to new sessions.
-You can also start screen with `screen -U` to force UTF-8.
 
 ### True colour in screen 5
 
@@ -459,6 +574,7 @@ environment it started with.
 | Colours look flat or banded | tmux | Add `RGB`; before 3.6 add the `COLORTERM` line. See [True colour first](#true-colour-first). |
 | Colours look flat | screen 4 | That is 256 colours, its limit. Use tmux for more. |
 | Only 16 colours | macOS built-in screen | [Upgrade](#upgrading). |
+| Only 16 colours | screen 4.0.3 on old Linux | `/set color_depth=256`. |
 | Only 16 colours | PuTTY | Set the terminal-type string. See [PuTTY](#putty). |
 | Dim, black or blinking text | screen 4 | `/set color_depth=auto`; unset `WPMU_COLOR`. |
 | Some colours missing | screen 5 | Add `truecolor on`, or `/set color_depth=auto`. |
