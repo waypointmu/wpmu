@@ -260,7 +260,7 @@ func (c *Client) askSyncSurface() {
 	n := c.askNotice()
 	if n == nil && !c.cardShown() {
 		// an install's progress is one line above the input, with no buttons: it never takes focus
-		if t := c.progress(); t != "" {
+		if t := c.progress(); t != "" && c.transferShown() == nil { // a download has its own line (transfer.go)
 			n = &askNotice{title: t}
 		}
 	}

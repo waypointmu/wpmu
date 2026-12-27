@@ -115,6 +115,9 @@ func (c *Client) BusyPaint() {
 // reader and in non-visual mode; non-visual mode leaves out the count too, so that only a new
 // label rewrites the line. On the client goroutine.
 func (c *Client) busyLine() string {
+	if line := c.transferLine(c.ui.W); line != "" {
+		return line // a download says more than the spinner would
+	}
 	b := &c.busy
 	b.mu.Lock()
 	defer b.mu.Unlock()

@@ -70,6 +70,7 @@ func (c *Client) pkgManager() *mpkg.Manager {
 		Forget:      c.forgetPackageGrant,
 		Output:      c.pkgOutput,
 		Progress:    c.setProgress,
+		Transfer:    c.setTransfer,   // the download line and its status message (transfer.go)
 		Steps:       c.pkgStep,       // the progress card (installcard.go)
 		Busy:        c.pkgBusy,       // "Loading packages 1 of 3" while they start
 		Asker:       consentAsker{c}, // the text prompt of Commands, quietly when a dialog asks

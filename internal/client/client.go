@@ -235,7 +235,8 @@ type Client struct {
 	keyTimer      *time.Timer
 	renderMu      sync.Mutex
 	renderPending bool
-	busy          busyState // the busy indicator (busy.go)
+	busy          busyState                // the busy indicator (busy.go)
+	transfers     map[string]*transferView // game package downloads, by world (transfer.go)
 	started       time.Time
 	done          chan struct{}
 	doneOnce      sync.Once
@@ -905,6 +906,7 @@ func (c *Client) syncUI() {
 	u.Contrast = c.contrast()
 	u.Busy = c.busyLine()
 	cells := c.statusCells(u.W)
+	c.transferStatus(cells)
 	c.applyAlert(cells)
 	if !c.snapDrawn() {
 		c.focusStatus(cells)
