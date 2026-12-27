@@ -2,68 +2,502 @@
 
 [← wpmu README](../README.md)
 
-A common way to keep a game connection alive for weeks is to leave the client running in tmux or screen. wpmu works
-in both, and with the single-user remote relay (`/relay on`) you can leave it there and still connect the WaypointMU
-desktop client (or another wpmu) to it when you want a bigger screen. This page says what to expect from each.
+tmux and screen keep your game connection alive while you are away. wpmu works in both. **tmux is the better
+choice:** it does true colour, clickable links and focus reports, which screen does poorly or not at all.
 
-wpmu finds out where it runs from the environment (`TMUX`, `STY`, a `TERM` that starts with `tmux` or `screen`) and
-from asking the terminal. It asks again when the terminal changes under it, for example when you re-attach from a
-different computer, so colours and the mouse follow the terminal you are using now. `/set term_probe=off`
-turns the questions off and uses the environment alone.
+## Contents
 
-## tmux (recommended)
+- [How they work, and how they differ](#how-they-work-and-how-they-differ)
+- [Quick answers](#quick-answers)
+- [Check what you have](#check-what-you-have)
+- [Words used here](#words-used-here)
+- [tmux](#tmux): [true colour](#true-colour-first), [versions](#tmux-versions), [ready-made configs](#ready-made-tmuxconf), [mouse, copy, links, focus](#mouse-copying-links-and-focus)
+- [GNU screen](#gnu-screen): [versions](#screen-versions), [ready-made configs](#ready-made-screenrc), [true colour](#true-colour-in-screen-5), [mouse and copying](#mouse-and-copying-in-screen)
+- [Your terminal](#your-terminal): [what each can do](#what-terminals-can-do), [PuTTY](#putty), [MobaXterm](#mobaxterm), [macOS](#macos-terminals), [Linux desktop terminals](#gnome-kde-konsole-and-other-linux-terminals)
+- [SSH and nested sessions](#ssh-and-nested-sessions)
+- [Problems and fixes](#problems-and-fixes)
+- [Upgrading](#upgrading)
+- [wpmu settings that help](#wpmu-settings-that-help)
 
-Inside tmux, tmux answers wpmu's questions, and its answers describe what actually reaches your screen. What to set up:
+## How they work, and how they differ
 
-- **True colour** needs the outer terminal declared RGB in tmux, or tmux quietly reduces the colours.
-- **The mouse** needs `mouse on`. wpmu also asks tmux whether its mouse is on: with tmux's mouse off, a plain drag selects
-  with your terminal, and wpmu leaves the mouse alone over plain output.
-- **Focus events** need `focus-events on`. Without them a re-attach is only noticed when the window is resized.
-- **Passthrough.** `allow-passthrough on` lets wpmu's own escape sequences (its questions to the terminal and its
-  clipboard copies) through tmux. wpmu draws no pictures inside tmux: it never uses sixel or iTerm images there, and
-  uses Kitty graphics only if a probe finds them.
-- **Hyperlinks.** Links are off by default inside tmux and screen. Turn on tmux's `hyperlinks` terminal feature and
-  then `/set links=on` in wpmu.
-- **Copying.** A copy made in wpmu (its own selection, `/copy`) goes to tmux with `tmux load-buffer -w -`, which fills tmux's
-  paste buffer and the clipboard of the terminal tmux is attached to. Setting the clipboard through tmux needs tmux 3.2 or
-  newer and `set-clipboard` on or external (tmux's default). If it is off, wpmu tells you once.
-
-A `~/.tmux.conf` that gives wpmu everything (outer terminal `xterm-256color`):
+Both sit between your program and your terminal. The program (wpmu) draws to a **pretend terminal**
+that tmux or screen keeps in memory. tmux or screen then redraws that picture on your real terminal.
+That is why your session survives when you disconnect, and also why **they set the limit**: whatever the
+middle layer does not understand (24-bit colour, links, the clipboard) never reaches your screen,
+however good your terminal is.
 
 ```
+wpmu  ->  tmux or screen (keeps its own copy of the screen)  ->  your terminal
+```
+
+| | GNU screen | tmux |
+|---|---|---|
+| Age | 1987 | 2007 |
+| Processes | each session has its own server process | one server holds all your sessions; each window you look through is a client of it |
+| Learning about your terminal | mostly from the old terminal database (termcap/terminfo) and settings you write | terminfo, plus features it detects or you declare (`terminal-features`) |
+| Splitting the window | regions, lost when you detach (unless you save the layout) | panes, kept with the session |
+| New terminal abilities | arrive slowly | added in most releases |
+
+## Quick answers
+
+| You run | Do this |
+|---|---|
+| tmux 3.6 or newer | Add `RGB` for your terminal in `~/.tmux.conf`. wpmu then uses true colour by itself. |
+| tmux 2.2 to 3.5 | Add `RGB` (or `Tc`), **and** tell wpmu: `set-environment -g COLORTERM truecolor`. |
+| screen 5 | `truecolor on` in `~/.screenrc`, **and** `/set color_depth=24` in wpmu. |
+| screen 4 | 256 colours is the limit. Never force 24-bit. |
+| macOS's own screen (4.00.03) | 16 colours. Install tmux or a newer screen. |
+
+## Check what you have
+
+Run these **outside** tmux and screen, in a normal shell:
+
+```sh
+echo $TERM          # your terminal's name, for example xterm-256color
+echo $COLORTERM     # "truecolor" means the terminal says it does 24-bit colour
+tmux -V             # tmux version
+screen -v           # screen version
+locale              # should show UTF-8
+```
+
+Test for true colour. A smooth fade from red to green is good. Visible steps, wrong colours or blinking text are not.
+
+```sh
+awk 'BEGIN{for(i=0;i<78;i++)printf "\033[48;2;%d;%d;0m ",255-i*3,i*3; print "\033[0m"}'
+```
+
+Run the test again **inside** tmux or screen. If it is smooth outside and not inside, the fix is in the tmux or
+screen setup.
+
+To see what wpmu itself found, type `/bugreport` in wpmu. It prints a few `terminal:` lines with the colour count,
+where it came from, mouse and links. Nothing is sent anywhere.
+
+## Words used here
+
+- **Outer terminal:** the program you type into (PuTTY, iTerm2, Konsole and so on). tmux and screen sit inside it.
+- **`$TERM`:** only a *name* for a terminal type. `xterm-256color` is the name most terminals use. It does **not**
+  limit you to 256 colours.
+- **True colour (24-bit):** 16 million colours.
+- **`RGB`:** the word that tells tmux "this outer terminal can show true colour".
+
+## tmux
+
+### True colour first
+
+tmux does true colour. You only have to tell it that your outer terminal can.
+
+1. Outside tmux, run `echo $TERM`. Say it prints `xterm-256color`.
+2. Put that name in `~/.tmux.conf`:
+
+```
+# RGB = your terminal does 24-bit colour (xterm-256color is your terminal's name)
+set -as terminal-features ",xterm-256color:RGB"
+```
+
+`xterm-256color` here is **not** tmux being limited to 256 colours. It is just the name of your outer terminal.
+The `:RGB` part after it switches on 24-bit colour. If `echo $TERM` prints another name, use that one.
+
+To cover every terminal at once:
+
+```
+# RGB = your terminal does 24-bit colour (* = every terminal)
+set -as terminal-features ",*:RGB"
+```
+
+Careful: this promises true colour even when you attach from a terminal that cannot show it (macOS Terminal before
+macOS 26, PuTTY before 0.71). Colours then come out wrong.
+
+**tmux older than 3.2** has no `terminal-features`. Use this instead (2.2 or newer):
+
+```
+# Tc = 24-bit colour, the older way of saying it
+set -ga terminal-overrides ",xterm-256color:Tc"
+```
+
+**tmux older than 3.6 needs one more line.** wpmu cannot ask these versions about true colour, so it stays at
+256 colours unless something tells it:
+
+```
+# tells wpmu your terminal does 24-bit colour
+set-environment -g COLORTERM truecolor
+```
+
+This is safe: tmux still reduces the colours for any attached terminal that has no `RGB`. From 3.6, tmux sets
+`COLORTERM=truecolor` itself.
+
+**Then restart and verify.** The simplest way is to end all tmux sessions (`tmux kill-server`) and start again.
+Inside tmux:
+
+```sh
+echo $COLORTERM                             # truecolor
+tmux display -p '#{client_termfeatures}'    # 3.2 and newer: the list should include RGB
+tmux info | grep -E ' (RGB|Tc):'            # should say true, not [missing]
+```
+
+Then run the [colour test](#check-what-you-have).
+
+### tmux versions
+
+What changes for you, by version:
+
+| tmux | True colour | Links | Clipboard through tmux | Passthrough | wpmu notices a re-attach by focus |
+|---|---|---|---|---|---|
+| older than 2.2 | no | no | not checked | always allowed | no |
+| 2.2 to 3.1 | `Tc` + `COLORTERM` line | no | wpmu sends it itself; needs `set-clipboard on` | always allowed | no |
+| 3.2 | `RGB` + `COLORTERM` line | no | yes | always allowed | no |
+| 3.3 | `RGB` + `COLORTERM` line | no | yes | `allow-passthrough on` needed | no |
+| 3.4 and 3.5 | `RGB` + `COLORTERM` line | yes | yes | `allow-passthrough on` needed | no |
+| 3.6 and newer | `RGB` | yes | yes | `allow-passthrough on` needed | yes, with `focus-events on` |
+
+From tmux 3.8 the mouse is on by default. The single `mouse` option exists since 2.1.
+
+What common systems ship (checked December 2026; updates can change this):
+
+| System | tmux | screen |
+|---|---|---|
+| macOS with Homebrew | 3.8a | 5.0.4 |
+| macOS built in | none | 4.00.03 |
+| Ubuntu 20.04 | 3.0a | 4.8.0 |
+| Ubuntu 22.04 | 3.2a | 4.9.0 |
+| Ubuntu 24.04 | 3.4 | 4.9.1 |
+| Ubuntu 26.04 | 3.6a | 4.9.1 |
+| Debian 11 | 3.1c | 4.8.0 |
+| Debian 12 | 3.3a | 4.9.0 |
+| Debian 13 | 3.5a | 4.9.1 |
+
+For any other system, ask it: `tmux -V`, `screen -v`.
+
+### Ready-made `.tmux.conf`
+
+Change `xterm-256color` to what `echo $TERM` shows outside tmux.
+
+**tmux 3.6 and newer**
+
+```
+# the terminal type programs inside tmux see
 set -g default-terminal "tmux-256color"
-set -as terminal-features ",xterm-256color:RGB,xterm-256color:hyperlinks"
+# RGB = 24-bit colour, hyperlinks = clickable links (xterm-256color is your terminal's name)
+set -as terminal-features ",xterm-256color:RGB:hyperlinks"
+# wheel scrolls, drag selects and copies, click and resize panes
 set -g mouse on
+# tells programs when you switch to or away from the window
 set -g focus-events on
+# copies can reach your computer's clipboard (see the table below)
+set -g set-clipboard on
+# lets wpmu's own questions reach your terminal through tmux
 set -g allow-passthrough on
 ```
 
+**tmux 3.4 and 3.5**
+
+```
+# the terminal type programs inside tmux see
+set -g default-terminal "tmux-256color"
+# RGB = 24-bit colour, hyperlinks = clickable links (xterm-256color is your terminal's name)
+set -as terminal-features ",xterm-256color:RGB:hyperlinks"
+# tells wpmu your terminal does 24-bit colour
+set-environment -g COLORTERM truecolor
+# wheel scrolls, drag selects and copies, click and resize panes
+set -g mouse on
+# copies can reach your computer's clipboard (see the table below)
+set -g set-clipboard on
+# lets wpmu's own questions reach your terminal through tmux
+set -g allow-passthrough on
+```
+
+**tmux 3.3**: as for 3.4, but use `",xterm-256color:RGB"` (no `hyperlinks`).
+
+**tmux 3.2**
+
+```
+# the terminal type programs inside tmux see
+set -g default-terminal "tmux-256color"
+# RGB = your terminal does 24-bit colour (xterm-256color is your terminal's name)
+set -as terminal-features ",xterm-256color:RGB"
+# tells wpmu your terminal does 24-bit colour
+set-environment -g COLORTERM truecolor
+# wheel scrolls, drag selects and copies, click and resize panes
+set -g mouse on
+# copies can reach your computer's clipboard (see the table below)
+set -g set-clipboard on
+```
+
+**tmux 2.2 to 3.1**
+
+```
+# the terminal type programs inside tmux see (older tmux)
+set -g default-terminal "screen-256color"
+# Tc = 24-bit colour, the older way of saying it
+set -ga terminal-overrides ",xterm-256color:Tc"
+# tells wpmu your terminal does 24-bit colour
+set-environment -g COLORTERM truecolor
+# wheel scrolls, drag selects and copies, click and resize panes
+set -g mouse on
+# copies can reach your computer's clipboard (see the table below)
+set -g set-clipboard on
+```
+
+If programs complain about an unknown terminal `tmux-256color` (test with `infocmp tmux-256color`), use
+`screen-256color` instead. Inside tmux wpmu still knows it is tmux.
+
+If your outer terminal cannot do true colour, leave out the `RGB`/`Tc` and `COLORTERM` lines.
+
+### Mouse, copying, links and focus
+
+- **Mouse.** With tmux `mouse on`, the wheel scrolls wpmu's history and a drag copies. With it off, a plain drag
+  selects with your terminal, and wpmu takes the mouse only while panels or popups are open. To select with your
+  terminal while the mouse is on, hold Shift (Option in iTerm2, Fn in macOS Terminal) and drag.
+- **Copying.** A copy made in wpmu (drag, or `/copy`) goes into tmux's paste buffer (paste with `Ctrl-B ]`) and,
+  if your terminal allows it, to your computer's clipboard. See [what terminals can do](#what-terminals-can-do).
+- **`set-clipboard`.** tmux always keeps its own paste buffer. This setting decides whether your computer's
+  clipboard is touched too:
+
+  | Value | Copying with tmux's own copy mode | A program inside tmux sending the clipboard code itself |
+  |---|---|---|
+  | `on` | goes to your computer's clipboard | allowed |
+  | `external` (the default since tmux 2.6) | goes to your computer's clipboard | its direct request is ignored |
+  | `off` | stays in tmux | ignored |
+
+  wpmu on tmux 3.2 or newer copies through tmux itself, so `on` and `external` both work for it. On older tmux
+  it needs `on`. Your terminal has to accept clipboard requests either way.
+- **Links.** Three things are needed: tmux 3.4 or newer with `hyperlinks`, a terminal that shows links, and
+  `/set links=on` in wpmu.
+- **Focus.** `focus-events on` lets wpmu notice at once that you re-attached (tmux 3.6 and newer). On older tmux,
+  resize the window a little and wpmu checks your terminal again.
+- **Pictures.** wpmu uses block characters inside tmux, or Kitty graphics if it finds them
+  (needs `allow-passthrough on`). It does not use sixel or iTerm images there.
+- **tmux's key.** `Ctrl-B` belongs to tmux. Press it twice to send `Ctrl-B` to wpmu.
+
 ## GNU screen
 
-screen is the older tool, and what it can do depends on the version. It answers few of wpmu's questions, so wpmu is
-cautious:
+What screen can do depends a lot on its version. wpmu is careful under screen: no mouse, no links, and no more
+than 256 colours unless you say so.
 
-- Colours: no more than 256 unless a probe proves true colour or you set it yourself (`/set color_depth=24` or
-  `WPMU_COLOR=24`). `COLORTERM` is not trusted under screen, because screen 4 reads the numbers of a 24-bit colour as
-  separate attributes.
-- The macOS build (4.00.03, from 2006) turns 256 colours into 16, so wpmu chooses 16 itself there. It recognises that
-  build from screen's answer to its probe, so with `/set term_probe=off` set `WPMU_COLOR=16` yourself.
-- Pictures are drawn with half blocks.
-- Links are off by default (`/set links=on` turns them on).
-- The mouse is off by default (`/set mouse=on` forces it).
-- No focus events, so a re-attach from another terminal is only noticed when the window is resized.
+### screen versions
 
-Newer screen builds do better than the one macOS ships. If you have the choice, use tmux.
+| | 4.00.03 (macOS built in) | 4.2 to 4.6 | 4.7 to 4.9 | 5.0.0 to 5.0.3 | 5.0.4 |
+|---|---|---|---|---|---|
+| Colours | 16 (256 is squashed) | 256 ¹ | 256 ¹ | 256, or true colour with `truecolor on` | same as 5.0.3 |
+| 24-bit colour sent anyway | garbled (dim, black, blinking) | garbled | garbled | dropped while `truecolor` is off | same |
+| wpmu mouse (`/set mouse=on`) | does not work | does not work | works | works | works |
+| Focus reports | no | no | no | no | no |
+| Clickable links | no | no | no | no | no |
+| Clipboard | very short copies only ² | short copies only ² | short copies only ² | short copies only ² | short copies only ² |
+| UTF-8, box, block, Braille | yes, with UTF-8 on | yes | yes | yes | yes |
+| Newer block characters (sextants) | shown as `�` | yes | yes | yes | yes |
 
-## Environment variables and settings that help
+¹ If screen was built with 256-colour support. Debian's package is.
+
+² This is about copying to your computer *through* screen, which matters over SSH. About 180 characters on 4.00.03
+and about 550 on newer versions; longer copies arrive broken and leave stray letters on screen. 5.0.4 also accepts
+clipboard requests from programs directly, but wpmu uses the older method. On your own computer wpmu uses the
+system clipboard and has no such limit.
+
+GNU released no 4.1 version.
+
+### Ready-made `.screenrc`
+
+**screen 4 (including macOS's)**
+
+```
+# the terminal type programs inside screen see (256 colours)
+term screen-256color
+# new windows use UTF-8, so box and block characters draw
+defutf8 on
+```
+
+**screen 5**
+
+```
+# the terminal type programs inside screen see (256 colours)
+term screen-256color
+# new windows use UTF-8, so box and block characters draw
+defutf8 on
+# screen 5 only: pass 24-bit colour through
+truecolor on
+```
+
+Leave out `truecolor on` if your outer terminal cannot do 24-bit colour. New settings apply to new sessions.
+You can also start screen with `screen -U` to force UTF-8.
+
+### True colour in screen 5
+
+Both steps are needed:
+
+1. `truecolor on` in `~/.screenrc` (or, in a running session, `Ctrl-A :truecolor on`).
+2. `/set color_depth=24` in wpmu, or `export WPMU_COLOR=24` before you start wpmu.
+
+wpmu does **not** find this out by itself. screen does not answer the question, and `COLORTERM` is ignored under
+screen because it only describes the outer terminal.
+
+If you do step 2 without step 1, colours vanish. If you do step 2 on screen 4, colours are garbled. Undo it with
+`/set color_depth=auto`.
+
+### Mouse and copying in screen
+
+- The mouse is off under screen. `/set mouse=on` turns it on; use it only with screen 4.7 or newer. On older
+  versions the mouse does not work and can type junk (`/set mouse=off` to stop).
+- To copy with screen itself: `Ctrl-A [`, move, press space, move, press space. Paste with `Ctrl-A ]`.
+- **screen's key.** `Ctrl-A` belongs to screen. To send `Ctrl-A` (start of line) to wpmu, press `Ctrl-A` then `a`.
+- A few odd letters such as `$qm+q524742` may flash on screen when wpmu starts or is resized. These are wpmu's
+  questions to the terminal, which screen passes through. `/set term_probe=off` stops them. On macOS's screen, also
+  set `WPMU_COLOR=16` then.
+
+## Your terminal
+
+**Your terminal is usually not the problem.** Most current terminals show true colour. When colours look wrong,
+look first at tmux or screen **on the server**, and at `COLORTERM`, which SSH normally does not pass along.
+tmux and screen can only pass on what your outer terminal can show.
+
+### What terminals can do
+
+All of these show 256 colours and UTF-8 box, block and Braille characters (a missing character is a font problem).
+"Copy from programs" means a program on the server can put text on your computer's clipboard. "Links" means
+clickable links sent by a program. "?" means we did not check.
+
+| Terminal | True colour | Copy from programs | Links |
+|---|---|---|---|
+| macOS Terminal, macOS 26 and newer | yes | ? (older versions: no) | ? |
+| macOS Terminal, before macOS 26 | no | no | ? |
+| iTerm2 | yes | yes, after you allow it | yes |
+| Ghostty | yes | yes | yes |
+| Kitty | yes | yes | yes (0.19+) |
+| WezTerm | yes | yes | yes |
+| Alacritty | yes | yes | yes (0.11+) |
+| Windows Terminal | yes | yes | yes (1.4+) |
+| Windows console (conhost) | yes (Windows 10 and newer) | ? | ? |
+| PuTTY | yes (0.71+) | no | no |
+| MobaXterm | yes (8.3+) | optional, 26.7+ | ? |
+| GNOME Terminal and other VTE terminals | yes | no | yes (VTE 0.50+) |
+| KDE Konsole | yes | yes (24.12+) | off until you allow them in the profile |
+| xterm | yes in current builds | off by default | no |
+| Termux (Android) | yes | yes | no |
+
+VTE is what GNOME Terminal, Xfce Terminal, Tilix and Terminator are built on.
+
+The mouse works with wpmu in current terminals (checked in the source of PuTTY and Termux; not tested in each of
+the others).
+
+### PuTTY
+
+PuTTY's defaults give wpmu only 16 colours, because it calls itself `xterm`. Change these, then **Save** the session:
+
+| Where in PuTTY | Set | Why |
+|---|---|---|
+| Connection > Data > Terminal-type string | `xterm-256color` (or `putty-256color` if your server has it) | 256 colours |
+| Window > Colours > Allow terminal to use xterm 256-colour mode | on (default) | 256 colours, PuTTY 0.58+ |
+| Window > Colours > Allow terminal to use 24-bit colours | on (default) | true colour, PuTTY 0.71+ |
+| Window > Translation > Remote character set | `UTF-8` | box and block characters |
+| Window > Appearance > Font | another font, if you see empty boxes | missing characters |
+| Window > Selection > Shift overrides application's use of mouse | on (default) | Shift-drag selects and copies |
+| Terminal > Features > Disable xterm-style mouse reporting | off (default) | wpmu's mouse |
+| Connection > Seconds between keepalives | `60` | stops idle connections being dropped |
+
+Then, for true colour, tell wpmu (PuTTY cannot be asked):
+
+- without tmux or screen: `export COLORTERM=truecolor` in `~/.profile` on the server;
+- with tmux: use a [ready-made config](#ready-made-tmuxconf) with your terminal-type string in it;
+- with screen 5: see [True colour in screen 5](#true-colour-in-screen-5).
+
+PuTTY sends no focus reports (resize the window after re-attaching) and takes no clipboard from programs, so copy
+with Shift-drag. Use a recent PuTTY (0.85 at the time of writing).
+
+### MobaXterm
+
+MobaXterm has had true colour since version 8.3.
+
+- On the server, run `echo $TERM`. If it says `xterm`, set the session's terminal type to `xterm-256color`.
+- Tell wpmu about true colour: `export COLORTERM=truecolor` in `~/.profile` on the server, or
+  `/set color_depth=24`. With tmux or screen, also do their setup above.
+- To let wpmu copy to your Windows clipboard, use MobaXterm 26.7 or newer and turn on its OSC 52 option.
+- If lines or blocks look wrong, set the session to UTF-8 and try another font.
+
+### macOS terminals
+
+- **Terminal** shows true colour from macOS 26
+  ([Apple's feature list](https://www.apple.com/os/pdf/All_New_Features_macOS_Tahoe_Sept_2025.pdf)). On older
+  macOS use `/set color_depth=256` and do not add `RGB` in tmux.
+- **iTerm2, Ghostty, Kitty, WezTerm and Alacritty** all do true colour. In iTerm2 turn on "Applications in
+  terminal may access clipboard" for copying.
+- The **`screen` built into macOS** is very old (4.00.03). That is screen's limit, not your terminal's.
+
+### GNOME, KDE Konsole and other Linux terminals
+
+GNOME Terminal, Konsole and other current Linux terminals show true colour. On the same computer they set
+`COLORTERM=truecolor`, and wpmu just works.
+
+**Over SSH, `COLORTERM` is normally not passed to the server.** Pick one:
+
+- Add `export COLORTERM=truecolor` to `~/.profile` on the server (only if you never log in from a weaker terminal).
+- Or pass it along: `SendEnv COLORTERM` in `~/.ssh/config` on your computer, and `AcceptEnv COLORTERM` in the
+  server's `sshd_config` (needs administrator rights).
+- Or, in wpmu, `/set color_depth=24`.
+
+With tmux or screen on the server, you also need their setup above. Note that a running tmux or screen keeps the
+environment it started with.
+
+## SSH and nested sessions
+
+- **Run tmux or screen on the server**, where wpmu runs. It then survives a dropped connection:
+  `tmux attach -d` or `screen -d -r` brings it back.
+- **SSH from inside tmux or screen to the server:** if your local `$TERM` starts with `screen`, wpmu on the server
+  thinks it is running in GNU screen (no mouse, no true colour). With local tmux, set
+  `default-terminal "tmux-256color"` there.
+- **tmux inside screen, or screen inside tmux:** wpmu follows screen's limits. Check with `echo $STY`: if it prints
+  anything, screen is involved, even when you think you are only in tmux. A tmux server started from inside screen
+  keeps that until you restart it. Avoid nesting if you can.
+- **Two layers of tmux** (local and server): both need `RGB`.
+- **Attaching from different computers:** the colour settings must suit the weakest terminal you use.
+- `/relay on` lets the WaypointMU desktop client or another wpmu connect to a wpmu that is running in tmux or
+  screen. [`/detach`](DETACH.md) does a similar job without either.
+
+## Problems and fixes
+
+| You see | Where | What to do |
+|---|---|---|
+| Colours look flat or banded | tmux | Add `RGB`; before 3.6 add the `COLORTERM` line. See [True colour first](#true-colour-first). |
+| Colours look flat | screen 4 | That is 256 colours, its limit. Use tmux for more. |
+| Only 16 colours | macOS built-in screen | [Upgrade](#upgrading). |
+| Only 16 colours | PuTTY | Set the terminal-type string. See [PuTTY](#putty). |
+| Dim, black or blinking text | screen 4 | `/set color_depth=auto`; unset `WPMU_COLOR`. |
+| Some colours missing | screen 5 | Add `truecolor on`, or `/set color_depth=auto`. |
+| Colours wrong after attaching elsewhere | tmux, screen | This terminal lacks true colour. Resize, or `/set color_depth=256`. |
+| `q`, `x`, `_` or boxes instead of lines | any | Use a UTF-8 locale; `tmux -u` or `screen -U`; in PuTTY set UTF-8. |
+| `�` in pictures | macOS built-in screen | Upgrade. |
+| Wheel does not scroll | tmux | `set -g mouse on`. Page Up and Page Down always work. |
+| Junk typed when clicking | screen older than 4.7 | `/set mouse=off`. |
+| Cannot select text | any | Hold Shift (Option in iTerm2, Fn in macOS Terminal) while dragging. |
+| Copy does not reach your computer | tmux | `set -g set-clipboard on`; check your terminal allows it. |
+| Long copy arrives broken | screen over SSH | Copy less at a time, or use your terminal's selection. |
+| No clickable links | tmux | 3.4+, `hyperlinks`, `/set links=on`. screen cannot do links. |
+| Re-attach not noticed | screen, tmux before 3.6 | Resize the window a little. |
+
+## Upgrading
+
+```sh
+brew install tmux          # macOS (and screen 5: brew install screen)
+sudo apt install tmux      # Debian, Ubuntu (your release's version)
+sudo dnf install tmux      # Fedora and relatives
+```
+
+- **End old sessions first.** A running tmux or screen stays on the old version.
+- On macOS, `/usr/bin/screen` stays. Run `which screen`: it should show Homebrew's (for example
+  `/opt/homebrew/bin/screen`). Open a new shell if it does not.
+- A distribution keeps the same version for the whole release. For a newer one, upgrade the system, use its
+  backports, or build from source.
+
+## wpmu settings that help
 
 | | |
 |---|---|
-| `COLORTERM=truecolor` | tells wpmu the terminal does 24-bit colour (ignored under GNU screen) |
-| `WPMU_COLOR` | the same values as `/set color_depth`: `mono`, `16`, `256`, `24` (or `auto`); wins over detection |
-| `NO_COLOR` | any value: no colour (`/set color_depth` and `WPMU_COLOR` win over it, in that order) |
-| `TERM` | `tmux-256color` in tmux, `screen-256color` in screen, or your terminal's own; `-256color` and `-direct` entries are recognised |
-| `LC_ALL`, `LC_CTYPE`, `LANG` | a UTF-8 locale (for example `en_US.UTF-8`) turns on UTF-8 drawing; the first of these that is set is the one used |
-| `/set color_depth`, `/set mouse`, `/set links`, `/set term_probe` | the same choices from inside wpmu; a `/set` always wins over detection |
+| `/set color_depth=` | `mono`, `16`, `256`, `24` or `auto`. Wins over everything. |
+| `WPMU_COLOR` | The same values, set in the shell. |
+| `COLORTERM=truecolor` | Says the terminal does 24-bit colour. Ignored under screen. |
+| `NO_COLOR` | Any value turns colour off (unless one of the two above is set). |
+| `/set mouse=` | `auto`, `on` or `off`. |
+| `/set links=` | `auto`, `on` or `off`. |
+| `/set term_probe=off` | Stops wpmu asking the terminal questions. |
+| `LANG`, `LC_ALL`, `LC_CTYPE` | A UTF-8 locale such as `en_US.UTF-8` turns on box drawing. |
 
-See `/help mouse-tmux` for the mouse and copying under tmux, and [DETACH.md](DETACH.md) for `/detach` without a multiplexer.
+In wpmu, `/help mouse-tmux` has more on the mouse and copying.
