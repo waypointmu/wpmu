@@ -11,9 +11,8 @@ shell back, and `wpmu -r` to return. Closing the window or losing SSH detaches t
 Nothing sits between wpmu and your terminal, so there is no multiplexer to set up. See
 [Detach and come back](DETACH.md). Use tmux if you also want splits, several programs or a session others can join.
 
-Between tmux and screen, most people would be best served by tmux, as it takes full advantage of a modern
-terminal. We recommend giving it a try. If you are coming over from screen, we even have a set of settings to
-[make tmux feel like screen](#make-tmux-feel-like-screen).
+If you have the choice, use tmux: it makes the most of a modern terminal. Coming over from screen? We have
+settings that [make tmux feel like screen](#make-tmux-feel-like-screen).
 
 That said, screen works too. It has been slower to learn what modern terminals can do, however, and its versions
 from 4 to 5 each have their own quirks. Depending on yours, colours may be flattened, links may disappear or the
