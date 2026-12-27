@@ -209,7 +209,7 @@ func Draw(m *gplus.Model, o Options) Result {
 	res := Result{}
 	if o.Hidden {
 		// the client's hide toggle: the text has all but its own line (3.2.13, rule 6)
-		strip := r.strip(o.W)
+		strip := r.bar2(o.W, 1)
 		out.blit(strip, layout.Rect{W: o.W, H: 1}, 0)
 		area.Y, area.H = 1, area.H-1
 	} else {
@@ -314,6 +314,60 @@ type item struct {
 	action string
 	label  string
 	on     bool
+	view   bool // one of the view switch: the current one is shown pressed
+}
+
+// ViewBar is the client's line alone, for a host that lays out what is under it itself. Controls
+// are in the returned grid's cells.
+func ViewBar(m *gplus.Model, o Options) Result {
+	if o.State == nil {
+		o.State = NewState()
+	}
+	r := &renderer{o: o, rev: m.Rev, m: m, budget: Budget, sizes: map[string][2]int{}, deadline: time.Now().Add(Budget)}
+	cv := r.bar2(max(o.W, 1), 1)
+	return Result{Grid: cv.g, Controls: cv.ctl}
+}
+
+// viewSwitch is "Immersive View | Widgets ▾ | Text Only", as the graphical client has it: what
+// is seen now is pressed, and in the widgets view Widgets opens the list of them.
+func (r *renderer) viewSwitch() []item {
+	m, o := r.m, r.o
+	now := m.Presentation
+	if o.Hidden {
+		now = gplus.TextOnly
+	}
+	var out []item
+	for _, v := range []string{gplus.Immersive, gplus.Widgets, gplus.TextOnly} {
+		if v != m.Presentation && !slices.Contains(m.Available, v) {
+			continue
+		}
+		it := item{view: true, on: v == now}
+		switch v {
+		case gplus.Immersive:
+			it.text, it.action, it.label = "Immersive View", "view:"+v, "show the immersive screen"
+		case gplus.Widgets:
+			// the mark keeps its room, so the switch does not move between views
+			mark := " "
+			if it.on && o.Widgets {
+				mark = "▾"
+				if o.ASCII {
+					mark = "v"
+				}
+			}
+			it.text, it.action, it.label = "Widgets "+mark, "widgets", "show or choose widgets"
+		default:
+			it.text, it.action, it.label = "Text Only", "view:"+v, "show the text only"
+		}
+		if len(out) > 0 {
+			sep := "│"
+			if o.ASCII {
+				sep = "|"
+			}
+			out = append(out, item{text: sep})
+		}
+		out = append(out, it)
+	}
+	return out
 }
 
 // flowItems lays controls out on at most rows lines.
@@ -335,6 +389,9 @@ func (r *renderer) flowItems(w, rows int, items []item, a layout.Attr) *canvas {
 		s := a
 		if it.on {
 			s.Bold, s.Underline = true, true
+			if it.view {
+				s.Reverse = true
+			}
 		}
 		if it.action != "" && r.focused("bar:"+it.action) {
 			s.Reverse = !s.Reverse
@@ -360,14 +417,9 @@ func (r *renderer) bar2(w, rows int) *canvas {
 	if o.Developer {
 		items = append(items, item{text: "DEVELOPER MODE", on: true})
 	}
-	if m.Presentation != gplus.TextOnly {
-		items = append(items, r.toggle("Hide"))
-	}
-	for _, v := range m.Available {
-		items = append(items, item{text: v, action: "view:" + v, label: "show " + v, on: v == m.Presentation})
-	}
-	if o.Widgets {
-		items = append(items, item{text: "[widgets]", action: "picker", label: "choose widgets"})
+	items = append(items, r.viewSwitch()...)
+	if o.Hidden {
+		return r.flowItems(w, rows, items, layout.Attr{})
 	}
 	if len(m.Nav) > 1 && m.Presentation == gplus.Immersive {
 		items = append(items, item{text: "|"})
@@ -399,23 +451,6 @@ func (r *renderer) bar2(w, rows int) *canvas {
 }
 
 // toggle is the client's one control that hides and shows the screen or the widgets.
-func (r *renderer) toggle(verb string) item {
-	what := "screen"
-	if r.m.Presentation == gplus.Widgets {
-		what = "widgets"
-	}
-	return item{text: "[" + verb + " " + what + " " + r.o.OffKey + "]", action: "screen", label: strings.ToLower(verb) + " " + what}
-}
-
-// strip is the one line left while they are hidden.
-func (r *renderer) strip(w int) *canvas {
-	items := []item{r.toggle("Show")}
-	if r.o.Developer {
-		items = append(items, item{text: "DEVELOPER MODE", on: true})
-	}
-	return r.flowItems(max(w, 1), 1, items, layout.Attr{})
-}
-
 func (r *renderer) notice(w int) *canvas {
 	n := r.m.Notices[0]
 	more := ""

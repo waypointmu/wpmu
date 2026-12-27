@@ -3,8 +3,10 @@
 package client
 
 // panelchrome.go: what the terminal draws around a panel. A title bar is the panel's name (tabs
-// where panels share a box) and one "…" button. Where a panel came from and its less used
-// controls are in the menu the button opens (also /winnav menu [panel]). A panel of a package
+// where panels share a box) and, at its right end, the window buttons and "…": collapse, float or
+// dock, zoom, the menu, close. Where the names would not read in full beside them, collapse, float
+// and zoom give way to the menu, as in the graphical client. Where a panel came from and every
+// control are in the menu "…" opens (also /winnav menu [panel]). A panel of a package
 // or script is marked ◇; the mark is drawn by wpmu from who owns the window, never from the title.
 
 import (
@@ -52,16 +54,46 @@ type barTab struct {
 	pkg       bool
 }
 
-// barPart is something clickable in a title bar: a tab (key) or the menu button.
+// barPart is something clickable in a title bar: a tab (key), a window button (verb) or the menu
+// button.
 type barPart struct {
 	menu bool
+	verb string
 	key  string
 	r    layout.Rect
 }
 
+// barState is what the buttons of a bar say and which there are.
+type barState struct {
+	collapsed, floating bool
+	held                bool // locked or pinned: no float and no close
+}
+
+// barButtons are the window buttons: the ones the menu can stand in for first (before the menu
+// button), and close (after it).
+func barButtons(st barState, ascii bool) (spare []barPart, labels []string, shut string) {
+	fold, float, zoom := "[-]", "[^]", "[□]"
+	if st.collapsed {
+		fold = "[+]"
+	}
+	verb := "float"
+	if st.floating {
+		float, verb = "[v]", "dock"
+	}
+	if ascii {
+		zoom = "[z]"
+	}
+	spare, labels = []barPart{{verb: "collapse"}}, []string{fold}
+	if !st.held {
+		spare, labels, shut = append(spare, barPart{verb: verb}), append(labels, float), "[x]"
+	}
+	return append(spare, barPart{verb: "zoom"}), append(labels, zoom), shut
+}
+
 // drawPanelBar draws the bar of a box over row at.Y and returns what can be clicked. Tabs that do
 // not fit are counted ("+2") and listed in the menu.
-func drawPanelBar(g *layout.Grid, at layout.Rect, tabs []barTab, active string, collapsed, focused, ascii bool, depth layout.Depth) []barPart {
+func drawPanelBar(g *layout.Grid, at layout.Rect, tabs []barTab, active string, st barState, focused, ascii bool, depth layout.Depth) []barPart {
+	collapsed := st.collapsed
 	if len(tabs) == 0 || at.W <= 0 || at.Y < 0 || at.Y >= g.H {
 		return nil
 	}
@@ -110,7 +142,27 @@ func drawPanelBar(g *layout.Grid, at layout.Rect, tabs []barTab, active string, 
 	var out []barPart
 	button := " " + more + " "
 	bn := len([]rune(button))
-	room := at.W - bn - 1
+	spare, labels, shut := barButtons(st, ascii)
+	sn := len([]rune(shut))
+	if at.W < bn+sn+6 {
+		shut, sn = "", 0
+	}
+	full := 0
+	for i, t := range tabs {
+		full += len([]rune(name(t)))
+		if i > 0 {
+			full += len([]rune(sep)) - 2
+		}
+	}
+	// all of the spare buttons or none: they show only while every name still reads in full
+	sw := 0
+	for _, l := range labels {
+		sw += len([]rune(l))
+	}
+	if full+sw+bn+sn+1 > at.W {
+		spare, sw = nil, 0
+	}
+	room := at.W - bn - sn - sw - 1
 	// the tabs from the first that keeps the active one in the row
 	cur := max(slices.IndexFunc(tabs, func(t barTab) bool { return t.key == active }), 0)
 	width := func(from, to int) int {
@@ -168,10 +220,20 @@ func drawPanelBar(g *layout.Grid, at layout.Rect, tabs []barTab, active string, 
 		out = append(out, barPart{menu: true, key: active, r: layout.Rect{X: x0, Y: at.Y, W: w, H: 1}})
 	}
 	if at.W > bn+2 {
-		x, limit = end-bn-1, end
-		x0 := x
-		w := put(button, layout.Attr{Bold: true})
-		out = append(out, barPart{menu: true, key: active, r: layout.Rect{X: x0, Y: at.Y, W: w, H: 1}})
+		x, limit = end-bn-sn-sw-1, end
+		add := func(s string, p barPart) {
+			x0 := x
+			w := put(s, layout.Attr{Bold: true})
+			p.key, p.r = active, layout.Rect{X: x0, Y: at.Y, W: w, H: 1}
+			out = append(out, p)
+		}
+		for i, p := range spare {
+			add(labels[i], p)
+		}
+		add(button, barPart{menu: true})
+		if shut != "" {
+			add(shut, barPart{verb: "close"})
+		}
 	}
 	return out
 }
@@ -261,6 +323,11 @@ func (c *Client) snapOpenMenu(key string) bool {
 		add(fold, func() { c.snapDo("collapse", key) })
 		add(float, func() { c.snapDo("float", key) })
 		add("Move or resize", func() { c.snapStartMode(key) })
+		bar := "Hide title bar"
+		if c.snapBare(a, key) {
+			bar = "Show title bar"
+		}
+		add(bar, func() { c.snapSetBare(key, !c.snapBare(c.snapNow(), key)) })
 		add("Close", func() { c.snapDo("close", key) })
 	}
 	for _, w := range c.snapHidden() {

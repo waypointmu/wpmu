@@ -96,6 +96,9 @@ type snapArr struct {
 	Parked map[string]string `json:"parked,omitempty"`
 	// Pinned: widgets /widget lock holds in place.
 	Pinned []string `json:"locks,omitempty"`
+	// Look: how the player has each widget look, as the graphical client keeps it. Only "bare"
+	// (no title bar) means something here; the rest is kept as it is.
+	Look map[string]map[string]any `json:"look,omitempty"`
 }
 
 func textNode() *snapNode { return &snapNode{Kind: "text"} }
@@ -701,6 +704,13 @@ func (a *snapArr) rename(to map[string]string) {
 	all(a.Closed)
 	all(a.Collapsed)
 	all(a.Pinned)
+	if a.Look != nil {
+		look := map[string]map[string]any{}
+		for k, v := range a.Look {
+			look[one(k)] = v
+		}
+		a.Look = look
+	}
 	floats := map[string]snapBox{}
 	for k, v := range a.Floats {
 		floats[one(k)] = v

@@ -4,7 +4,7 @@ package client
 
 // snapui.go: package widgets in the terminal. Every window a package opens beside the game text is
 // a widget in the client's arrangement (snaptree.go): it has the GMCP+ widgets' title bar
-// (gpcell.TitleBar) with collapse, zoom, float and close, it is a place in the focus ring, and it
+// (panelchrome.go) with collapse, float, zoom and close, it is a place in the focus ring, and it
 // is moved and resized with the mouse, with ^X w, or with /snapregions. Where widgets are is the
 // player's: a window's own dock and size are not used.
 
@@ -53,8 +53,21 @@ func (c *Client) snapSyncSurface() {
 	if w < 20 || h < 5 {
 		return
 	}
-	grid, over := layout.NewGrid(w, h), make([]bool, w*h)
+	// the game's view switch has its row over the widgets (gpview.go)
+	top := 0
+	if c.gpArranged(c.fg()) {
+		top = 1
+	}
+	c.snap.top = top
+	grid, over := layout.NewGrid(w, h-top), make([]bool, w*(h-top))
 	text := c.snapDraw(widgets, grid, over)
+	if top > 0 {
+		grid, over = c.gpViewRow(grid, over)
+		text.Y += top
+		for i := range c.snap.images {
+			c.snap.images[i].Y += top
+		}
+	}
 	c.snap.drawn = true
 	c.ui.Surf = &ui.Surface{Grid: grid, Text: text, Over: over, Images: c.snap.images}
 	c.mouseWant = true
@@ -68,6 +81,7 @@ type snapWidget struct {
 	zone                 string // where its source suggests it starts: an edge, or ""
 	cols                 int    // the width in cells it asks for, 0 for none
 	pkg                  bool   // a package's or script's window: its bar says so
+	bare                 bool   // it asks for no title bar (the player's choice wins)
 	origin               string // the package's id, "" for none
 	src                  widgetSource
 }
@@ -118,23 +132,26 @@ type snapShown struct {
 
 // snapState is the terminal's side of the arrangement.
 type snapState struct {
-	world   string
-	drawn   bool
-	widgets []snapWidget
-	area    layout.Rect
-	arr     *snapArr   // what the last frame drew
-	solved  snapSolved // and where
-	shown   []snapShown
-	zoom    string
-	hits    []snapHit
-	images  []ui.SurfaceImage // a map drawn as a picture, on a terminal that shows them
-	undo    []json.RawMessage
-	mode    *snapMode
-	edit    *snapEdit
-	drag    *snapDrag
-	button  layout.Rect // the status line's Layout button
-	menu    *snapMenu   // a panel's menu
-	hidden  int         // panels not on the screen, as the button says
+	world     string
+	drawn     bool
+	widgets   []snapWidget
+	area      layout.Rect
+	arr       *snapArr   // what the last frame drew
+	solved    snapSolved // and where
+	shown     []snapShown
+	zoom      string
+	hits      []snapHit
+	images    []ui.SurfaceImage // a map drawn as a picture, on a terminal that shows them
+	undo      []json.RawMessage
+	mode      *snapMode
+	edit      *snapEdit
+	drag      *snapDrag
+	button    layout.Rect // the status line's Layout button
+	menu      *snapMenu   // a panel's menu
+	hidden    int         // panels not on the screen, as the button says
+	top       int         // rows above the arrangement (the view switch); its cells start there
+	hover     string      // the widget whose title row the pointer is on
+	viewFocus string      // the view switch's control that has the keyboard
 }
 
 // snapMode is ^X w on a widget.
@@ -243,7 +260,7 @@ func (pkgWidgets) widgets(c *Client) []snapWidget {
 			origin = "" // a script of the player's own
 		}
 		out = append(out, snapWidget{key: m.PanelKey(win), id: win.Spec.ID, title: panelName(win.Spec.Title, origin, win.Spec.ID),
-			role: win.Spec.Role, zone: zone, cols: cols, pkg: true, origin: origin})
+			role: win.Spec.Role, zone: zone, cols: cols, pkg: true, origin: origin, bare: c.windowUntitled(m, win.Spec)})
 	}
 	return out
 }
@@ -313,7 +330,7 @@ func (gpWidgets) widgets(c *Client) []snapWidget {
 		if zone == gplus.ZoneFloat || zone == gplus.ZoneRight {
 			zone = ""
 		}
-		out = append(out, snapWidget{key: p.ID, id: p.ID, title: p.Name, zone: zone})
+		out = append(out, snapWidget{key: p.ID, id: p.ID, title: p.Name, zone: zone, bare: !p.TitleBar})
 	}
 	return out
 }
@@ -321,7 +338,11 @@ func (gpWidgets) widgets(c *Client) []snapWidget {
 func (gpWidgets) draw(c *Client, w snapWidget, r layout.Rect, focused bool, g *layout.Grid) []snapHit {
 	s := c.fg()
 	v := s.gpv
-	res := gpcell.WidgetBody(c.gpModel(v), w.id, gpcell.Options{W: max(r.W-2, 1), H: max(r.H-2, 1), Depth: c.ui.Depth, ASCII: c.asciiOnly(), State: v.state})
+	in := 1 // the frame: none round a widget with no title bar
+	if c.snapBare(c.snapNow(), w.key) {
+		in = 0
+	}
+	res := gpcell.WidgetBody(c.gpModel(v), w.id, gpcell.Options{W: max(r.W-2*in, 1), H: max(r.H-2*in, 1), Depth: c.ui.Depth, ASCII: c.asciiOnly(), State: v.state, Viewscreen: c.gpViewscreen(s, v), Art: v.drawing, Image: v.image, Pixels: c.gpPixels(v), Motion: c.gpMotion(), Clock: v.clock})
 	a := layout.Attr{Dim: true}
 	h, vv, bl, br := '─', '│', '╰', '╯'
 	if c.asciiOnly() {
@@ -331,6 +352,10 @@ func (gpWidgets) draw(c *Client, w snapWidget, r layout.Rect, focused bool, g *l
 		for x := r.X; x < r.X+r.W; x++ {
 			cl := layout.Cell{R: ' '}
 			switch {
+			case in == 0:
+				if cx, cy := x-r.X, y-r.Y; res.Grid != nil && cx < res.Grid.W && cy < res.Grid.H {
+					cl = res.Grid.At(cx, cy)
+				}
 			case y == r.Y+r.H-1 && x == r.X:
 				cl = layout.Cell{R: bl, A: a}
 			case y == r.Y+r.H-1 && x == r.X+r.W-1:
@@ -352,7 +377,7 @@ func (gpWidgets) draw(c *Client, w snapWidget, r layout.Rect, focused bool, g *l
 		if k.Rect.W <= 0 || k.Rect.H <= 0 || k.Kind == "title" || k.Kind == "close" {
 			continue
 		}
-		hits = append(hits, snapHit{r: layout.Rect{X: r.X + 1 + k.Rect.X, Y: r.Y + 1 + k.Rect.Y, W: k.Rect.W, H: k.Rect.H}, click: func() { c.gpActivate(s, k) }})
+		hits = append(hits, snapHit{r: layout.Rect{X: r.X + in + k.Rect.X, Y: r.Y + in + k.Rect.Y, W: k.Rect.W, H: k.Rect.H}, click: func() { c.gpActivate(s, k) }})
 	}
 	return hits
 }
@@ -590,7 +615,7 @@ func (c *Client) snapDrawFit(w snapWidget, s snapShown, focus string, grid *layo
 	r := s.rect
 	images := len(c.snap.images)
 	hits := w.src.draw(c, w, r, s.active == focus, grid)
-	if s.float || c.snap.zoom != "" || c.snap.edit != nil || c.snap.drag != nil || len(c.snap.images) != images || r.H < 6 || r.W < 4 {
+	if c.snapBare(c.snapNow(), s.active) || s.float || c.snap.zoom != "" || c.snap.edit != nil || c.snap.drag != nil || len(c.snap.images) != images || r.H < 6 || r.W < 4 {
 		return hits
 	}
 	last := r.Y
@@ -740,12 +765,18 @@ func (c *Client) snapDraw(widgets []snapWidget, grid *layout.Grid, over []bool) 
 			if s.float != float {
 				continue
 			}
+			s.parts = nil
+			// no title bar: it shows over the top row while pointed at or focused
+			if len(s.tabs) == 1 && !s.collapsed && c.snapBare(a, s.active) && s.active != focus && s.active != st.hover {
+				continue
+			}
 			var tabs []barTab
 			for _, k := range s.tabs {
 				w, _ := c.snapWidget(k)
 				tabs = append(tabs, barTab{key: k, name: w.title, short: shortKeys[k], pkg: w.pkg})
 			}
-			s.parts = drawPanelBar(grid, layout.Rect{X: s.rect.X, Y: s.rect.Y, W: s.rect.W, H: 1}, tabs, s.active, s.collapsed, s.active == focus, ascii, c.ui.Depth)
+			state := barState{collapsed: s.collapsed, floating: s.float && st.zoom == "", held: a.Locked || slices.Contains(a.Pinned, s.active)}
+			s.parts = drawPanelBar(grid, layout.Rect{X: s.rect.X, Y: s.rect.Y, W: s.rect.W, H: 1}, tabs, s.active, state, s.active == focus, ascii, c.ui.Depth)
 			for x := s.rect.X; x < s.rect.X+s.rect.W; x++ {
 				over[s.rect.Y*grid.W+x] = true
 			}
@@ -1431,6 +1462,18 @@ func (c *Client) snapMouse(b, x, y int, release bool) bool {
 		return false
 	}
 	motion := b&32 != 0
+	// the view switch's row, then the arrangement's own cells
+	raw := y
+	if st.top > 0 && c.snapDrawn() {
+		if y -= st.top; y < 0 && st.drag == nil {
+			st.hover = ""
+			return c.gpViewClick(b, x, raw, release)
+		}
+	}
+	if motion && b&3 == 3 {
+		c.snapHover(x, y)
+		return false
+	}
 	if d := st.drag; d != nil {
 		switch {
 		case release:
@@ -1448,7 +1491,7 @@ func (c *Client) snapMouse(b, x, y int, release bool) bool {
 		c.snapMenuClick(x, y)
 		return true
 	}
-	if st.button.W > 0 && inRect(st.button, x, y) {
+	if st.button.W > 0 && inRect(st.button, x, raw) {
 		if st.edit != nil {
 			c.snapEditDo("cancel")
 			return true
@@ -1492,13 +1535,17 @@ func (c *Client) snapMouse(b, x, y int, release bool) bool {
 		}
 		c.setFocus(s.active)
 		c.afterTask()
-		if y == s.rect.Y {
+		if y == s.rect.Y && len(s.parts) > 0 {
 			verb, key := "", s.active
 			for _, p := range s.parts {
 				if inRect(p.r, x, y) {
 					verb, key = "front", p.key
 					if p.menu {
 						return c.snapOpenMenu(p.key)
+					}
+					if p.verb != "" {
+						c.snapDo(p.verb, p.key)
+						return true
 					}
 				}
 			}

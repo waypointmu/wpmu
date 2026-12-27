@@ -361,7 +361,7 @@ func (c *Client) gpKey(raw string) bool {
 	}
 	v := s.gpv
 	if !c.gp.active {
-		return false
+		return c.gpViewKey(s, raw) // widgets arranged by the client: only its view switch is here
 	}
 	if gpKeyIs(raw, c.gpKeySetting("gmcpplus_key_screen", "F4")) && c.gpModel(v).Presentation != gplus.TextOnly {
 		c.gpScreenToggle(s)
@@ -524,7 +524,17 @@ func (c *Client) gpAction(s *Session, action string) {
 	case "picker":
 		c.gpOpenPicker(s)
 	case "view":
+		v.off = false
 		c.gpError(s, v.world.SetView(arg))
+	case "widgets":
+		if !v.off && c.gpModel(v).Presentation == gplus.Widgets {
+			if len(v.world.Catalogue()) > 0 {
+				c.gpOpenPicker(s)
+			}
+			break
+		}
+		v.off = false
+		c.gpError(s, v.world.SetView(gplus.Widgets))
 	case "show":
 		if i := strings.LastIndex(arg, ":"); i > 0 {
 			c.gpError(s, v.world.ShowView(arg[:i], "", arg[i+1:]))

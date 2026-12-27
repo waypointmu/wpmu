@@ -8,6 +8,7 @@ package client
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -214,7 +215,7 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 
 	// hide the screen and show it again
 	keys("\x1bOS")
-	waitScreen(t, c, scr, "[Show screen F4]")
+	waitScreen(t, c, scr, "Text Only")
 	gone(t, c, scr, "SCRIPTED TITLE")
 	c.Do(func(*gtfparser.Interp) {
 		if text, rows := c.fg().gpv.result.Text, c.ui.OutRows(); text.H != rows-1 {
@@ -223,7 +224,7 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	})
 	keys("\x1bOS")
 	waitScreen(t, c, scr, "SCRIPTED TITLE")
-	waitScreen(t, c, scr, "[Hide screen F4]")
+	waitScreen(t, c, scr, "Immersive View")
 
 	// the widgets view: a widget the package suggested to float starts at the side
 	run("/widget view widgets")
@@ -233,6 +234,39 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	run("/widget float health 60 1")
 	run("/widget remove where")
 	gone(t, c, scr, "in the bar room")
+
+	// widgets arranged by the client keep the view switch on the first row, by mouse and keyboard
+	row := func() string { first, _, _ := strings.Cut(scr.Text(), "\n"); return first }
+	press := func(text string) {
+		t.Helper()
+		i := strings.Index(row(), text)
+		if i < 0 {
+			t.Fatalf("no %q on the first row:\n%s", text, scr.Text())
+		}
+		x := len([]rune(row()[:i])) + 1
+		keys(fmt.Sprintf("\x1b[<0;%d;1M\x1b[<0;%d;1m", x, x))
+	}
+	waitScreen(t, c, scr, "Widgets ▾")
+	if !strings.Contains(row(), "Immersive View │ Widgets ▾ │ Text Only") {
+		t.Fatalf("first row %q:\n%s", row(), scr.Text())
+	}
+	press("Widgets")
+	waitScreen(t, c, scr, "Widgets here")
+	keys("\x1b")
+	gone(t, c, scr, "Widgets here")
+	press("Text Only")
+	gone(t, c, scr, "Health")
+	if !strings.Contains(row(), "Text Only") {
+		t.Fatalf("text view has no switch: %q", row())
+	}
+	press("Widgets")
+	waitScreen(t, c, scr, "Health")
+	keys("\t")     // the keyboard goes to the switch, on its first control
+	keys("\x1b[C") // Widgets
+	keys("\r")
+	waitScreen(t, c, scr, "Widgets here")
+	keys("\x1b")
+	gone(t, c, scr, "Widgets here")
 	run("/widget")
 	waitScreen(t, c, scr, "Widgets here")
 	keys("\x1b[B") // down to the second widget
@@ -261,5 +295,5 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 
 	// a disconnect ends the screen
 	g.srv.Close()
-	gone(t, c, scr, "[Hide widgets F4]")
+	gone(t, c, scr, "Text Only")
 }
