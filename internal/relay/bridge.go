@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -61,6 +62,9 @@ type Bridge struct {
 
 	users  UserStore
 	tokens *Tokens
+
+	fetches    fetchLimiter   // package downloads (fetch.go)
+	fetchRoots *x509.CertPool // what a game's web certificate is checked against; nil: the system's
 
 	clients                                         atomic.Int64
 	maxClients, maxPerIP, maxSessions, maxPerDevice atomic.Int64
@@ -204,6 +208,10 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r, b.cfg.TrustedProxies)
 	if b.cfg.Auth == AuthJWT && b.cfg.Control && r.URL.Query().Get("admin") == "1" {
 		b.serveAdmin(w, r, ip) // an admin's view is no connection of a player: no limit counts it (adminview.go)
+		return
+	}
+	if b.cfg.Auth == AuthJWT && r.URL.Query().Get("fetch") == "1" {
+		b.serveFetch(w, r, ip) // a package download, with limits of its own: no game connection (fetch.go)
 		return
 	}
 	// A window that asks to join a game as a further head is counted against the address once it is
@@ -643,6 +651,7 @@ type bridgeSession struct {
 	adminIDs   map[string]bool
 	evicting   string // the admin head whose control the player is taking back right now
 	carryUntil time.Time
+	certs      map[int]certLook // under mu: what a probe found at each web port of this game connection (fetch.go)
 	// under gwmu: the controller has sent part of a line, the lines a typing observer has waiting
 	// for it to finish, and whether the controller changed since (so the half line is forgotten)
 	ctlMid    bool

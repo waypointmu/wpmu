@@ -128,7 +128,7 @@ func (b *Bridge) serveAdmin(w http.ResponseWriter, r *http.Request, ip string) {
 			Type     string         `json:"type"`
 			Sessions []adminSession `json:"sessions"`
 		}{"admin_sessions", b.adminSessions(rec.Bool("admin_labels"))})
-		if writeAuthMsg(conn, "", false, false, true) != nil || writeText(conn, out) != nil {
+		if writeAuthMsg(conn, "", false, false, true, false) != nil || writeText(conn, out) != nil {
 			_ = conn.CloseNow()
 			return
 		}
@@ -152,7 +152,7 @@ func (b *Bridge) serveAdmin(w http.ResponseWriter, r *http.Request, ip string) {
 		deny(no)
 		return
 	}
-	if writeAuthMsg(conn, "", false, false, true) != nil { // admitted: the audit row exists
+	if writeAuthMsg(conn, "", false, false, true, false) != nil { // admitted: the audit row exists
 		_ = conn.CloseNow()
 		return
 	}

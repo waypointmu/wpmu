@@ -338,7 +338,7 @@ func (b *Bridge) serveLost(conn *websocket.Conn, g *grant, id string, t target, 
 	if !ok {
 		return false
 	}
-	if err := writeAuthMsg(conn, "", true, b.uploads != nil, false); err != nil {
+	if err := writeAuthMsg(conn, "", true, b.uploads != nil, false, false); err != nil {
 		_ = conn.CloseNow()
 		return true
 	}

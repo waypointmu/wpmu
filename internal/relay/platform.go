@@ -468,12 +468,12 @@ func (b *Bridge) authenticate(conn *websocket.Conn, r *http.Request, t target, i
 }
 
 func writeAuthOK(conn *websocket.Conn, guestToken string) error {
-	return writeAuthMsg(conn, guestToken, false, false, false)
+	return writeAuthMsg(conn, guestToken, false, false, false, false)
 }
 
-// writeAuth is writeAuthMsg for this relay: it adds "lock":1 when relay_control is on (lock.go), and the history announcement when the upload is on.
+// writeAuth is writeAuthMsg for this relay: it adds "lock":1 when relay_control is on (lock.go), and the history announcement when the upload is on. It says that the relay fetches packages (fetch.go).
 func (b *Bridge) writeAuth(conn *websocket.Conn, guestToken string, control bool) error {
-	return writeAuthMsg(conn, guestToken, control, control && b.uploads != nil, control && b.cfg.Control)
+	return writeAuthMsg(conn, guestToken, control, control && b.uploads != nil, control && b.cfg.Control, true)
 }
 
 // writeAuth admits a client. control says the relay takes the fan-out frames of fanout.go from a
@@ -481,7 +481,7 @@ func (b *Bridge) writeAuth(conn *websocket.Conn, guestToken string, control bool
 // history says the relay will send the account's own history key to a head that attached in the new
 // mode (the history_key frame, fanout.go): it is on only with relay_history_upload. lock says the relay
 // takes the lock frames of lock.go.
-func writeAuthMsg(conn *websocket.Conn, guestToken string, control, history, lock bool) error {
+func writeAuthMsg(conn *websocket.Conn, guestToken string, control, history, lock, fetch bool) error {
 	msg := `{"type":"auth","ok":true`
 	if control {
 		msg += controlAnnounce
@@ -492,6 +492,9 @@ func writeAuthMsg(conn *websocket.Conn, guestToken string, control, history, loc
 	if lock {
 		msg += lockAnnounce
 	}
+	if fetch {
+		msg += fetchAnnounce
+	}
 	if guestToken != "" {
 		msg += `,"guest_token":"` + guestToken + `"`
 	}
@@ -501,7 +504,7 @@ func writeAuthMsg(conn *websocket.Conn, guestToken string, control, history, loc
 // writeAuthJoined admits a client that asked to connect and is being given a game the player
 // already has running: it is told before any output, so that it sends no login.
 func (b *Bridge) writeAuthJoined(conn *websocket.Conn) error {
-	ann := controlAnnounce
+	ann := controlAnnounce + fetchAnnounce
 	if b.cfg.Control {
 		ann += lockAnnounce
 	}
