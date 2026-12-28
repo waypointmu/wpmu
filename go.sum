@@ -56,12 +56,10 @@ github.com/waypointmu/go-pcre v0.1.0 h1:GYwR8MZu0c2bDf1eu7f6ApNQaeRuLeXRcr5cTX7q
 github.com/waypointmu/go-pcre v0.1.0/go.mod h1:MZgkU/rIF15sOFDcFOJrb2ZCIBjcV+JEN7Q4Ld/G82A=
 github.com/waypointmu/gopher-lua v1.1.3-0.20261226203034-b374766d4462 h1:pCvHCvFyLxqmdm3T19x7HTTM+a+PS6MtcXQbE+kRtI0=
 github.com/waypointmu/gopher-lua v1.1.3-0.20261226203034-b374766d4462/go.mod h1:tL0buUP/XQ1MxJy6RYgkOS3UDdkEQKInjtktD9ty8So=
-github.com/waypointmu/gtfparser v0.2.5 h1:zO1bfLRSKJzVaoVBJ+vnBY7vCYh8GAWkjW5PCQf930E=
-github.com/waypointmu/gtfparser v0.2.5/go.mod h1:i13VXr3GDtOu4+Wrqmi3Wwc2uKkx2UtwwEevvdkpsLY=
-github.com/waypointmu/waypointmu v0.4.19-0.20261227203855-71f5dab4c939 h1:d4fQz0hh8/yEKgG1tCREE6H/Y7tR1ObNh8gVpVUVw4I=
-github.com/waypointmu/waypointmu v0.4.19-0.20261227203855-71f5dab4c939/go.mod h1:VGqS0La5UUBWpbF2QH3t0cYAYbNz5d8ObaJC5cdZ7Kg=
-github.com/waypointmu/waypointmu v0.4.19-0.20261228193327-6ab3ed896e50 h1:VtX2w7p/1Db3Hpfj/9gdaqOZeyxfIi3f4y7ZrfJXXSA=
-github.com/waypointmu/waypointmu v0.4.19-0.20261228193327-6ab3ed896e50/go.mod h1:VGqS0La5UUBWpbF2QH3t0cYAYbNz5d8ObaJC5cdZ7Kg=
+github.com/waypointmu/gtfparser v0.2.6-0.20261228194034-755aadda68cd h1:CCdkbRTMM5oXWFcSrTYRnT9ewOAIDGcZTMH7JupyYNk=
+github.com/waypointmu/gtfparser v0.2.6-0.20261228194034-755aadda68cd/go.mod h1:i13VXr3GDtOu4+Wrqmi3Wwc2uKkx2UtwwEevvdkpsLY=
+github.com/waypointmu/waypointmu v0.4.19-0.20261228194838-d718d050588a h1:MjUciUr+ejtZNhy02CMzYgtr3PlQRtiygPKdG0KN9S8=
+github.com/waypointmu/waypointmu v0.4.19-0.20261228194838-d718d050588a/go.mod h1:taPWaw+Qj4JWAQ+5wld9tSvaIoLpCYnkfOESsu7VNf0=
 github.com/waypointmu/waypointmu/help v0.0.30 h1:5FqknwtkWsqNPhbIP6BAUiAg9sQFcn/M1Un4JHIKoUs=
 github.com/waypointmu/waypointmu/help v0.0.30/go.mod h1:NDKICE6YXDomdgIOCwRmQZ6gnk8Q33zdTM1g9RKsneI=
 github.com/yosida95/uritemplate/v3 v3.0.2 h1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=
