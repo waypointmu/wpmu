@@ -55,6 +55,10 @@ func (b *Bridge) setIdleFor(sub string, idle time.Duration) {
 	defer b.mu.Unlock()
 	if p := b.people[sub]; p != nil {
 		p.idle = idle
+		// A shorter limit (a supporter's time ending) counts from now: nothing is closed on the spot.
+		if p.expired(b.now()) {
+			p.last = b.now()
+		}
 	}
 }
 

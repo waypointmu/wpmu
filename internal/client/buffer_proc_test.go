@@ -203,7 +203,7 @@ func TestBufferRestoresAtStart(t *testing.T) {
 	cmds := "/set scrollback_restore=on\n" + historyCmds(port2)
 	p2 := startProc(t, "GTF_TEST_CMDS="+cmds, "GTF_TEST_BUFFER=1", "GTF_TEST_HOME="+home, "WPMU_HOME="+wh)
 	g2 := acceptConn(t, ln2)
-	p2.waitFor("--- restored 7 lines from") // the four game lines and the three connection notices
+	p2.waitFor("--- restored 8 lines from") // the four game lines and the four connection notices
 	txt := p2.text()
 	for _, want := range []string{"plain line", "ORANGE24 and boldmagenta", "A door here.", "important news"} {
 		if !strings.Contains(txt, want) {

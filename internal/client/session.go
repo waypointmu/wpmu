@@ -11,6 +11,7 @@ import (
 	"github.com/waypointmu/waypointmu/gmcp/gnext"
 	"github.com/waypointmu/waypointmu/line"
 	"io"
+	"net/url"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/waypointmu/waypointmu/bufstore"
 	gnet "github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/net/certpin"
+	"github.com/waypointmu/waypointmu/net/route"
 	"github.com/waypointmu/waypointmu/net/telnet"
 	wsess "github.com/waypointmu/waypointmu/session"
 	"github.com/waypointmu/wpmu/internal/client/data"
@@ -209,13 +211,32 @@ func (c *Client) dial(s *Session, w World, o gtfparser.ConnectOptions) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	s.cancel = cancel
 	c.BusyBegin(s.busyID(), "Connecting to "+w.Name+"…", 0)
+	// a world added by host and port is found out; one defined plain stays plain unless its port is silent
+	mode, path := "", ""
+	if a, ok, err := route.Address(w.Host); ok && err == nil {
+		mode = a.Kind
+		w.Host = a.Host
+		if u, err := url.Parse(a.URL); err == nil {
+			path = u.RequestURI()
+		}
+	} else if !w.SSL && w.Temp {
+		mode = route.ModeAuto
+	} else if !w.SSL {
+		mode = route.ModeUpgrade
+	}
 	var tlsCk *certpin.Check
-	if w.SSL {
+	if w.SSL || mode != "" {
 		tlsCk = c.tlsCheck(w)
 	}
+	kind := route.KindPlain
+	if w.SSL {
+		kind = route.KindTLS
+	}
 	tr := &DialTrace{
-		TLS: tlsCk,
-		Env: c.dialEnv(),
+		TLS:  tlsCk,
+		Env:  c.dialEnv(),
+		Mode: mode, Path: path,
+		Kind: func(k string) { kind = k }, // on the dialing goroutine, before the result is posted
 		Lookup: func() {
 			c.Post(func(*gtfparser.Interp) {
 				if s.state == gtfparser.SockResolving {
@@ -287,7 +308,10 @@ func (c *Client) dial(s *Session, w World, o gtfparser.ConnectOptions) {
 			}
 			c.devtoolsConnected(s)
 			c.diagConnected(s)
-			if tlsCk != nil && tlsCk.Mode == certpin.ModeInsecure {
+			if route.Encrypted(kind) && !s.World.SSL {
+				c.rememberEncrypted(s)
+			}
+			if kind == route.KindTLS && tlsCk != nil && tlsCk.Mode == certpin.ModeInsecure {
 				c.tlsInsecureNote(s)
 			}
 			s.w = wsess.NewWriter(sendQueueCap, nil)
@@ -304,12 +328,26 @@ func (c *Client) dial(s *Session, w World, o gtfparser.ConnectOptions) {
 			c.packagesConnect(w.Name)
 			c.luaEvent(w.Name, "connect", map[string]any{"world": w.Name})
 			c.fireWorld(s, gtfparser.HookEvent{Name: "WORLD_READY", Args: []string{w.Name}, World: w.Name})
+			c.echoTo(s.scr, "", route.Line(kind))
 			if !c.cfg.NoLogin && !o.NoLogin && w.Character != "" && w.Password != "" && loginOn(c.in.Var("login")) {
 				c.withWorld(s, func() { c.in.FireHookArgs("LOGIN", w.Name, w.Character, w.Password) })
 			}
 			c.startPump(s, conn)
 		})
 	}()
+}
+
+// rememberEncrypted records, for this run, that s's port turned out to be encrypted: /reconnect and /connect use
+// it. The world file is written only when the player saves.
+func (c *Client) rememberEncrypted(s *Session) {
+	if a, ok, _ := route.Address(s.World.Host); ok && a.URL != "" {
+		return
+	}
+	s.World.SSL = true
+	if def, ok := c.in.World(s.World.Name); ok && !def.Temp {
+		def.SSL = true
+		_, _ = c.in.PutWorld(def)
+	}
 }
 
 // maxQuiet is tf's MAXQUIET: lines hidden by a quiet login.

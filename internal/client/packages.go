@@ -40,7 +40,7 @@ func (c *Client) pkgManager() *mpkg.Manager {
 	}
 	home := wpmuHome(c.cfg.HomeDir)
 	c.pkgs = mpkg.NewManager(mpkg.Options{
-		DataDir:    home,
+		DataDir: home,
 		Width: func() int {
 			if c.ui == nil {
 				return 0

@@ -352,13 +352,23 @@ func (s *bridgeSession) settleLocked(leaving bool) {
 		}
 		s.timer = time.AfterFunc(hold, s.expire)
 		s.mu.Unlock()
+		s.restartIdle()
 		return
 	}
 	s.mu.Unlock()
+	s.restartIdle()
 	if s.hold < 0 {
 		return // kept until it ends or an administrator closes it
 	}
 	s.close("browser closed")
+}
+
+// restartIdle counts a signed-in player's idle limit from when their window left, so their games are
+// kept for that long after they go, however long they had been quiet before.
+func (s *bridgeSession) restartIdle() {
+	if s.grant != nil && !s.grant.guest {
+		s.b.active(s.grant.sub)
+	}
 }
 
 // removeHeadLocked takes h out of the list; it reports whether it was there.

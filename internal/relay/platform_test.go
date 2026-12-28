@@ -690,3 +690,30 @@ func TestGuestPassWithoutOpeningAGame(t *testing.T) {
 		}
 	}
 }
+
+// A signed-in player's idle limit starts again when their window goes, so a game left after a long
+// quiet spell is still kept for the whole time; a limit made shorter closes nothing on the spot.
+func TestAwayTimeCountsFromLeaving(t *testing.T) {
+	rig := newRig(t, nil)
+	rig.b.leaveGrace = 50 * time.Millisecond
+	advance := rig.clock()
+	rig.account("alice", `,"idle":28800`)
+	_, c := rig.connect(site, rig.token("alice", nil), "d1")
+	echoes(t, c, "look\r\n")
+	advance(7 * time.Hour)
+	go c.Close(websocket.StatusGoingAway, "tab closed")
+	time.Sleep(500 * time.Millisecond)
+	advance(6 * time.Hour)
+	if n := len(rig.b.Sessions()); n != 1 {
+		t.Fatalf("6 hours after leaving: %d games", n)
+	}
+	rig.b.setIdleFor("alice", time.Hour)
+	rig.b.expireIdle()
+	if n := len(rig.b.Sessions()); n != 1 {
+		t.Fatalf("closed as soon as the limit was shortened")
+	}
+	advance(2 * time.Hour)
+	if n := len(rig.b.Sessions()); n != 0 {
+		t.Fatalf("%d games left after the shorter limit", n)
+	}
+}

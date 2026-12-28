@@ -6,7 +6,9 @@ package client
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -15,6 +17,7 @@ import (
 
 	gnet "github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/net/certpin"
+	"github.com/waypointmu/waypointmu/net/route"
 	"github.com/waypointmu/waypointmu/net/telnet"
 )
 
@@ -40,6 +43,11 @@ type DialTrace struct {
 	// Env is the environment the connection starts with (reader bit, colours, client name), filled in
 	// by the client before the dial: the game's first TTYPE is answered from it. Nil: the dialer's own.
 	Env *telnet.Env
+	// Mode asks for the kind to be found out (route.Probe's Mode); empty dials as the world's TLS flag says.
+	Mode string
+	Path string // of a WebSocket address
+	// Kind is told what connected, before the connection is returned.
+	Kind func(kind string)
 }
 
 func (t *DialTrace) lookup() {
@@ -129,6 +137,9 @@ func (d NetDialer) Dial(ctx context.Context, w World, tr *DialTrace) (*gnet.Conn
 		env = tr.Env
 	}
 	gnet.ApplyCharset(env, w.Charset) // the world's charset, until the game negotiates one
+	if tr != nil && tr.Mode != "" {
+		tp = probeTransport{mode: tr.Mode, path: tr.Path, check: tr.TLS, kind: tr.Kind}
+	}
 	var without []byte
 	if d.Without != nil {
 		without = d.Without()
@@ -264,4 +275,61 @@ func capitalize(s string) string {
 		return s
 	}
 	return string(unicode.ToUpper(r)) + s[n:]
+}
+
+// probeTransport finds out what a port speaks (route.Connect), with the world's certificate policy.
+type probeTransport struct {
+	mode, path string
+	check      *certpin.Check
+	kind       func(string)
+}
+
+func (probeTransport) Name() string { return "probe" }
+
+func (t probeTransport) Dial(ctx context.Context, host, port string) (net.Conn, error) {
+	n, err := strconv.Atoi(port)
+	if err != nil {
+		return nil, fmt.Errorf("bad port %q", port)
+	}
+	found, err := route.Connect(ctx, route.Probe{Host: host, Port: n, Mode: t.mode, Path: t.path,
+		Dial: func(ctx context.Context, host string, _ int, useTLS, first bool) (net.Conn, error) {
+			if !first { // a question to the port: not news
+				ctx = gnet.WithDialTrace(ctx, &gnet.DialTrace{})
+			}
+			if !useTLS {
+				return gnet.TCP{Timeout: 15 * time.Second}.Dial(ctx, host, port)
+			}
+			ck := t.check
+			if ck == nil {
+				ck = &certpin.Check{Mode: certpin.ModeVerify, Host: host}
+			}
+			return gnet.TLS{Timeout: 15 * time.Second, ServerName: host, Check: ck}.Dial(ctx, host, port)
+		}})
+	if err != nil {
+		return nil, err
+	}
+	if t.kind != nil {
+		t.kind(found.Kind)
+	}
+	return probed{found}, nil
+}
+
+// probed hands the telnet layer the connection itself and what was already read from it.
+type probed struct{ found route.Found }
+
+func (p probed) Read(b []byte) (int, error)         { return p.found.Conn.Read(b) }
+func (p probed) Write(b []byte) (int, error)        { return p.found.Conn.Write(b) }
+func (p probed) Close() error                       { return p.found.Conn.Close() }
+func (p probed) LocalAddr() net.Addr                { return p.found.Conn.LocalAddr() }
+func (p probed) RemoteAddr() net.Addr               { return p.found.Conn.RemoteAddr() }
+func (p probed) SetDeadline(t time.Time) error      { return p.found.Conn.SetDeadline(t) }
+func (p probed) SetReadDeadline(t time.Time) error  { return p.found.Conn.SetReadDeadline(t) }
+func (p probed) SetWriteDeadline(t time.Time) error { return p.found.Conn.SetWriteDeadline(t) }
+
+func (p probed) Heard() (net.Conn, []byte, string) {
+	name := "tcp"
+	if p.found.Kind == route.KindTLS {
+		name = "tls"
+	}
+	return p.found.Conn, p.found.Heard, name
 }

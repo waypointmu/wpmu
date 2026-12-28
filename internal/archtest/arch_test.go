@@ -54,7 +54,7 @@ var rules = []rule{
 	// the public relay: no wpmu package, no engine; only internal/client imports it. Its control of a player's windows is waypointmu's
 	// own state machine and wire (the lock the single-user relay uses too, docs/design/38), so it imports exactly head, head/control
 	// and swp/proto from the waypointmu module and nothing else of it.
-	{prefix: "internal/relay", allow: nil, coreOnly: []string{"head", "head/control", "swp/proto"}},
+	{prefix: "internal/relay", allow: nil, coreOnly: []string{"head", "head/control", "net/route", "swp/proto"}},
 	{prefix: "internal/readerfilter", allow: nil}, // what a screen reader is told: plain-text rules over one line; no wpmu package, no engine
 	{prefix: "internal/ui", allow: []string{"internal/layout", "internal/readerfilter"}},
 	{prefix: "internal/layout", allow: nil, core: true}, // colour reduction comes from waypointmu/display

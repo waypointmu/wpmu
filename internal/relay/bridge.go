@@ -26,6 +26,7 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/waypointmu/waypointmu/head/control"
+	"github.com/waypointmu/waypointmu/net/route"
 	"github.com/waypointmu/waypointmu/swp/proto"
 )
 
@@ -491,26 +492,55 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	spec := fwdSpec{mode: fwdMode, ip: ip, port: peerPort(r)}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	mode2 := connectMode(r.URL.Query())
+	limit := 15 * time.Second
+	if mode2 != "" {
+		limit = 45 * time.Second // finding the kind out waits on a silent port
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	var game net.Conn
+	var heard []byte
+	var localAddr, gameAddr net.Addr
+	kind := route.KindPlain
+	if t.tls {
+		kind = route.KindTLS
+	}
 	if fwdMode == ForwardXFF {
 		game, err = b.dialXFF(ctx, t, ip, wsPath)
+		kind = route.KindWS
+		if t.tls {
+			kind = route.KindWSS
+		}
 	} else {
 		if fwdMode != ForwardOff {
 			ctx = context.WithValue(ctx, fwdKey{}, spec)
 		}
-		game, err = dial(ctx, t.host, t.port, t.tls)
+		if mode2 == "" {
+			game, err = dial(ctx, t.host, t.port, t.tls)
+		} else {
+			var f found
+			f, err = dialKind(ctx, t, mode2, r.URL.Query().Get("path"), dial)
+			game, heard, kind, localAddr, gameAddr = f.Conn, f.Heard, f.Kind, f.local, f.remote
+		}
 	}
 	cancel()
 	if err != nil {
 		b.log.Warn("relay: dial failed", "host", t.host, "port", t.port, "tls", t.tls, "forward", fwdMode, "err", err)
 		b.record(Event{Kind: "dial_failed", IP: ip, Device: DeviceHash(device), User: user, Host: t.host, Port: t.port, TLS: t.tls, Forward: fwdMode, Detail: err.Error()})
-		conn.Close(websocket.StatusTryAgainLater, err.Error())
+		why := err.Error()
+		if i := strings.Index(why, "tls: "); i > 0 { // a secure WebSocket's refused certificate, past the request it was part of
+			why = why[i:]
+		}
+		conn.Close(websocket.StatusTryAgainLater, clip(why, 120)) // a longer reason is not sent at all
 		return
 	}
 
+	if gameAddr == nil {
+		localAddr, gameAddr = game.LocalAddr(), game.RemoteAddr()
+	}
+
 	if l := b.limits.Load(); g != nil && l != nil && b.roleMap("limits") != nil {
-		if no := l.blocksGame(t, addrText(game.RemoteAddr())); no != nil {
+		if no := l.blocksGame(t, addrText(gameAddr)); no != nil {
 			game.Close()
 			b.record(Event{Kind: "refused", IP: ip, Device: DeviceHash(device), User: user, Host: t.host, Port: t.port, TLS: t.tls, Detail: no.msg})
 			conn.Close(no.code, no.msg)
@@ -519,7 +549,11 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s = &bridgeSession{grant: g, tag: joinTag(r.URL.Query()), b: b, key: key, id: key, sid: newSessionID(), device: device, user: user, target: t, game: game, hold: hold, created: time.Now(), last: time.Now(),
-		ip: ip, gameAddr: addrText(game.RemoteAddr()), localAddr: addrText(game.LocalAddr())}
+		ip: ip, gameAddr: addrText(gameAddr), localAddr: addrText(localAddr)}
+	if r.URL.Query().Get("say") == "1" {
+		s.first = []byte(route.Line(kind) + "\r\n")
+	}
+	s.first = append(s.first, heard...)
 	s.stream = &gameStream{}
 	s.initLock()
 	if g != nil && !g.guest {
@@ -599,6 +633,7 @@ func compressionFor(q url.Values) websocket.CompressionMode {
 
 // bridgeSession is one game connection and the browser currently attached to it (nil while held).
 type bridgeSession struct {
+	first   []byte // passed on before the first read of the game
 	b       *Bridge
 	grant   *grant // relay_auth=jwt: who opened it
 	tag     string // what the client that opened it calls the character or world (&as=), for &join=1
@@ -962,7 +997,14 @@ func (s *bridgeSession) send(p []byte) bool {
 func (s *bridgeSession) readGame() {
 	buf := make([]byte, 4096)
 	for {
-		n, err := s.game.Read(buf)
+		var n int
+		var err error
+		if len(s.first) > 0 { // what was read while connecting, and what the page is told
+			n = copy(buf, s.first)
+			s.first = s.first[n:]
+		} else {
+			n, err = s.game.Read(buf)
+		}
 		if n > 0 {
 			s.mu.Lock()
 			s.last = time.Now()
