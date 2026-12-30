@@ -40,11 +40,16 @@ Load a script from your Lua folder, and load it again after editing:
 /lua_reload
 ```
 
-Call a Lua function from a trigger:
+React to the game from a script. This is `tells.lua`, loaded with `/loadlua tells.lua`:
 
 ```
-/def -t'* tells you: *' tell_lua = /lua on_tell("%1", "%-3")
+wpmu.trigger{
+  match = "* tells you: *",
+  fn = function(m) wpmu.echo(m[1] .. " said: " .. m[2]) end,
+}
 ```
+
+Let the script match the line itself, as here: text from the game that is pasted into a `/lua` command would run as Lua.
 
 ## Details
 
@@ -52,6 +57,8 @@ Call a Lua function from a trigger:
 * `/lua code` runs `code` in the world's console environment, where globals you set are kept from one `/lua` to the next. Errors are shown in the output, and `/lua` returns 0.
 * `/loadlua file` runs a script in an environment of its own. A relative name is looked for in the `lua` folder of your data folder (`~/.wpmu/lua`, shared by both clients); a full path works too. Loading the same file again first removes what its previous run set up (triggers, aliases, timers, handlers).
 * `/lua_reload` closes the world's Lua state, starts a fresh one and runs again every file loaded into it with `/loadlua`. What you typed with `/lua` is not replayed.
+* A loaded file's functions and globals are its own: `/lua` runs in the console's environment and cannot call them.
+* While a file is loading there is no current world, so `wpmu.echo`, `wpmu.send` and `wpmu.tf` called at its top level need a world name (`print` needs none). In triggers, aliases and timers the world is known.
 * Lua runs after the TinyFugue-compatible triggers on each line, and its aliases see what is sent to the game. Calls are limited in time and memory: a script that runs too long is stopped and reported, and the client keeps running (see [[Security and permissions]]).
 * A world in Mudlet mode (`lua_mode=mudlet`) runs Mudlet's Lua library instead, so scripts written for Mudlet work: see [[Mudlet compatibility]].
 * When scripts are switched off with `/scripts off`, these commands say so and do nothing.

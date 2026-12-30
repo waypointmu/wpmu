@@ -1,13 +1,13 @@
 ---
-title: Squatter hooks
-topics: squatter-hooks
+title: Relay hooks
+topics: squatter-hooks, relay-hooks, squatter hooks
 section: Remote access
 order: 90
 only: tui
 ---
-# Squatter hooks
+# Relay hooks
 
-The squatter fires these hooks. `%{*}` is `device-name role`; the name may contain spaces, so use `%{*}` or `%1 ...`.
+The relay fires these hooks. `%{*}` is `device-name role`; the name may contain spaces, so use `%{*}` or `%1 ...`.
 
 | hook | when |
 |---|---|
@@ -19,4 +19,4 @@ The squatter fires these hooks. `%{*}` is `device-name role`; the name may conta
 /def -hSQUAT_CONNECT = /echo -aB phone connected: %{*}
 ```
 
-See [[Squatter]].
+See [[Remote relay]].

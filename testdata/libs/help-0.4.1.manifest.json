@@ -1,0 +1,1416 @@
+{
+  "attributes": {
+    "categories": [
+      "help"
+    ],
+    "role": "client-help"
+  },
+  "description": "The help both clients show: topics with a front-end key (wpmu's paged terminal help, the WaypointMU Client's help window) and per-topic versions",
+  "files": [
+    {
+      "path": "docs.json",
+      "sha256": "f62b2f0d4a9ef63c6c21c62fd069cd1c81a828a9c2e0087a4a2cd316295f14f3",
+      "size": 81158
+    },
+    {
+      "path": "tf-manual-topics.txt",
+      "sha256": "957b79225d7e9dfbe6cf3e18f7365507c212f1353c823aeedfef01697c94f4e6",
+      "size": 4423
+    },
+    {
+      "path": "topics/accessibility.md",
+      "sha256": "fd30ef372f35ccc9b5abcb0bdefe5fbf630b869f40a8eab568ab60ec7d3317a0",
+      "size": 7000
+    },
+    {
+      "path": "topics/attach.md",
+      "sha256": "57a809cca6ef35e2d68fff056bbb9d42157ad79fc59ab9f29f3939692795dafc",
+      "size": 6420
+    },
+    {
+      "path": "topics/boot.md",
+      "sha256": "dd69fb2e4b974201d1d9f2c804e7e9240e63923c078de1d7758282ea194aeb36",
+      "size": 7643
+    },
+    {
+      "path": "topics/canvases.md",
+      "sha256": "d37b491408c69a6f41cfe6f5325b90df0820fdcdb1f3443d33b938f3601a3733",
+      "size": 3467
+    },
+    {
+      "path": "topics/cmd-a11y.md",
+      "sha256": "f1f1124d924af5d19ba2e862d98bb4634f2141c4f661f9b789b39364915ef4c8",
+      "size": 5605
+    },
+    {
+      "path": "topics/cmd-addtiny.md",
+      "sha256": "89638e199bf5c4150f26dea283240514b611c632b30027b62e92d47910109aff",
+      "size": 1746
+    },
+    {
+      "path": "topics/cmd-addworld.md",
+      "sha256": "79f50f85ed8c98460587bcbe4a163f8ff966b8cb15d722967810d99648e6544b",
+      "size": 6346
+    },
+    {
+      "path": "topics/cmd-assume-gui.md",
+      "sha256": "f76d724c169687a423c8c21836d2dc2ddbf96d42b30aa0e5cb9d4f6f45ffaa11",
+      "size": 2370
+    },
+    {
+      "path": "topics/cmd-assume.md",
+      "sha256": "1d0926f4bc7c05e880794e4045fdbf5ce34a80aa476e11d72915a541e59fc290",
+      "size": 2550
+    },
+    {
+      "path": "topics/cmd-async.md",
+      "sha256": "3b17acd32f3f04fe4addc1b9a9ec2301f531e1945709065e051f8df35fd411d2",
+      "size": 2641
+    },
+    {
+      "path": "topics/cmd-beep.md",
+      "sha256": "8db3376e0521d54eedf53c628c1f35b5d4469935830780ce78464687535d7e6b",
+      "size": 1082
+    },
+    {
+      "path": "topics/cmd-bind.md",
+      "sha256": "c4f8d638cb1010f5f91ba074a68e149afb10fb747b6ccccd06eca329c3a8f466",
+      "size": 2358
+    },
+    {
+      "path": "topics/cmd-break.md",
+      "sha256": "d44500263f8086f98635e893022aac59c87d19231d07196fd6c77bf4c2adb294",
+      "size": 1231
+    },
+    {
+      "path": "topics/cmd-bugreport.md",
+      "sha256": "84649b897057589dfc5d19206b8ee504951f7a3bf4d20a11af3c5dbb3aa61719",
+      "size": 3386
+    },
+    {
+      "path": "topics/cmd-cat.md",
+      "sha256": "6528c4e12db37408eb999094860a68ea7622b11b82eba973bee4141b36ea8d8c",
+      "size": 1347
+    },
+    {
+      "path": "topics/cmd-charset.md",
+      "sha256": "48732e6c2b4a93b246b770d1891f360a8886b5fb9f722ea096e8ecfed9eb8fd6",
+      "size": 1480
+    },
+    {
+      "path": "topics/cmd-command.md",
+      "sha256": "317dfa8259385a48f53f07296b621c9bc483919ba37e8e392b1af851a6457da0",
+      "size": 1715
+    },
+    {
+      "path": "topics/cmd-connect.md",
+      "sha256": "3db57fd8df95171fc4c20e25a890a6c100bd53595d89da660df7ee9ee2d00cae",
+      "size": 6887
+    },
+    {
+      "path": "topics/cmd-copy.md",
+      "sha256": "0d35817278629943502011a24bb3d13074adc52d0587b39de5d6b11a697a5ae0",
+      "size": 3509
+    },
+    {
+      "path": "topics/cmd-core.md",
+      "sha256": "5f2bace6d06f3861c0d51a5551fc0db5ea132ed4a8fdea8646dce5f9e2d9994e",
+      "size": 1885
+    },
+    {
+      "path": "topics/cmd-dc.md",
+      "sha256": "08e9b3dd1cff96906fdbd3a092913cd2e5827eb3b32a51da66ea616526c78a92",
+      "size": 1220
+    },
+    {
+      "path": "topics/cmd-def.md",
+      "sha256": "eed4e327218be4e4a845b54459c1175366e76be68c251cc0a68e6eabf92fa83e",
+      "size": 6425
+    },
+    {
+      "path": "topics/cmd-devtools.md",
+      "sha256": "ec9df5a567073b548f3e77c8a162acfa004a239f4fabbec3e9f482eddd5bc32d",
+      "size": 7228
+    },
+    {
+      "path": "topics/cmd-diaglog.md",
+      "sha256": "24c9159b5559f5ba3f78b7764312c84f15c05d7d9844305114b15ced88677e89",
+      "size": 3049
+    },
+    {
+      "path": "topics/cmd-dokey.md",
+      "sha256": "338f77622a81053029637ae2e16704cef0435f7860956207b148ac404fd7bc9f",
+      "size": 2960
+    },
+    {
+      "path": "topics/cmd-echo.md",
+      "sha256": "add2246c8d082f47435d32957456c882b6ed7b654c9ebb110815e38dd880c32d",
+      "size": 2512
+    },
+    {
+      "path": "topics/cmd-edit.md",
+      "sha256": "cc1c8c129b08daf56d78c5e64e47347ad5bd9ee32b1ca824e061b55f108f26ac",
+      "size": 2231
+    },
+    {
+      "path": "topics/cmd-emoji.md",
+      "sha256": "57903b81dc9a4fb200463619bbd7a6cdf0313cfc3d24247fcf4e9638b2cdb1d0",
+      "size": 925
+    },
+    {
+      "path": "topics/cmd-emojitype.md",
+      "sha256": "46d25eb27079762270e08c72e3debd9a2ad47e3ed6c27d72fe7fcd07b6b2c96a",
+      "size": 722
+    },
+    {
+      "path": "topics/cmd-escape.md",
+      "sha256": "94f4e75e92ee729269a0686989f92bdf47b310ee5ab7ca6d3298b186de929d12",
+      "size": 1594
+    },
+    {
+      "path": "topics/cmd-eval.md",
+      "sha256": "3f36502307a4ac90638c4c627a93dd32794c1814fe91b39d1f82f424a98ee38f",
+      "size": 2390
+    },
+    {
+      "path": "topics/cmd-exit.md",
+      "sha256": "bc3419af767c17acc245b770491adc278bbc50f2d009fb1399a221856ff2a39b",
+      "size": 1407
+    },
+    {
+      "path": "topics/cmd-expr.md",
+      "sha256": "3f0c9d9608db2e5f5c9f2a5f7e58513c0d860604cdd93e9bbd0dafbc10fd59ed",
+      "size": 1023
+    },
+    {
+      "path": "topics/cmd-extensions.md",
+      "sha256": "02bb1a12e642cac1a51030182374bd21bd923c24cf505aa6381b7fd8dac74f29",
+      "size": 1816
+    },
+    {
+      "path": "topics/cmd-features.md",
+      "sha256": "40b0aa12c5879bf1a1a1f63a2213d9a512efd83a5a18eb15df555083860f3b6d",
+      "size": 1898
+    },
+    {
+      "path": "topics/cmd-fetch-libs.md",
+      "sha256": "2e59c70e57e48b27bf08d150f52177c29dd5b911a565a3020f4e5cb4874a0450",
+      "size": 1529
+    },
+    {
+      "path": "topics/cmd-fg.md",
+      "sha256": "e61e7de2ffcec366e0dfab111169d1a671aeeeab64b45b34f1205fae44f372e9",
+      "size": 1766
+    },
+    {
+      "path": "topics/cmd-for.md",
+      "sha256": "9d25bec18f1ca44aebcd6b4bee09f2d40b84471177989b8d065150dba1d8478d",
+      "size": 1746
+    },
+    {
+      "path": "topics/cmd-foreach.md",
+      "sha256": "10dfbd15cf1e1fcfed4b2ad32e840e8dc0dc90b08efd4927956959d6dd74009b",
+      "size": 732
+    },
+    {
+      "path": "topics/cmd-gag.md",
+      "sha256": "6030baed643a767fd231827e9c2fd65ba26887a79abee1db8a9e3f47b0db948a",
+      "size": 2346
+    },
+    {
+      "path": "topics/cmd-gametype.md",
+      "sha256": "f6f43ce677eeb60f72532bff5df29a9259caced6cfd7ede12667a0c12ad5d687",
+      "size": 3109
+    },
+    {
+      "path": "topics/cmd-grant.md",
+      "sha256": "bd325299d2abb9cc7bc67071a85e773ed345867579d0ee6ed5b2ba0437083e72",
+      "size": 678
+    },
+    {
+      "path": "topics/cmd-help.md",
+      "sha256": "d496ba36922f1d417ec745bc97fd1124ca90bce45da31104010b62fbe006fdbd",
+      "size": 2146
+    },
+    {
+      "path": "topics/cmd-hilite.md",
+      "sha256": "f107a73e6137f72e3b61f76ca1fcd211583a4a410e6767f517ed8f804ea53ae7",
+      "size": 3802
+    },
+    {
+      "path": "topics/cmd-histsize.md",
+      "sha256": "2361bbb01be61980a6456b4b371fc8d016618c4b8edc42a0929d2254424a36b1",
+      "size": 1284
+    },
+    {
+      "path": "topics/cmd-hook.md",
+      "sha256": "e1140af45a487f4b338bb648c8a07a85b9772a624f8f61968c5f3986fbc73bff",
+      "size": 2401
+    },
+    {
+      "path": "topics/cmd-if.md",
+      "sha256": "1000b9b6128b3b3fbc4b6adeb80a6b28a8679e6a94ff36d76652957fdec6e383",
+      "size": 2730
+    },
+    {
+      "path": "topics/cmd-input.md",
+      "sha256": "5eb61472422269c73183be5008dbf5cce8829d71f86e3ae8613588788d58a485",
+      "size": 1173
+    },
+    {
+      "path": "topics/cmd-inputsize.md",
+      "sha256": "becdaa205b687b6fdb1fe5f3fa934837bcf1a227fec8600ec4b0bc8e068f2440",
+      "size": 1075
+    },
+    {
+      "path": "topics/cmd-interop.md",
+      "sha256": "27f43582db0b82e016f677c7467fa2149d64543f07044a3c9b8f6618db3c572a",
+      "size": 592
+    },
+    {
+      "path": "topics/cmd-ismacro.md",
+      "sha256": "d544ab4c11eecf65f24b561f6a7d98cba634a15f1abdb23cd2bd8f5d9b9adc44",
+      "size": 1665
+    },
+    {
+      "path": "topics/cmd-js.md",
+      "sha256": "12cf23d52a106108f39ac518549070523e1787d35fb1f157dacac584e23a6b62",
+      "size": 2034
+    },
+    {
+      "path": "topics/cmd-kill.md",
+      "sha256": "a4b060b9af9139008d076bcef8ceade41fa55c5aa151b79ac2e0fc4c8cf15f66",
+      "size": 978
+    },
+    {
+      "path": "topics/cmd-lane.md",
+      "sha256": "a823049e2a069641cea2024616ef46f13e0c38528b4d7005c498afe7504e92e5",
+      "size": 1151
+    },
+    {
+      "path": "topics/cmd-lcd.md",
+      "sha256": "e14b2fb107b0aa631de0f2ccf99b92cbabd66693a598bf7e682dc97c1beab00d",
+      "size": 1154
+    },
+    {
+      "path": "topics/cmd-let.md",
+      "sha256": "d03d0d375ed9eb1c29374d46c8f4068f04d184d0cab05ab6ae1545bcfc7515a5",
+      "size": 2460
+    },
+    {
+      "path": "topics/cmd-lib.md",
+      "sha256": "accc6ce9af14d411c1287f606f078c8ae68116b2af37a73bcdd443cada087ec3",
+      "size": 3603
+    },
+    {
+      "path": "topics/cmd-limit.md",
+      "sha256": "894132582eb0efd86f1f24f359d83648f78db014b7dff0b4c7031a46731dc12a",
+      "size": 2243
+    },
+    {
+      "path": "topics/cmd-list.md",
+      "sha256": "7073f4f08671ba95aa4369ed444516ff6df581430282dcc0e1d2f724ac1cbf97",
+      "size": 3366
+    },
+    {
+      "path": "topics/cmd-listdef.md",
+      "sha256": "ab2189dc9e1d29d17599cd413ad79ce401257b5e13bc2b8247b860c802f3e3a0",
+      "size": 2685
+    },
+    {
+      "path": "topics/cmd-listsockets.md",
+      "sha256": "9ac27e9e6c11b1bed8d69c19c7fc66edc05844ee7e56da2aeec3583552880505",
+      "size": 2380
+    },
+    {
+      "path": "topics/cmd-liststreams.md",
+      "sha256": "d289bdc411a6846bc6dc68e803c24a9b420008afef3dcc2bd77b76dab55b19bc",
+      "size": 956
+    },
+    {
+      "path": "topics/cmd-listvar.md",
+      "sha256": "7a57048c8edf7e0acb3882c6c1d4e08935ba0c9a19cde15887d237eebeaa4300",
+      "size": 1480
+    },
+    {
+      "path": "topics/cmd-listworlds.md",
+      "sha256": "3cd99a328fd2e7bdc59e3566e93a2b2ea12adbe1b3e65b08955b51fb33673664",
+      "size": 4536
+    },
+    {
+      "path": "topics/cmd-load.md",
+      "sha256": "a4ee3768e07de992a8c2d29e1322d4943d60370927be26de38f9e0782eef32fd",
+      "size": 4404
+    },
+    {
+      "path": "topics/cmd-localecho.md",
+      "sha256": "803ea4dc44450cfbcf33a05ba1f3d315c4c1f5adbb45538eda2ae898b23c0690",
+      "size": 1477
+    },
+    {
+      "path": "topics/cmd-log.md",
+      "sha256": "a97251d4e323646cb24cefb2f5bf60b26622df27c6fd21562f047fa245d659b1",
+      "size": 2580
+    },
+    {
+      "path": "topics/cmd-lua.md",
+      "sha256": "3a000859fcaf44c103649870b3e03c3ff5ae5356d75291dfd7f94fc427699268",
+      "size": 3093
+    },
+    {
+      "path": "topics/cmd-mudletrepo.md",
+      "sha256": "8fc80b6375f0a48214ecf6c48b98a57c347b7fb798eafd4e9a22a8376c2350cb",
+      "size": 1645
+    },
+    {
+      "path": "topics/cmd-not.md",
+      "sha256": "9aff0c58d6cc3abbdaff81f14b2abc87526f0f88c1235fa182f1ad20df637f48",
+      "size": 1157
+    },
+    {
+      "path": "topics/cmd-offer.md",
+      "sha256": "96ae67cc5f1d6e30a91befc3a9789546ad9cb92c835e878474df3476ed319b75",
+      "size": 536
+    },
+    {
+      "path": "topics/cmd-on.md",
+      "sha256": "28b81582910cdc0f2197e4c211a4be95b9c5e986551d6776266e30dd8fe3cab8",
+      "size": 1136
+    },
+    {
+      "path": "topics/cmd-ondone.md",
+      "sha256": "2e3b132932e4aaad4a8561980886df3a8c17fa5c1ae86ebdbca4ee83caaaf956",
+      "size": 615
+    },
+    {
+      "path": "topics/cmd-override.md",
+      "sha256": "daa596ba082f1be5a7c1e2265f08b87fe288ff79a384f6cbd9e50a08a446d476",
+      "size": 1733
+    },
+    {
+      "path": "topics/cmd-package.md",
+      "sha256": "c4e4d2f65143a7a6681c3ed2e5d6952c36b6e0caba78212b5086792829f3e056",
+      "size": 7658
+    },
+    {
+      "path": "topics/cmd-paste.md",
+      "sha256": "90a53e38aa4871d0c96fe5707357429a71918e73030c0607726c9afd3bd33820",
+      "size": 2851
+    },
+    {
+      "path": "topics/cmd-paths.md",
+      "sha256": "0080563605b4b9ce9303e717b92c8f91f2c3ffd1f942c9dc2a60713909940f96",
+      "size": 898
+    },
+    {
+      "path": "topics/cmd-profile.md",
+      "sha256": "ca2f3dcfc54f86f74d8069d5372cf92f5f4542f19e7d3da5f5ede11f70652d86",
+      "size": 549
+    },
+    {
+      "path": "topics/cmd-prompt.md",
+      "sha256": "04907138ad01102e3d6e193224929c0110599a7ac820e7376b817e239a17c8ee",
+      "size": 1486
+    },
+    {
+      "path": "topics/cmd-protect.md",
+      "sha256": "4459a6a263265ff7205ff7ff798dbb9c9b7a6890ebd3d297ce04865f4b95fd9a",
+      "size": 1183
+    },
+    {
+      "path": "topics/cmd-proxy.md",
+      "sha256": "de6d615075e5a853ecb4b2d86bfff3bd6bb1a36f8760d20334b801470d04b4c9",
+      "size": 2269
+    },
+    {
+      "path": "topics/cmd-ps.md",
+      "sha256": "1cc064b3ef7707bda86f94d7f98a0d229ff5ec7ce144f2a5d18eed0159137489",
+      "size": 1083
+    },
+    {
+      "path": "topics/cmd-purge.md",
+      "sha256": "aa5c4e855f321ff12303e2cd47176d986c1716f28eaeb299a9134b4443675799",
+      "size": 2668
+    },
+    {
+      "path": "topics/cmd-quit.md",
+      "sha256": "1314da98e08520fd13bba52d5f9609b4e2d27cac5a895013c7a00e3c105fa192",
+      "size": 987
+    },
+    {
+      "path": "topics/cmd-quote.md",
+      "sha256": "61aff9386c814ff706f496674209a3eedad3f7416b1771efd0dd114eb9054bcd",
+      "size": 3345
+    },
+    {
+      "path": "topics/cmd-rand.md",
+      "sha256": "e5b95d946a77335bfa5ebc66bd82b8be1dc930e9b877b69e6ce3295f815ff852",
+      "size": 1191
+    },
+    {
+      "path": "topics/cmd-recall.md",
+      "sha256": "3f00aec73f3404d8f7b6103733c1e7708411313ec462084189f9cc1c978f79f5",
+      "size": 4022
+    },
+    {
+      "path": "topics/cmd-reconnect.md",
+      "sha256": "c37717531713bf0bd744c3975334d9c0daa50f28f6b513c85efce90a8aefd72e",
+      "size": 1718
+    },
+    {
+      "path": "topics/cmd-recordline.md",
+      "sha256": "3b1b342a3f3af6e514494a01c5e41c5672178b88c2a4423c89af8d71659b0fe2",
+      "size": 1747
+    },
+    {
+      "path": "topics/cmd-ref.md",
+      "sha256": "5e2a9f69816a3c3188d15eba541b143331c4b5393007cde4b003ad55f9642ff1",
+      "size": 961
+    },
+    {
+      "path": "topics/cmd-registry.md",
+      "sha256": "57dc0515010af2f8c7e19a493fc3e52094f4880b53cbbdbee19b699d1515b0fe",
+      "size": 1067
+    },
+    {
+      "path": "topics/cmd-relay.md",
+      "sha256": "0548486cf0b20c77f4dcfcb5124bed6f758eb149a3ae9791943c8c2aa7cf8fbc",
+      "size": 3329
+    },
+    {
+      "path": "topics/cmd-relaymap.md",
+      "sha256": "6a1d8b0656a0deb5c1dbf08943e2478308ea1adff508688b447320b6cf673931",
+      "size": 3624
+    },
+    {
+      "path": "topics/cmd-remote.md",
+      "sha256": "6883b2d7343afdf3bad5eefba6be82b9720cfc729b39617a28d62674409a2dad",
+      "size": 2993
+    },
+    {
+      "path": "topics/cmd-renameworld.md",
+      "sha256": "91a61aac651d9d58d2706cf7547b37220ea69e91dff61ec79858412c4281345c",
+      "size": 1095
+    },
+    {
+      "path": "topics/cmd-repeat.md",
+      "sha256": "2af963a7448687b9cffe529c4cd66d5c1c6c49e64b4f299e9c2ea1d3a397cc6a",
+      "size": 2371
+    },
+    {
+      "path": "topics/cmd-replace.md",
+      "sha256": "2e2e4db7abfbdfbd8efa85896639779f87d448e3c0e1b44615d81f07f4af6c2d",
+      "size": 1248
+    },
+    {
+      "path": "topics/cmd-reply.md",
+      "sha256": "af7c95ef0087c562155ae137a0cdb3ff80f8c48f01c0850451f6c38fb32750c6",
+      "size": 1560
+    },
+    {
+      "path": "topics/cmd-restart.md",
+      "sha256": "8df8161ef389d67655c1e49038c1b3ef0fd490b40b42d8996f2e7f7367076fc4",
+      "size": 1285
+    },
+    {
+      "path": "topics/cmd-restrict.md",
+      "sha256": "89cfa9e7d3a5229f16a795c7e65e852ddfaec03574fec305f30caaa8fcf3ae6f",
+      "size": 2466
+    },
+    {
+      "path": "topics/cmd-return.md",
+      "sha256": "390b66f04cd9fbf896e9884addcc272dda11498242416cb63349879f4df1b27a",
+      "size": 1924
+    },
+    {
+      "path": "topics/cmd-save.md",
+      "sha256": "f5baaf7ec504af46b6efe157a42f5be08849bebbc218bc74d44bb5425d4af862",
+      "size": 2807
+    },
+    {
+      "path": "topics/cmd-saveworld.md",
+      "sha256": "6ef0602f23b3d097d50ed2649f3caf82d799a4a14ebd833fca3ea62d731660b4",
+      "size": 1605
+    },
+    {
+      "path": "topics/cmd-script.md",
+      "sha256": "16554c35b2b057d3a423fadddd6ddd48a6c7b7203d8b2c0cc57c2619565f4112",
+      "size": 1003
+    },
+    {
+      "path": "topics/cmd-scripts.md",
+      "sha256": "2fd0df4b508393d9c119180db81ca2ae365627065497cd7ab987e1591460ab91",
+      "size": 1445
+    },
+    {
+      "path": "topics/cmd-seams.md",
+      "sha256": "e1303c529acfeea82316cc848660e4bf96b459771019a7ece966cc0f6a5ff8c8",
+      "size": 584
+    },
+    {
+      "path": "topics/cmd-send.md",
+      "sha256": "71a780653fbe2eb15c0c080dc59d1de0320fa155fe137424878f615fd3c23a37",
+      "size": 2145
+    },
+    {
+      "path": "topics/cmd-set.md",
+      "sha256": "beb9acd25820296368fd7a60c553c9f0ccdea355d962f2a9b3064cd54b0965e9",
+      "size": 3225
+    },
+    {
+      "path": "topics/cmd-sh.md",
+      "sha256": "4823794d368e6c5074b49d32bbcc9e3087782b968509d1e12a4ba176fe304024",
+      "size": 1770
+    },
+    {
+      "path": "topics/cmd-shift.md",
+      "sha256": "c7d46c907b20135b9785e6cfdf0dd5544fa75a59eb426cb2cf980f361e140fe4",
+      "size": 1314
+    },
+    {
+      "path": "topics/cmd-shortcuts.md",
+      "sha256": "cd7403861aed1b9fb8228bd4a5c5e3d6d490e3d7826afa722ac15aa51ba2042f",
+      "size": 5407
+    },
+    {
+      "path": "topics/cmd-signal.md",
+      "sha256": "7cbd2513d18136c86cc754874d16368180cbf82e7abe79d7f3d3b88a8740b6af",
+      "size": 505
+    },
+    {
+      "path": "topics/cmd-snapregion.md",
+      "sha256": "2ed3eb5bfda2ba9d04c78cf41f9f9e5f657fc3686aca3847aaa30eaef6b32e26",
+      "size": 1954
+    },
+    {
+      "path": "topics/cmd-speech.md",
+      "sha256": "6a572fd31b22dcb0077860042148a64f737da7912cb0844a969b58ca795052b1",
+      "size": 1136
+    },
+    {
+      "path": "topics/cmd-split.md",
+      "sha256": "fa75f41a2a9f6c864f2ac3050e50d474daddd9f03b5da512e888b49188723fa1",
+      "size": 1395
+    },
+    {
+      "path": "topics/cmd-status.md",
+      "sha256": "118430564df4e1c950da32336ad1a7e682f872b523ee4ea317875ac56d422879",
+      "size": 3379
+    },
+    {
+      "path": "topics/cmd-substitute.md",
+      "sha256": "dcc4d5838b90552aed2756e3e39a0050f7658c8089e0b041bf29a962de910ef8",
+      "size": 1839
+    },
+    {
+      "path": "topics/cmd-suspend.md",
+      "sha256": "32b390def2b45ba8cc2a36cb94736865898206d47382c5ddce14a6790e0d450d",
+      "size": 1171
+    },
+    {
+      "path": "topics/cmd-telnet.md",
+      "sha256": "abf3448a7fa831af12b60051c6f65c76a89c6bdea4748c63bcf9f5ce52448f4f",
+      "size": 1280
+    },
+    {
+      "path": "topics/cmd-test.md",
+      "sha256": "ce5f931b46c060eda7b0c731dc99cb6087f051a358b6945b5e8ffec0b0ea09bf",
+      "size": 1816
+    },
+    {
+      "path": "topics/cmd-time.md",
+      "sha256": "4a670d01cb4278b5742c43251fc59ca850d02475e497f7e100f890250c228461",
+      "size": 1561
+    },
+    {
+      "path": "topics/cmd-toggle.md",
+      "sha256": "d80b18e27190ce5a9af7c6c03b6647dc2ecd162899c0bcd48902f0361120a59e",
+      "size": 1197
+    },
+    {
+      "path": "topics/cmd-trig.md",
+      "sha256": "00562d29a78df0c8f7e0f1b88b0dfd2c92a179f807ced60552ec019987b55ee2",
+      "size": 2296
+    },
+    {
+      "path": "topics/cmd-trigger.md",
+      "sha256": "77626fa28a5165bcace45c24800bd323ef21be104d5f90d35b41be3cbe3727f9",
+      "size": 2488
+    },
+    {
+      "path": "topics/cmd-true.md",
+      "sha256": "73dc87daa012bf3051f90ad1633598131010b0fda5b7924c8408701089a4dd36",
+      "size": 1153
+    },
+    {
+      "path": "topics/cmd-try.md",
+      "sha256": "9169d0eb6a676312bc87614866ea98882b42bb30b3e5738e74b791e113c40d34",
+      "size": 1182
+    },
+    {
+      "path": "topics/cmd-undef.md",
+      "sha256": "ec0a5ad1c4aa12f11a2cf268e38c8e9a582aba8f39207c2340eddaf03f8f1eda",
+      "size": 2984
+    },
+    {
+      "path": "topics/cmd-unsupported.md",
+      "sha256": "2178a4272a3f49d971e0bbbfe85a0ee48c01dd633a2167a4b3618901a39e6dae",
+      "size": 2801
+    },
+    {
+      "path": "topics/cmd-unworld.md",
+      "sha256": "5f2c1291ffe446fc8c2a2c6a5cfdcbef608849724edc5b865c21a3ce47afd8a4",
+      "size": 1461
+    },
+    {
+      "path": "topics/cmd-update.md",
+      "sha256": "7e5ba02bf45aa6c63bc5911b327ae865c2f8d577ba583413dffcefd0c3c64708",
+      "size": 1251
+    },
+    {
+      "path": "topics/cmd-version.md",
+      "sha256": "23b3bb8c17acaf720b4115b3ed362cb58479a4ff186572ce2ed21066f69285b3",
+      "size": 2127
+    },
+    {
+      "path": "topics/cmd-watchdog.md",
+      "sha256": "022e99a103a66fe0f34e210cac41a3088f93c765e0ceec6b0b9a7819abd4f64b",
+      "size": 2027
+    },
+    {
+      "path": "topics/cmd-whence.md",
+      "sha256": "d4995a454385b106ce21d93b1b9c8a5d801075b29ee30300bc0e550cd15adefb",
+      "size": 402
+    },
+    {
+      "path": "topics/cmd-while.md",
+      "sha256": "f07f064336917d93671b93df67a590beaacaaea88b7b94b14fe854405a0e64fb",
+      "size": 2106
+    },
+    {
+      "path": "topics/cmd-widget.md",
+      "sha256": "90807f6ec50449918ad6e12b835d44c428471aa5c5b7e702eb082f6b8304d57f",
+      "size": 3714
+    },
+    {
+      "path": "topics/cmd-words.md",
+      "sha256": "fe302d9051a15d59526d1fc38bce4da55b009353c864ee805f96d1dd498a6df3",
+      "size": 1743
+    },
+    {
+      "path": "topics/cmd-world.md",
+      "sha256": "f7afdc32bdd9854044dc0441c852942fc58b78c51608832459009166a86c52ab",
+      "size": 1289
+    },
+    {
+      "path": "topics/cmd-worldset.md",
+      "sha256": "e9ca9cc115d08a2d444e4cbe12a1d494e87b64e8d432006c6e3a16d4fc3a1cf0",
+      "size": 3019
+    },
+    {
+      "path": "topics/cmd-wpask.md",
+      "sha256": "9f7cc845a38bd24be639f0972a6c4fa7c555929b25ba28ec740e50617129aebe",
+      "size": 1303
+    },
+    {
+      "path": "topics/cmd-wpmu-boot.md",
+      "sha256": "8d85771d9cbe061aa8e6f3d7b1dd8c22888a0a487b5b9fab2050f1b5962f18b1",
+      "size": 1582
+    },
+    {
+      "path": "topics/cmd-wpmu-dialog.md",
+      "sha256": "e14766ed36c82132da4f174a89f37b12fa63523788bb649efde40b7a624ee3d6",
+      "size": 2965
+    },
+    {
+      "path": "topics/cmd-wpmu-menu.md",
+      "sha256": "d1b8cb58a36af8d692309a0112bea922f0687292182e6f063feac01406ba54ac",
+      "size": 1326
+    },
+    {
+      "path": "topics/cmd-wpstate.md",
+      "sha256": "54bcc9ce2365fce2c703d38117b490a306c0b758884e4200ebd524278e98a244",
+      "size": 1504
+    },
+    {
+      "path": "topics/colours-readable.md",
+      "sha256": "724ed38c93015ffc97e949288d113a8143b8ca79c29e7740a6fbd30c185db39c",
+      "size": 1262
+    },
+    {
+      "path": "topics/command-reference.md",
+      "sha256": "e44be02f2de7f5a9f17ade939181b313be10681ba84ff7bb3c69f78618508f72",
+      "size": 6499
+    },
+    {
+      "path": "topics/commands-index.md",
+      "sha256": "fdb957a8ad5c21b5365f63e3c5cf3d71d737a6c19fa072a7bc036b4e950f9418",
+      "size": 5772
+    },
+    {
+      "path": "topics/compat.md",
+      "sha256": "b180202e84c7781cdda547d2808748a575cb8c28560511ca386c984797f46b2f",
+      "size": 6487
+    },
+    {
+      "path": "topics/config-startup.md",
+      "sha256": "3a523d01dc87c078b0f8c5322c0c2b6d3320b101d5e690f934d8e1a9fc4ccefe",
+      "size": 3231
+    },
+    {
+      "path": "topics/connecting.md",
+      "sha256": "6a8a8822c893d88d4e08aad187ff621f57442de0184c6fb2f6d88c273a130759",
+      "size": 8758
+    },
+    {
+      "path": "topics/copyright.md",
+      "sha256": "dfc6982d37f125ff04fa0a718acbb756c786d754c7fa7b79965f28f7c5898aef",
+      "size": 3332
+    },
+    {
+      "path": "topics/detach.md",
+      "sha256": "a5699eaa4e5d1ef55bd76b11d3acca0a359377ec8836bfda71aebeb9bd363fe5",
+      "size": 2025
+    },
+    {
+      "path": "topics/emoji.md",
+      "sha256": "c36e945d71df2526dafd47999590b0dc8211e4437ee0866b1aa202854156a2d0",
+      "size": 5637
+    },
+    {
+      "path": "topics/extensions.md",
+      "sha256": "53c8a58e12aa73914b963665a570d3b011c6e6fee8541ec0d0bc125c7a3c9285",
+      "size": 2303
+    },
+    {
+      "path": "topics/files-folders.md",
+      "sha256": "44798267ed5233505d73f3e06baf5b5fcb14c33db8371305f5e17ec9d55eef6d",
+      "size": 5215
+    },
+    {
+      "path": "topics/first-run.md",
+      "sha256": "1765e6798ebc98ef687e9cf4e5344f8c75ac49a39da04e1406c9982633ab5106",
+      "size": 3228
+    },
+    {
+      "path": "topics/fn-attrs.md",
+      "sha256": "741941386759acb4f976f726e06d241bd44061dcd7c232ef8f446d8c0c45d80f",
+      "size": 4520
+    },
+    {
+      "path": "topics/fn-display.md",
+      "sha256": "a049b1574e1891adb7b2e5246eaa7c9150a4ae1716161e4e69e5617857cc8d7f",
+      "size": 4596
+    },
+    {
+      "path": "topics/fn-files.md",
+      "sha256": "242324360afb1b757488ab21a5c68d1b842c7d5c52694a0e424b371093d15a62",
+      "size": 6623
+    },
+    {
+      "path": "topics/fn-index.md",
+      "sha256": "4d62e87070d0f6db31f13d3e314ca78da0c2b00603ed528608d7a4c16b2cde2f",
+      "size": 10451
+    },
+    {
+      "path": "topics/fn-input.md",
+      "sha256": "a54f8df6faaba902beb90a323d44fbd3eafa99bd7080bbaed7d536d232d548ec",
+      "size": 4967
+    },
+    {
+      "path": "topics/fn-math.md",
+      "sha256": "364ef8b29659802edc748def0909ef3a97cd6427522fafda58be6c81a5aa6b4d",
+      "size": 4459
+    },
+    {
+      "path": "topics/fn-protocol.md",
+      "sha256": "0f658899000bf5287209a39a4ffb9b76214bc8a9f3c660974e254d411969cf93",
+      "size": 5455
+    },
+    {
+      "path": "topics/fn-regex.md",
+      "sha256": "448f14d0619e316057305d7809f7626fa94b72b3ea1d36e0742d20e408b840b8",
+      "size": 6914
+    },
+    {
+      "path": "topics/fn-strings.md",
+      "sha256": "5bde43be359d0857d5798fb0dbdcc8ece4d5b39dbbffb4ee154dbcafdcacf974",
+      "size": 6786
+    },
+    {
+      "path": "topics/fn-system.md",
+      "sha256": "df880ce45f7e48df0b69abc1dae09d7a9ed073efc70094510b371812ef89c372",
+      "size": 2046
+    },
+    {
+      "path": "topics/fn-time.md",
+      "sha256": "ad1fdcc7433fcc78764abf69b3c63dfdaa791daeddac649af013a8eb4553e042",
+      "size": 4617
+    },
+    {
+      "path": "topics/fn-worlds.md",
+      "sha256": "073dbc232c1ba41e228c54d3f36db1a9f985c4dd59984c4f0a551e5943fdb83b",
+      "size": 5997
+    },
+    {
+      "path": "topics/getting-around.md",
+      "sha256": "eef26c1aed24cce986f0b93daabbde855d63d6a880677d406c6471c15e53ec11",
+      "size": 3425
+    },
+    {
+      "path": "topics/glossary.md",
+      "sha256": "0e6813ef334b4ebe3d070a7f4a23327c89abc42899c869fba641c17c0b1defcb",
+      "size": 5630
+    },
+    {
+      "path": "topics/gtf-variables.md",
+      "sha256": "869abcd5808888c4ef5ef6036c93feb652a5ebf7281ec997fc9c33b2d8c3a4ea",
+      "size": 8426
+    },
+    {
+      "path": "topics/hints.md",
+      "sha256": "3f8d6986d907f3e00a1335099986e59f39ad875c073f5f8af85bd438e4ec817a",
+      "size": 2436
+    },
+    {
+      "path": "topics/history-recall.md",
+      "sha256": "38b937ec2021255284dc2026568ba0d051091f0f7ff0a1a7ef3e9ad3c2d2a79d",
+      "size": 2367
+    },
+    {
+      "path": "topics/home.md",
+      "sha256": "7261acb3c647dd0e7bd5832f5a247ad0e6face331e358796518959b9bc3479f4",
+      "size": 2433
+    },
+    {
+      "path": "topics/immersive-screens.md",
+      "sha256": "4f7716affbfab6430030cacc898cd7504933431ec54cd216ef3e0adfed4ed7a2",
+      "size": 1996
+    },
+    {
+      "path": "topics/install-gtf.md",
+      "sha256": "7c6661a896e0f0e3a83cf52d1e191b0cb1a9f462f802d175a32a4dcbf1ca70a9",
+      "size": 4182
+    },
+    {
+      "path": "topics/intro.md",
+      "sha256": "8e3fc79be479f1bc3774df48781db34b96f98aa729d52e10175e74e644a6d856",
+      "size": 3892
+    },
+    {
+      "path": "topics/javascript.md",
+      "sha256": "21b23320c192d0359f91de3d147c0a147598f08bd2cb6d2d876f66eb6ebe865b",
+      "size": 3739
+    },
+    {
+      "path": "topics/js-api-more.md",
+      "sha256": "afc8bf3fea87917736339b7fc6e464be73b674891171dad0872bb4a7add0fdfc",
+      "size": 5322
+    },
+    {
+      "path": "topics/js-api.md",
+      "sha256": "2350720b4735d5610cba0dbcea426d1dbcd375f8a84921d64cc331e567bf4864",
+      "size": 7107
+    },
+    {
+      "path": "topics/key-bindings.md",
+      "sha256": "ead4e49c36d11342639b87b4f7375adbd74cacc321d640d85b068bfa378bd58f",
+      "size": 4413
+    },
+    {
+      "path": "topics/lang-attributes.md",
+      "sha256": "7ba63782f27fe4328cc24d30675e08b569d194a8b536206b4e6e22d57a78cfc2",
+      "size": 6075
+    },
+    {
+      "path": "topics/lang-charset.md",
+      "sha256": "f13e3f6afc7a8aa5bbc370826752a071dfd36c658b31a19854c30d82ca2bd285",
+      "size": 6757
+    },
+    {
+      "path": "topics/lang-data.md",
+      "sha256": "941c98f024a12769a9eaefadc0e82c7e49e9eb9a99108030f8705867d8fce052",
+      "size": 3662
+    },
+    {
+      "path": "topics/lang-debugging.md",
+      "sha256": "d265f619c53311cd813d0692c9871e7debdb5751cf0b1f83ec98b01e8a503f5b",
+      "size": 6300
+    },
+    {
+      "path": "topics/lang-display.md",
+      "sha256": "9f7e9665a5c9a1ad91d52f950a9135afc3e237b7b247fdcb3cb1551e8648204f",
+      "size": 7563
+    },
+    {
+      "path": "topics/lang-expansion.md",
+      "sha256": "82bf160b0510824f05082f44706aaef141a26c1ff0882c4dea308046233f57ba",
+      "size": 7096
+    },
+    {
+      "path": "topics/lang-expressions.md",
+      "sha256": "b56808ce5c330723def6f6fb8f35635002e2f5a164a5f6c0d8e49fa43bb0d241",
+      "size": 8370
+    },
+    {
+      "path": "topics/lang-getopts.md",
+      "sha256": "07d40bfb99ff8d0f6307c1a3c5639669b88529cdb10f2fba33521f79a22a0985",
+      "size": 3856
+    },
+    {
+      "path": "topics/lang-history.md",
+      "sha256": "d4def1e2500961cea1f8ddbaf634636d1624ab6f869b3b9b1809f62e419e704e",
+      "size": 5179
+    },
+    {
+      "path": "topics/lang-hooks.md",
+      "sha256": "11623b75050dafdf103c1a46b493d7e70d9cce9e65fd25a3e1a6a67e9d0ffc9c",
+      "size": 11638
+    },
+    {
+      "path": "topics/lang-keys.md",
+      "sha256": "e154c0dd14d7356f7fcd7f74be1328a56d6732a0b4c4b54e5e7b081d32c43a0b",
+      "size": 5948
+    },
+    {
+      "path": "topics/lang-macros.md",
+      "sha256": "d49ff6a2c4e64277cfc1ed5d3b8b09f024d51e68943d1621aac484510cbb37ff",
+      "size": 6488
+    },
+    {
+      "path": "topics/lang-mail.md",
+      "sha256": "fe0edb927d53dec3e2b2da192bd2e68095cbf3e6f4de86ca11fdfec9447313d7",
+      "size": 2985
+    },
+    {
+      "path": "topics/lang-options.md",
+      "sha256": "7022236ec1a87346ebc9679b63997cdbca59394910bfad6a3de25d40b3a94ddb",
+      "size": 3633
+    },
+    {
+      "path": "topics/lang-overview.md",
+      "sha256": "6fa1898a49d0634d80e90e16e0328a126471116f6cfd904375cae7db7d43927f",
+      "size": 6664
+    },
+    {
+      "path": "topics/lang-patterns.md",
+      "sha256": "6a2961591c568d505178dffd04ac1bb89ce293c1995f92b040155352db83ca67",
+      "size": 7276
+    },
+    {
+      "path": "topics/lang-priority.md",
+      "sha256": "2e2f85930db341f44154284aaf362f948d01591d069cf6dee321607a6e55ed3d",
+      "size": 4831
+    },
+    {
+      "path": "topics/lang-processes.md",
+      "sha256": "fafa497548631da4e97734026cd91177f474902ccdc24b37b1add22916b670fc",
+      "size": 5867
+    },
+    {
+      "path": "topics/lang-prompts.md",
+      "sha256": "29eb1c49ff42cb8554a88726b115fea920f10f0e1f7112c308cbc7442720e29c",
+      "size": 5321
+    },
+    {
+      "path": "topics/lang-protocols.md",
+      "sha256": "81df345ed8c26c26d8c7755dc243725395651108105ab6f60b9de01a669249ec",
+      "size": 6231
+    },
+    {
+      "path": "topics/lang-security.md",
+      "sha256": "d64efae06b4fbdf7088e533c0f2088729b79400ed64430429b99ba1eeb7219c5",
+      "size": 1830
+    },
+    {
+      "path": "topics/lang-signals.md",
+      "sha256": "aeafa34d8547e42ee640a1c65e993f1f86819941dfc9fa90988837197b79d100",
+      "size": 3563
+    },
+    {
+      "path": "topics/lang-special-vars.md",
+      "sha256": "029143d312f233dee8a07b50f70fcaa9d05a733c524150f3fc11d67e19b8a70c",
+      "size": 14861
+    },
+    {
+      "path": "topics/lang-status.md",
+      "sha256": "e3407bb0116e65e5a6e0819f65d67e70331af3957f2d5b981dee9ed3b43621d7",
+      "size": 5786
+    },
+    {
+      "path": "topics/lang-streams.md",
+      "sha256": "b1638ecaf1738f3dd098ce57d73205f3c6729e67186339b2faabd69c470d57e1",
+      "size": 5763
+    },
+    {
+      "path": "topics/lang-substitution.md",
+      "sha256": "d1dd617eadb13fc3637451f05240a6f318fcf8e2d6e2a5f79c6a9eea99d874c9",
+      "size": 7449
+    },
+    {
+      "path": "topics/lang-syntax.md",
+      "sha256": "5d1a0669d0645b0b2a9e4eff8317145cf2ea6e6d52f30c3c9dbbe00bb4948592",
+      "size": 5914
+    },
+    {
+      "path": "topics/lang-tips.md",
+      "sha256": "3ef7f881e723aadcb51d6f861e87cdd2c3d13088f1ad08952584c4036661785d",
+      "size": 5245
+    },
+    {
+      "path": "topics/lang-triggers.md",
+      "sha256": "55a3b678239d39de88dc1d40d305ba8f250b86dd5d3941692a3e95845693d471",
+      "size": 8436
+    },
+    {
+      "path": "topics/lang-variables.md",
+      "sha256": "6a15d52fdc3685333e08af1e652a3a870d3a0f88ef4f847faf4d8ffcf5de056e",
+      "size": 6256
+    },
+    {
+      "path": "topics/layout-templates.md",
+      "sha256": "04f8d6a35fb125ebe33bede576e826ab38d39e01c1b256dc21a45349b5240621",
+      "size": 3310
+    },
+    {
+      "path": "topics/layouts.md",
+      "sha256": "fc23ff8c1aacc1eb9d31ce1d1edc7aa0da62888772c1abc4ac400511d6046d69",
+      "size": 3876
+    },
+    {
+      "path": "topics/lib-alias.md",
+      "sha256": "2e0b1805c5904c54c255165673324fdfc8f437aa1fea6f892d20005a50c8a3c4",
+      "size": 2168
+    },
+    {
+      "path": "topics/lib-at.md",
+      "sha256": "808d5ee4b80a387c068ca33893d4d6cb997309c4417b94bc12a4ba02949fbd6b",
+      "size": 1901
+    },
+    {
+      "path": "topics/lib-complete.md",
+      "sha256": "deb4f83cce1a2447d9f19a722b7684a9613dd2c9aad2101a2d7527f2899bde8d",
+      "size": 3724
+    },
+    {
+      "path": "topics/lib-filexfer.md",
+      "sha256": "141db9723946b59746a6b0161048e5a7ec8c7ed8ba5852ac0d647d3446140dec",
+      "size": 3241
+    },
+    {
+      "path": "topics/lib-lisp.md",
+      "sha256": "588977c8c765a8cfc3afbde165fdb83f0600d5aa1797606b30f9819fe1e03337",
+      "size": 2742
+    },
+    {
+      "path": "topics/lib-map.md",
+      "sha256": "7bf48283145851a265bcf65deb58974db0cb23eb0fe2dc407c00a2d09b5430b4",
+      "size": 3369
+    },
+    {
+      "path": "topics/lib-misc.md",
+      "sha256": "d8acabeb15d268627130d8dac9a0a5e875eb61b987a1cb14158fae834249cde8",
+      "size": 5701
+    },
+    {
+      "path": "topics/lib-overview.md",
+      "sha256": "f157c99a1959b8152798a42d74021f76bb157aa6f5c612957b684db58dadaf53",
+      "size": 3407
+    },
+    {
+      "path": "topics/lib-quoter.md",
+      "sha256": "9a7e0bd161e7b7e61445f495b419e4c29fba71fd4de459f2f7a63c4e7097e584",
+      "size": 3165
+    },
+    {
+      "path": "topics/lib-rwho.md",
+      "sha256": "8689a399a6c7218c474283d9c3c6bcb5b996807d1db98c3c3ecdb277af1b9e0d",
+      "size": 576
+    },
+    {
+      "path": "topics/lib-spell.md",
+      "sha256": "f37bbb7f818eee1f5d6203b9aafb544c20390769fcd2e717878f31259aec84b5",
+      "size": 479
+    },
+    {
+      "path": "topics/lib-textutil.md",
+      "sha256": "3ff343f5ac076b836fa76f507632da5ee346b88c865c67d06af9d63a6a16e25b",
+      "size": 5099
+    },
+    {
+      "path": "topics/lib-tick.md",
+      "sha256": "3dddd7ef4cf63f0e9c3b2857e92991181b58a56a9b56090fc2de6a41b79165d3",
+      "size": 1904
+    },
+    {
+      "path": "topics/lib-tintin.md",
+      "sha256": "8940eaac9136c11348be428b345b011916396f35140895cd35bc5b8d85ffc024",
+      "size": 4129
+    },
+    {
+      "path": "topics/lib-tools.md",
+      "sha256": "17d981d4706a0e79fa43ca57bb349ce64375b273e1577ae57afa0be2e84d7989",
+      "size": 2392
+    },
+    {
+      "path": "topics/libraries.md",
+      "sha256": "8caf35e77a5391a60f48938c8c7b8f6ba784eac0b07fc8a7972933b612c20d33",
+      "size": 6256
+    },
+    {
+      "path": "topics/license.md",
+      "sha256": "f6e20f89c5bb69d52f8920d01c4ba7aca7e83deb2cacdb0b838e45c92d104b54",
+      "size": 1950
+    },
+    {
+      "path": "topics/logging.md",
+      "sha256": "a53147a3d7d89a67bdd7e70294b200477a4d765e16f8afeb2929bcecccdcc008",
+      "size": 1198
+    },
+    {
+      "path": "topics/lua-api-more.md",
+      "sha256": "f29488e117069b719bac8beb196b46528457b363bd6b225a8114475e1d9dead5",
+      "size": 3775
+    },
+    {
+      "path": "topics/lua-api.md",
+      "sha256": "cf9ec7f2ffb4a525417c0fa8933643b20c116453447a139e280d58188d1ff492",
+      "size": 10842
+    },
+    {
+      "path": "topics/lua.md",
+      "sha256": "bd40f5357a5e54adc4200fc16590eaaf36534b94b233758f6722d3fac13baf6a",
+      "size": 4832
+    },
+    {
+      "path": "topics/mouse-tmux.md",
+      "sha256": "275e33343a30ad642d9a405a1ae80c6882b162c0ec9688ce77037535d4c7b502",
+      "size": 3794
+    },
+    {
+      "path": "topics/mudlet.md",
+      "sha256": "a141f9fbf079bb02fda4b977a98d57ae79fad5e2cda59fa1e08e8cc20c7533c4",
+      "size": 5230
+    },
+    {
+      "path": "topics/naws-width.md",
+      "sha256": "5b0ed596f6afbc4d27ea5f873eb32379b9e494a0df7790444d03167965fc3fd0",
+      "size": 1837
+    },
+    {
+      "path": "topics/options-env.md",
+      "sha256": "114a039e39db8b59775a65734aaa4f0d0346e8888103b1a06885446914a3114a",
+      "size": 3874
+    },
+    {
+      "path": "topics/packages-wpmu.md",
+      "sha256": "437976c71eb46df452e99b5d4bcb546518cdb2a49a2c7f55bf0877f1f76d6226",
+      "size": 4590
+    },
+    {
+      "path": "topics/packages.md",
+      "sha256": "9cc011b285c6824c8bb84e51d1c6185f0321d3bd6038f984d5c7984cd98a71b6",
+      "size": 6402
+    },
+    {
+      "path": "topics/panels-focus.md",
+      "sha256": "f085093570e55dbc7bd776409d6350922f2f8557d3ea8aa7f63a851ff1b81056",
+      "size": 10312
+    },
+    {
+      "path": "topics/public-relay-control.md",
+      "sha256": "4f87dae9df8db6e0e98b931d53e83ea98917acf3dd302558d49e83647662b0ca",
+      "size": 2798
+    },
+    {
+      "path": "topics/public-relay-history.md",
+      "sha256": "99be54347bd3ac08576ddc4f55469764d030ae9b18185eeba4277852f238da77",
+      "size": 4376
+    },
+    {
+      "path": "topics/reader.md",
+      "sha256": "418f27d4c3f2afa528ec875a8662ba2fff273c5f3ba90fe99dc538cae160baea",
+      "size": 7007
+    },
+    {
+      "path": "topics/relay-settings-client.md",
+      "sha256": "1afce380b10a04499e94c96a52a03d7d90371748e848732cf5a947418f3d62ac",
+      "size": 2342
+    },
+    {
+      "path": "topics/report-problem.md",
+      "sha256": "732de6ff3e6e9c9c577c3bc327efebf0eb01874e77c41cd4bd127178cdcbcc6b",
+      "size": 4178
+    },
+    {
+      "path": "topics/restart.md",
+      "sha256": "9296d15e6c2327f2aca6caa93906d2be9b46582663c480e03aa8b962e0b6a0a0",
+      "size": 5123
+    },
+    {
+      "path": "topics/scrollback-store.md",
+      "sha256": "023711f81c9868532714153a2f9e6b6dad2d84d0562a6131486c5cafe71aebcc",
+      "size": 2338
+    },
+    {
+      "path": "topics/security.md",
+      "sha256": "729b0853846dbcd19b3ed68b3aa2378004901941e64b49e135f891b024d6921c",
+      "size": 7296
+    },
+    {
+      "path": "topics/speech.md",
+      "sha256": "de4b7c97fd04947cefc91d98291c2fe7366f62655b0d7aec848a4408b55028c5",
+      "size": 4680
+    },
+    {
+      "path": "topics/squatter-address.md",
+      "sha256": "7fe983ce106d5457930651d27ebe734b8a3485a53bceef7b7b8aca7b325f1955",
+      "size": 1726
+    },
+    {
+      "path": "topics/squatter-control.md",
+      "sha256": "eab6205990475f02e2fc4c471482b37c7480bffd1660ba1ce8c802d28cb5c514",
+      "size": 3886
+    },
+    {
+      "path": "topics/squatter-forwarding.md",
+      "sha256": "dd35b5a49b873b06d4eea85f19a5259229257b3b58498ae9e55bf195af0f6561",
+      "size": 1962
+    },
+    {
+      "path": "topics/squatter-hooks.md",
+      "sha256": "0d6028ffb7b59c16974e00b51742f5de2278c45b719a17161d94ff2d0816f15b",
+      "size": 498
+    },
+    {
+      "path": "topics/squatter-pairing.md",
+      "sha256": "fc2acf19a9e4d18a4f5ad607065e75e3a39ebbca41aaaf3ad6f8edc7248f13eb",
+      "size": 2311
+    },
+    {
+      "path": "topics/squatter-quickstart.md",
+      "sha256": "962faeaa4dcd981606437a7032490359ebdd553cd8f69a50543a8e56f39c19fa",
+      "size": 1382
+    },
+    {
+      "path": "topics/squatter-security.md",
+      "sha256": "08cbda4e105fd38867d732bb0891cca82fcc32a0272ee2163cb3e306fd4a9ac9",
+      "size": 1089
+    },
+    {
+      "path": "topics/squatter-trouble.md",
+      "sha256": "67e5fcac465a20dbbe4416bbce28908fba8f917f31e2fff62a42d373cf74fe47",
+      "size": 1235
+    },
+    {
+      "path": "topics/squatter-variables.md",
+      "sha256": "51fc3b07fc231ab3223d33f5cc1715e2a8fa8a7df06f049f261b46c4e59d2545",
+      "size": 4039
+    },
+    {
+      "path": "topics/squatter.md",
+      "sha256": "09e75b5a97e8a8a87a36d365e0d558ceb1f3d036185ac555fbfbe724b3021166",
+      "size": 2279
+    },
+    {
+      "path": "topics/startup.md",
+      "sha256": "0f41cb711822e23d3ba85f3872527c201ea83ac07ef49e5bcc56f9efcae32224",
+      "size": 5671
+    },
+    {
+      "path": "topics/storage.md",
+      "sha256": "88f895b491ade44b795f2f0d4b35efc9b59bd784991243fc61e285f9fd2cc749",
+      "size": 3727
+    },
+    {
+      "path": "topics/tmux-screen.md",
+      "sha256": "f17c9047a7e9156ca5dc7ecad47801a4e096c71aebabb300d879877e2df9fc0c",
+      "size": 4220
+    },
+    {
+      "path": "topics/troubleshooting.md",
+      "sha256": "9806cb11265fe3f1134ee3c9954abf16f91a84e4d7c7d00c4bd99d81fab007ff",
+      "size": 6613
+    },
+    {
+      "path": "topics/tui-help.md",
+      "sha256": "5a866cf4ea19629cf1ec22006db92d38ee63d3564cca3f74369c84a0d60b1ebf",
+      "size": 898
+    },
+    {
+      "path": "topics/tui-newbie.md",
+      "sha256": "041829f313e6bf1eccabff329a7a8a4b47030a02377659eff81503945af91caf",
+      "size": 1192
+    },
+    {
+      "path": "topics/updating.md",
+      "sha256": "3d29abd1845b12d3751f40e10084018db8bfb7fd1d44fb37a0f3e3a02c9d4084",
+      "size": 2649
+    },
+    {
+      "path": "topics/using-help.md",
+      "sha256": "08cf6ef3252345b3506b903d0537ca063d9520e90ba39e22b5d422f45d9c4a34",
+      "size": 3892
+    },
+    {
+      "path": "topics/versions.md",
+      "sha256": "391082a9fe82955024b72986dfbdeeb3e34ed3bbaf45d30c16472c9b9cc70e66",
+      "size": 2495
+    },
+    {
+      "path": "topics/waiting.md",
+      "sha256": "3300e1ea9c6b31ccdcd2fbde5df5861f75656bd391469210d9eca787c4906a67",
+      "size": 3102
+    },
+    {
+      "path": "topics/what-is-wpmu.md",
+      "sha256": "46da3cdacbb22daab7ee0ab9430d176b4250524dc77b80004908a6b1adafc12a",
+      "size": 3499
+    },
+    {
+      "path": "topics/whats-new.md",
+      "sha256": "a9dd9fbd5ff9e3f49a04e44b3c99686982c2bd0fcda1dd5375809596573250ef",
+      "size": 3861
+    },
+    {
+      "path": "topics/windows-status.md",
+      "sha256": "f97a296ee260cd6977502f5900f2665de0d7526c09c8d80225218757dd572509",
+      "size": 2647
+    },
+    {
+      "path": "topics/world-manager.md",
+      "sha256": "ac6446eb27b0ac5e30a91e86798de6bc8b59667c6cb3ca385c469ff4470384e7",
+      "size": 4776
+    },
+    {
+      "path": "topics/worlds-dialogs.md",
+      "sha256": "89adbc10ae7648f3c5b42a0a19ea1b0d30123b9aa7abcc33374c740e2773d33c",
+      "size": 4497
+    },
+    {
+      "path": "topics/worlds.md",
+      "sha256": "a4f46c5c074712908714442830111d332351bd8542688f1461774bafbccf4242",
+      "size": 6205
+    }
+  ],
+  "format": 1,
+  "id": "help",
+  "kind": "doc",
+  "license": "GPL-3.0-or-later",
+  "publisher": {
+    "name": "waypointmu"
+  },
+  "source": {
+    "commit": "7ac619e7ff2bd0b9fdce2ce16d1434f0f7c67eee",
+    "repo": "https://github.com/waypointmu/waypointmu-libs"
+  },
+  "targets": [
+    {
+      "platform": "waypointmu-client",
+      "sandbox": "none",
+      "versions": ">=0.5.0"
+    }
+  ],
+  "title": "WaypointMU help",
+  "version": "0.4.1"
+}

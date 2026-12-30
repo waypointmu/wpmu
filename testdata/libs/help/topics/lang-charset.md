@@ -10,14 +10,40 @@ WaypointMU works in Unicode from end to end. Text from a game is turned into UTF
 you send is turned back into whatever the game expects. Accented letters, other alphabets, symbols and box-drawing characters all show
 and match as they should, with no locale settings to get right.
 
-## What the clients do with a game's text
+## How the WaypointMU Client finds the charset
 
-* **UTF-8 by default.** Every connection starts out reading and sending UTF-8.
-* **Latin-1 fallback.** Older games often send ISO-8859-1 (Latin-1) accented letters, which are not valid UTF-8. A byte that is not part of
-  valid UTF-8 is read as the Latin-1 character with that number, so `é` from an old game still shows as `é` instead of a question mark.
-  You do not have to set anything for this.
-* **Negotiation.** If the game uses the telnet CHARSET option, the client accepts UTF-8 when it is offered, otherwise ISO-8859-1, and
-  switches both directions to it. In ISO-8859-1 mode, characters you type that Latin-1 cannot represent are sent as `?`.
+Each connection works out its charset itself, in this order:
+
+1. **The game negotiates one.** If the game uses the telnet CHARSET option (RFC 2066) it sends a list, and the client picks from it:
+   the charset you set for the world, if the game offers it; else UTF-8; else the first charset in the list that the client can read
+   (an 8-bit one such as ISO-8859-1 before an ASCII-only name). A charset the client cannot read is never chosen; if none can be read
+   the client answers REJECTED. The names are matched in any case and with their usual aliases (`latin1`, `ISO_8859-1`, `IBM819`,
+   `cp1252`, `utf8`, `us-ascii`...). PennMUSH's `x-penn-def` is its own 8-bit set and is read as ISO-8859-1.
+2. **The game does not negotiate.** The client starts with UTF-8 and looks at the bytes the game sends. Text that is valid UTF-8 stays
+   UTF-8. Bytes that cannot be UTF-8 (a lone `é` byte) make it read the connection as Windows-1252, which is Latin-1 plus the
+   typographic quotes and dashes older Windows-based games send. Plain ASCII text decides nothing. A connection that is not clear
+   about it does not flip back and forth: it changes its mind at most twice.
+3. **Otherwise** UTF-8.
+
+What you type is sent in the charset in use. A character it has no byte for (an emoji to a Latin-1 game) is sent as `?`.
+
+The client says what it found once, in the world's output: `% charset: UTF-8 (negotiated with the game)` or `% charset: WINDOWS-1252
+(detected from the text; ...)`. If the world's setting is not the one the game agreed to, it says that too. [[/charset]] shows the
+charset and how it was found at any time.
+
+## Choosing a charset yourself
+
+The world's **Encoding** setting is **Auto** unless you change it, and Auto is right for nearly every game. Set a specific charset only
+for a game that sends legacy bytes and does not negotiate (for instance `latin1`, `cp437` or `big5`). It then:
+
+* is used from the first byte, with no detection;
+* wins a CHARSET negotiation whenever the game offers it. The game can still offer only something else (a Latin-1 world whose game
+  offers only UTF-8 gets UTF-8, and the client tells you).
+
+To try a charset without changing the world, use `/charset name` in the connection: it applies to that connection only and the next
+connection starts from the world's setting again. `/charset -w name` also saves it as the world's setting, and `/charset -w auto`
+returns the world to Auto. `/charset -l` lists the names.
+
 * **Your terminal.** wpmu draws with UTF-8 and expects a UTF-8 terminal; nearly every modern terminal is one. The WaypointMU Client
   needs nothing: its window is always Unicode.
 
@@ -58,7 +84,7 @@ them.
 
 | Variable | Default | Note |
 |---|---|---|
-| `%default_charset` | `UTF-8` | recorded with each new world; connections still start in UTF-8 |
+| `%default_charset` | `UTF-8` | recorded with each new world; connections still start in UTF-8 and the client finds the charset out as above |
 | `%istrip` | `off` | stripping the high bit from input is not supported; the setting has no effect |
 | `%meta_esc` | `nonprint` | accepted, no effect |
 | `%LANG`, `%LC_ALL`, `%LC_CTYPE` | empty | a locale is not needed: text is always UTF-8 |
@@ -70,13 +96,16 @@ them.
   your terminal's encoding setting.
 * **Two odd characters where one accented letter should be** (such as `Ã©` for `é`): the game is sending UTF-8 but the text was read
   as Latin-1 somewhere along the way, usually by a proxy or relay between you and the game. Connect directly to check.
-* **Your accented letters reach the game as `?`**: the game negotiated ISO-8859-1 and the character is outside Latin-1.
+* **Your accented letters reach the game as `?`**: the game is using a charset that has no byte for the character (ISO-8859-1 has none
+  for an emoji). `/charset` shows which one is in use and how it was found.
+* **Accents look wrong although the game does not negotiate**: set the world's Encoding to the charset the game uses, or try
+  `/charset name` first.
 
 ## Compatibility
 
 TinyFugue reads and sends text using your system's locale and treats the high bit according to `%istrip` and `%meta_esc`. WaypointMU always
-works in UTF-8 with the Latin-1 fallback described above, so the locale variables do not change anything.
+works in Unicode and finds each connection's charset as described above, so the locale variables do not change anything.
 
 ## See also
 
-[[String functions]], [[Patterns]], [[Telnet and game protocols]], [[Key bindings in scripts]], [[Special variables]]
+[[/charset]], [[String functions]], [[Patterns]], [[Telnet and game protocols]], [[Key bindings in scripts]], [[Special variables]]

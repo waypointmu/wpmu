@@ -7,7 +7,7 @@ only: tui
 ---
 # What remote clients see
 
-A remote client shows what the game sent, plus the lines you and it typed. It runs its own triggers and scripts on the game's text, so what this wpmu does for itself stays here: relay-local output stays local.
+A remote display shows what the game sent, plus the lines you and it typed. It runs its own triggers and scripts on the game's text, so what this wpmu does for itself stays here: relay-local output stays local.
 
 ## Forwarded
 
@@ -27,4 +27,4 @@ A remote client shows what the game sent, plus the lines you and it typed. It ru
 
 `/set squatter_local=on` is the opt-in that forwards your client's own text as well, as system lines (notes about this terminal still stay here). It is off by default, takes effect at once and disconnects nobody.
 
-Everything `/squatter` and `/pair` print (state, fingerprint, device names) stays on this screen and is never put in a session's scrollback, which every paired device can replay. See [[Squatter settings]].
+Everything `/relay` print (state, fingerprint, device names) stays on this screen and is never put in a session's scrollback, which every paired device can replay. See [[Relay settings]].

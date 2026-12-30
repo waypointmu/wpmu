@@ -63,6 +63,9 @@ blue
 * With no words, each gives an empty result.
 * As functions, `first(...)`, `last(...)`, `nth(n, ...)` and `rest(...)` expect the words as separate arguments; a single string such
   as `{*}` is not split into words. To pick from a line of text, use the command form: `$(/nth 2 %*)`.
+<!-- tui -->
+* In wpmu, `/last` typed by you with no words or one number is not this command: it reads back the last lines the game sent ([[Screen-reader mode]]). With any other words, or from a script, it is the command above.
+<!-- end -->
 
 ## Compatibility
 

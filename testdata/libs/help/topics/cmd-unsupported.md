@@ -38,13 +38,16 @@ See [[Lua scripting]] and [[JavaScript scripting]].
 
 ## TinyFugue's Lua plug-in
 
-Some TinyFugue builds had a Lua plug-in with `/loadlua`, `/calllua` and `/purgelua` and functions such as `tf_eval`. WaypointMU's Lua is different and richer: `/loadlua` is WaypointMU's own command (it loads a script into the current world's Lua), while `/calllua` and `/purgelua` are not supported.
+Some TinyFugue builds had a Lua plug-in with `/loadlua`, `/calllua` and `/purgelua` and functions such as `tf_eval`. WaypointMU's Lua is different and richer: `/loadlua` is WaypointMU's own command (it loads a script into the current world's Lua), while `/calllua` is not supported, and neither is `/purgelua` except in the web client, where it stops the world's Lua.
 
 **Instead:** call a Lua function from a trigger with `/lua myfunction("%*")`, and start a world's Lua afresh with `/lua_reload`. See [[/lua]].
 
 ## Remote control: /squat and /control
 
-`/squat` and `/control` belonged to a patched TinyFugue that paired with a remote client and decided who could type into each world. **Instead:** wpmu has its own pairing and remote-control commands; see [[client]].
+`/squat` and `/control` are commands of the squat build of TinyFugue, which paired with a remote client and decided who could type into each world. WaypointMU accepts them so old scripts load, and does nothing with them. **Instead:** wpmu's remote relay does this work with `/relay` (`/relay on`, `/relay pair`, `/relay who`).
+<!-- tui -->
+See [[squatter]].
+<!-- end -->
 
 ## See also
 

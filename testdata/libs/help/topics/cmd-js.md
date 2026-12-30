@@ -34,7 +34,7 @@ A module in `~/.wpmu/js/hello.js`:
 ```
 export function start() {
   wpmu.triggers.add({
-    pattern: "* waves.",
+    pattern: " waves\\.$",
     fn: () => wpmu.tf.eval("/send wave"),
   });
 }

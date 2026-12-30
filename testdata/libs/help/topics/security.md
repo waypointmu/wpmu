@@ -13,7 +13,7 @@ You run code from several places: your own macros and scripts, packages other pe
 | code | may |
 |---|---|
 | your macros and triggers (the scripting language) | anything you can type: send, load and write files, run shell commands with `/sh` where the client has it |
-| your own Lua scripts (`/lua`, `/loadlua`) | everything in their world's sandbox; no files, no programs, no network |
+| your own Lua scripts (`/lua`, `/loadlua`) | everything in their world's sandbox, plus https requests; no files, no programs |
 | your own JavaScript (`/js`, `/loadjs`) | the sandbox, plus https fetches and `wpmu.tf.eval` |
 | a package | its world's sandbox; anything more only with your permission |
 | an extension | the permissions it was given; see [[Extensions]] |
@@ -35,6 +35,11 @@ A permission is a name. These are the ones you may see:
 | `ui:workspace` | opening a full-screen workspace |
 | `worlds:all`, `ui:client` | acting in every world, or on the client's own menus: extensions only |
 | `process` | running a program: never for a package |
+| `input` | the input line and key bindings |
+| `session:capture`, `session:send`, `session:reconnect` | quiet reads, sending to a named world, reconnecting |
+| `clipboard:read`, `clipboard:write` | the system clipboard: only your own scripts and extensions may read it |
+| `ui:menu`, `ui:arrangement`, `ui:worlds` | script menu items, screen arrangements, the world list (extensions) |
+| `speech:listen`, `speech:speak` | the microphone and speaking |
 
 Scripts can check a permission (`wpmu.perm.has`) and ask for one (`wpmu.perm.request`); a package's call that needs one it lacks fails with a permission error.
 
@@ -48,12 +53,14 @@ When a package or extension asks for a permission it does not hold, the Waypoint
 
 Remembered answers are kept in `client-grants.json` in the data folder and listed in Preferences, Security, where you can revoke each one. A grant belongs to one package with one signer (or, unsigned, one exact version): a new signer or a changed unsigned package starts without grants.
 
-### wpmu does not ask yet
+### wpmu asks too
+
+In wpmu a waiting question shows as rows just above the status line, for the world in front, until it is answered. Answer with the key shown in the row or press its button with the mouse; the choices are yes or no, and for a permission also "always" (this world) and "every world". Only keys and clicks you make yourself count: a script cannot answer for you.
 
 
 ## Script limits
 
-Every call into Lua or JavaScript (a trigger, a handler, a timer tick, loading a file) runs under limits. Your TinyFugue macros have no time limit, only the language's own `max_iter` and `max_recur`, as in TinyFugue.
+Every call into Lua or JavaScript (a trigger, a handler, a timer tick, loading a file) runs under limits. Your TfScript macros have no time limit, only the language's own `max_iter` and `max_recur`, as in TinyFugue.
 
 | setting | default | limits |
 |---|---|---|
@@ -90,11 +97,11 @@ A call that goes over a hard limit is stopped and reported; the client and your 
 /scripts                  show what is off
 ```
 
-It stops scripts, packages and extensions; your TinyFugue macros keep running. See [[/scripts]].
+It stops scripts, packages and extensions; your TfScript macros keep running. See [[/scripts]].
 
 ## What is checked before code arrives
 
-* **Libraries** (tf-lib, cairn-tf, help, mudlet-lua) are signed releases; their checksums are recorded when they are downloaded and checked at every start. See [[Libraries]].
+* **Libraries** (cairn-gtf, help, mudlet-lua) are signed releases; their checksums are recorded when they are downloaded and checked at every start. See [[Libraries]].
 * **WaypointMU packages** (`.wpk`) install only when the package registry vouches for that exact release.
 * **Mudlet packages** carry no signature, so wpmu shows what one contains and asks before installing it. A package a game offers is ignored unless you change `mudlet_push`. See [[Packages]].
 * **Connections**: TLS certificates are checked by default (TinyFugue does not check them); a self-signed one can be pinned. See [[Connecting to a game]], "Certificates".

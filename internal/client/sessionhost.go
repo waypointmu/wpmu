@@ -49,7 +49,7 @@ func (c *Client) sessSetCharset(world, name string) error {
 	if s == nil {
 		return errNoWorldSession
 	}
-	s.charset = cs.Name()
+	s.charset, s.charsetOnce = cs.Name(), false
 	if s.loop != nil {
 		_ = s.loop.SetCharset(cs.Name())
 	}

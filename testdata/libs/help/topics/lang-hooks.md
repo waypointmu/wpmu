@@ -90,6 +90,7 @@ behaves the same in every client; "both clients" means wpmu and the WaypointMU C
 | MORE | none | output was paused by the pager, or `/dokey pause` ran | none | wpmu; `/dokey pause` in both |
 | MSDP | name=value | an MSDP variable arrived | none | both clients |
 | NOMACRO | name | a command or macro name was not found | `<name>: no such command or macro` | language |
+| KEYBOARD | `attached` or `detached` | a keyboard was attached or taken away | none | the client |
 | PENDING | world, address | a connection attempt to an address started; wpmu also fires it with just the world while it looks the host name up | `% Trying to connect to <world>: <address>.` or `% Hostname lookup for <world> in progress.` | both clients |
 | PREACTIVITY | world | just before a line is shown in a background world that had nothing unseen | none | both clients |
 | PROMPT | text | text without a line ending arrived (a prompt): see [[Prompts]] | none; if a hook ran, the prompt counts as handled | both clients |
@@ -101,8 +102,10 @@ behaves the same in every client; "both clients" means wpmu and the WaypointMU C
 | SQUAT_CONNECT | device, role | a remote client connected to wpmu's squatter | none | wpmu only |
 | SQUAT_DISCONNECT | device, role | a remote client disconnected from it | none | wpmu only |
 | SQUAT_PAIR | device, role | a new remote client was paired | none | wpmu only |
-| WPMU_BOOT_DONE | (none) | the start has finished: libraries, startup files, extensions ([[How the clients start]]) | none | both clients |
+| GTF_BOOT_DONE | (none) | the start has finished (also named WPMU_BOOT_DONE): libraries, startup files, extensions ([[How the clients start]]) | none | both clients |
 | WORLD_READY | world | a world has connected and its scripts are ready | none | both clients |
+| WORLD_RENAMED | old, new | a world was renamed, also while it is connected (`/renameworld`, or a world editor); its connection and history now go by the new name | none | both clients |
+| VARCHANGE | name, value | a variable was set or unset, at the moment of the `/set` or `/unset`; `value` is empty after `/unset`. A pattern is matched against `name value`, so `hp*` covers a family of names. A set to the value the variable already has fires nothing | none | the WaypointMU Client |
 | PANEL_FOCUS | panel, previous | the keyboard focus moved to a panel; `world` stands for the world's own input line | none | wpmu |
 | PANEL_OPEN | panel, by | a panel opened, or a hidden one came back; `by` is `user` or `script` | none | wpmu |
 | PANEL_CLOSE | panel, by | a panel closed or was hidden; `by` is `user` or `script` | none | wpmu |
@@ -122,7 +125,7 @@ Developer Tools:
 
 These names are accepted by `/def -h` so that older scripts still load, but nothing fires them in either client: BAMF (portals),
 KILL and PROCESS (background processes), MAIL (see [[Mail checking]]), PROXY, SHELL, SIGHUP, SIGTERM, SIGUSR1 and SIGUSR2 (see
-[[Signals]]) and GMCP_LOGIN. ATCP and OPTION102 are not available at all: `/def -hATCP` reports `invalid hook event "ATCP"`.
+[[Signals]]) and GMCP_LOGIN. ATCP and OPTION102 are not hook events at all: `/def -hATCP` reports `invalid hook event "ATCP"`.
 
 ### The SEND hook
 
@@ -140,7 +143,7 @@ prints `Not sending that line.` and sends nothing. A quiet SEND hook (`/def -q -
 
 ## Hooks the library defines
 
-The TinyFugue library ([[The TinyFugue library]]) does some of its own work with hooks, at the highest priority and with
+The script library ([[The script library]]) does some of its own work with hooks, at the highest priority and with
 fall-through, so your hooks still run:
 
 * LOGIN hooks per world type send the login: `connect <name> <password>` for worlds with no type or a MUSH type (`tiny`), the

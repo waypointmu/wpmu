@@ -12,10 +12,11 @@ only: tui
 
 | variable | holds |
 |---|---|
-| `version` | wpmu's version line, for example `WaypointMU version 0.0.2 (wpmu), compatible with TinyFugue 5.0 beta 8` |
-| `TFVERSION` | the TinyFugue release wpmu is compatible with (`5.0 beta 8`); what `/ver` returns |
-| `TFLIBDIR` | the folder of the standard library files (`tf/` in the library) |
+| `version` | wpmu's version line, for example `WaypointMU version 0.5.0 (wpmu)` |
+| `TFVERSION` | the version of the engine; what `/ver` returns |
+| `TFLIBDIR` | the folder of the standard library's files |
 | `GTFLIBDIR` | the folder of wpmu's own scripts and demos |
+| `gtf_front`, `gtf_platform`, `gtf_os` | `tui`, `terminal` and your system; scripts test them |
 | `HOME` | your home folder |
 | `TERM` | your terminal type, from the environment |
 
@@ -37,9 +38,9 @@ These are TinyFugue variables that wpmu reads and obeys. wpmu looks at them each
 | `textdiv_str` | `=====` | the divider |
 | `alert_attr` | `Br` | how the status-line alert looks (bold, reverse) |
 | `alert_time` | 5 | how many seconds it stays |
-| `virtscreen` | on | one window per world. `off` (one shared window) is not supported yet |
+| `virtscreen` | on | one window per world. `off` shares one window between all worlds. Setting it prints a warning that it is undocumented and may be removed |
 
-At startup wpmu sets `wrapsize` to the width of your terminal minus one and `visual` on. If you resize the window it follows.
+At startup wpmu sets `wrapsize` to the width of your terminal minus one and `visual` on. If you resize the window it follows. With `wrap` on, `wrapsize` is also the width the game is told (NAWS); a width you set with `/wrap N` or `/set wrapsize=N` replaces the terminal's, and `/set wrap=off` gives the terminal's back: [[The width the game is told (NAWS)]].
 
 ## Terminal
 
@@ -48,8 +49,9 @@ wpmu finds out what your terminal can do: first from the environment (`TERM`, `C
 | variable | values | meaning |
 |---|---|---|
 | `color_depth` | auto, mono, 16, 256, 24 | colours wpmu draws with. 24 is true colour; 256 and 16 pick the nearest colour by eye (OKLab). mono draws attributes only. auto detects it; `NO_COLOR` means mono |
-| `images` | auto, kitty, sixel, halfblock, off | how pictures are drawn (for later use: wpmu draws none yet) |
-| `links` | auto, on, off | clickable links (OSC 8) where the terminal supports them (for later use) |
+| `mouse` | auto, on, off | whether wpmu takes the mouse; `auto` takes it while a panel, popup or menu is on screen ([[Mouse, copying and tmux]]) |
+| `images` | auto, kitty, iterm, sixel, halfblock, off | how pictures (such as a map) are drawn on a terminal that can show them; `off` draws none |
+| `links` | auto, on, off | clickable links (OSC 8) where the terminal supports them |
 | `term_probe` | on, off | ask the terminal what it supports. off uses the environment only |
 | `theme` | auto, dark, light | whether the terminal background is dark or light. auto follows the terminal |
 
@@ -84,7 +86,7 @@ While a game uses MXP or Pueblo its links are underlined. **Esc-;** (Alt-;) sele
 
 ## Script limits
 
-Limits that stop a runaway Lua or JavaScript package without stopping the game. They are unset (so the defaults apply) until you `/set` them, usually in your rc file. They apply to Lua now (JavaScript later); a bad value is reported with a `%` line and ignored. `/worldset` overrides them for one world. TF macros are never timed: they keep TinyFugue's own `max_iter` and `max_recur`.
+Limits that stop a runaway Lua or JavaScript package without stopping the game. They are unset (so the defaults apply) until you `/set` them, usually in your rc file. They apply to Lua and JavaScript; a bad value is reported with a `%` line and ignored. `/worldset` overrides them for one world. TF macros are never timed: they keep TinyFugue's own `max_iter` and `max_recur`.
 
 | variable | default | meaning |
 |---|---|---|

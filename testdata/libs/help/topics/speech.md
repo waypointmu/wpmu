@@ -30,7 +30,7 @@ Builds made without speech support say "speech to text is not available in this 
 * **Click** the microphone button in the input bar to start listening; click it again to stop. Each phrase is finished when you pause.
 * **Hold** the button, or hold **F8**, to talk only while it is held (push to talk). Let go and the phrase is finished.
 * What you say appears greyed in the input bar while you speak. Then it either stays in the input bar for you to check and press Enter (the default), or is sent straight away as a command. Choose in Preferences, Input & editor, Speech, where you can also change the key and the language.
-* A key bound by your TinyFugue macros or a Mudlet package keeps working: the talk key is skipped when one of those claims it.
+* A key bound by your TfScript macros or a Mudlet package keeps working: the talk key is skipped when one of those claims it.
 
 On a Mac, recognition needs the language's on-device model. If WaypointMU says it is missing, turn on Dictation and download the language in System Settings, Keyboard.
 

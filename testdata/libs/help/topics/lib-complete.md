@@ -1,23 +1,29 @@
 ---
 title: Word completion
-topics: complete.tf, completion, /complete
+topics: complete.tf, completions.tf, completion, /complete, /completions
 section: Library
 order: 130
 ---
 # Word completion
 
 `complete.tf` finishes the word you are typing. Type the start of a name, press a completion key, and the rest is filled in; when
-several words fit, the client beeps, fills in the part they share, and on a second press lists them. Load it with:
+several words fit, the client beeps, fills in the part they share, and on a second press lists them. Completion is **off** until you switch it
+on:
 
 ```
-/require complete.tf
+/completions on
 ```
+
+Put that line in your startup file to have it every time. It is not offered in the web client or on phones. `/completions off`
+turns it off.
 
 ## The keys
 
+Esc Tab completes whatever fits where you are typing, and so does Tab when output is not waiting at "More". `/require kb-tf.tf`
+adds TinyFugue's keys for one kind of word at a time:
+
 | Keys | Completes from |
 |---|---|
-| Esc Tab | whatever fits where you are typing (see below) |
 | Esc `;` | your own list, the variable `completion_list` |
 | Esc `i` | the lines in your input history |
 | Esc `/` | file names |
@@ -26,8 +32,7 @@ several words fit, the client beeps, fills in the part they share, and on a seco
 | Esc `$` | macro names |
 | Esc Ctrl-W | world names |
 
-"Esc Tab" means press Esc, then Tab (on most keyboards Alt-Tab or Meta-Tab does the same in a terminal, though your desktop may
-take Alt-Tab for itself).
+Without those keys, `/complete user_defined` and the other kinds below do the same, and you can bind them as you like.
 
 ## Examples
 
@@ -74,8 +79,8 @@ Esc Tab looks at the word and the line so far and picks a list:
 
 ## Compatibility
 
-TinyFugue-compatible: this is TinyFugue's library file, unchanged.
+The completion kinds work as in TinyFugue. Completion being off until asked for, and the single default key, differ.
 
 ## See also
 
-[[Key bindings in scripts]], [[/bind and /unbind]], [[Input line functions]], [[History]], [[The TinyFugue library]]
+[[Key bindings in scripts]], [[/bind and /unbind]], [[Input line functions]], [[History]], [[The script library]]

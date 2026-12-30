@@ -189,8 +189,8 @@ names clash; the one loaded last wins. Prefer `textutil.tf` and a pipe.
 
 ## Compatibility
 
-TinyFugue-compatible: these are TinyFugue's library files, unchanged.
+TinyFugue-compatible: they behave as TinyFugue's library files of the same names.
 
 ## See also
 
-[[Files and streams]], [[File and stream functions]], [[Patterns]], [[/recall]], [[The TinyFugue library]]
+[[Files and streams]], [[File and stream functions]], [[Patterns]], [[/recall]], [[The script library]]

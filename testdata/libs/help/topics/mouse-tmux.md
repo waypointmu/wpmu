@@ -15,6 +15,8 @@ wpmu draws its own screen, so your terminal's scrollback does not hold the game'
 |---|---|---|
 | `auto` (default) | yes | see below |
 | `on` | yes | yes |
+
+`mouse=auto` never takes the mouse in GNU screen; `/set mouse=on` forces it there. For everything else about tmux and screen, see [[Running in tmux or screen]].
 | `off` | no | no |
 
 With `auto`, over the game's text alone wpmu takes the mouse only where that costs you nothing:

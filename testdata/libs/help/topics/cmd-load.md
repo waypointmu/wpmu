@@ -1,19 +1,20 @@
 ---
 title: /load and related
-topics: /load, /require, /loaded, /loaddef, /loadtrig, /loadhook, /loadgag, /loadhilite, /loadbind, /loadworld
+topics: /load, /require, /require_once, /loaded, /loaddef, /loadtrig, /loadhook, /loadgag, /loadhilite, /loadbind, /loadworld
 section: Commands
 order: 100
 ---
 # /load and related
 
 `/load` runs a script file: the usual way to put your macros, triggers and settings into the client. `/require` loads a file only if it
-has not been loaded already, and the `/load...` shortcuts read back what the `/save...` commands wrote.
+has not been loaded already (`/require_once` does the same without a marker line), and the `/load...` shortcuts read back what the `/save...` commands wrote.
 
 ## Usage
 
 ```
-/load [-q] file
-/require [-q] file
+/load [-qo] file
+/require [-qo] file
+/require_once file
 /loaded token
 /loaddef [file]
 /loadtrig [file]
@@ -29,6 +30,7 @@ has not been loaded already, and the `/load...` shortcuts read back what the `/s
 | Option | Meaning |
 |---|---|
 | `-q` | quiet: do not print `% Loading commands from file.` (for files this one loads, too) |
+| `-o` | once: skip the file if it has already been loaded, by any means, and return 1; the file needs no `/loaded` line |
 
 ## Examples
 
@@ -75,6 +77,21 @@ setting up once
 
 The second `/require` opens the file, sees the token has been loaded before, and stops at the `/loaded` line.
 
+A file with no `/loaded` line can be loaded once with `-o`, or with `/require_once`. With `a.tf` holding one line, `/echo loaded-a`:
+
+```
+/load -q a.tf
+/load -o a.tf
+/require_once a.tf
+/require -o a.tf
+```
+
+```
+loaded-a
+```
+
+Only the first line ran the file; the other three found it already loaded.
+
 ## Details
 
 * **How a file is read.** Each line is a command, run as if typed with substitution off. Blank lines are skipped, and so are lines
@@ -86,6 +103,7 @@ The second `/require` opens the file, sees the token has been loaded before, and
 * `/exit` in a file stops loading it; see [[/exit]].
 * **`/require` and `/loaded`.** `/require` is `/load` for files that start with `/loaded token`. The token should be unique and contain
   no spaces; the file's own name is a good choice. A plain `/load` of the same file always runs it again.
+* **`-o` and `/require_once`.** `/load -o` remembers each file by its full path, so two files with the same name in different folders are not mixed up, and it skips a file loaded any way before (typed, by a startup file or by another script). `/require -o` passes `-o` on. `/require_once file` is `/load -o file`; it is a macro of the script library.
 * **The shortcuts** load a default file when you give none: `/loaddef` reads `~/tiny.macros`, `/loadtrig` `~/tiny.trig`, `/loadgag`
   `~/tiny.gag`, `/loadhilite` `~/tiny.hilite`, `/loadbind` `~/tiny.bind`, `/loadhook` `~/tiny.hook` and `/loadworld` `~/tiny.world`.
   These names come from the macros `MACROFILE`, `TRIGFILE` and so on; redefine one to change it. Given a file, they are the same as
@@ -96,9 +114,9 @@ The second `/require` opens the file, sees the token has been loaded before, and
 
 ## Compatibility
 
-TinyFugue-compatible. `/require` and `/loaded` come from the standard library and run natively; the other shortcuts are library macros.
+TinyFugue-compatible, with `-o` and `/require_once` added. `/require` and `/loaded` come from the standard library and run natively; the other shortcuts are library macros.
 Lua and JavaScript files are loaded with their own commands: [[/lua]] and [[/js and /loadjs]].
 
 ## See also
 
-[[/save and related]], [[Startup files]], [[/exit]], [[Libraries]], [[The TinyFugue library]], [[Files and streams]]
+[[/save and related]], [[Startup files]], [[/exit]], [[Libraries]], [[The script library]], [[Files and streams]]

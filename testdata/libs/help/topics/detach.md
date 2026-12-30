@@ -39,4 +39,4 @@ wpmu runs as one process, which cannot detach, with `--single` (or with the vari
 
 ## See also
 
-[[Restarting without dropping connections]], [[Command line and environment]], [[Squatter]]
+[[Restarting without dropping connections]], [[Command line and environment]], [[Remote relay]]

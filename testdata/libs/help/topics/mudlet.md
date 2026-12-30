@@ -8,7 +8,7 @@ order: 30
 
 Many games publish scripts and interfaces for Mudlet, another MU* client. In wpmu, a world can run **Mudlet's own Lua library** so those scripts work: `cecho`, `tempTrigger`, the `gmcp` table, Geyser windows and Mudlet packages. This is Mudlet mode. It is per world and off by default; other worlds and the scripting language are not affected.
 
-Mudlet mode is a wpmu feature. The WaypointMU Client downloads the same Mudlet library but does not run Mudlet mode yet.
+Both clients run Mudlet mode, with the same library. The commands on this page are wpmu's; in the WaypointMU Client the world's Lua mode is a setting of the world in its editor.
 
 ## Turning it on
 
@@ -52,7 +52,8 @@ A Mudlet script sees one folder as its home: `getMudletHomeDir()` returns `/prof
 ## What is not supported
 
 * **Running programs**: `os.execute`, `io.popen` and `spawn` raise an error, always.
-* **The mapper, sounds, HTTP and the `db:` database**: not supported yet. Calling one of their functions raises an error that names the function, for example `getRoomName: not supported yet in WaypointMU`, which `pcall` can catch.
+* **The mapper and sounds**: not supported yet. Calling one of their functions raises an error that names the function, for example `getRoomName: not supported yet in WaypointMU`, which `pcall` can catch. The calls that place a map window (`createMapper`, `Geyser.Mapper`) only log that the map stays empty, so an interface with a map box still builds.
+* **Web requests and databases work**: `getHTTP` and the other HTTP calls, `downloadFile`, and `luasql.sqlite3`, so Mudlet's `db:` library runs.
 * Some functions Mudlet keeps for its own internals, and Discord, are not offered at all.
 
 No function fails silently: a missing one is always a Lua error.

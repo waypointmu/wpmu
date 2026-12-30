@@ -45,6 +45,8 @@ A span is a table of styled text:
 | `gmcp` | `{package, data, raw, world}`, `data` decoded from JSON |
 | `input` | `{text, world}`; return `true` to swallow the line |
 | `timer` | a table describing the tick |
+| `gametype` | the world's game type was detected or changed |
+| `var` | a variable of the scripting language changed: `wpmu.on("var", [pattern,] fn)`, `fn({name, value, old})`. Only your own scripts get it, not packages |
 
 A `line` handler may change the line by returning a table: `{gag = true}` hides it, `{spans = ...}` replaces it, `{stop = true}` stops the handlers after this one. A gag does not stop later handlers. To change the spans, build a new table: editing `l.spans` in place is not seen.
 
@@ -209,6 +211,10 @@ wpmu.on("connect", function()
 end)
 ```
 
+## More calls
+
+The session, input line, key bindings, settings, databases and more are on [[Lua API: more calls]].
+
 ## See also
 
-[[Lua scripting]], [[/lua]], [[Storing data]], [[Mudlet compatibility]], [[The JavaScript API]].
+[[Lua scripting]], [[Lua API: more calls]], [[/lua]], [[Storing data]], [[Mudlet compatibility]], [[The JavaScript API]].

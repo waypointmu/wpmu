@@ -3,6 +3,19 @@
   "title": "WaypointMU help",
   "pages": [
     {
+      "name": "accessibility",
+      "title": "Accessibility mode",
+      "file": "topics/accessibility.md",
+      "section": "Start here",
+      "order": 42,
+      "keywords": [
+        "/accessibility",
+        "accessibility",
+        "screen reader",
+        "blind"
+      ]
+    },
+    {
       "name": "attach",
       "title": "Attaching to a headless wpmu",
       "file": "topics/attach.md",
@@ -30,10 +43,9 @@
         "start-up order",
         "startup order",
         "load order",
-        "cairn-tf",
-        "stdlib.wpmu.tf",
-        "stdlib.wpmu-tui.tf",
-        "stdlib.wpmu-gui.tf",
+        "cairn-gtf",
+        "cairn-gtf.tf",
+        "GTF_BOOT_DONE",
         "safe mode",
         "--safe",
         "--no-stdlib",
@@ -45,6 +57,7 @@
         "wpmu_bootmode",
         "wpmu_stdlib",
         "wpmu_cairn",
+        "gtf_front",
         "state.json",
         "ledger",
         "wpstate",
@@ -69,6 +82,16 @@
       ]
     },
     {
+      "name": "cmd-a11y",
+      "title": "/a11y",
+      "file": "topics/cmd-a11y.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/a11y"
+      ]
+    },
+    {
       "name": "cmd-addtiny",
       "title": "/addtiny and the other world shortcuts",
       "file": "topics/cmd-addtiny.md",
@@ -90,6 +113,47 @@
       "order": 100,
       "keywords": [
         "/addworld"
+      ]
+    },
+    {
+      "name": "cmd-assume-gui",
+      "title": "/assume and /release in the WaypointMU Client",
+      "file": "topics/cmd-assume-gui.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/assume",
+        "/release",
+        "control of a session"
+      ]
+    },
+    {
+      "name": "cmd-assume",
+      "title": "/assume and /release",
+      "file": "topics/cmd-assume.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/assume",
+        "/release",
+        "control of a session"
+      ]
+    },
+    {
+      "name": "cmd-async",
+      "title": "/async and /await",
+      "file": "topics/cmd-async.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/async",
+        "/await",
+        "op_sleep()",
+        "op_capture()",
+        "op_http()",
+        "op_call()",
+        "op_cancel()",
+        "waiting in tfscript"
       ]
     },
     {
@@ -146,6 +210,16 @@
       "order": 100,
       "keywords": [
         "/cat"
+      ]
+    },
+    {
+      "name": "cmd-charset",
+      "title": "/charset",
+      "file": "topics/cmd-charset.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/charset"
       ]
     },
     {
@@ -389,7 +463,18 @@
       "section": "Commands",
       "order": 100,
       "keywords": [
-        "/for"
+        "/for",
+        "/for_range"
+      ]
+    },
+    {
+      "name": "cmd-foreach",
+      "title": "/foreach",
+      "file": "topics/cmd-foreach.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/foreach"
       ]
     },
     {
@@ -416,6 +501,16 @@
         "game type",
         "game types",
         "game_type"
+      ]
+    },
+    {
+      "name": "cmd-grant",
+      "title": "/grant and /export",
+      "file": "topics/cmd-grant.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/grant"
       ]
     },
     {
@@ -505,6 +600,16 @@
       ]
     },
     {
+      "name": "cmd-interop",
+      "title": "/interop",
+      "file": "topics/cmd-interop.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/interop"
+      ]
+    },
+    {
       "name": "cmd-ismacro",
       "title": "/ismacro and /isvar",
       "file": "topics/cmd-ismacro.md",
@@ -534,6 +639,19 @@
       "order": 100,
       "keywords": [
         "/kill"
+      ]
+    },
+    {
+      "name": "cmd-lane",
+      "title": "/lane, /allow and /deny",
+      "file": "topics/cmd-lane.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/lane",
+        "/allow",
+        "/deny",
+        "lanes"
       ]
     },
     {
@@ -664,6 +782,7 @@
       "keywords": [
         "/load",
         "/require",
+        "/require_once",
         "/loaded",
         "/loaddef",
         "/loadtrig",
@@ -728,6 +847,52 @@
       ]
     },
     {
+      "name": "cmd-offer",
+      "title": "/offer and /unoffer",
+      "file": "topics/cmd-offer.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/offer",
+        "/unoffer"
+      ]
+    },
+    {
+      "name": "cmd-on",
+      "title": "/on and /emit",
+      "file": "topics/cmd-on.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/on",
+        "/emit",
+        "emit()",
+        "event_data()",
+        "events",
+        "user events"
+      ]
+    },
+    {
+      "name": "cmd-ondone",
+      "title": "/ondone",
+      "file": "topics/cmd-ondone.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/ondone"
+      ]
+    },
+    {
+      "name": "cmd-override",
+      "title": "/override",
+      "file": "topics/cmd-override.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/override"
+      ]
+    },
+    {
       "name": "cmd-package",
       "title": "/package",
       "file": "topics/cmd-package.md",
@@ -751,6 +916,27 @@
       ]
     },
     {
+      "name": "cmd-paths",
+      "title": "/paths",
+      "file": "topics/cmd-paths.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/paths",
+        "wpmu --paths"
+      ]
+    },
+    {
+      "name": "cmd-profile",
+      "title": "/profile",
+      "file": "topics/cmd-profile.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/profile"
+      ]
+    },
+    {
       "name": "cmd-prompt",
       "title": "/prompt",
       "file": "topics/cmd-prompt.md",
@@ -758,6 +944,17 @@
       "order": 100,
       "keywords": [
         "/prompt"
+      ]
+    },
+    {
+      "name": "cmd-protect",
+      "title": "/protect and /lockset",
+      "file": "topics/cmd-protect.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/protect",
+        "/lockset"
       ]
     },
     {
@@ -863,6 +1060,49 @@
       ]
     },
     {
+      "name": "cmd-ref",
+      "title": "/ref",
+      "file": "topics/cmd-ref.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/ref"
+      ]
+    },
+    {
+      "name": "cmd-registry",
+      "title": "/registry",
+      "file": "topics/cmd-registry.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/registry",
+        "registry verify"
+      ]
+    },
+    {
+      "name": "cmd-relay",
+      "title": "The /relay command",
+      "file": "topics/cmd-relay.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "relay command",
+        "relay subcommands"
+      ]
+    },
+    {
+      "name": "cmd-relaymap",
+      "title": "/relaymap",
+      "file": "topics/cmd-relaymap.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/relaymap",
+        "relay maps"
+      ]
+    },
+    {
       "name": "cmd-remote",
       "title": "/remote",
       "file": "topics/cmd-remote.md",
@@ -917,6 +1157,16 @@
       ]
     },
     {
+      "name": "cmd-restart",
+      "title": "/restart",
+      "file": "topics/cmd-restart.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/restart /reboot"
+      ]
+    },
+    {
       "name": "cmd-restrict",
       "title": "/restrict",
       "file": "topics/cmd-restrict.md",
@@ -964,6 +1214,17 @@
       ]
     },
     {
+      "name": "cmd-script",
+      "title": "/script and /unload",
+      "file": "topics/cmd-script.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/script",
+        "/unload"
+      ]
+    },
+    {
       "name": "cmd-scripts",
       "title": "/scripts",
       "file": "topics/cmd-scripts.md",
@@ -971,6 +1232,16 @@
       "order": 100,
       "keywords": [
         "/scripts"
+      ]
+    },
+    {
+      "name": "cmd-seams",
+      "title": "/seams",
+      "file": "topics/cmd-seams.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/seams"
       ]
     },
     {
@@ -1065,6 +1336,17 @@
       "order": 100,
       "keywords": [
         "/signal"
+      ]
+    },
+    {
+      "name": "cmd-snapregion",
+      "title": "/snapregion",
+      "file": "topics/cmd-snapregion.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/snapregion",
+        "/snapregions"
       ]
     },
     {
@@ -1199,6 +1481,21 @@
       ]
     },
     {
+      "name": "cmd-try",
+      "title": "/try",
+      "file": "topics/cmd-try.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/try",
+        "/catch",
+        "/throw",
+        "/endtry",
+        "errors",
+        "error handling"
+      ]
+    },
+    {
       "name": "cmd-undef",
       "title": "/undef and related",
       "file": "topics/cmd-undef.md",
@@ -1252,6 +1549,16 @@
       ]
     },
     {
+      "name": "cmd-update",
+      "title": "/update",
+      "file": "topics/cmd-update.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/update"
+      ]
+    },
+    {
       "name": "cmd-version",
       "title": "/version and /ver",
       "file": "topics/cmd-version.md",
@@ -1272,6 +1579,16 @@
       "keywords": [
         "/watchdog",
         "/watchname"
+      ]
+    },
+    {
+      "name": "cmd-whence",
+      "title": "/whence",
+      "file": "topics/cmd-whence.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/whence"
       ]
     },
     {
@@ -1369,6 +1686,16 @@
       ]
     },
     {
+      "name": "cmd-wpmu-menu",
+      "title": "/wpmu_menu",
+      "file": "topics/cmd-wpmu-menu.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "/wpmu_menu"
+      ]
+    },
+    {
       "name": "cmd-wpstate",
       "title": "/wpstate",
       "file": "topics/cmd-wpstate.md",
@@ -1376,6 +1703,21 @@
       "order": 100,
       "keywords": [
         "/wpstate"
+      ]
+    },
+    {
+      "name": "colours-readable",
+      "title": "Colours and readable text",
+      "file": "topics/colours-readable.md",
+      "section": "Using the client",
+      "order": 95,
+      "keywords": [
+        "min_contrast",
+        "contrast",
+        "readable colours",
+        "colour depth",
+        "true colour",
+        "theme"
       ]
     },
     {
@@ -1835,6 +2177,22 @@
       ]
     },
     {
+      "name": "immersive-screens",
+      "title": "Immersive game screens",
+      "file": "topics/immersive-screens.md",
+      "section": "Layouts and graphics",
+      "order": 40,
+      "keywords": [
+        "immersive",
+        "gmcpplus",
+        "gmcp+",
+        "gmcp+ screens",
+        "gmcpplus_pixels",
+        "gmcpplus_ink",
+        "pixel screens"
+      ]
+    },
+    {
       "name": "install-gtf",
       "title": "Installing wpmu",
       "file": "topics/install-gtf.md",
@@ -1872,6 +2230,24 @@
       "keywords": [
         "javascript",
         "js scripting"
+      ]
+    },
+    {
+      "name": "js-api-more",
+      "title": "JavaScript API: more calls",
+      "file": "topics/js-api-more.md",
+      "section": "Lua and JavaScript",
+      "order": 55,
+      "keywords": [
+        "js api more",
+        "wpmu.session",
+        "wpmu.sessions",
+        "wpmu.input",
+        "wpmu.keys",
+        "wpmu.settings",
+        "wpmu.clipboard",
+        "wpmu.dialog",
+        "wpmu.msdp"
       ]
     },
     {
@@ -1949,6 +2325,54 @@
         "utf-8",
         "charset",
         "encoding"
+      ]
+    },
+    {
+      "name": "lang-data",
+      "title": "Lists, maps and containers",
+      "file": "topics/lang-data.md",
+      "section": "Scripting language",
+      "order": 205,
+      "keywords": [
+        "lists",
+        "maps",
+        "sets",
+        "queues",
+        "containers",
+        "data structures",
+        "json",
+        "list_new()",
+        "list_push()",
+        "list_pop()",
+        "list_get()",
+        "list_set()",
+        "list_len()",
+        "list_join()",
+        "list_split()",
+        "list_sort()",
+        "list_find()",
+        "map_new()",
+        "map_get()",
+        "map_set()",
+        "map_has()",
+        "set_new()",
+        "set_add()",
+        "set_has()",
+        "set_len()",
+        "queue_new()",
+        "queue_push()",
+        "queue_pop()",
+        "queue_items()",
+        "ring_new()",
+        "table_new()",
+        "table_put()",
+        "table_range()",
+        "table_len()",
+        "patset_new()",
+        "patset_add()",
+        "patset_first()",
+        "json_encode()",
+        "json_decode()"
       ]
     },
     {
@@ -2217,6 +2641,22 @@
       ]
     },
     {
+      "name": "lang-security",
+      "title": "Script security",
+      "file": "topics/lang-security.md",
+      "section": "Scripting language",
+      "order": 280,
+      "keywords": [
+        "script security",
+        "jail",
+        "jails",
+        "jailed scripts",
+        "/load -jail",
+        "permissions of scripts",
+        "untrusted scripts"
+      ]
+    },
+    {
       "name": "lang-signals",
       "title": "Signals",
       "file": "topics/lang-signals.md",
@@ -2417,8 +2857,10 @@
       "order": 130,
       "keywords": [
         "complete.tf",
+        "completions.tf",
         "completion",
-        "/complete"
+        "/complete",
+        "/completions"
       ]
     },
     {
@@ -2534,7 +2976,7 @@
     },
     {
       "name": "lib-overview",
-      "title": "The TinyFugue library",
+      "title": "The script library",
       "file": "topics/lib-overview.md",
       "section": "Library",
       "order": 1,
@@ -2543,9 +2985,13 @@
         "lib",
         "stdlib",
         "stdlib.tf",
+        "gtflib",
         "standard library",
         "local.tf",
-        "library files"
+        "library files",
+        "TinyFugue library",
+        "The TinyFugue library",
+        "tf-lib"
       ]
     },
     {
@@ -2676,6 +3122,13 @@
       ]
     },
     {
+      "name": "libraries",
+      "title": "Libraries",
+      "file": "topics/libraries.md",
+      "section": "Start here",
+      "order": 30
+    },
+    {
       "name": "license",
       "title": "License and credits",
       "file": "topics/license.md",
@@ -2698,6 +3151,21 @@
         "gtf-logging",
         "logging",
         "wpmu-logging"
+      ]
+    },
+    {
+      "name": "lua-api-more",
+      "title": "Lua API: more calls",
+      "file": "topics/lua-api-more.md",
+      "section": "Lua and JavaScript",
+      "order": 25,
+      "keywords": [
+        "lua api more",
+        "wpmu.session lua",
+        "wpmu.input lua",
+        "wpmu.keys lua",
+        "wpmu.settings lua",
+        "wpmu.db"
       ]
     },
     {
@@ -2745,6 +3213,26 @@
         "mudlet",
         "mudlet mode",
         "mudlet packages"
+      ]
+    },
+    {
+      "name": "naws-width",
+      "title": "The width the game is told (NAWS)",
+      "file": "topics/naws-width.md",
+      "section": "Scripting language",
+      "order": 182,
+      "keywords": [
+        "NAWS",
+        "naws",
+        "wrap",
+        "wrapsize",
+        "screen width",
+        "window size",
+        "the width the game is told",
+        "game width",
+        "columns",
+        "wrap width",
+        "+who width"
       ]
     },
     {
@@ -2808,6 +3296,79 @@
         "docks",
         "tab groups",
         "resizing panels"
+      ]
+    },
+    {
+      "name": "public-relay-control",
+      "title": "Control on a public relay",
+      "file": "topics/public-relay-control.md",
+      "section": "Remote access",
+      "order": 95,
+      "keywords": [
+        "relay_control",
+        "relay_control_lease",
+        "relay_control_grace",
+        "relay_control_idle",
+        "public relay control"
+      ]
+    },
+    {
+      "name": "public-relay-history",
+      "title": "Relay history on a public relay",
+      "file": "topics/public-relay-history.md",
+      "section": "Remote access",
+      "order": 96,
+      "keywords": [
+        "relay_history_spill",
+        "relay_history_dir",
+        "relay_history_max_bytes",
+        "relay_history_total_bytes",
+        "relay_history_max_days",
+        "relay_history_upload",
+        "relay_history_checkpoint_seconds",
+        "relay_history_master_key_file",
+        "public relay history"
+      ]
+    },
+    {
+      "name": "reader",
+      "title": "Screen-reader mode",
+      "file": "topics/reader.md",
+      "section": "Start here",
+      "order": 62,
+      "keywords": [
+        "reader",
+        "reader mode",
+        "screen reader",
+        "screenreader",
+        "reader_bar",
+        "reader_collapse",
+        "reader_filter",
+        "reader_announce",
+        "/status",
+        "/room",
+        "/vitals",
+        "/bar",
+        "/newest",
+        "/activity",
+        "/raw",
+        "/readwidget",
+        "/announce",
+        "speech filter"
+      ]
+    },
+    {
+      "name": "relay-settings-client",
+      "title": "Relay history and link compression",
+      "file": "topics/relay-settings-client.md",
+      "section": "Remote access",
+      "order": 90,
+      "keywords": [
+        "relay history",
+        "history kept on this computer",
+        "relayCompression",
+        "relay compression",
+        "compress the link"
       ]
     },
     {
@@ -2891,14 +3452,18 @@
     },
     {
       "name": "squatter-address",
-      "title": "Squatter address and port",
+      "title": "Relay address and port",
       "file": "topics/squatter-address.md",
       "section": "Remote access",
       "order": 30,
       "keywords": [
         "squatter-address",
         "squatter-bind",
-        "squatter-port"
+        "squatter-port",
+        "relay-address",
+        "relay-port",
+        "relay-bind",
+        "squatter address and port"
       ]
     },
     {
@@ -2909,6 +3474,7 @@
       "order": 60,
       "keywords": [
         "squatter-control",
+        "relay-control",
         "control",
         "remotecontrol"
       ]
@@ -2927,12 +3493,14 @@
     },
     {
       "name": "squatter-hooks",
-      "title": "Squatter hooks",
+      "title": "Relay hooks",
       "file": "topics/squatter-hooks.md",
       "section": "Remote access",
       "order": 90,
       "keywords": [
-        "squatter-hooks"
+        "squatter-hooks",
+        "relay-hooks",
+        "squatter hooks"
       ]
     },
     {
@@ -2944,61 +3512,73 @@
       "keywords": [
         "squatter-pairing",
         "pair",
-        "/pair",
-        "pairing"
+        "pairing",
+        "relay-pairing"
       ]
     },
     {
       "name": "squatter-quickstart",
-      "title": "Squatter quick start",
+      "title": "Relay quick start",
       "file": "topics/squatter-quickstart.md",
       "section": "Remote access",
       "order": 20,
       "keywords": [
-        "squatter-quickstart"
+        "squatter-quickstart",
+        "relay-quickstart",
+        "squatter quick start"
       ]
     },
     {
       "name": "squatter-security",
-      "title": "Squatter security",
+      "title": "Relay security",
       "file": "topics/squatter-security.md",
       "section": "Remote access",
       "order": 80,
       "keywords": [
-        "squatter-security"
+        "squatter-security",
+        "relay-security",
+        "squatter security"
       ]
     },
     {
       "name": "squatter-trouble",
-      "title": "Squatter troubleshooting",
+      "title": "Relay troubleshooting",
       "file": "topics/squatter-trouble.md",
       "section": "Remote access",
       "order": 100,
       "keywords": [
         "squatter-trouble",
-        "squatter-troubleshooting"
+        "squatter-troubleshooting",
+        "relay-trouble",
+        "relay-troubleshooting"
       ]
     },
     {
       "name": "squatter-variables",
-      "title": "Squatter settings",
+      "title": "Relay settings",
       "file": "topics/squatter-variables.md",
       "section": "Remote access",
       "order": 70,
       "keywords": [
         "squatter-variables",
-        "squatter-settings"
+        "squatter-settings",
+        "relay-settings",
+        "squatter settings"
       ]
     },
     {
       "name": "squatter",
-      "title": "Squatter",
+      "title": "Remote relay",
       "file": "topics/squatter.md",
       "section": "Remote access",
       "order": 10,
       "keywords": [
+        "relay",
+        "/relay",
         "squatter",
-        "/squatter"
+        "/squatter",
+        "remote relay",
+        "waypoint relay"
       ]
     },
     {
@@ -3036,6 +3616,26 @@
         "localstorage",
         "wpmu.store",
         "store"
+      ]
+    },
+    {
+      "name": "tmux-screen",
+      "title": "Running in tmux or screen",
+      "file": "topics/tmux-screen.md",
+      "section": "Using the client",
+      "order": 96,
+      "keywords": [
+        "screen",
+        "gnu screen",
+        "tmux-screen",
+        "tmux or screen",
+        "multiplexer",
+        "long-running",
+        "keep running",
+        "color_depth",
+        "WPMU_COLOR",
+        "NO_COLOR",
+        "term_probe"
       ]
     },
     {

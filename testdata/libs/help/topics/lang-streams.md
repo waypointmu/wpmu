@@ -152,7 +152,7 @@ tferr cannot be closed, so errors still show.
 
 * A name starting with `~/` is in your home folder, and `~user/` in another user's home folder. The `filename()` function expands a name
   the same way.
-* `/load` and `/quote 'file` look for a relative name in the current folder first, then in the library folders (where tf-lib lives; see
+* `/load` and `/quote 'file` look for a relative name in the current folder first, then in the library folders (where the script library lives; see
   [[Libraries]]).
 * `/lcd` changes the current folder (see [[/lcd, /cd and /pwd]]).
 

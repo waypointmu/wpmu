@@ -6,8 +6,8 @@ order: 270
 ---
 # Debugging scripts
 
-There is no step-by-step debugger for the scripting language, but there are good tools for finding out why a script does what it does:
-the error messages, test commands that run a trigger or hook without a game, listings of what is defined, an echo of every trigger as it
+The Developer Tools can stop a macro at a breakpoint and step through it ([[/devtools]]). Besides that there are good tools for
+finding out why a script does what it does: the error messages, test commands that run a trigger or hook without a game, listings of what is defined, an echo of every trigger as it
 fires, and safety limits that stop a runaway script. This page shows how to use them together.
 
 ## Read the error message
@@ -27,6 +27,11 @@ Every error and warning starts with `%` and says where it came from:
 
 A macro body is checked as a whole before it runs: an `/if` without `/endif`, or a `/done` with no loop, stops the whole body with one
 message, so a half-broken macro does not run halfway.
+
+## Catch an error
+
+`/try ... /catch e ... /endtry` gives the error as a value with its `message`, `kind`, `file` and `line` ([[/try]]).
+`/whence name` says where a macro was defined, `/script list` shows the loaded files, and `/profile` shows where time goes.
 
 ## Test triggers and hooks without a game
 
@@ -159,7 +164,7 @@ might be in the client rather than your script, see [[Troubleshooting]] and [[Re
 
 ## Compatibility
 
-The error messages, `/trigger -n`, `/list` and the limits are TinyFugue-compatible. `%mecho` echoes triggers and hooks; TinyFugue also
+The error messages, `/trigger -n`, `/list` and the limits are TinyFugue-compatible; `/try`, `/profile` and the debugger are additions. `%mecho` echoes triggers and hooks; TinyFugue also
 echoes macros called by name, which WaypointMU does not.
 
 ## See also

@@ -134,8 +134,8 @@ See [[Expressions]].
 spaces. The command may hold several statements; write a `)` inside it as `\)`.
 
 ```
-/def pair = /echo %{1}%; /echo %{2}
-/def cap = /echo got: $(/pair left right)
+/def two = /echo %{1}%; /echo %{2}
+/def cap = /echo got: $(/two left right)
 /cap
 got: left right
 ```

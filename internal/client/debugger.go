@@ -72,6 +72,22 @@ func (c *Client) debugInit() {
 	c.syncDebug()
 }
 
+// debugRelease resumes what is paused, as closing the tools does on the desktop: nothing stays
+// stopped, with what is typed held behind it, when nobody is there to see it.
+func (c *Client) debugRelease() {
+	if c.dbgr == nil {
+		return
+	}
+	for _, ci := range c.dbgr.srv.Contexts() {
+		if ci.State != debug.StatePaused {
+			continue
+		}
+		if _, err := c.dbgr.local.Call("Debugger.resume", map[string]string{"ctx": ci.ID}); err != nil {
+			c.echoLine("% devtools: " + err.Error())
+		}
+	}
+}
+
 // syncDebug brings the agents in step with the runtimes. On the loop (or before it starts).
 func (c *Client) syncDebug() {
 	if c.dbgr == nil {

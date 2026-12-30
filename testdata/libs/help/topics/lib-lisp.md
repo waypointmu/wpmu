@@ -86,9 +86,9 @@ A typical use is to apply a command to several names at once, for example `/mapc
 
 ## Compatibility
 
-TinyFugue-compatible: this is TinyFugue's library file, unchanged. `/first`, `/rest`, `/last` and `/nth` (built in, see
+TinyFugue-compatible: it behaves as TinyFugue's library file of the same name. `/first`, `/rest`, `/last` and `/nth` (built in, see
 [[/first, /last, /nth and /rest]]) cover the same ground and do not need this file.
 
 ## See also
 
-[[/first, /last, /nth and /rest]], [[/shift]], [[/split]], [[Other library files]] (stacks and queues), [[The TinyFugue library]]
+[[/first, /last, /nth and /rest]], [[/shift]], [[/split]], [[Other library files]] (stacks and queues), [[The script library]]

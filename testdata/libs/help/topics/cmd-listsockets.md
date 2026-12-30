@@ -50,6 +50,9 @@ Lists your connections: which one is in front, their state, and how much text is
 * LINES is `fg` for the world in front; for the others, the number of lines you have not seen yet.
 * IDLE is how long ago the world last sent something.
 * A dead socket's host and port show as `(null)`. In wpmu it stays listed until you have looked at it and moved to another world; in the WaypointMU Client, until you close its tab.
+<!-- tui -->
+* In wpmu, a world with more than one connection ([[/connect]] with `-a`) is listed once for each, the later ones as `name (2)`, `name (3)`. The commands that take a world, such as `/fg` and `/dc`, accept `name#2` for the second.
+<!-- end -->
 * With no connections it prints `Not connected to any sockets.` (nothing with `-s`). Returns the number of connections listed.
 * In the WaypointMU Client each connection is a tab, and the tabs show the same information.
 

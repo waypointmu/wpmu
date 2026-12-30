@@ -34,7 +34,7 @@ Scripts use `wpmu.hints.show{id=..., text=..., panel=...}` (Lua) or `wpmu.hints.
 
 * What you choose is kept in `state.json` in your data folder; `/set hints=off` in your startup file overrides it for that session.
 * With `/visual off`, or for a screen reader, the bar is not drawn; `/winnav keys` lists the keys instead.
-* The WaypointMU Client shows the same hints in a strip above its input line (View > Show Hints).
+* The WaypointMU Client and the web client have a strip above the input line too, but it shows only notices (a panel asking to be shown, the size while you drag a divider), never keyboard hints: the Ctrl-X keys belong to wpmu.
 
 ## Compatibility
 

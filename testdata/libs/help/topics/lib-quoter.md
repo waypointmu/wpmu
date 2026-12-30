@@ -76,8 +76,8 @@ command line still wins).
 
 ## Compatibility
 
-TinyFugue-compatible: this is TinyFugue's library file, unchanged.
+TinyFugue-compatible: it behaves as TinyFugue's library file of the same name.
 
 ## See also
 
-[[/quote]], [[/send]], [[/list]], [[Other library files]], [[The TinyFugue library]]
+[[/quote]], [[/send]], [[/list]], [[Other library files]], [[The script library]]

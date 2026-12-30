@@ -5,35 +5,32 @@ order: 30
 ---
 # Libraries
 
-console client are separate **libraries**, installed next to the program and loaded when it starts. They are kept apart so that each
-keeps its own licence and can be updated without a new release of the clients.
+Some parts of the clients are separate **libraries**, installed next to the program or downloaded. They are kept apart so that each
+keeps its own licence and can be updated without a new release of the clients. The standard script library, gtflib, is **not** one
+of them: it is part of the program ([[The script library]]).
 
 ## The libraries
 
 | library | what it gives you | licence |
 |---|---|---|
-| cairn-tf | WaypointMU's own TF library: the start-up of both clients ([[How the clients start]]) and wpmu's panel keys | GPL-3.0-or-later (WaypointMU's) |
-| tf-lib | TinyFugue's standard library: the `.tf` files that define many everyday commands (`/alias`, `/tick`, `/grep`, the world shortcuts, the key bindings...) | TinyFugue's own licence, the GNU GPL |
+| cairn-gtf | WaypointMU's own script library: the start-up of both clients ([[How the clients start]]), the world windows and wpmu's panel keys | MIT |
 | help | these help pages, for both clients: `/help` and the help window read them from here | GPL-3.0-or-later (WaypointMU's) |
 | mudlet-lua | Mudlet's Lua library, for worlds that run Mudlet scripts: [[Mudlet compatibility]] | Mudlet's, the GNU GPL version 2 or later (a few files MIT) |
 
-tf-lib and mudlet-lua are the original projects' files, unchanged, with their own copyright notices: see
-[[Copyright and licence]].
+mudlet-lua is the Mudlet project's own files, unchanged, with their copyright notices: see [[Copyright and licence]].
+
+Earlier releases downloaded TinyFugue's library (tf-lib) and cairn-tf. They are no longer used: an installed copy stays on disk and
+is never loaded.
 
 ## The first run
 
-At start the client asks only for what it needs to start: cairn-tf, the library the start-up is written in, tf-lib and the help. The others
+At start the client asks only for what it needs to start: cairn-gtf, the library the start-up is written in, and the help. The others
 are asked for when something first needs them (below). Each question lists the library with its version, size, licence and the
 address it comes from, and nothing is downloaded before you say yes. This is a notice and your consent to the download, not a
 licence agreement: you do not have to accept any terms to run the program.
 
-First comes cairn-tf:
-
 * wpmu asks in the terminal, before its screen opens: `Download now? [Y/n]`.
 * The WaypointMU Client shows its **Libraries** dialog: **Download** or **Not now**.
-
-cairn-tf then asks about tf-lib from inside the client: wpmu with a line answered by one key (`y`, `n`, Enter), the WaypointMU
-Client with a dialog.
 
 ## When a feature first needs a library
 
@@ -45,13 +42,14 @@ A no is remembered like the others (`/lib install <id>` downloads it later; `/li
 
 ## Headless and without a terminal
 
-`wpmu --headless` asks nothing. It needs tf-lib before it starts (`wpmu --fetch-libs --yes` downloads it); the libraries above are
+`wpmu --headless` asks nothing. `wpmu --fetch-libs --yes` downloads what it needs to start; libraries asked for on first use are
 never downloaded by a headless run: the feature that wanted one falls back as below and names the library once, with the command
 that installs it. A Mudlet package installed there is set to Mudlet's library, the recommendation, without downloading it.
 
 Every library is signed. Before one is installed, its signature is checked against the WaypointMU registry and its SHA-256 checksum
-against the one the registry lists; a library that fails either check is not installed. Libraries go into `libs/` in the data folder
-(`~/.wpmu/libs`; on Windows `%APPDATA%\WaypointMU\libs`), and the file `libs.lock` next to it records what is installed. Both clients
+against the one the registry lists; a library that fails either check is not installed. Libraries go into `pkgs/<name>/<version>/` in the data folder
+(`~/.wpmu/pkgs`; on Windows `%APPDATA%\WaypointMU\pkgs`), and the file `packages.json` next to it records what is installed (older
+versions used `libs/` and `libs.lock`; they are moved the first time). Both clients
 use the same folder, so a library downloaded by one serves the other.
 
 If you say no, the answer is remembered (in `state.json` in the data folder, shared by both clients) and neither client asks again
@@ -74,7 +72,7 @@ Once a day the clients also look, in the background, for newer versions within t
 ```
 $ wpmu --fetch-libs
 wpmu needs these libraries, which are not part of the program:
-  tf-lib 5.0.8  ...  licence: GPL (TinyFugue)
+  cairn-gtf 0.1.0  ...  licence: MIT
 ...
 Download now? [Y/n]
 ```
@@ -86,27 +84,21 @@ install it, the old one is not used. A no is remembered for that range of versio
 
 | missing | what happens |
 |---|---|
-| cairn-tf | the client starts in TinyFugue's order (tf-lib, your startup files, the world file), without the panel keys, and asks about no other library: use `/lib` or `--fetch-libs` |
-| tf-lib | the client starts and says that TinyFugue compatibility is limited. The language and all built-in commands work; the commands the library defines (`/alias`, `/tick`, `/grep`, `/addtiny` and the rest of the Library section) and its key bindings are missing |
+| cairn-gtf | the client starts with the standard library, your startup files and the saved worlds, without WaypointMU's additions (the world windows, the panel keys) and without asking about other libraries: use `/lib` or `--fetch-libs` |
 | help | `/help` and the help window say `Help is not installed: /lib install help`; everything else works |
 | mudlet-lua | Mudlet compatibility stays off: a world set to Mudlet mode says so once and its Lua runs as ordinary WaypointMU Lua |
 
 ## Using a copy somewhere else
 
-You do not need any of these in normal use; they are for a library you keep in another folder.
+You do not need any of these in normal use.
 
 | setting | what it does |
 |---|---|
-| `wpmu -L<dir>` | wpmu uses `<dir>` as the folder of TinyFugue's library |
-| `TFLIBDIR` (environment) | the same, for both clients, as in TinyFugue |
+| `~/.wpmu/lib/gtflib/` | your own copy of a file of the standard library, found before the program's |
+| `wpmu -L<dir>` | wpmu uses `<dir>` as the standard library's folder, the program's files filling in what it lacks |
+| `GTFLIB` (environment) | the same folder, for development |
 | `/set mudlet_lua_dir=<dir>` | wpmu uses the copy of mudlet-lua in `<dir>` |
 
-There is no `tf_lib_dir` variable: for TinyFugue's library use `-L` or `TFLIBDIR`.
+Inside the client, the variable `TFLIBDIR` names the standard library's folder: `/eval /echo %TFLIBDIR`.
 
-wpmu looks for tf-lib in this order: `-L`, `TFLIBDIR`, the library folder its installer put next to the program, a copy bundled by a
-package manager (`share/waypointmu/libs` next to the program), then the downloaded copy in the data folder. Release archives and
-some packages bundle the libraries this way, so the first run works without a network.
-
-Inside the client, the variable `TFLIBDIR` names the tf-lib folder in use: `/echo %TFLIBDIR`.
-
-See also: [[How the clients start]], [[/lib]], [[The TinyFugue library]], [[Extensions]], [[Packages]], [[Startup files]].
+See also: [[How the clients start]], [[/lib]], [[The script library]], [[Extensions]], [[Packages]], [[Startup files]].

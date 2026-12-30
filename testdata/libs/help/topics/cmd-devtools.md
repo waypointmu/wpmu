@@ -91,9 +91,9 @@ Every script runs in an *execution context*: `tf` (all of TF), `user` (your own 
 | `/devtools stop [ctx]` | end a paused script; Ctrl-\ stops a script that is running and holding the client |
 | `/devtools trace on [kinds]`, `/devtools trace off` | trace TF macros and commands, Lua and JavaScript calls (`tf.macro,tf.command,lua.call,js.call,engine.call`) |
 
-For now a breakpoint stops only a Lua script, and only where it could `wait()`: not inside `pcall`, an iterator or a function the client calls back. Elsewhere, and always in TF and JavaScript, it prints `[would pause]` with the values it would have shown. While a Lua script is paused the rest of the world goes on. A JavaScript breakpoint restarts its package to take effect.
+A breakpoint stops a Lua script only where it could `wait()`: not inside `pcall`, an iterator or a function the client calls back. It stops TF in a run the client queued (a typed line, a game line, a key, a timer), but not inside a nested or direct call. Elsewhere, and always in JavaScript, it prints `[would pause]` with the values it would have shown. While a script is paused the rest of the world goes on. A JavaScript breakpoint restarts its package to take effect. No script can attach the debugger.
 
-A WaypointMU Client attached to this wpmu can debug its worlds remotely when you allow it: `/set devtools_remote=admin` lets heads paired as admin, `operator` operators too; `off` (the default) nobody.
+A WaypointMU Client attached to this wpmu can debug its worlds remotely only if you start wpmu with `--devtools-remote=admin` (heads paired as admin) or `--devtools-remote=operator` (operators too). The default, `off`, lets nobody. A script cannot change it.
 
 ## Details
 

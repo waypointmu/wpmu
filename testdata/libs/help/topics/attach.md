@@ -13,27 +13,27 @@ connections never notice. A head is the WaypointMU Client's window or another wp
 
 ## Serving heads
 
-Run the engine with the squatter on, in its startup file:
+Run the engine with the relay on, in its startup file:
 
     /set squatter=on
 
-and make a pairing code for each device with `/pair operator` (a viewer can watch but not type; an
-admin may also run `/commands`). See [[Pairing devices]].
+and make a pairing code for each device (a viewer can watch but not type; an operator types; an
+admin may also run commands). See [[Pairing devices]].
 
-A headless engine has no screen to show `/pair`'s code on, so make it from another shell on the
+A headless engine has no screen to show a code on, so make it from another shell on the
 same machine:
 
-    wpmu --pair [viewer | operator | admin] [--dir <squatter_dir>]
+    wpmu --pair [viewer | operator | admin] [time] [--dir <squatter_dir>]
 
-It prints the one-time code, the TLS fingerprint and the address to pair with, and exits; the
+It prints the one-time code, when it expires and the address to pair with, and exits; the
 running engine accepts the code at once (codes live in the squatter folder, `~/.wpmu/squatter`
 unless `squatter_dir` says otherwise). The role defaults to `%squatter_pair_role`. The headless
 log (`~/.wpmu/logs/headless.log`) says where the squatter listens, with its fingerprint, once it
 starts. The code is a secret: it is shown only on the terminal that ran `wpmu --pair`.
 
-In the WaypointMU Client, pair from the Squatters dialog (the cloud button, or Session >
-Squatters...): type `wpmu`, the host, port 10328 and the code, then compare the fingerprint it shows
-with the one `wpmu --pair` printed before trusting it.
+In the WaypointMU Client, pair from the World manager: choose New group, then Relay (the cloud button
+at the right of the tab bar and Session > Relays... open it too). Choose the type wpmu and give a name,
+the host, port 10328 and the code (or paste the line holding both), and choose Pair.
 
 A head that speaks SWP's `ext.head`
 extension gets everything a window in the same process would: the session text from the engine's
@@ -41,21 +41,22 @@ trees, each world's window layout, and its keys, clicks and window size go back 
 
 A headless engine has no screen of its own, so scripts that ask what the display can do
 (`wpmu.display()`) are told about the attached head. Until one has attached, `%headless_display`
-`tui`, or `headless` (no screens).
+decides what they are told: `gui` (the default), `tui`, or `headless` (no screens).
 
 ## What the game is told
 
 The engine holds the one game connection for every display, so it describes the displays, not
 itself (any wpmu with `squatter=on` does the same, its own terminal counted as one display):
 
-  is what the richest display can show (a GUI's graphical screens, its widgets, sound). It is
+- **What the displays can do**: the game and its scripts are told what the richest display can show
+  (a GUI's graphical screens, its widgets, sound). It is
   announced again whenever a display attaches, leaves or changes. Each display draws what it can
   and simplifies the rest. With none attached, `%headless_display` is announced.
 - **Colours and terminal type**: told once, when the game connects, as the most any display may
   need (`%squatter_caps`, default `ceiling`: truecolor). Each display then shows the nearest colours
   it has: a GUI the exact ones, a 256-colour terminal the nearest of its 256, a 16-colour one the
   nearest of 16. Set `squatter_caps=tui` (or `host`) for a game that misbehaves.
-- **Window size**: `%squatter_naws` picks whose width the game is told.
+- **Window size**: `%squatter_naws` picks whose width the game is told, unless you set one with `/wrap N` or `/set wrapsize=N`: that width is told instead ([[The width the game is told (NAWS)]]).
 - **Window layout**: each display keeps its own: panels you move, dock, tab or hide on one display
   stay where they were on the others, and the engine remembers each display's layout of each world
   for the next time that device attaches. `^X` keys and `/winnav` act on the display you press them
@@ -107,10 +108,9 @@ rest act on this wpmu. Only game text goes to the relay.
 
 ## Security
 
-The connection is TLS with the engine's certificate pinned: the first `/attach` to an address shows
-its fingerprint and keeps it in `~/.wpmu/attach/known_engines`; a later certificate that does not
-match is refused before anything is sent. This wpmu's device key is `~/.wpmu/attach/device.key`
+The connection is TLS. The first `/attach` to an address takes the pairing code, which proves the
+engine's certificate; it is then pinned in `~/.wpmu/attach/known_engines`, and a later certificate
+that does not match is refused before anything is sent. This wpmu's device key is `~/.wpmu/attach/device.key`
 (readable by you only); it signs a fresh challenge on every connect and never leaves the machine.
 The pairing code is used once. Plain connections are refused except to this machine with `-l`.
 
-by the WaypointMU Client.

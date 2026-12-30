@@ -76,17 +76,17 @@ The last line shows how the world was stored:
 * **The World manager.** In the WaypointMU Client, `/addworld` alone opens the World manager on a new world, ready to fill in; **Save** keeps it in your world list. It works the same in a tab attached from a relay: the manager opens in this window.
 * **Save to your world file.** When TinyFugue's `WORLDFILE` names a file other than the client's own world list, `worlds.tf` (a `~/tiny.world` you kept, or one your startup file names), the World manager shows **Save to** with that file's name, ticked at first. Saving then also writes the world's line into that file, as [[/saveworld]] does: its old line is replaced (after a rename, the line under its old name) or a new one added, and the rest of the file stays as it was. No password is written there. With `/restrict file` the box cannot be ticked.
 <!-- end -->
-* `/addworld` is a library macro: cairn-tf's (`cairn-worlds.tf`) opens the window when you type it alone, and otherwise runs the
-  built-in `/@addworld`, which does what tf-lib's macro does and calls the `addworld()` function ([[World and connection functions]]).
+* `/addworld` typed with no arguments opens the window through a macro of the cairn-gtf library (`cairn-worlds.tf`); with
+  arguments, or from a script, it is the ordinary command, `/@addworld`, which calls the `addworld()` function ([[World and
+  connection functions]]).
   It returns 1 on success and 0 on failure. A `/def addworld` of your own replaces it ([[/wpmu_dialog]]).
 
 ## Compatibility
 
-TinyFugue-compatible, except typed with no arguments, where TinyFugue only prints the usage and
 <!-- tui -->
-wpmu opens its own form.
+TinyFugue-compatible, except typed with no arguments, where TinyFugue only prints the usage and wpmu opens its own form.
 <!-- gui -->
-the WaypointMU Client opens its World manager.
+TinyFugue-compatible, except typed with no arguments, where TinyFugue only prints the usage and the WaypointMU Client opens its World manager.
 <!-- end -->
 The world's macro file, `-e` and `-s` are kept but not used, and proxies are not supported ([[Connecting through a proxy]]).
 

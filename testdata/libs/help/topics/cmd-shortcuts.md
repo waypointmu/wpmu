@@ -37,14 +37,15 @@ These change how the language or both clients behave:
 | `/mecho off\|on\|all\|text` | `mecho`, `mprefix` | echo the commands macros run (`on`), including those of invisible macros (`all`); other text becomes the prefix |
 | `/nolog` | | the same as `/log off`; see [[/log]] |
 
-These shape the screen. wpmu obeys them; the WaypointMU Client lays out its own window and ignores `wrap` and `more`:
+These shape the screen. wpmu obeys them. The WaypointMU Client lays out its own window: it follows `wrap`, `wrapsize`, `wrapspace` and
+`more` (`/more on` pauses at each screenful until you page on), and ignores `visual` and `isize`:
 
 | Command | Sets | What it controls |
 |---|---|---|
 | `/visual on\|off` | `visual` | the split screen with a separate input area (on in wpmu) |
 | `/isize n` | `isize` | the height of the input area in lines (default 3, at least 1) |
 | `/more on\|off` | `more` | pause output at each screenful (default off); turning it on reminds you that Tab scrolls |
-| `/wrap on\|off\|n` | `wrap`, `wrapsize` | wrap long lines; a number sets the width and turns wrapping on; `/nowrap` is `/wrap off` |
+| `/wrap on\|off\|n` | `wrap`, `wrapsize` | wrap long lines; a number sets the width and turns wrapping on; `/nowrap` is `/wrap off`. The width is also what the game is told (NAWS): [[The width the game is told (NAWS)]] |
 | `/wrapspace n` | `wrapspace` | how far continuation lines of a wrapped line are indented (default 4) |
 
 These are TinyFugue settings that WaypointMU keeps for scripts that read or set them. Neither client changes its behaviour for them:

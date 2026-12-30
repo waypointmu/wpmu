@@ -22,8 +22,6 @@ input line, where you edit it and press Enter to apply the change. Load it with:
 /edworld [name]     put a world's definition on the input line
 /getline n          put input history line n on the input line
 /name [newname]     change your character's name on the game
-/xtitle text        set the terminal window's title
-/shl command        run a shell command
 ```
 
 ## Examples
@@ -66,14 +64,12 @@ leaves this on the input line:
 * `/name` sends the game's `@name` command for the current world: `@name me=newname` on TinyMUSH-type worlds, and
   `@name me=newname password` (with the world's saved password) on other TinyMUD-type worlds. With no name it uses the world's
   saved character name. For a world type it does not know, it says so and assumes a TinyMUD-like server.
-* `/xtitle` writes the escape sequence that xterm-compatible terminals use for the window title. It is for wpmu in a terminal; it
-  has no use in the WaypointMU Client.
-* `/shl` is another name for `/sys`; it works only where shell commands are available (in wpmu, not in the WaypointMU Client).
+* TinyFugue's `/xtitle` and `/shl` are not included; `/sys` runs a shell command in wpmu.
 
 ## Compatibility
 
-TinyFugue-compatible: this is TinyFugue's library file, unchanged.
+The commands above behave as TinyFugue's do.
 
 ## See also
 
-[[/input and /grab]], [[/edit]], [[/addworld]], [[History]], [[The TinyFugue library]]
+[[/input and /grab]], [[/edit]], [[/addworld]], [[History]], [[The script library]]

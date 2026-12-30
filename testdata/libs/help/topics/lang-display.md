@@ -65,9 +65,8 @@ There are no other windows in the scripting language. Lua's Mudlet windows and t
 | Esc h | half a screenful (`/dokey_hpage`) |
 | Esc Ctrl-N | one more line (`/dokey line`) |
 | Esc j | throw away what is waiting and jump to the newest text (`/dokey flush`) |
-| Ctrl-S | pause now, even with the pager off (`/dokey pause`) |
 
-`/more off` lets everything through again. These keys are bindings you can change: [[Key bindings in scripts]].
+`/more off` lets everything through again. `/dokey pause` pauses now, even with the pager off (Ctrl-S after `/require kb-tf.tf`). These keys are bindings you can change: [[Key bindings in scripts]].
 
 ## Scrolling back
 
@@ -93,17 +92,29 @@ The RESIZE hook runs when the size changes. See [[Screen and status functions]].
 The WaypointMU Client has no visual mode: it is always a window with the output, a status bar and an input box. Its output window
 keeps the whole session's text and has a search. When you scroll up, live output pauses so the text you are reading stays put, and
 the status bar shows `--More--` with the number of lines that arrived; End (or the jump button) returns to live output. That pause
-is the window's own and is set in its preferences, not with `%more`.
+is the window's own and is set in its preferences ("Pause output when scrolled up"), not with `%more`.
 
-`%visual`, `%isize`, `%more`, `%wrap`, `%wrapsize`, `%wrapspace`, `%virtscreen`, `%textdiv` and the other screen variables can be
-set but do not change the window, which wraps text to its width. Each world is a tab with its own output. The window scrolls with
-its own keys and the mouse: [[keys]].
+**Wrapping.** The window wraps long lines at its width. `%wrap`, `%wrapsize` and `%wrapspace` change that: `/wrap off` stops wrapping
+(the pane scrolls sideways), `/wrap 80` wraps at 80 columns and turns wrapping on, `/wrapspace 2` sets how far continuation lines are
+indented. The starting column is the preference "Wrap long lines at" (80 by default; 0 is the window's width); the commands change it
+for the session. `%wrapsize` is also the width the game is told through NAWS (a table or `+who` it formats for you stays
+within it): [[The width the game is told (NAWS)]].
+
+**`/more on`** is TinyFugue's pager. Output follows the bottom until a screenful of new text has arrived, then holds: the page that
+filled the screen stays in view and the status bar and a button at the bottom of the output show `--More-- (N)`, N being the lines
+waiting. PageDown, Space or Tab (with an empty input line), or a click on the button, show the next screenful; End, sending a line,
+or scrolling to the bottom catch up and follow again. `/more off` (the default) lets everything through and the window follows the
+bottom as usual. `%more` is for the whole window, not per world. `morepaused()`, `moresize()` and `morescroll()` still answer 0 and
+the MORE hook does not run.
+
+`%visual`, `%isize`, `%virtscreen`, `%textdiv`, `%wrappunct` and the other screen variables can be set but do not change the window.
+Each world is a tab with its own output. The window scrolls with its own keys and the mouse: [[keys]].
 
 ## Compatibility
 
 Visual and non-visual mode, the pager, `%isize`, `%wrap` and `%virtscreen` behave as in TinyFugue in wpmu. wpmu's wrapping follows
 Unicode rules rather than `%wrappunct`, and it ignores the screen variables listed above. The WaypointMU Client replaces the screen
-with its window.
+with its window, which follows `%wrap`, `%wrapsize`, `%wrapspace` and `%more` as described above.
 
 ## See also
 

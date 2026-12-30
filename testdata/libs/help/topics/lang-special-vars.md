@@ -113,7 +113,7 @@ These 46 are accepted and have no effect in either client: `atcp`, `auto_fg`, `b
 ## The screen
 
 These describe TinyFugue's split screen. **wpmu** reads them, as described on [[Screen, paging and scrolling]] and
-[[The status line]]. **The WaypointMU Client** draws its own window, with its own wrapping, scrolling and status bar, and ignores them.
+[[The status line]]. **The WaypointMU Client** draws its own window, with its own scrolling and status bar: it follows `wrap`, `wrapsize`, `wrapspace` and `more` and ignores the rest.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -126,9 +126,9 @@ These describe TinyFugue's split screen. **wpmu** reads them, as described on [[
 | `status_int_clock`, `status_int_more`, `status_int_world` | | Expressions that, when set, replace what the built-in status fields of those names show. |
 | `warn_status` | on | Warn when the status fields are too wide for the screen. |
 | `more` | off | Pause output after each screenful, with a `--More--` prompt. |
-| `scroll` | off | How output moves when the window is full: `on` scrolls, `off` wraps back to the top. |
+| `scroll` | on | How output moves when the window is full: `on` scrolls, `off` wraps back to the top. |
 | `wrap` | on | Break long lines at the screen edge. |
-| `wrapsize` | 0 | The column lines break at; wpmu sets it to the width of your terminal. |
+| `wrapsize` | 0 | The column lines break at; wpmu sets it to the width of your terminal. The WaypointMU Client wraps at 80 columns by default (the Preferences setting "Wrap long lines at" sets it at start; 0 is the window's width). While `wrap` is on and `wrapsize` is set, it is also the width the game is told (NAWS): [[The width the game is told (NAWS)]]. |
 | `wrapspace` | 4 | Indent for the second and later parts of a broken line. |
 | `wrappunct` | 10 | How far back to look for a blank or punctuation to break at, rather than mid-word. |
 | `tabsize` | 8 | Width of a tab stop. |
@@ -199,11 +199,11 @@ These are set when the client starts. You can read them; changing them is pointl
 | Variable | Holds |
 |---|---|
 | `version` | The client's name and version. |
-| `TFVERSION` | The TinyFugue version the language is compatible with, `5.0 beta 8`. |
-| `TFLIBDIR` | The folder of the TinyFugue library ([[Libraries]]). |
+| `TFVERSION` | The version of the engine, what `/ver` returns. Not a TinyFugue release number. |
+| `TFLIBDIR` | The folder of the standard script library ([[The script library]]). |
 | `HOME` | Your home folder. |
 | `TERM` | The terminal type. |
-| `wpmu_front` | `tui` in wpmu, `gui` in the WaypointMU Client, so one startup file can do different things in each. |
+| `gtf_front` | `tui` in wpmu, `gui` in the WaypointMU Client (also named `wpmu_front`), so one startup file can do different things in each. |
 | `TFPATH` | Accepted; `/load` looks in the current folder and the library folder ([[/load and related]]). |
 | `LANG`, `LC_ALL`, `LC_CTYPE`, `LC_TIME` | Locale settings; wpmu reads `LANG` and `LC_*` when it decides how to draw. |
 | `interactive` | No effect. |

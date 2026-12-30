@@ -14,7 +14,8 @@ Scripts often need to remember things: a counter, a list of friends, the last ti
 | your startup file, `/save` files | the scripting language | on disk |
 | files (`tfopen()`, `/log`) | the scripting language | on disk |
 | `wpmu.var` | Lua | until the world's Lua stops |
-| the Mudlet home folder | Lua in Mudlet mode (wpmu) | on disk |
+| `wpmu.db` | Lua | on disk |
+| the Mudlet home folder | Lua in Mudlet mode | on disk |
 | `localStorage`, `wpmu.store`, `wpmu.fs` | JavaScript | on disk |
 
 ## The scripting language
@@ -32,13 +33,13 @@ wpmu.echo("kills so far: " .. wpmu.var.get("kills"))
 
 `wpmu.var` holds strings, numbers, booleans and tables of those. Every script of the world shares it, so use a prefix for your names (`"myheal.last"`). One value may be up to 64 KiB of JSON, and a world may hold 10,000 values.
 
-The values survive `/lua_reload`, so a script can be edited and reloaded without losing its data. They are kept in memory: they are gone when you quit, when `/scripts off` stops the world's Lua, and when the world's Lua mode changes. Native Lua cannot write files; to keep something on disk, hand it to the scripting language with `wpmu.tf`.
+The values survive `/lua_reload`, so a script can be edited and reloaded without losing its data. They are kept in memory: they are gone when you quit, when `/scripts off` stops the world's Lua, and when the world's Lua mode changes. Native Lua cannot write files; to keep something on disk, keep it in a SQLite database with `wpmu.db` ([[Lua API: more calls]]), or hand it to the scripting language with `wpmu.tf`.
 
 See [[The Lua API]].
 
 ## Lua in Mudlet mode
 
-A Mudlet-mode world in wpmu has a home folder of its own on disk, `~/.wpmu/mudlet/<world>` (on Windows under `%APPDATA%\WaypointMU`). Its scripts see it as `/profile`, the value of `getMudletHomeDir()`, and Mudlet's usual ways of saving work there: `table.save` and `table.load`, `io.open` and `lfs`. Mudlet's `db:` database is not supported yet. Each installed package has its own folder inside it and is held to that folder unless you grant it more. See [[Mudlet compatibility]] and [[Packages]].
+A Mudlet-mode world has a home folder of its own on disk, `~/.wpmu/mudlet/<world>` (on Windows under `%APPDATA%\WaypointMU`). Its scripts see it as `/profile`, the value of `getMudletHomeDir()`, and Mudlet's usual ways of saving work there: `table.save` and `table.load`, `io.open` and `lfs`. Mudlet's `db:` database works too: it is a SQLite file kept in the world's data folder. Each installed package has its own folder inside it and is held to that folder unless you grant it more. See [[Mudlet compatibility]] and [[Packages]].
 
 ## JavaScript
 

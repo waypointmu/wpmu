@@ -32,7 +32,7 @@ The next topics explain [[Connecting to a game]] and [[Getting around]].
 
 ## What happens at startup
 
-1. wpmu loads its library: TinyFugue's standard library files, which define many of the commands you will use, and then wpmu's own additions.
+1. wpmu loads the standard script library, which defines many of the commands you will use, and then WaypointMU's additions.
 2. Unless you gave `-f`, it reads your personal startup files: TinyFugue's, the first of `~/.tfrc`, `~/tfrc`, `./.tfrc` or `./tfrc` that exists, then `~/.wpmurc`, which the WaypointMU Client reads too (created the first time as a commented starter). This is where your own settings and macros belong. See [[Configuration and startup files]].
 3. It loads your world list (`worlds.tf` in `~/.wpmu`, shared with the WaypointMU Client; a `~/tiny.world` from before is used while there is no `worlds.tf`), so your saved worlds are there ([[Worlds]]).
 4. It runs any commands given with `-c`.
@@ -48,7 +48,7 @@ The full list of options is in [[Command line and environment]].
 
 ## The libraries
 
-The first time you start wpmu on a machine without its script libraries (tf-lib, the help and the others), it lists them with their version, size, licence and source and asks before downloading them into `~/.wpmu/libs`. Answer yes and they are fetched and checked; answer no and wpmu starts with limited TinyFugue compatibility until you run `wpmu --fetch-libs`. `wpmu --libs` shows where each library is found. A release archive or a package may already include them. See [[Libraries]].
+The first time you start wpmu on a machine without its script libraries (cairn-gtf, the help and the others), it lists them with their version, size, licence and source and asks before downloading them into `~/.wpmu/pkgs`. Answer yes and they are fetched and checked; answer no and wpmu starts without them until you run `wpmu --fetch-libs`. `wpmu --libs` shows where each library is found. A release archive or a package may already include them. See [[Libraries]].
 
 ## Where to read more
 

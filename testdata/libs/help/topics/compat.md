@@ -6,12 +6,11 @@ order: 40
 ---
 # TinyFugue compatibility
 
-WaypointMU's scripting language is **TinyFugue-compatible**: it aims to run TinyFugue 5.0 scripts exactly as TinyFugue does, and it
-loads TinyFugue's own standard library unchanged. This page is for people who know TinyFugue: what is the same, what differs on
-purpose, and what is not there.
+WaypointMU's scripting language is **TinyFugue-compatible**: existing TinyFugue scripts are meant to run unchanged. It is run by
+gtfparser2, with its own standard library. This page is for people who know TinyFugue: what is the same, what differs on purpose,
+and what is not there.
 
-WaypointMU is a separate program, written independently. It is not TinyFugue, it is not made or endorsed by TinyFugue's authors, and
-they do not support it. If a script behaves differently here, that is a WaypointMU problem: see [[Reporting a problem]].
+WaypointMU is a fully compatible TinyFugue-style client: its interface and its scripting feel like TinyFugue's, so players who know TinyFugue feel at home, with modern features added. It is written independently and is not made or endorsed by TinyFugue's authors. If a script behaves differently here, that is a WaypointMU problem: see [[Reporting a problem]].
 
 ## What is the same
 
@@ -20,14 +19,11 @@ they do not support it. If a script behaves differently here, that is a Waypoint
 * Substitution (`%1`, `%*`, `%{name}`, `%P1`, `$[...]`, `$(...)`), expressions, variables and nearly all the built-in functions.
 * Glob, simple and regexp patterns.
 * Worlds and world types, `/addworld`, `/connect`, the world file, the `LOGIN` and `CONNECT` hooks.
-* TinyFugue's standard library (tf-lib) itself: `stdlib.tf` and the other `.tf` files are TinyFugue's own, so `/alias`, `/tick`,
-  `/grep` and the rest behave as they do there. See [[Libraries]].
+* The standard library: `/alias`, `/tick`, `/grep`, the world shortcuts and the rest behave as they do there. See
+  [[The script library]].
 * Messages, warnings and errors are worded as TinyFugue words them, so scripts that look for them still work.
-* `/ver` and the variable `TFVERSION` report the TinyFugue release the language matches (`5.0 beta 8`), which is what version tests in
-  scripts compare against.
 
-wpmu keeps TinyFugue's screen: the output window, the status line and the input window, the pager, the key bindings. Before every
-release its output is checked against a large set of recorded results.
+wpmu keeps TinyFugue's screen: the output window, the status line, the input window and the pager.
 
 ## Differences on purpose
 
@@ -51,23 +47,30 @@ number, damaged text, a crash or a hang.
   function does not hang.
 * **Converting a huge real to an integer** gives the largest integer instead of a value that depends on the machine.
 
-## Known small differences
+## The library and the keys
 
-These are on the list to be fixed:
+* **The default keys are modern** ([[keys]]). `/require kb-tf.tf` gives TinyFugue's, `kb-emacs.tf` and `kb-bash.tf` others.
+* **Completion is off** until `/completions on`.
+* **Not included, with no replacement:** `changes.tf`, `color.tf`, `cylon.tf`, `factoral.tf`, `finger.tf`, `hanoi.tf`,
+  `kb-old.tf`, `kb-os2.tf`, `kb_badterm.tf`, `kbstack.tf`, `local-eg.tf`, `rwho.tf`, `self.tf`, `spc-page.tf`, `spell.tf`
+  and `testcolor.tf`; `/signal`, `/xtitle` and `/shl`. Loading one of those files reports "No such file or directory".
+* `psh.tf` is gone but `/psh` is always there. `savehist.tf` only says it was removed, since keeping history is the client's
+  job.
+* **Small changes:** `/not` with nothing does nothing, `/purgeworld` takes several patterns, `/watch` matches whole names,
+  `/randline` picks a random line, `/at` reads a two-digit year as 20xx, and `textencode` handles any alphabet.
+* **Globs ignore letter case in every alphabet.**
+* `/load -o` loads a file once; a file of yours with a library file's name, found first, replaces it.
+* Macro numbers in `/list` differ, and messages for bad regular expressions differ.
 
-* A lone `$` followed by a blank is kept (`[a $ b]`), where TinyFugue drops it. Write `$$` for a dollar sign in both.
-* `%{1-}` with an empty default is an ordinary default; TinyFugue also drops the text in front of it.
-* A malformed `%{...}` stops a macro at that command; TinyFugue stops it before its first command.
-* `getopts()` accepts a numeric option whose value is separated from its letter, and leaves the option unset.
-* Regular expressions do not support recursion, subroutine calls and backtracking verbs such as `(*SKIP)`: the pattern is rejected
-  with a warning. See [[Patterns]].
-* Macro numbers in `/list` differ, because the client defines a different number of library macros at startup.
+## Additions
+
+Lists, maps and other containers ([[Lists, maps and containers]]), `/try` and `/throw`, `/await` and `/async`, `/on` and `/emit`,
+`/foreach`, `/ref`, `/ondone`, lanes and jails ([[Script security]]), calls to and from Lua and JavaScript, `.gtfx` script packages
+and a debugger in the Developer Tools.
 
 ## The program's own name and files
 
-* `/version` prints the client's own name and version: wpmu or the WaypointMU Client, and the engine version. `/ver` keeps
-  TinyFugue's answer (above).
-* The variable `version` holds the client's version text; test `TFVERSION` for the language level.
+* `/version` prints the client's own name and version, wpmu or the WaypointMU Client, and the engine, never a TinyFugue release.
 * wpmu's own library files load from its `wpmu/` folder. `/load gtf/...` still finds them, for scripts written for wpmu's earlier
   name, gtf.
 * A game asking for your terminal type gets `TINYFUGUE` first, because games recognise TinyFugue by name, then your terminal type,

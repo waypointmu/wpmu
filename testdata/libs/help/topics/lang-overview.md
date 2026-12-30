@@ -100,10 +100,10 @@ Your startup file is a script the client runs for you when it starts: see [[Star
 
 ## The library
 
-Many everyday commands are not built in but come from the TinyFugue library (tf-lib). Its main file is loaded when a client starts
+Many everyday commands are not built in but come from the script library (gtflib). Its main file is loaded when a client starts
 and gives you commands such as `/addtiny`, `/retry` and `/nth`; other files add more when you ask for them, for example
 `/require alias.tf` for `/alias`, or `/require tick.tf` for `/tick`. The library is downloaded the first time a client runs
-([[Libraries]]). [[The TinyFugue library]] describes it, with a page for each optional file, such as [[Text utilities]],
+([[Libraries]]). [[The script library]] describes it, with a page for each optional file, such as [[Text utilities]],
 [[List utilities]] and [[Aliases]].
 
 ## Finding out what is defined
@@ -120,5 +120,5 @@ has the details. Commands that need Python or TinyFugue's own Lua module are not
 
 ## See also
 
-[[Welcome to WaypointMU]] · [[Command reference]] · [[Functions]] · [[The TinyFugue library]] · [[Lua scripting]] ·
+[[Welcome to WaypointMU]] · [[Command reference]] · [[Functions]] · [[The script library]] · [[Lua scripting]] ·
 [[JavaScript scripting]]

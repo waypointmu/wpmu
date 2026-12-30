@@ -1,6 +1,6 @@
 ---
 title: /for
-topics: /for
+topics: /for, /for_range
 section: Commands
 order: 100
 ---
@@ -8,6 +8,18 @@ order: 100
 
 Counts a variable from one number to another and runs commands once for each value. A shorter way to write the most common `/while`
 loop.
+
+## /for_range
+
+`/for_range name first last body` does the same with whole numbers and is built in: the body sees `name` as a local variable.
+
+```
+/def rows = /for_range i 1 3 /echo row %%i
+/rows
+row 1
+row 2
+row 3
+```
 
 ## Usage
 

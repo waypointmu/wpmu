@@ -74,12 +74,17 @@ func (c *Client) cmdCharset(in *tfe.Interp, args string) tfe.Value {
 			c.echoLine("% charset: unknown charset " + f[0] + " (/charset -l lists them)")
 			return tfe.Int(0)
 		}
+		s.charsetOnce = true // the next connection starts from the world's setting
 		if enc = cs.Name(); cs.IsUTF8() {
 			enc = "utf-8" // "UTF-8" is what a world with no setting holds
 		}
 	}
 	if !save {
-		c.echoLine("% charset: " + c.sessCharset(world) + " (" + found() + ") for this connection")
+		how, lasts := found(), " for this connection"
+		if strings.HasSuffix(how, lasts) {
+			lasts = "" // "chosen for this connection" says it already
+		}
+		c.echoLine("% charset: " + c.sessCharset(world) + " (" + how + ")" + lasts)
 		return tfe.Int(1)
 	}
 	w, ok := in.World(world)

@@ -147,6 +147,7 @@ func (c *Client) devtoolsClose() {
 		return
 	}
 	c.dtv.detach()
+	c.debugRelease()
 	c.dtv = nil
 	c.dtFocus = false
 	if c.wfocus == "devtools" {

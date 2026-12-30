@@ -1,30 +1,34 @@
 ---
 title: How the clients start
-topics: boot, boot order, boot sequence, start-up order, startup order, load order, cairn-tf, stdlib.wpmu.tf, stdlib.wpmu-tui.tf, stdlib.wpmu-gui.tf, safe mode, --safe, --no-stdlib, --no-rc, --no-ext, --stdlib, WPMU_BOOTMODE, WPMU_STDLIB, wpmu_bootmode, wpmu_stdlib, wpmu_cairn, state.json, ledger, wpstate, decisions, repair
+topics: boot, boot order, boot sequence, start-up order, startup order, load order, cairn-gtf, cairn-gtf.tf, GTF_BOOT_DONE, safe mode, --safe, --no-stdlib, --no-rc, --no-ext, --stdlib, WPMU_BOOTMODE, WPMU_STDLIB, wpmu_bootmode, wpmu_stdlib, wpmu_cairn, gtf_front, state.json, ledger, wpstate, decisions, repair
 section: Start here
 order: 61
 ---
 # How the clients start
 
-Both clients start the same way, and the start is written in TF. The program only finds and loads one file: the entry point of
-**cairn-tf**, WaypointMU's own TF library. That file checks the libraries, asks about missing ones, loads them, and then runs your
-startup files. Because it is a library, a fix to the start-up comes as a library update, not a new release of the clients, and you can
-read it: it is in the `cairn-tf` folder of your library folder (`/echo %wpmu_cairn`).
+Both clients start the same way, and the start is written in TF. Two script libraries do the work:
+
+* **gtflib**, the standard library of the scripting engine. It is part of the program and loads at every start
+  ([[The script library]]).
+* **cairn-gtf**, WaypointMU's own library. The program loads its entry point, which checks the libraries, asks about missing ones,
+  adds what is WaypointMU's (`/lconnect`, `/rconnect`, the world windows, wpmu's panel keys) and then runs your startup files.
+  Because it is a library, a fix to the start-up comes as a library update, not a new release of the clients. `/echo %wpmu_cairn`
+  shows where it is.
 
 ## The order
 
 | step | what happens |
 |---|---|
-| 1 | the program reads the decisions file (`state.json`, below) into `wpstate_` variables, and sets `wpmu_front` |
-| 2 | cairn-tf checks the libraries. If one is missing and you have not said no to it before, it asks once whether to download it; the start waits for your answer |
-| 3 | TinyFugue's library (tf-lib) and its key bindings are loaded, then cairn-tf's `/lconnect` and `/rconnect` and its `/addworld` and `/listworlds` (which open the world windows when typed: [[/wpmu_dialog]]) |
-| 4 | the parts for this client: in wpmu, the panel keys (`Ctrl-O` and the `Ctrl-X` family: [[Panel focus]]); the WaypointMU Client has its own menus and shortcuts and adds no keys |
+| 1 | the program reads the decisions file (`state.json`, below) and sets `gtf_front` to `tui` or `gui` |
+| 2 | cairn-gtf loads the standard library, then its own parts: connecting, world windows, character sets |
+| 3 | the parts for this client: in wpmu, the panel keys ([[Panel focus]]); in the WaypointMU Client, the keyboard style (`/keyboard`) |
+| 4 | the saved state is read into `wpstate_` variables, and a missing library is asked about once; the start waits for your answer |
 | 5 | the saved worlds (`~/.wpmu/worlds.tf`) |
 | 6 | your startup files ([[Startup files]]) |
-| 7 | extensions start, then the worlds that connect at start (wpmu: the `-c` commands and the world named on the command line). Then the hook `WPMU_BOOT_DONE` runs |
+| 7 | extensions start, then the worlds that connect at start (wpmu: the `-c` commands and the world named on the command line). Then the hook `GTF_BOOT_DONE` runs |
 | after | once a day, in the background, a check for library updates |
 
-Your startup files come after cairn-tf and tf-lib, so anything they set up you can change: rebind a key, `/undef` a macro. They also
+Your startup files come after the libraries, so anything they set up you can change: rebind a key, `/undef` a macro. They also
 come before extensions start and worlds connect, so a `/set` there is in place when that happens.
 
 Scripts in Lua and JavaScript start per world, when the world connects (or when a startup file runs `/loadlua`, `/loadjs` or
@@ -32,12 +36,12 @@ Scripts in Lua and JavaScript start per world, when the world connects (or when 
 name.
 
 ```
-/def -hWPMU_BOOT_DONE hello = /echo Everything is loaded.
+/def -hGTF_BOOT_DONE hello = /echo Everything is loaded.
 /def -hWORLD_READY ready = /echo %1 is ready.
 ```
 
-The files: `stdlib.wpmu-tui.tf` is wpmu's entry point and `stdlib.wpmu-gui.tf` the WaypointMU Client's; both load
-`stdlib.wpmu.tf`, which holds the steps above as ordinary macros.
+Scripts written for earlier releases go on working: `WPMU_BOOT_DONE` is the same hook, and `wpmu_front` the same variable as
+`gtf_front`.
 
 ## Questions at the start
 
@@ -50,8 +54,8 @@ When a library is missing, the question lists each one with its version, size, l
 A no is remembered, and you are not asked again at every start. [[/lib]] installs a library later, and `/lib decide <id> ask` lets
 the start ask again. Update questions work the same way: a no skips that version until a newer one comes out.
 
-Before cairn-tf itself is installed, the program offers it: wpmu in the terminal before its screen opens, the WaypointMU Client in its
-**Libraries** dialog. Without cairn-tf the clients start the way they always did: tf-lib, the saved worlds and your startup files.
+Before cairn-gtf itself is installed, the program offers it: wpmu in the terminal before its screen opens, the WaypointMU Client in its
+**Libraries** dialog. Without cairn-gtf the clients still start: the standard library, the saved worlds and your startup files.
 
 ## Decisions are kept in state.json
 
@@ -64,9 +68,9 @@ every part in lower case and other characters turned into `_`:
 
 | variable | holds |
 |---|---|
-| `wpstate_lib_tf_lib_decision` | `installed`, `declined` or empty (ask) |
-| `wpstate_lib_tf_lib_autoupdate` | `ask`, `on` or `off` |
-| `wpstate_lib_tf_lib_lastcheck` | when updates were last looked for (seconds since 1970) |
+| `wpstate_lib_cairn_gtf_decision` | `installed`, `declined` or empty (ask) |
+| `wpstate_lib_cairn_gtf_autoupdate` | `ask`, `on` or `off` |
+| `wpstate_lib_cairn_gtf_lastcheck` | when updates were last looked for (seconds since 1970) |
 | `wpstate_libdefaults_autoupdate` | the update setting for libraries that have none of their own |
 
 The file has a part both clients share and a part for each client; when a shared name and a client's own name come out the same,
@@ -83,11 +87,11 @@ written. It never stops a client from starting.
 
 | option | starts |
 |---|---|
-| `--safe` | with no libraries (not even tf-lib), no startup files, no extensions and no automatic connections: only the saved worlds are loaded. For repairs |
-| `--no-stdlib` | without cairn-tf and its library checks; tf-lib, the saved worlds and your startup files still load |
+| `--safe` | with no script libraries (neither cairn-gtf nor the standard library), no startup files, no extensions and no automatic connections: only the saved worlds are loaded. For repairs |
+| `--no-stdlib` | without cairn-gtf and its library checks; the standard library, the saved worlds and your startup files still load |
 | `--no-rc` | without your startup files (wpmu's `-f` does the same) |
 | `--no-ext` | without extensions, enabled modules and automatic connections |
-| `--stdlib=<path>` | from another standard library: a file used as the entry point, or a folder holding `stdlib.wpmu.tf` and `stdlib.wpmu-tui.tf` or `stdlib.wpmu-gui.tf`. For developing the library, your own distribution, or debugging |
+| `--stdlib=<path>` | from another standard library: a file used as the entry point, or a folder holding `cairn-gtf.tf` or `cairn-gtf.gtfx`. For developing the library, your own distribution, or debugging |
 
 They work for both programs: `wpmu --safe`, and the same options given to the WaypointMU Client program. The WaypointMU Client also
 has **Help > Restart in Safe Mode**. The environment variable `WPMU_BOOTMODE` (for example `WPMU_BOOTMODE=safe`, or
@@ -103,7 +107,7 @@ path is missing or cannot be read, the client says so and starts in safe mode in
 
 ## When something goes wrong
 
-A mistake in the start-up never keeps the client from opening. An error in cairn-tf is reported with its file and line, and your
+A mistake in the start-up never keeps the client from opening. An error in cairn-gtf is reported with its file and line, and your
 startup files still run. To repair:
 
 1. start in safe mode: `wpmu --safe`, or **Help > Restart in Safe Mode**;

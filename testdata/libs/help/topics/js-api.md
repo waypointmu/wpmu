@@ -145,8 +145,12 @@ See [[Security and permissions]].
 
 ## Not available yet
 
-`wpmu.commands.add`, `wpmu.media`, `wpmu.session`, `wpmu.head`, `wpmu.pkg`, `wpmu.ui.notice` exist so scripts can test for them, but calling one throws an error.
+`wpmu.commands.add`, `wpmu.head.on`, `wpmu.pkg.asset`, `wpmu.pkg.info`, `wpmu.session.send` and `wpmu.ui.notice` exist so scripts can test for them, but calling one throws an error. (To send a line from your own script or `/js`, use `wpmu.send(text)` or `wpmu.send(text, world)`; a package cannot call it.)
+
+## More calls
+
+The session, the input line, key bindings, settings, the clipboard, dialogs and more are on [[JavaScript API: more calls]].
 
 ## See also
 
-[[JavaScript scripting]], [[/js and /loadjs]], [[Storing data]], [[Security and permissions]], [[The Lua API]].
+[[JavaScript scripting]], [[JavaScript API: more calls]], [[/js and /loadjs]], [[Storing data]], [[Security and permissions]], [[The Lua API]].

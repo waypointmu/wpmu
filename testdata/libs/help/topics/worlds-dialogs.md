@@ -55,7 +55,7 @@ Up and Down (or the wheel) choose a world, Page Up and Page Down page, Tab moves
 
 ## Your worlds on other screens
 
-With the squatter on, every WaypointMU Client attached to this wpmu shows these worlds as a relay group in its World manager, with their groups and game types, and sees each change at once: one you make here (the form, the manager, `/addworld`, `/renameworld`, `/unworld`, `/worldset world group=...`) or one an attached window makes. A window paired as admin may add, change, rename and delete them; each such change prints one line here saying who did what, and with `squatter_world_save` on (or when that window asks) the world's line in your world file is rewritten. See [[Squatter]].
+With the remote relay on (`/relay on`), every WaypointMU Client attached to this wpmu shows these worlds as a relay group in its World manager, with their groups and game types, and sees each change at once: one you make here (the form, the manager, `/addworld`, `/renameworld`, `/unworld`, `/worldset world group=...`) or one an attached window makes. A window paired as admin may add, change, rename and delete them; each such change prints one line here saying who did what, and with `squatter_world_save` on (or when that window asks) the world's line in your world file is rewritten. See [[Squatter]].
 
 ## See also
 

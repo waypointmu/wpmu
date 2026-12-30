@@ -84,7 +84,7 @@ back into the scrollback when it is negative. It returns how many lines it actua
 /def -b'^v' = /test morescroll(winlines() - 1)
 ```
 
-These bind Escape-v to page up and Ctrl-V to page down. See [[Key bindings in scripts]].
+These bind Escape-v to page up and Ctrl-V to page down, replacing what those keys did. See [[Key bindings in scripts]].
 
 ## status_fields()
 

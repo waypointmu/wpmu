@@ -110,7 +110,38 @@ certificate, or someone may be intercepting the connection. Pin again only when 
 
 Pins are kept in `tls-pins.json` in the data folder, shared by both clients.
 
-Choosing TLS on a port that speaks plain text, or the reverse, gives an error or silence: try the other setting.
+## Finding the kind of connection
+
+You do not have to know what a port speaks. A game you add by host and port (`/connect host port`, Quick connect with TLS
+unticked, or a world whose **Connection** is **Auto**) is tried with TLS, then plain text, and a port that stays silent is also
+asked for a WebSocket. After connecting the client says what you got:
+
+```
+% Connection: TLS (encrypted).
+```
+
+A world you saved before, or one from `/addworld` without `x`, connects in plain text as before. If the port then says nothing for a
+few seconds, or closes, and nothing of yours has been sent, the client asks it for TLS, and uses that when the certificate is
+accepted.
+
+* A certificate that is refused stops the connection. The client does not carry on without encryption.
+* Choosing a kind (the `x` flag, the TLS box or **Connection**) is always followed.
+* Only the ports you give, or the game announces, are tried.
+
+The WaypointMU Client also keeps what it learned about a saved world: when a game announces a TLS port (MSSP) it checks it and uses
+it from the next connection, and a world that has connected encrypted before, or that would send a saved password, is not taken to a
+plain address by itself when its encrypted one fails (set **Connection** to **Plain** to do it anyway).
+
+You can also paste an address wherever you would give a host and port:
+
+```
+/connect telnets://game.example.org:4202
+/connect wss://game.example.org/telnet
+/addworld mygame telnet://game.example.org:4201
+```
+
+`telnet://` is detected as above, `telnets://` uses TLS, and `ws://`, `wss://`, `http://` and `https://` are WebSockets. In the web
+client the relay makes the connection and does the finding out.
 
 ## While connecting
 
@@ -138,8 +169,11 @@ The client also speaks the telnet extensions games use: window size, terminal ty
 
 ## Text encoding
 
-Games send text as UTF-8 or, if they are older, often as Latin-1. In the WaypointMU Client each world has an **Encoding** field (UTF-8
-by default); if accented letters look garbled, set it to Latin-1. See [[Characters and encodings]].
+Games send text as UTF-8 or, if they are older, often as Latin-1. The WaypointMU Client finds out which: it uses the charset the game
+negotiates (telnet CHARSET), else it detects it from the text. Each world's **Encoding** field is **Auto** by default; set it to a
+specific charset (such as Latin-1) only for a game that sends legacy bytes and does not negotiate; it is then also the charset the
+client prefers when the game offers a choice, though the game's offer can still force another. `/charset` shows what a connection
+uses. See [[Characters and encodings]].
 
 ## After the connection
 

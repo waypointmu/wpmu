@@ -9,18 +9,25 @@ order: 10
 WaypointMU is a client for MU* games: MUDs, MUSHes, MUCKs, MOOs and the other text worlds you reach over the network. You type, the
 game answers, and the client helps: it remembers your games, logs you in, colours and hides lines for you, and runs your scripts.
 
-## Two clients, one engine
+## One engine, several clients
 
-WaypointMU comes in two forms. Both run the same engine, so your worlds, scripts and libraries work in either.
+WaypointMU comes in several forms. They run the same engine, so your scripts and libraries work in any of them.
 
 | client | what it is |
 |---|---|
 | wpmu | a terminal client: it runs in any terminal window, over ssh too, and looks and behaves like TinyFugue |
 | the WaypointMU Client | a desktop app with tabs, a world manager, preferences, menus and a help window |
+| the web client | WaypointMU in a browser tab: the same tabs and menus, with accounts, cloud sync and games that keep running on a relay while you are away |
 
-They share one data folder (`~/.wpmu`; on Windows `%APPDATA%\WaypointMU`), so a world you save in one shows up in the other, and a
+<!-- tui -->
+wpmu and the WaypointMU Client share one data folder (`~/.wpmu`; on Windows `%APPDATA%\WaypointMU`), so a world you save in one shows up in the other, and a
 library one of them downloaded serves both. [[client]] describes the client you are using, and [[install]] explains how to install
 it.
+<!-- gui -->
+wpmu and the WaypointMU Client share one data folder (`~/.wpmu`; on Windows `%APPDATA%\WaypointMU`), so a world you save in one shows up in the other, and a
+library one of them downloaded serves both. [[client]] describes the client you are using, and [[install]] explains how to install
+it.
+<!-- end -->
 
 ## How you use it
 
@@ -54,7 +61,7 @@ a command (`/help /def`), a function (`/help strlen()`) or an idea
 | Commands | one page for each command, from `/addworld` to `/while` |
 | Functions | the functions you use in expressions, grouped by kind |
 | Scripting language | how macros, triggers, hooks, patterns, variables and expressions work |
-| Library | the commands TinyFugue's library adds: aliases, tick timers, text tools and more |
+| Library | the commands the script library adds: aliases, tick timers, text tools and more |
 | Lua and JavaScript | the other two scripting languages and their API |
 | Reference | troubleshooting, the glossary, TinyFugue compatibility |
 | About | reporting a problem, copyright and licences |

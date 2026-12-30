@@ -28,11 +28,13 @@ These two never depend on any library or setting.
 | Ctrl-X 1 to Ctrl-X 9 | go straight to panel 1 to 9 (1 is the world) |
 | Ctrl-X m | the menu bar: the panel's own menu (the Developer Tools' tabs and actions), then Panel, Arrange, Layout and View for any panel; letters pick a menu or an item, arrows move, Enter runs, Esc closes |
 | Ctrl-X w | window mode: change the panel's size and place |
-| Ctrl-X - and Ctrl-X + | make the panel narrower or wider |
+| Ctrl-X - and Ctrl-X + (or =) | make the panel narrower or wider |
 | Ctrl-X t and Ctrl-X T | the next or previous tab, when panels share a place |
 | Ctrl-X a | go to the panel that asked for attention (marked with • or ◆) |
 | Ctrl-X f | focus mode on or off |
 | Ctrl-X z | let the panel with focus fill the screen, and back |
+| Ctrl-X e | open the emoji picker ([[/emoji]]) |
+| Ctrl-X g | edit snap regions (`/snapregions edit`) |
 
 Clicking a panel also gives it the focus, and clicking the game's text gives it back. With the mouse you can also click tabs, buttons and rows, and scroll what is under the pointer; wpmu then does its own text selection (see [[/copy]]). `/set mouse=auto|on|off` decides when wpmu takes the mouse.
 
@@ -88,7 +90,7 @@ Move a key, like any binding:
 * What has the focus shows three ways: its border and title are drawn in green (the others are dimmed), the status line ends with it (`[World mygame]`, `[DevTools › Network]`), and the cursor is where your typing goes. A panel that takes typed lines (the Developer Tools console) has its own input line inside it; the world's input line at the bottom dims while a panel has the focus.
 * A panel that does not take typed lines (the protocol inspector) answers single keys instead, as its last line lists; `/` starts typing a filter inside the panel.
 * Focus mode (Ctrl-X f, or `/set focus_mode=on`) gives the panel with focus a faint green tint. On a terminal with fewer colours only its border and title change.
-* These keys are ordinary key bindings to `/winnav` (below), in `cairn-kbbind.tf` from the cairn-tf library, which loads after TinyFugue's own library and before your startup files, so a `/bind` in your files wins. The client has the same keys built in for when cairn-tf is not loaded; `/winnav keys` lists the bindings you have.
+* These keys are ordinary key bindings to `/winnav` (below), in `cairn-kbbind.tf` from the cairn-gtf library, which loads after the standard library and before your startup files, so a `/bind` in your files wins. The client has the same keys built in for when cairn-gtf is not loaded; `/winnav keys` lists the bindings you have.
 * Ctrl-X keys that mean nothing are ignored: they never type anything into an input line.
 * Ctrl-O works in terminals that would otherwise discard output with it: the client turns that terminal feature off while it runs.
 * The Developer Tools' size and place are kept in `state.json` in your data folder; everything else is kept per world in `panel-layouts/<world>.json` there, separately for wpmu and the WaypointMU Client.
@@ -131,7 +133,7 @@ Scripts do the same with `wpmu.ui.focus("next")` in Lua and JavaScript (any `/wi
 
 ## Compatibility
 
-Not part of TinyFugue. The keys avoid every key TinyFugue's own library binds by default. Two optional TinyFugue files share keys with them, and their bindings win when you load them: `kb-emacs.tf` binds Ctrl-X 1 and Ctrl-X 2 to `/visual off` and `/visual on`, and `kbregion.tf` binds Ctrl-X x (cut the region) and Ctrl-X Ctrl-X (exchange point and mark). If you use them, rebind with `/bind` (for example `/bind ^X1 = /winnav goto 1`), or use Ctrl-X / and the digit, or Esc Esc, which always work.
+Not part of TinyFugue. The keys avoid every key the script library binds by default. Two optional TinyFugue files share keys with them, and their bindings win when you load them: `kb-emacs.tf` binds Ctrl-X 1 and Ctrl-X 2 to `/visual off` and `/visual on`, and `kbregion.tf` binds Ctrl-X x (cut the region) and Ctrl-X Ctrl-X (exchange point and mark). If you use them, rebind with `/bind` (for example `/bind ^X1 = /winnav goto 1`), or use Ctrl-X / and the digit, or Esc Esc, which always work.
 
 ## See also
 

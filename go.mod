@@ -7,8 +7,8 @@ require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/waypointmu/gmcpkg v0.2.3
-	github.com/waypointmu/gtfparser2 v0.1.3-0.20261230194638-8975f8bb8ad0
-	github.com/waypointmu/waypointmu v0.4.19-0.20261230202527-3de430e6c0fd
+	github.com/waypointmu/gtfparser2 v0.1.3-0.20261230212032-66fe4608ecd6
+	github.com/waypointmu/waypointmu v0.4.19-0.20261230214539-4fa5424b4677
 	github.com/waypointmu/waypointmu/help v0.0.30
 	golang.org/x/crypto v0.61.0
 	golang.org/x/image v0.48.0

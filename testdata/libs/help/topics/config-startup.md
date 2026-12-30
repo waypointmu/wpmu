@@ -30,10 +30,10 @@ When wpmu starts (unless you gave `-f`) it loads two startup files, after the li
 
 then the startup file that wpmu and the WaypointMU Client share, `~/.wpmurc`. On Windows the first is `%USERPROFILE%\.tfrc` (or `tfrc`) and the shared one is `%APPDATA%\WaypointMU\wpmurc.tf`. When the shared file does not exist yet, wpmu creates it as a starter made only of comments (examples you can uncomment), so it changes nothing until you edit it. A `~/.gtfrc` from before wpmu was renamed is read in its place, and no starter is made, until you rename it.
 
-Both clients read the shared file, so a block meant for one of them is guarded with the read-only variable `wpmu_front`, which is `tui` in wpmu and `gui` in the WaypointMU Client (and unset in TinyFugue itself, which skips the block). Lua and JavaScript see it as `wpmu.front`.
+Both clients read the shared file, so a block meant for one of them is guarded with the variable `gtf_front` (also readable as `wpmu_front`), which is `tui` in wpmu and `gui` in the WaypointMU Client (and unset in TinyFugue itself, which skips the block). Lua and JavaScript see it as `wpmu.front`.
 
 ```
-/if (wpmu_front =~ "tui") /set visual=on%; /endif
+/if (gtf_front =~ "tui") /set visual=on%; /endif
 ```
 
 The file is an ordinary script: one command per line, with the same syntax you type at the input line. A typical file:
@@ -45,19 +45,20 @@ The file is an ordinary script: one command per line, with the same syntax you t
 /def -t'* tells you *' tellhi = /echo -aBCred >> %{*}
 ```
 
-`Ctrl-X Ctrl-R` reloads `~/.tfrc` while wpmu runs.
+`/load ~/.tfrc` reads it again; after `/require kb-tf.tf`, `Ctrl-X Ctrl-R` does too.
 
 ## Settings for every user of an installed copy
 
-The standard library ends by loading a file called `local.tf` from its own folder (`%TFLIBDIR`, the `tf` folder inside the library), after everything else and before your startup file. It is meant for commands every user of a shared install should get, and it is normally empty. An update or a reinstall replaces the library folder but carries your `local.tf` over (the one in the `tf` folder, and one at the top of the library folder if you have it). Packages (`.deb`, `.rpm`) do not own the file and leave it alone. For your own settings use `~/.tfrc`.
+The standard library ends by loading `local.tf` from its own folder (`%TFLIBDIR`), if there is one, after everything else and before
+your startup file. It is meant for commands every user of a shared install should get. For your own settings use `~/.tfrc`.
 
 ## wpmu's own settings folder: ~/.wpmu
 
 
 ## Where settings come from, in order
 
-1. cairn-tf, WaypointMU's own TF library, which checks the other libraries and asks about missing ones;
-2. the TinyFugue library, the panel keys and wpmu's own library;
+1. the standard library, gtflib, which is part of the program;
+2. cairn-gtf, WaypointMU's own library, which asks about missing libraries and adds the client's parts;
 3. the saved worlds;
 4. your startup files (`~/.tfrc`, then `~/.wpmurc`);
 5. commands given with `-c` on the command line;

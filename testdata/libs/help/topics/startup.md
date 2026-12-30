@@ -49,36 +49,34 @@ To apply a setting to every game as it connects, use a `CONNECT` hook, as above.
 
 ## One file for both clients
 
-Both clients set the read-only variable `wpmu_front` before any startup file runs: `tui` in wpmu, `gui` in the WaypointMU Client. A
+Both clients set the variable `gtf_front` (also readable as `wpmu_front`) before any startup file runs: `tui` in wpmu, `gui` in the WaypointMU Client. A
 block meant for one of them can test it; stock TinyFugue leaves it unset and skips the block.
 
 ```
-/if (wpmu_front =~ "tui") /set visual=on%; /endif
-/if (wpmu_front =~ "gui") /echo Hello from the desktop%; /endif
+/if (gtf_front =~ "tui") /set visual=on%; /endif
+/if (gtf_front =~ "gui") /echo Hello from the desktop%; /endif
 ```
 
 Lua and JavaScript see the same value as `wpmu.front`.
 
 ## What happens at startup
 
-The start is written in TF, in WaypointMU's own library cairn-tf; [[How the clients start]] has the whole order. In short, in both
-clients:
+The start is written in TF; [[How the clients start]] has the whole order. In short, in both clients:
 
-1. the libraries are checked, and you are asked once about a missing one;
-2. the TinyFugue library (tf-lib) and its `local.tf` are loaded, and in wpmu the panel keys and wpmu's own library;
-3. the saved worlds are loaded (in wpmu, the macro `gtf_startup` from wpmu's own library does this);
-4. your startup files run: in wpmu `~/.tfrc` (or its alternatives), `~/.wpmurc` and the per-world settings `/worldset` saved; in
+1. the standard library (gtflib) and WaypointMU's additions (cairn-gtf) are loaded, and you are asked once about a missing
+   library;
+2. the saved worlds are loaded;
+3. your startup files run: in wpmu `~/.tfrc` (or its alternatives), `~/.wpmurc` and the per-world settings `/worldset` saved; in
    the WaypointMU Client `~/.wpmurc`, then `clientrc`;
-5. extensions start, wpmu runs the commands given with `-c` and connects to the world or address named on the command line, and the
-   `WPMU_BOOT_DONE` hook runs.
+4. extensions start, wpmu runs the commands given with `-c` and connects to the world or address named on the command line, and the
+   `GTF_BOOT_DONE` hook runs.
 
 So a `/set` in a startup file can be overridden by a `-c` command in wpmu, and everything is in place before the first connection.
 
-Without cairn-tf (not installed, or `--no-stdlib`) wpmu starts in TinyFugue's order instead: tf-lib, wpmu's own library, your startup
-files, then the world file (`gtf_startup`: `/undef gtf_startup` in `~/.tfrc` turns that step off).
+Without cairn-gtf (not installed, or `--no-stdlib`) the standard library, your startup files and the world file still load.
 
-`local.tf`, in the library's own folder, is for settings every user of a shared installation should get; it is normally empty, and an
-update keeps it. Your own settings belong in your startup files.
+A `local.tf` in the standard library's folder, if there is one, is loaded by the standard library itself. Your own settings belong
+in your startup files.
 
 ## Running wpmu from a shell
 
@@ -97,7 +95,7 @@ wpmu --safe|--no-stdlib|--no-rc|--no-ext|--stdlib=<path> ...
 | `-n` | do not connect |
 | `-l` | connect without logging in |
 | `-q` | log in quietly |
-| `-L<dir>` | use the TinyFugue library in `<dir>` ([[Libraries]]) |
+| `-L<dir>` | use the standard library in `<dir>` ([[Libraries]]) |
 | `--safe`, `--no-stdlib`, `--no-rc`, `--no-ext`, `--stdlib=<path>` | start options for repairs and development: [[How the clients start]] |
 | `-v` | print the version and exit |
 | `--fetch-libs` | download missing libraries ([[Libraries]]) |
@@ -114,7 +112,7 @@ the options of the client you use.
 
 ## Reloading
 
-In wpmu, Ctrl-X Ctrl-R loads `~/.tfrc` again. In either client, `/load ~/.wpmurc` reloads the shared file. Loading a file again
+With `/require kb-tf.tf`, Ctrl-X Ctrl-R loads `~/.tfrc` again. In either client, `/load ~/.wpmurc` reloads the shared file. Loading a file again
 redefines what it defines; anything you removed from it stays defined until you `/undef` it or restart.
 
-See also: [[How the clients start]], [[/load and related]], [[Variables]], [[Hooks]], [[The TinyFugue library]], [[Libraries]].
+See also: [[How the clients start]], [[/load and related]], [[Variables]], [[Hooks]], [[The script library]], [[Libraries]].

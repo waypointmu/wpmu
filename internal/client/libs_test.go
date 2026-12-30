@@ -53,7 +53,7 @@ func checkPinned(t *testing.T, id, ver string) {
 	if err != nil || json.Unmarshal(b, &m) != nil {
 		t.Fatal("manifest", err)
 	}
-	if m.ID != id || m.Version != ver || m.Kind != "library" {
+	if m.ID != id || m.Version != ver || (m.Kind != "library" && m.Kind != "doc") {
 		t.Fatalf("manifest is %s %s %s", m.ID, m.Version, m.Kind)
 	}
 	dir := filepath.Join("../../testdata/libs", id)

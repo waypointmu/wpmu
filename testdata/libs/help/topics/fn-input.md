@@ -7,7 +7,7 @@ order: 60
 # Input line functions
 
 These functions read and edit the line you are typing, so a macro bound to a key can move the cursor, delete a word or complete a
-name. They are what the editing keys of the TinyFugue library are built from (see [[Key bindings in scripts]]).
+name. They are what the editing keys of the script library are built from (see [[Key bindings in scripts]]).
 
 Positions in the input line count from 0 and are measured in bytes: a plain letter is one byte, an accented letter is two or more.
 `kbcharback()` and `kbcharfwd()` step over whole characters for you. A position outside the line is moved to its nearest end.

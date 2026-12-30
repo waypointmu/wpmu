@@ -53,7 +53,7 @@ Watch the colon form: `-0:30` is thirty minutes, not thirty seconds. Write `-30`
 | `-n` | run the first time straight away instead of after one delay |
 | `-S` | synchronous: run all the repetitions now, before the next command (no process is made) |
 | `-P` | run each time a prompt arrives from the world, instead of on a timer |
-| `-wworld` | run the command with that world current |
+| `-wworld` | send the command's plain lines (text that is not a command) to that world, and wait for that world's prompts with `-P` |
 
 `-S` with `i` is refused, because it would never finish. A count of 0 is also refused.
 

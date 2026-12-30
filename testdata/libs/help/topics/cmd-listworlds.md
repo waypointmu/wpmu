@@ -12,8 +12,16 @@ Lists the worlds you have defined.
 
 ```
 /listworlds [-cus] [-mstyle] [-Sfield] [-Ttype] [name]
+```
+<!-- tui -->
+```
 /listworlds -g
 ```
+<!-- gui -->
+```
+/listworlds -g
+```
+<!-- end -->
 
 ## Options
 
@@ -24,7 +32,11 @@ Lists the worlds you have defined.
 | `-u` | also list temporary `(unnamedN)` worlds |
 | `-Sfield` | sort by `name` (the default), `type`, `host`, `port` or `character`; `-S-` keeps definition order. The first letters are enough |
 | `-Ttype` | only worlds whose type matches this pattern |
+<!-- tui -->
 | `-g` | open the world manager instead of listing (alone, with no other options) |
+<!-- gui -->
+| `-g` | open the world manager instead of listing (alone, with no other options) |
+<!-- end -->
 | `-mstyle` | how `name` and `-T` match: `simple`, `glob` or `regexp` (default `%matching`) |
 
 ## Examples
@@ -55,11 +67,13 @@ A loop over your worlds:
 /def showworlds = /let w=$(/listworlds -s)%; /echo worlds: %w
 ```
 
+<!-- tui -->
 ## The world manager
 
-<!-- tui -->
 `/listworlds -g` opens wpmu's world manager over the output: your worlds in a list (a dot marks the ones you are connected to) with buttons to **Connect**, **Add**, **Edit**, **Delete** and **Save**. The keys: arrows choose, Enter connects, `a` adds, `e` edits, `d` deletes (after asking), `s` saves, Esc closes; the mouse clicks rows and buttons, a double click connects, and the wheel scrolls. **Save** writes every world to your world file, as [[/saveworld]] does. See [[The world form and manager]].
 <!-- gui -->
+## The world manager
+
 `/listworlds -g` opens the WaypointMU Client's World manager on your world list, as Ctrl-O does, and so does `/listworlds` typed
 alone (the manager shows far more than the text list; `/listworlds -s` or any other option prints TinyFugue's list, and a script
 that runs `/listworlds`, in a macro, a trigger or `$(...)`, always gets the text): connect, add, edit, duplicate and delete worlds there, and they are saved for you. In a tab attached from a relay it opens this window's manager. When TinyFugue's `WORLDFILE` names another file than the client's own `worlds.tf`, the manager also offers **Save to** that file (see [[/addworld]]).
@@ -74,13 +88,20 @@ The manager's list is one tree: your **Local** groups, then one group per paired
 * `DEFAULT`, if you defined it, is listed like any other world.
 * `-c` prints what [[/saveworld]] writes.
 * Returns the number of worlds listed.
-* `-g` and, in the WaypointMU Client, `/listworlds` typed alone come from cairn-tf's `/listworlds` macro (`cairn-worlds.tf`); the
-  built-in `/@listworlds` always lists. A `/def listworlds` of your own replaces the macro ([[/wpmu_dialog]]).
+<!-- tui -->
+* `-g` comes from cairn-gtf's `/listworlds` macro (`cairn-worlds.tf`); the built-in `/@listworlds` always lists. A `/def listworlds` of your own replaces the macro ([[/wpmu_dialog]]).
+<!-- gui -->
+* `-g` and, in the WaypointMU Client, `/listworlds` typed alone come from cairn-gtf's `/listworlds` macro (`cairn-worlds.tf`); the built-in `/@listworlds` always lists. A `/def listworlds` of your own replaces the macro ([[/wpmu_dialog]]).
+<!-- end -->
 
 ## Compatibility
 
-TinyFugue-compatible. `-g` is WaypointMU's own (TinyFugue has no `-g`).
+TinyFugue-compatible.
+<!-- tui -->
+`-g` is WaypointMU's own (TinyFugue has no `-g`).
 <!-- gui -->
+`-g` is WaypointMU's own (TinyFugue has no `-g`).
+
 In the WaypointMU Client `/listworlds` typed with no arguments opens the World manager; from scripts it lists, as in TinyFugue.
 <!-- end -->
 

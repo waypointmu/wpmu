@@ -106,7 +106,7 @@ See [[/shift]].
 
 ## Compatibility
 
-TinyFugue-compatible. tf-lib uses `getopts()` throughout, so its commands accept options exactly as TinyFugue's do.
+TinyFugue-compatible. The script library uses `getopts()` throughout, so its commands accept options exactly as TinyFugue's do.
 
 ## See also
 

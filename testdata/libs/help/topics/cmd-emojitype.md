@@ -3,11 +3,10 @@ title: /emojitype
 topics: /emojitype
 section: Commands
 order: 100
-only: tui
 ---
 # /emojitype
 
-Turn typed faces such as `:)` into emoji as you type, or stop doing so.
+Turn typed faces such as `:)` into emoji as you type, or stop doing so. It is on unless you turn it off: `/set emojitype=off` in your startup file.
 
 ## Usage
 

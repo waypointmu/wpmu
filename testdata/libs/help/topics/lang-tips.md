@@ -21,18 +21,22 @@ it saves time later.
 /def -i ms_hello = /echo hello from mystuff
 ```
 
+* **Or load it with `/load -o`.** `/load -o file` skips a file that was already loaded and returns 1, so the file needs no `/loaded`
+  line. `/require -o file` does the same. This is an addition to TinyFugue, which has no `-o`; keep the `/loaded` line in a file that
+  must also work there.
+
 * **Comments** are lines starting with `;` or `#`. Long definitions can be split over lines that end with `\`.
-* **One startup file for both clients.** wpmu and the WaypointMU Client share `~/.wpmurc`. The variable `wpmu_front` is `tui` in wpmu and
+* **One startup file for both clients.** wpmu and the WaypointMU Client share `~/.wpmurc`. The variable `gtf_front` is `tui` in wpmu and
   `gui` in the WaypointMU Client (and unset in TinyFugue), so a block can be kept to one of them:
 
 ```
-/if (wpmu_front =~ "tui") /visual on%; /endif
+/if (gtf_front =~ "tui") /visual on%; /endif
 ```
 
 ## Naming
 
 * **Give every trigger and hook a name.** Unnamed macros show up as numbers in messages and lists, and are hard to remove.
-* **Use a prefix** for everything in one file (`ms_` for "mystuff"), so names do not collide with tf-lib or with other files.
+* **Use a prefix** for everything in one file (`ms_` for "mystuff"), so names do not collide with the library or with other files.
   `/purge -i ms_*` then removes the whole set (without `-i`, it leaves
   invisible macros alone).
 * **Mark helper macros `-i`** (invisible), so they stay out of `%mecho` and plain listings.
@@ -107,4 +111,4 @@ Bob is here!
 
 ## See also
 
-[[The scripting language]], [[Macros]], [[Triggers]], [[Substitution]], [[Variables]], [[Debugging scripts]], [[The TinyFugue library]]
+[[The scripting language]], [[Macros]], [[Triggers]], [[Substitution]], [[Variables]], [[Debugging scripts]], [[The script library]]

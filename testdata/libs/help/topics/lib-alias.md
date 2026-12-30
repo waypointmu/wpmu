@@ -73,8 +73,8 @@ Remove one, or all of them:
 
 ## Compatibility
 
-TinyFugue-compatible: this is TinyFugue's library file, unchanged.
+TinyFugue-compatible: it behaves as TinyFugue's library file of the same name.
 
 ## See also
 
-[[Macros]], [[/def]], [[Hooks]], [[TinTin-style commands]], [[The TinyFugue library]]
+[[Macros]], [[/def]], [[Hooks]], [[TinTin-style commands]], [[The script library]]

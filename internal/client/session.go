@@ -42,6 +42,7 @@ type Session struct {
 	state       tfe.SockState
 	pend        string         // partial line (no newline yet)
 	charset     string         // the charset a script chose (wpmu.session, setServerEncoding): kept for the next connection
+	charsetOnce bool           // /charset chose it: for this connection only
 	loop        *gnet.Loopback // what scripts feed while the world is not connected (sessionhost.go)
 	prompt      string         // current prompt text (plain)
 	promptCells []layout.Cell  // the same with its colours (the server's prompt is ANSI); nil when a script set it
@@ -186,7 +187,7 @@ func (c *Client) connectOrd(w World, o tfe.ConnectOptions, want int) error {
 		scr = ws
 	}
 	s := c.newSessionOrd(w, o, scr, ord)
-	if old != nil {
+	if old != nil && !old.charsetOnce {
 		s.charset = old.charset
 	}
 	c.gameTypeStart(s)

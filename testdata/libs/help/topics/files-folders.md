@@ -34,6 +34,11 @@ Where wpmu reads and writes things. `~` is your home folder. On Windows the data
 | `state.json` | decisions both clients remember: what you answered about each library, update settings, and when wpmu last looked for a new version ([[How the clients start]]). Written by the clients under a lock; `/wpstate` reads and changes it |
 | `update-state.json` | from earlier versions: when wpmu last looked for an update; read once, then `state.json` takes over |
 | `layouts/` | layouts saved with `/layout save` |
+| `diagnostics/` | the diagnostics log, one file per day and client — [[/diaglog]] |
+| `mudlet/<world>/` | the home folder of a Mudlet-mode world (its `/profile`), with its packages — [[Mudlet compatibility]] |
+| `packages/<world>/` | WaypointMU packages installed in a world — [[Packages]] |
+| `db/<world>/` | the SQLite databases a world's Lua scripts keep with `wpmu.db` — [[Lua API: more calls]] |
+| `js-storage/<world>/` | what JavaScript scripts keep with `wpmu.store` and `wpmu.fs` — [[Storing data]] |
 | `tls-pins.json` | the TLS certificates you pinned for worlds (`/worldset world tls=pin`; shared with the WaypointMU Client) |
 | `squatter/` | the squatter's certificate, paired devices and pairing codes (`squatter_dir`; see [[Squatter security]]) |
 | `restart-<pid>.state` | exists only for a moment during `/restart`, readable by you alone |
@@ -49,13 +54,13 @@ A few of these hold secrets: the squatter folder, the world file and a restart s
 
 The library folder has `tf/` (TinyFugue's standard library files and its manual, unmodified), `wpmu/` (wpmu's own scripts: `layout.tf`, `identity.tf`, the demos in `examples/` and the layouts in `layouts/`), `docs/` and `install.json`, which records who installed it. See [[Installing wpmu]].
 
-Libraries are not compiled into the program. When wpmu finds no installed TinyFugue library (`tf-lib`), it offers on first start to download it: it lists the version, size, licence and source and asks first, then installs it under `~/.wpmu/libs/` (recorded in `~/.wpmu/libs.lock` and checked at every start). `wpmu --fetch-libs` does the same from the command line (`--yes` skips the question, for scripts and `--headless`). `-L<dir>` or `$TFLIBDIR` points at another copy. Without it, wpmu still runs but TF compatibility is limited, and it says so.
+The standard script library is part of the program; wpmu writes it into the `shipped/gtflib/` folder of your data folder. The other libraries are not compiled in. When wpmu finds no installed cairn-gtf or help, it offers on first start to download them: it lists the version, size, licence and source and asks first, then installs them under `~/.wpmu/pkgs/`. `wpmu --fetch-libs` does the same from the command line (`--yes` skips the question, for scripts and `--headless`).
 
-Inside wpmu the variables `TFLIBDIR` (the TinyFugue library, `tf/`), `GTFLIBDIR` (wpmu's own scripts) and `TFHELP` (the bundled manual) tell you which copy is in use; `/echo %TFLIBDIR` prints one.
+Inside wpmu the variables `TFLIBDIR` (the standard library) and `GTFLIBDIR` (wpmu's own scripts) tell you which copy is in use; `/eval /echo %TFLIBDIR` prints one.
 
 ## Licenses and notices
 
-The text of the GNU General Public License is `LICENSE` in the source tree and in release files, and `/help copyright` shows the notice of the TinyFugue library. See [[License and credits]].
+The text of the GNU General Public License is `LICENSE` in the source tree and in release files, and `/help copyright` shows the notices. See [[License and credits]].
 
 ## Windows
 

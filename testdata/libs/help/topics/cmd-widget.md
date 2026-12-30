@@ -14,9 +14,10 @@ Arrange the widgets a game offers (a game that speaks GMCP+): which ones show, w
 ## Usage
 
 ```
-/widget                        the picker
+/widget                        the widgets menu
 /widget list
-/widget add NAME [ZONE]        ZONE: left right top bottom float
+/widget add NAME [ZONE]        ZONE: left right top bottom float,
+                               or a region of yours (/snapregion)
 /widget move NAME ZONE [N]     N: position along the edge
 /widget float NAME [COL ROW]
 /widget size NAME COLS [ROWS]  0: wpmu chooses
@@ -27,7 +28,7 @@ Arrange the widgets a game offers (a game that speaks GMCP+): which ones show, w
 /widget fold|unfold NAME
 /widget lock|unlock NAME
 /widget title NAME on|off
-/widget tab NAME [GROUP]
+/widget tab NAME [WIDGET|off]  share a place with another widget
 /widget never|offer NAME       whether to suggest it
 /widget view immersive|widgets|text
 /widget show VIEW
@@ -45,9 +46,15 @@ Arrange the widgets a game offers (a game that speaks GMCP+): which ones show, w
 
 Each widget has a short key such as `a1`, shown in its title, so `/widget move a1 right` is enough. `/widget keys off` hides them, and so does `/hints off`.
 
-## The picker
+## The widgets menu
 
-`/widget` alone opens it. Up and Down choose, Space shows or removes the widget, Left and Right move it to another zone, `s` changes its style, `p` pins it, `v` changes the view, a short key such as `a1` jumps to that widget, and Esc closes.
+`/widget` alone, or the `Widgets ▾` button, opens a menu under the button with a row for each widget: the game's and your own. A check mark shows what is on. Click a row to switch it on or off; the menu stays open. Click outside it, or press Esc, Enter or `q`, to close it.
+
+Up and Down choose a row and Space switches it. Right, or a click on the `›` at the end of a row, opens that widget's other choices beside it (pinned, zone, style, and Immersive View for your own widgets); Left or Esc goes back. On a game's widget `s` changes its style and `p` pins it, `v` changes the view, and a short key such as `a1` jumps to that widget.
+
+## Your widgets in Immersive View
+
+A widget of your own can also show beside a game's immersive screen. Open its choices in the widgets menu and pick **Also in Immersive View, docked** or **floating**; pick the same one again to take it away. While the game's immersive screen is showing, the menu switches your own widgets only: the screen lays out the game's.
 
 ## Examples
 
@@ -79,6 +86,14 @@ Each widget has a short key such as `a1`, shown in its title, so `/widget move a
 ```
 
 `ID` is the name in the second column of `/widget`'s list.
+
+## The Widgets menu
+
+In the widgets view, and beside a game's immersive screen, **Widgets ▾** above the screen lists the game's widgets and your own; tick the ones to show.
+
+## Your widgets in Immersive View
+
+A widget of your own can also show beside a game's immersive screen: in **Widgets ▾**, set its box to **Immersive: docked** or **Immersive: floating** (**Immersive: off** takes it away).
 <!-- end -->
 
 ## See also

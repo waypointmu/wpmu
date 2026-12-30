@@ -10,7 +10,7 @@ only: tui
 
 Welcome to the wpmu wiki!
 
-**wpmu** is a terminal client for MUDs and other text games. It reads and runs TinyFugue scripts, so most `.tf` files, worlds, macros and triggers written for TinyFugue work in it, but wpmu is its own program: it is TinyFugue-compatible, it is not TinyFugue, and it is not made by the TinyFugue authors (see [[TinyFugue compatibility]]). On top of the familiar screen it adds panels and graphics driven by what the game sends, a console protocol for space-game consoles, restarts that keep your connections, and a remote-access server so you can carry your session to a phone.
+**wpmu** is a fully compatible TinyFugue-style client for MUDs and other text games. Its interface is like TinyFugue's and your `.tf` files, worlds, macros and triggers run as they are, so TinyFugue users are at home from the first line. It adds panels and graphics driven by what the game sends, a console protocol for space-game consoles, restarts that keep your connections, and a single-user remote relay so your sessions keep running and you can reach them from another terminal or the WaypointMU Client. It is called a waypoint because it can sit on a server between you and the game. See [[TinyFugue compatibility]] for the details.
 
 These pages are the same documentation you get inside wpmu with `/help`. They are written once, in the repository, and published here.
 
@@ -24,13 +24,13 @@ These pages are the same documentation you get inside wpmu with `/help`. They ar
 
 [[Worlds]], [[Worlds]], [[History and recall]], [[Logging]], [[Windows and the status line]], [[Key bindings]], [[Configuration and startup files]], [[Restarting without dropping connections]] and [[Updating wpmu]].
 
-## Keep your connections up: the squatter
+## Keep your connections up: the relay
 
-The [[Squatter]] holds your connections even when you close the terminal and lets the SquatClient apps attach to them. Three commands do it: see the [[Squatter quick start]]. Then [[Pairing devices]], [[Squatter security]] and [[Squatter troubleshooting]].
+The [[Remote relay]] holds your connections even when you close the terminal and lets other displays attach to them: another wpmu or the WaypointMU Client. Two commands start it: see the [[Relay quick start]]. Then [[Pairing devices]], [[Relay security]] and [[Relay troubleshooting]].
 
 ## Scripting
 
-[[The scripting language]] says what the TinyFugue language covers and how to load a script. [[Functions]] covers GMCP and MSDP data and the new commands, and [[TinyFugue compatibility]] lists what does not match.
+[[The scripting language]] says what the TfScript language covers and how to load a script. [[Functions]] covers GMCP and MSDP data and the new commands, and [[TinyFugue compatibility]] lists what does not match.
 
 ## Panels and graphics
 
