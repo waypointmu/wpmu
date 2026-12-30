@@ -89,9 +89,9 @@ usual "activity" notice; `/snoop mymud` again turns it off.
 
 ## Compatibility
 
-TinyFugue-compatible: this is TinyFugue's library file, unchanged.
+TinyFugue-compatible: it behaves as TinyFugue's library file of the same name.
 
 ## See also
 
 [[/trig and its shortcuts]], [[/hilite and /nohilite]], [[Aliases]], [[Mapping and speedwalking]], [[Tick timers]],
-[[The TinyFugue library]]
+[[The script library]]

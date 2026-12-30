@@ -70,7 +70,7 @@ What wpmu itself provides, with a pointer to the topic that explains it. Everyth
 
 ## Hooks that wpmu fires
 
-`GMCP` and `MSDP` — [[Hooks]]; `SQUAT_CONNECT`, `SQUAT_DISCONNECT` and `SQUAT_PAIR` — [[Squatter hooks]]. wpmu also fires `WORLD_RENAMED`, `WORLD_READY`, `WPMU_BOOT_DONE` and the `PANEL_*` events ([[Hooks]]), and TinyFugue's ordinary hooks, such as `CONNECT`, `DISCONNECT`, `LOGIN`, `ACTIVITY`, `BGTEXT`, `MORE`, `PROMPT` and `RESIZE`.
+`GMCP` and `MSDP` — [[Hooks]]; `SQUAT_CONNECT`, `SQUAT_DISCONNECT` and `SQUAT_PAIR` — [[Squatter hooks]]. wpmu also fires `WORLD_RENAMED`, `WORLD_READY`, `GTF_BOOT_DONE` and the `PANEL_*` events ([[Hooks]]), and TinyFugue's ordinary hooks, such as `CONNECT`, `DISCONNECT`, `LOGIN`, `ACTIVITY`, `BGTEXT`, `MORE`, `PROMPT` and `RESIZE`.
 
 ## Variables
 
@@ -81,7 +81,7 @@ What wpmu itself provides, with a pointer to the topic that explains it. Everyth
 | `screenreader`, `reader_bar`, `reader_collapse`, `reader_filter`, `reader_announce` | [[Screen-reader mode]] |
 | `headless_display` | [[Attaching to a headless wpmu]] |
 | `mudlet_lua_dir`, `/worldset` `lua_mode` | [[Mudlet compatibility]] |
-| `version`, `TFVERSION`, `TFLIBDIR`, `GTFLIBDIR`, `HOME`, `TERM` | [[wpmu variables]] |
+| `version`, `TFVERSION`, `TFLIBDIR`, `GTFLIBDIR`, `gtf_front`, `HOME`, `TERM` | [[wpmu variables]] |
 | `more`, `isize`, `wrap`, `wrapsize`, `visual`, `alert_attr`, `alert_time`, `textdiv`, `textdiv_str` | [[wpmu variables]] |
 
 ## Options and files

@@ -49,18 +49,9 @@ cleanly, as `/quit` does.
 The hook events `SIGHUP`, `SIGTERM`, `SIGUSR1` and `SIGUSR2` exist so that scripts which define them still load, but neither client fires
 them: you cannot catch these signals from a script.
 
-## Sending a signal: /signal
+## Sending a signal
 
-tf-lib's `/signal name` sends a signal to the client's own process, using the shell's `kill` command:
-
-| Command | Effect |
-|---|---|
-| `/signal` | lists the signal names the system knows |
-| `/signal HUP` | sends SIGHUP to the client itself |
-
-In a wpmu that can detach, `/signal HUP` does nothing and `/signal TERM` quits. In one that cannot, and for `/signal USR1` and the like,
-the signal ends the program. `/signal` is
-kept for TinyFugue scripts; you will rarely want it. See [[/signal]].
+TinyFugue's `/signal` is not included in the script library ([[/signal]]).
 
 ## The WaypointMU Client
 
@@ -70,8 +61,8 @@ stop it; the system's own shutdown ends it as it ends any app.
 ## Compatibility
 
 TinyFugue catches the interrupt key and asks what to do, suspends on Ctrl-Z, and fires the `SIGHUP`, `SIGTERM`, `SIGUSR1` and `SIGUSR2`
-hooks. WaypointMU treats Ctrl-C and Ctrl-Z as ordinary keys and does not fire the signal hooks. `/suspend`, the `RESIZE` hook and
-`/signal` work as in TinyFugue.
+hooks. WaypointMU treats Ctrl-C and Ctrl-Z as ordinary keys and does not fire the signal hooks. `/suspend` and the `RESIZE` hook work
+as in TinyFugue.
 
 ## See also
 

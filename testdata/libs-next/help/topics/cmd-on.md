@@ -1,36 +1,51 @@
 ---
 title: /on and /emit
-topics: /on, /emit
+topics: /on, /emit, emit(), event_data(), events, user events
 section: Commands
 order: 100
+since: wpmu 0.5.0, waypointmu-client 0.5.0
 ---
 # /on and /emit
 
-Named events of your own: one script announces something, any number of others react to it.
+Raise your own events from one script and handle them in others.
 
 ## Usage
 
 ```
-/on [-w<world>] name [pattern] = body
+/on [def options] name [pattern] = body
 /emit [-w<world>] name [data]
 ```
-
-## Details
-
-* `/on` defines a hook on the event `name`. It is short for `/def -h'user:name pattern' = body`, so `/list` shows it and `/undef` removes it. With `-w` it only reacts to events of that world.
-* `/emit` raises the event with the text `data` in the current world, or in the world named by `-w`. Inside the body, `event_data()` gives the data.
 
 ## Examples
 
 ```
-/on loot = /echo found: $[event_data()]
-/emit loot a silver key
+/on loot = /echo got: %*
+/on -p5 loot = /echo first
+/emit loot a ruby
+first
+got: a ruby
 ```
+
+The function `emit(name, data)` can pass lists and maps, and returns how many handlers ran:
+
+```
+/on hp = /echo hp is $[map_get(event_data(), "hp")]
+/def report = /test emit("hp", map_new("hp", 42))
+/report
+hp is 42
+```
+
+## Details
+
+* Unlike hooks, **every** matching handler runs, highest priority first.
+* In the body, `event_data()` is the value that was sent and `%*` is its text.
+* `/on` is short for `/def -h'user:name'`, so `/list`, `/undef`, `/purge`, `-p` and `-w` work on handlers.
+* An event raised from inside its own handler stops after eight levels.
 
 ## Compatibility
 
-An addition of the script engine. TinyFugue has no such command.
+Not in TinyFugue.
 
 ## See also
 
-[[/def]], [[/hook]], [[/trigger]]
+[[Hooks]], [[/hook]], [[/async and /await]], [[Lists, maps and containers]]

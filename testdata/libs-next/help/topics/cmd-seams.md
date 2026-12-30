@@ -3,10 +3,11 @@ title: /seams
 topics: /seams
 section: Commands
 order: 100
+since: wpmu 0.5.0, waypointmu-client 0.5.0
 ---
 # /seams
 
-Show which services the client provides to the script engine.
+List what the client connects to the scripting engine, and what it does not.
 
 ## Usage
 
@@ -16,19 +17,13 @@ Show which services the client provides to the script engine.
 
 ## Details
 
-Each line names a service, says whether it is present, and which commands and functions depend on it. A command that needs an absent service says it is not supported.
-
-## Examples
-
-```
-/seams
-/test echo(seam("mail"))
-```
+The list has one line for each part: the screen, the network, files, the shell, the web requests of `op_http()`, the translator of
+`op_translate()` and so on, with whether it is connected. It explains most `not supported by this client` messages.
 
 ## Compatibility
 
-An addition of the script engine. TinyFugue has no such command.
+Not in TinyFugue.
 
 ## See also
 
-[[/version]]
+[[/features]], [[Commands that are not supported]]

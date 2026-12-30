@@ -8,14 +8,10 @@ order: 20
 
 Find the symptom, then try the steps in order. When something is still wrong, [[Reporting a problem]] says what to send.
 
-## The client says TinyFugue compatibility is limited
+## Library commands such as /alias are missing
 
-The TinyFugue library (tf-lib) is not installed, so the commands it defines (`/alias`, `/tick`, `/grep`, the world shortcuts) are
-missing. Download it: `wpmu --fetch-libs` from a shell, or **Tools > Libraries** or `/fetch_libs` in the WaypointMU Client. See
-[[Libraries]].
-
-wpmu also checks the installed libraries at every start. A message that a library's file "no longer matches" means it was changed or
-damaged: remove that library's folder under `~/.wpmu/libs` and fetch it again.
+The standard script library is part of the program, so they are missing only when it was not loaded: `--safe` mode, or a
+`-L` folder or `GTFLIB` that holds something else. Start normally, and check `/eval /echo %TFLIBDIR`.
 
 ## I cannot connect
 
@@ -49,7 +45,7 @@ Variables are not saved by themselves. Put the `/set` lines, macros and worlds y
 
 ## A script from TinyFugue does not work
 
-1. `/load` it and read the messages. `no such command or macro` names what is missing: perhaps a library command, which needs tf-lib
+1. `/load` it and read the messages. `no such command or macro` names what is missing: perhaps a library command that needs `/require` ([[The script library]])
    (above).
 2. `/list name` shows a macro as the client has it.
 3. Check [[TinyFugue compatibility]] and [[Commands that are not supported]] for known differences.
@@ -106,7 +102,8 @@ Terminal.app). See [[keys]] and [[/bind and /unbind]].
 
 ## Ctrl-B and Ctrl-F do not scroll
 
-On the input line they move the cursor back and forward one character, as in TinyFugue. Use Page Up and Page Down to scroll. See
+They are not scrolling keys: by default they are not bound at all, and with `/require kb-tf.tf` they move the cursor one
+character. Use Page Up and Page Down to scroll. See
 [[keys]].
 
 ## The output stopped moving

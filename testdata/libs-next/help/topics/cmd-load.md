@@ -103,7 +103,7 @@ Only the first line ran the file; the other three found it already loaded.
 * `/exit` in a file stops loading it; see [[/exit]].
 * **`/require` and `/loaded`.** `/require` is `/load` for files that start with `/loaded token`. The token should be unique and contain
   no spaces; the file's own name is a good choice. A plain `/load` of the same file always runs it again.
-* **`-o` and `/require_once`.** `/load -o` remembers each file by its full path, so two files with the same name in different folders are not mixed up, and it skips a file loaded any way before (typed, by a startup file or by another script). `/require -o` passes `-o` on. `/require_once file` is `/load -o file`; it is a macro of the cairn-tf library.
+* **`-o` and `/require_once`.** `/load -o` remembers each file by its full path, so two files with the same name in different folders are not mixed up, and it skips a file loaded any way before (typed, by a startup file or by another script). `/require -o` passes `-o` on. `/require_once file` is `/load -o file`; it is a macro of the script library.
 * **The shortcuts** load a default file when you give none: `/loaddef` reads `~/tiny.macros`, `/loadtrig` `~/tiny.trig`, `/loadgag`
   `~/tiny.gag`, `/loadhilite` `~/tiny.hilite`, `/loadbind` `~/tiny.bind`, `/loadhook` `~/tiny.hook` and `/loadworld` `~/tiny.world`.
   These names come from the macros `MACROFILE`, `TRIGFILE` and so on; redefine one to change it. Given a file, they are the same as
@@ -119,4 +119,4 @@ Lua and JavaScript files are loaded with their own commands: [[/lua]] and [[/js 
 
 ## See also
 
-[[/save and related]], [[Startup files]], [[/exit]], [[Libraries]], [[The TinyFugue library]], [[Files and streams]]
+[[/save and related]], [[Startup files]], [[/exit]], [[Libraries]], [[The script library]], [[Files and streams]]

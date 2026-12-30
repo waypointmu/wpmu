@@ -74,11 +74,11 @@ See [[Timers and processes]].
 ## World types and logging in
 
 The world type you give with `/addworld -T` (or the shortcuts `/addlp`, `/adddiku`, `/addtelnet`) matters for one thing here: how the
-automatic login is sent. For a world of type `lp`, `diku` or `aber` (or a type starting with one of those and a dot), tf-lib's login
+automatic login is sent. For a world of type `lp`, `diku` or `aber` (or a type starting with one of those and a dot), the library's login
 answers the name prompt with your character name and then sends the password on its own line, instead of the TinyMUD-style
 `connect name password`. Those types also set `%lp` on when the world becomes current.
 
-For a world with no type, tf-lib watches the first prompts after connecting: a `login:` prompt makes it treat the world as a telnet world,
+For a world with no type, the library watches the first prompts after connecting: a `login:` prompt makes it treat the world as a telnet world,
 and a prompt ending in `?` or `:` makes it a prompt world. It tells you when it does this and suggests setting the type yourself.
 
 See [[Worlds]], [[/addtiny and the other world shortcuts]] and [[Connecting to a game]].

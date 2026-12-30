@@ -144,4 +144,4 @@ Type `/help` and a command's name, such as `/help /def`, to go straight to its p
 
 ## See also
 
-[[The scripting language]], [[Functions]], [[Special variables]], [[The TinyFugue library]], [[client]]
+[[The scripting language]], [[Functions]], [[Special variables]], [[The script library]], [[client]]

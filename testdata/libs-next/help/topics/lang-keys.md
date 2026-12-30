@@ -7,7 +7,7 @@ order: 150
 # Key bindings in scripts
 
 A key binding runs a macro when you press a key. In WaypointMU every editing key you know (Ctrl-A, the arrows, Esc b...) is itself a
-binding made by a script in the TinyFugue library, so you can list, replace or remove any of them, and keys you bind yourself work in
+binding made by a script in the standard library, so you can list, replace or remove any of them, and keys you bind yourself work in
 exactly the same way. This page is about doing that from a script; [[keys]] lists the keys your client has.
 
 ```
@@ -47,13 +47,7 @@ sequence the client uses for a key name, or an empty string if it has none.
 ## The library's bindings (kbbind.tf)
 
 The library file kbbind.tf, loaded at start-up, binds the sequences that common terminals send for each special key to a macro
-named after the key, and then gives those macros their jobs:
-
-```
-/def key_up = /kb_up_or_recallb
-/def key_ctrl_left = /dokey_wleft
-/def key_f1 = /help
-```
+named after the key, and gives those macros their jobs. [[keys]] lists them; they are modern ones, not TinyFugue's.
 
 So to change what a key does you redefine its `key_` macro and never touch the sequences:
 
@@ -83,54 +77,38 @@ The bound macros call small editing macros from kbfunc.tf, which you can use in 
 | `/dokey_bspc`, `/dokey_dch` | delete the character before or under the cursor |
 | `/dokey_bword`, `/dokey_dword` | delete the word before or after the cursor |
 | `/dokey_deol`, `/dokey_dline` | delete to the end of the line, or the whole line |
-| `/dokey_page`, `/dokey_pageback`, `/dokey_hpage`, `/dokey_hpageback`, `/dokey_line`, `/dokey_lineback` | scroll the output a page, half a page or a line |
-| `/dokey_pgup`, `/dokey_pgdn` | scroll back or forward a page |
+| `/dokey_recallb`, `/dokey_recallf`, `/dokey_searchb`, `/dokey_searchf` | recall and search history |
+| `/dokey_page`, `/dokey_pageback`, `/dokey_hpage`, `/dokey_hpageback` | scroll the output a page or half a page |
+| `/dokey_line`, `/dokey_lineback`, `/dokey_pgup`, `/dokey_pgdn` | scroll a line, or back and forward |
 | `/dokey_socketb`, `/dokey_socketf` | previous or next world |
 | `/kb_backward_kill_line`, `/kb_kill_word`, `/kb_backward_kill_word` | delete to the start of the line, or a word |
 | `/kb_capitalize_word`, `/kb_upcase_word`, `/kb_downcase_word` | change a word's case |
-| `/kb_transpose_chars` | swap the two characters at the cursor |
-| `/kb_last_argument` | insert the last word of the previous line |
-| `/kb_expand_line` | expand the macro at the start of the line |
-| `/kb_goto_match` | jump to the bracket matching the one at the cursor |
-| `/kb_collapse_space` | squeeze the spaces around the cursor into one |
-| `/kb_toggle_limit` | turn the output limit on or off |
-| `/kb_up_or_recallb`, `/kb_down_or_recallf` | move within a multi-row line, or recall history at its edge |
+| `/kb_transpose_chars`, `/kb_last_argument`, `/kb_expand_line` | swap characters, last argument, expand the line |
 
-The other `/dokey_` names (`/dokey_recallb`, `/dokey_searchb`, `/dokey_flush`...) call the built-in [[/dokey]] actions. Inside a
-binding, the [[Input line functions]] (`kbpoint()`, `kbgoto()`, `kbdel()`, `kbhead()`...) and [[/input and /grab]] work on the
-line being typed.
+Redefining a `dokey_` or `kb_` macro warns; redefine the `key_` macro that calls it.
 
-## Repeat counts
+## Other key sets
 
-Esc followed by digits sets `%kbnum`, a count for the next key (Esc 5 then Ctrl-D deletes five characters). The editing macros
-read it as `kbnum`, so your own bindings can too:
+| file | gives |
+|---|---|
+| `/require kb-tf.tf` | TinyFugue's own bindings |
+| `/require kb-emacs.tf` | Emacs style, with mark and cut |
+| `/require kb-bash.tf` | bash style |
+| `/require kbregion.tf` | cut and paste in the input line |
 
-```
-/def -b'^[s' = /for i 1 $[kbnum ? kbnum : 1] /send search
-```
+`/defaultkeys off` removes the library's bindings, `on` restores them.
 
-Esc `-` starts a negative count. `%max_kbnum` (999) caps it.
+<!-- gui -->
+## The WaypointMU Client's keyboard style
 
-## Other key files
-
-The library has alternatives you can load with [[/load and related]]: `kb-emacs.tf` (more Emacs-style keys, such as Ctrl-H prefixes
-for help), `kb-old.tf` (the key layout of TinyFugue before version 5), `kb_badterm.tf` (for terminals that send unusual Home, End,
-Insert and Page sequences) and `kb-os2.tf`. `kb-bash.tf` is the default set again.
-
-## In each client
-
-* **wpmu** passes every key your terminal sends through these bindings, exactly as described.
-* **The WaypointMU Client** has its own editing keys. A key that a script has bound runs its macro instead, with the input line as
-  the line being edited; any other key keeps the window's meaning. Ctrl-letter, Alt-letter (sent as `^[` and the letter), F1 to F12,
-  the arrows, Home, End, Insert, Delete, Page Up and Page Down can be bound this way, with or without Alt; Cmd keys and Ctrl with a
-  function or arrow key never reach the bindings.
+`/keyboard auto|pc|mac|tf` chooses which default bindings the window keeps: `pc` leaves Ctrl-A, Ctrl-F and Ctrl-Y to the window,
+`mac` and `tf` keep the defaults. `auto` follows your system. `/keyboard` alone says which is in force.
+<!-- end -->
 
 ## Compatibility
 
-`/bind`, `/def -b`, `/def -B`, `keycode()`, `%kbnum` and the library's key files are TinyFugue-compatible. WaypointMU does not
-refuse a binding that is a prefix of another (TinyFugue does): the longer one wins when you type it. Key names for `-B` and
-`keycode()` use xterm's sequences rather than your terminal's description.
+Binding is TinyFugue-compatible; the default keys differ. See [[TinyFugue compatibility]].
 
 ## See also
 
-[[/bind and /unbind]], [[/dokey]], [[Input line functions]], [[keys]], [[History]], [[The TinyFugue library]]
+[[/bind and /unbind]], [[keys]], [[/dokey]], [[Startup files]]

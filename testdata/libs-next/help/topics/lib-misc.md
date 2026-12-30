@@ -6,32 +6,12 @@ order: 200
 ---
 # Other library files
 
-The smaller files of the TinyFugue library, in alphabetical order. Load one with `/require name.tf` unless it says it is loaded at
-startup. The main files have pages of their own; see [[The TinyFugue library]].
-
-## changes.tf: /changes (loaded at startup)
-
-```
-/changes [version]
-```
-
-Meant to show what changed in a TinyFugue version (the current one by default), read from a `CHANGES` file in the library folder.
-The library as WaypointMU downloads it has no such file, so `/changes` reports that it cannot open it. For what changed in
-WaypointMU, see the client's own release notes ([[client]]).
-
-## color.tf: colour variables (loaded at startup)
-
-Sets variables that hold raw terminal colour codes: `start_color_red`, `start_color_bgblue`, `start_color_brightgreen` and the
-other basic and bright colours, `start_color_rgbRGB` and `start_color_bgrgbRGB` for the 6x6x6 colour cube (each of R, G, B from 0
-to 5), `start_color_gray0` to `start_color_gray23`, and `end_color` to go back to normal. `/color_off` removes them all and
-`/color_on` sets them again.
-
-These are for scripts that build text containing raw escape codes. For your own highlighting, display attributes are simpler and
-work the same in both clients: `/echo -aCred text`, `@{Cred}` in text. See [[Display attributes and colours]].
+The smaller files of the script library, in alphabetical order. Files marked "on first use" need nothing from you; load the others
+with `/require name.tf`. The main files have pages of their own; see [[The script library]].
 
 ## kbregion.tf: cut and paste on the input line
 
-Binds keys for marking part of the input line and copying it:
+Load it with `/require kbregion.tf`. It binds keys for marking part of the input line and copying it:
 
 | Keys | Command | Does |
 |---|---|---|
@@ -53,12 +33,6 @@ Binds keys for marking part of the input line and copying it:
 
 The buffer now holds `hello`. A mark at the very start of the line does not count, so start a region from position 1 or later.
 
-## kbstack.tf: put a line aside
-
-Lets you put a half-typed line aside, type something else, and bring it back. Esc Down (`/kb_push`) saves the input line on a
-stack and clears it; Esc Up (`/kb_pop`) brings back the line saved last. Give a number first (the `kbnum` prefix) to use one of
-several separate stacks. Popping an empty stack says `% kb_pop: Keyboard stack 0 is empty.`
-
 ## pcmd.tf: marking a command's output
 
 For servers that have the `OUTPUTPREFIX` and `OUTPUTSUFFIX` commands (most TinyMUD-family servers), these make the game print a
@@ -74,15 +48,15 @@ unique marker line before and after the output of one command, so a trigger can 
 The markers are in the variables `outputprefix` and `outputsuffix` (for example `<pre:1:4714987698>`); `/pcmd` makes new ones after
 each use. `watch.tf` and `/qmud` ([[Quoting helpers]]) are built on it.
 
-## psh.tf: /psh
+## /psh
 
 ```
 /psh [command]
 ```
 
-Runs a command with your own login shell (the `SHELL` environment variable) instead of `/bin/sh`, as an interactive shell, so your
-shell's aliases and settings apply. With no command, or when `SHELL` is `/bin/sh`, it is the same as `/sh`. Shell commands work only
-in wpmu, not in the WaypointMU Client. See [[/sh and /sys]].
+Runs a command with your own login shell (the `SHELL` environment variable) instead of `/bin/sh`, so your shell's aliases and
+settings apply. It is part of the standard library. Shell commands work only in wpmu, not in the WaypointMU Client. See
+[[/sh and /sys]].
 
 ## relog.tf: /relog
 
@@ -93,41 +67,13 @@ in wpmu, not in the WaypointMU Client. See [[/sh and /sys]].
 Starts logging to a file, but first writes into it the lines you have already received, as `/recall` would show them. For example
 `/relog game.log 200` copies the last 200 lines and then keeps logging. See [[/log]] and [[/recall]].
 
-## savehist.tf: keeping histories between sessions
+## Keeping history between sessions
 
-Saves your histories to files and loads them again next time, so `/recall` and the input history reach back past a restart.
-
-| Command | Does |
-|---|---|
-| `/save_histories [-l] [-g]` | save your input history, every world's history, and the local (`-l`) and global (`-g`) histories |
-| `/load_histories` | load every saved history |
-| `/save_history -i` (or `-l`, `-g`, `-wworld`) | save one history |
-| `/load_history -i` (or `-l`, `-g`, `-wworld`) | load one history |
-
-The files go in the folder named by `savehist_dir` (default `~/tf-hist`); set it before loading the file to use another. Each save
-adds only the lines since the last save, and trims the file when it grows past the history size. The commands use shell programs
-(`mkdir`, `wc`, `tail`, `chmod`), so they work only in wpmu. A common setup is `/load_histories` in your startup file and
-`/save_histories` before you quit.
-
-`/loadhist` (part of the standard library, always there) is the general form: `/loadhist [options] [file]` reads each line of a
-file into a history, taking the same options as `/recordline` (`-i`, `-l`, `-g`, `-wworld`, `-t`) to choose which. Without a file
-name it reads the file named by `LOGFILE`. See [[/recordline]] and [[History]].
-
-## self.tf: /self
-
-`/load self.tf` defines `/self`, a macro that prints its own definition: a small puzzle showing how quoting and substitution fit
-together. It is not useful in play.
-
-## spc-page.tf: Space to page
-
-```
-/load spc-page.tf
-```
-
-Makes the space bar scroll one page while output is paused at a `--More--` prompt, and type a space as usual otherwise. Only wpmu
-pauses output that way; in the WaypointMU Client the window scrolls instead. See [[Screen, paging and scrolling]].
+TinyFugue's `savehist.tf` is not included: keeping history is the client's job. `/require savehist.tf` only says it was removed.
 
 ## stack-q.tf: stacks and queues of words
+
+Loaded on first use.
 
 | Command | Does |
 |---|---|
@@ -137,7 +83,6 @@ pauses output that way; in the WaypointMU Client the window scrolls instead. See
 | `/dequeue [variable]` | take the first word off and return it |
 
 ```
-/require stack-q.tf
 /push apple
 /push pear
 /echo $(/pop)
@@ -150,11 +95,12 @@ one
 
 ## textencode.tf: /textencode and /textdecode
 
+Loaded on first use; any alphabet works.
+
 `/textencode text` turns every character that is not a letter or digit into `_` followed by its character code and `_`, giving a
 string that is safe as part of a variable or macro name. `/textdecode` turns it back.
 
 ```
-/require textencode.tf
 /echo $(/textencode hello world!)
 hello_32_world_33_
 /echo $[textdecode("hello_32_world_33_")]
@@ -174,14 +120,12 @@ list is hidden) and, when a name you watch for appears, prints `# name has conne
 alone lists the names; `/unwatch -a` clears them all. Names ignore case.
 
 ```
-/require watch.tf
 /watch Bob
 /watch
 % You are watching for: bob|
 ```
 
-It needs a server with `WHO`, `OUTPUTPREFIX` and `OUTPUTSUFFIX` (TinyMUD-family servers). Each use may also print a harmless
-warning about `"%1"` in an expression; the file predates that check.
+It needs a server with `WHO`, `OUTPUTPREFIX` and `OUTPUTSUFFIX` (TinyMUD-family servers). Names are matched whole.
 
 ## world-q.tf: jumping to worlds with new text (loaded at startup)
 
@@ -189,20 +133,19 @@ Keeps a queue of the worlds that have received text while in the background. Esc
 none is waiting it goes back to the world you were in before. `/to_active_world` does the first part only, and
 `/list_active_worlds` shows the queue (`% No active worlds.` when it is empty). See [[/fg and /bg]].
 
-## Other files in the folder
+## Other files
 
-* `factoral.tf` and `hanoi.tf` are small example scripts (`rfact()`/`/ifact` compute factorials; `/hanoi n` solves the Towers of
-  Hanoi by sending poses to the game).
-* `cylon.tf` and `testcolor.tf` are colour demonstrations; `/load testcolor.tf` prints the colours your screen can show.
 * `activity_status.tf` and `activity_status2.tf` change the status line to show the worlds with new text; see
   [[The status line]].
 * `kbbind.tf`, `kbfunc.tf` and the `kb-` files set up keys; see [[Key bindings in scripts]].
-* `local-eg.tf` is an example `local.tf`, and `tfrc` an example startup file; see [[Startup files]].
+
+TinyFugue's `changes.tf`, `color.tf`, `kbstack.tf`, `spc-page.tf`, `self.tf`, `rwho.tf`, `finger.tf`, `spell.tf` and its example
+files are not included, so there is no `/color_on` or `/color_off`. Colour your own text with display attributes (`/echo -aCred text`): [[Display attributes and colours]].
 
 ## Compatibility
 
-TinyFugue-compatible: these are TinyFugue's library files, unchanged.
+These commands behave as TinyFugue's do, except where this page says otherwise.
 
 ## See also
 
-[[The TinyFugue library]], [[Key bindings in scripts]], [[History]], [[Display attributes and colours]]
+[[The script library]], [[Key bindings in scripts]], [[History]], [[Display attributes and colours]]

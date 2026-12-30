@@ -30,7 +30,7 @@ The [[Remote relay]] holds your connections even when you close the terminal and
 
 ## Scripting
 
-[[The scripting language]] says what the TinyFugue language covers and how to load a script. [[Functions]] covers GMCP and MSDP data and the new commands, and [[TinyFugue compatibility]] lists what does not match.
+[[The scripting language]] says what the TfScript language covers and how to load a script. [[Functions]] covers GMCP and MSDP data and the new commands, and [[TinyFugue compatibility]] lists what does not match.
 
 ## Panels and graphics
 

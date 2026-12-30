@@ -53,8 +53,8 @@ The command can be anything you could put in a macro body: a slash command, or t
 
 ## Compatibility
 
-TinyFugue-compatible: this is TinyFugue's library file, unchanged.
+TinyFugue-compatible: it behaves as TinyFugue's library file of the same name.
 
 ## See also
 
-[[/repeat]], [[/ps]], [[/kill]], [[Time functions]], [[Tick timers]], [[The TinyFugue library]]
+[[/repeat]], [[/ps]], [[/kill]], [[Time functions]], [[Tick timers]], [[The script library]]

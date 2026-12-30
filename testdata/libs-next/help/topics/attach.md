@@ -56,7 +56,7 @@ itself (any wpmu with `squatter=on` does the same, its own terminal counted as o
   need (`%squatter_caps`, default `ceiling`: truecolor). Each display then shows the nearest colours
   it has: a GUI the exact ones, a 256-colour terminal the nearest of its 256, a 16-colour one the
   nearest of 16. Set `squatter_caps=tui` (or `host`) for a game that misbehaves.
-- **Window size**: `%squatter_naws` picks whose width the game is told.
+- **Window size**: `%squatter_naws` picks whose width the game is told, unless you set one with `/wrap N` or `/set wrapsize=N`: that width is told instead ([[The width the game is told (NAWS)]]).
 - **Window layout**: each display keeps its own: panels you move, dock, tab or hide on one display
   stay where they were on the others, and the engine remembers each display's layout of each world
   for the next time that device attaches. `^X` keys and `/winnav` act on the display you press them

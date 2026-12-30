@@ -63,7 +63,7 @@ Gagged lines are kept in history too; `/recall` shows them only when you ask for
 
 ## The input history while typing
 
-Up and Down (or Ctrl-P and Ctrl-N) step through the lines you typed. Esc p and Esc n search backward and forward for a line that
+Up and Down step through the lines you typed, and Ctrl-R searches back. Esc p and Esc n search backward and forward for a line that
 starts with what you have typed so far, and Esc < and Esc > jump to the oldest and newest line. A line identical to the one
 before it is recorded once. These keys are bindings to [[/dokey]] actions (`recallb`, `recallf`, `searchb`, `searchf`, `recallbeg`, `recallend`), so you
 can move them: [[Key bindings in scripts]].
@@ -96,7 +96,8 @@ history drops its oldest lines.
   box's own Up and Down and its history browser (Ctrl-R) keep the window's own list of what you typed per tab. Its output window
   has its own scrollback and search.
 
-The library file savehist.tf can save the input history to a file and read it back (`/loadhist`): [[Other library files]].
+TinyFugue's savehist.tf is not included: keeping history between sessions is the client's job, not a script's. `/require
+savehist.tf` only says so. To copy recalled lines into a log, use `/relog` ([[Other library files]]).
 
 ## Compatibility
 

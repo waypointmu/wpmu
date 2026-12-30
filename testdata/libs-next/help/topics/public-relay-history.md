@@ -45,7 +45,7 @@ With `relay_history_upload` on, every `relay_history_checkpoint_seconds`, and wh
 * A session that ended is sent to its last byte, then closed, and only then is its disk copy deleted. A session the relay lost in a crash is found when the relay next starts, and sent once from the disk copy.
 * Refusals are not hidden: the data layer saying its copy is closed or history is not stored stops that session's upload; a full quota keeps the text and tries again after a wait; a chunk that is too big is cut in half; other errors are tried again, waiting longer each time up to five minutes. Each is counted and logged.
 
-The WaypointMU Client and the web client read the data layer's copy with the account's key.
+The web client reads the data layer's copy with the account's key. The WaypointMU Client will too, coming with the cloud services; it does not today.
 
 ## See also
 

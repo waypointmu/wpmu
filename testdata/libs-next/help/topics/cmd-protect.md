@@ -3,34 +3,50 @@ title: /protect and /lockset
 topics: /protect, /lockset
 section: Commands
 order: 100
+since: wpmu 0.5.0, waypointmu-client 0.5.0
 ---
 # /protect and /lockset
 
-Keep scripts with fewer rights from changing names and settings you rely on.
+Stop lower-ranked scripts from changing, using or seeing a name of yours.
 
 ## Usage
 
 ```
-/protect -l open|hook|lock|private[:lane] [-core] [-lib name] [-export] [name...]
-/lockset [-tighten] name=value
+/protect -l level[:lane] [-core] [-lib name] [-export] [name...]
+/lockset name
+```
+
+## Levels
+
+| level | lower ranks |
+|---|---|
+| `open` | may do anything (but `untrusted` cannot replace your names) |
+| `hook` | may add their own definition for their own use, not change yours |
+| `lock` | may use it, not change it |
+| `private` | do not see it: it behaves as not defined |
+
+## Example
+
+`/lockset` keeps a global variable from being changed by scripts with lower rights. It does not stop you:
+
+```
+/set zz=1
+/lockset zz
+/set zz=2
+/set zz
+% zz=2
 ```
 
 ## Details
 
-* `/protect` sets how far a lower lane may go with a name: `open` anything, `hook` define its own of the name, `lock` only see and call it, `private` not even see it. `-export` marks a private library's macro as callable from outside.
-* `/lockset` sets a variable and locks the setting.
-
-## Examples
-
-```
-/protect -l lock greet
-/lockset restrict=shell
-```
+* `:lane` names the highest rank the rule applies to; without it, every rank below yours.
+* `-core` means every built-in command, `-lib name` everything in a library, and `-export name` lets lower ranks call a macro
+  with your rights (it must check what it is given).
 
 ## Compatibility
 
-An addition of the script engine. TinyFugue has no such command.
+Not in TinyFugue.
 
 ## See also
 
-[[/lane]], [[/set]], [[/restrict]]
+[[Script security]], [[/lane, /allow and /deny]]

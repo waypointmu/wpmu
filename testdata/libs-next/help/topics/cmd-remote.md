@@ -20,7 +20,11 @@ Let a tool on this computer, such as Claude Code, look into the running client, 
 ## What it allows
 
 * **inspect**: a program on this computer that holds the token can read your worlds' text, screens and traffic. Passwords are removed.
-* **act**: it can also send lines to your games and operate the client.
+* **act**: it has FULL CONTROL: it can also send lines to your games, operate the client (click, type, keys, menus, commands) and run Lua, JavaScript and TfScript code in your worlds with every capability, without prompts. Every acting call is written, with what it asked, to the activity log in `~/.wpmu/remote-control/`. Only allow it on your own computer.
+
+## What inspect shows
+
+Besides the text, screens and traffic: the client's own structure as a tree you can read by path (worlds, windows, widgets, packages, settings, variables, permissions, the Developer Tools data), what the window actually drew (elements, boxes, what is hidden and why, the accessibility tree), and the errors the window itself raised. Passwords, tokens and anything named like one are removed. Scripts you allow can read the same tree with `wpmu.state` (permission `state:read`, official extensions only).
 
 It listens on this computer only (127.0.0.1), on port
 <!-- tui -->

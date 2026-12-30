@@ -20,12 +20,16 @@ Start your own copy of one file of an installed library, so you can change it wi
 ## Examples
 
 ```
-/override tf-lib/bind.tf
-% Copied /usr/local/share/waypointmu/libs/tf-lib/bind.tf to
-% /home/me/.wpmu/lib/tf-lib/bind.tf.
+/override cairn-gtf/LICENCE
+% Copied .../pkgs/cairn-gtf/0.1.0/LICENCE to
+% /home/me/.wpmu/lib/cairn-gtf/LICENCE.
 % Edit it there; it is loaded instead of the installed file from the
-% next start (or /load bind.tf).
+% next start.
 ```
+
+cairn-gtf's scripts come as one packed file, so change what it does by redefining its macros in your startup file. The standard
+library is part of the program, so `/override` does not copy it: put your own copy of one of its files in `~/.wpmu/lib/gtflib/`
+yourself and it is found first.
 
 ## Details
 

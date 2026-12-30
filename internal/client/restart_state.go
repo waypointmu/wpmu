@@ -447,6 +447,12 @@ func (c *Client) restore(r *Restoration) error {
 	if err := r.optional(secClient, &cl); err != nil {
 		return err
 	}
+	// wpmu 0.4.x ran another script engine, whose state this one cannot read. Refusing here fails the
+	// rehearsal, so the old process keeps running and shows this.
+	if bytes.HasPrefix(es.State, []byte(`{"magic":"gtfparser-state"`)) {
+		return errors.New("a wpmu 0.4.x session cannot be carried into this version. " +
+			"To finish the upgrade, /save anything you only typed here (macros), then /quit and start wpmu again")
+	}
 	// the interpreter first: worlds, macros, variables, histories
 	if err := c.setupLibDir(); err != nil {
 		c.echoLine("% " + err.Error())

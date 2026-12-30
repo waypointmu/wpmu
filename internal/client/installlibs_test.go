@@ -29,7 +29,7 @@ func TestInstallLibsWithNothingToInstallSaysSo(t *testing.T) {
 }
 
 // An installer hands over every file the person chose; the one for the desktop client goes in with the
-// libraries wpmu uses, and wpmu's own view of its libraries leaves it out.
+// libraries wpmu uses. wpmu is a WaypointMU client too (libs.go), so its view lists both.
 func TestInstallLibsTakesAnyPlatform(t *testing.T) {
 	t.Setenv("WPMU_REPOSITORY", "")
 	t.Setenv("WPMU_REPOSITORY_ROOT", "")
@@ -68,7 +68,7 @@ func TestInstallLibsTakesAnyPlatform(t *testing.T) {
 		t.Fatalf("%+v", idx)
 	}
 	lf, _ := newLibs(home).Lock()
-	if len(lf.Libs) != 1 || lf.Libs["tf-lib"].Version != "5.0.8" {
+	if len(lf.Libs) != 2 || lf.Libs["tf-lib"].Version != "5.0.8" {
 		t.Fatalf("wpmu's libraries: %+v", lf.Libs)
 	}
 	out.Reset()

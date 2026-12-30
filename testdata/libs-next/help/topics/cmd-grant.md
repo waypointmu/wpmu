@@ -1,34 +1,31 @@
 ---
-title: /grant
+title: /grant and /export
 topics: /grant
 section: Commands
 order: 100
+since: wpmu 0.5.0, waypointmu-client 0.5.0
 ---
-# /grant
+# /grant and /export
 
-Answer for yourself what a loaded script is allowed to do.
+Give a jailed script a right, or let it show one name to the outside.
 
 ## Usage
 
 ```
 /grant [-d] [-w<world>] script permission...
+/export name
 ```
 
 ## Details
 
-Gives the loaded script the named permissions, such as `fs:read` or `script.lua`. With `-d` it denies them. With `-w` the answer holds for one world only. Only you, or a system or administrator file, can grant.
-
-## Examples
-
-```
-/grant mytriggers.tf fs:read
-/grant -d mytriggers.tf script.lua
-```
+* `/grant` gives a permission to a script loaded with `/load -jail`; `-d` takes it back.
+* Inside a jail, `/export name` makes a macro visible outside it.
+* Typed by you, `/export name` marks a variable for shell commands, as in TinyFugue.
 
 ## Compatibility
 
-An addition of the script engine. TinyFugue has no such command.
+`/grant` is not in TinyFugue.
 
 ## See also
 
-[[/script]], [[/lane]], [[/restrict]]
+[[Script security]], [[/lane, /allow and /deny]], [[/load and related]]

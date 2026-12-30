@@ -17,7 +17,7 @@ wpmu -r [-d] [pid|name]
 |---|---|
 | `world` | connect to this saved world when the start is finished |
 | `host port` | connect to this address, as `/connect host port` does |
-| `-L<dir>` | use `<dir>` as the TinyFugue library folder instead of the installed or built-in one |
+| `-L<dir>` | use `<dir>` as the standard library folder instead of the built-in one |
 | `-f` | do not load your startup file (`~/.tfrc` and its alternatives) |
 | `-c<cmd>` | run a command at startup, after your startup file; repeat the option for more commands |
 | `-n` | do not connect automatically |

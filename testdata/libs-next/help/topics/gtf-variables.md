@@ -12,10 +12,11 @@ only: tui
 
 | variable | holds |
 |---|---|
-| `version` | wpmu's version line, for example `WaypointMU version 0.0.2 (wpmu), compatible with TinyFugue 5.0 beta 8` |
-| `TFVERSION` | the TinyFugue release wpmu is compatible with (`5.0 beta 8`); what `/ver` returns |
-| `TFLIBDIR` | the folder of the standard library files (`tf/` in the library) |
+| `version` | wpmu's version line, for example `WaypointMU version 0.5.0 (wpmu)` |
+| `TFVERSION` | the version of the engine; what `/ver` returns |
+| `TFLIBDIR` | the folder of the standard library's files |
 | `GTFLIBDIR` | the folder of wpmu's own scripts and demos |
+| `gtf_front`, `gtf_platform`, `gtf_os` | `tui`, `terminal` and your system; scripts test them |
 | `HOME` | your home folder |
 | `TERM` | your terminal type, from the environment |
 
@@ -39,7 +40,7 @@ These are TinyFugue variables that wpmu reads and obeys. wpmu looks at them each
 | `alert_time` | 5 | how many seconds it stays |
 | `virtscreen` | on | one window per world. `off` shares one window between all worlds. Setting it prints a warning that it is undocumented and may be removed |
 
-At startup wpmu sets `wrapsize` to the width of your terminal minus one and `visual` on. If you resize the window it follows.
+At startup wpmu sets `wrapsize` to the width of your terminal minus one and `visual` on. If you resize the window it follows. With `wrap` on, `wrapsize` is also the width the game is told (NAWS); a width you set with `/wrap N` or `/set wrapsize=N` replaces the terminal's, and `/set wrap=off` gives the terminal's back: [[The width the game is told (NAWS)]].
 
 ## Terminal
 

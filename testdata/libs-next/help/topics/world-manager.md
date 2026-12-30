@@ -44,7 +44,7 @@ Choose the relay's name to see its settings:
 * **Open new worlds on** the relay: a plain `/connect` and Quick connect then open worlds there instead of on this computer (`/connect -r` and `-L` still choose for one connection; see [[/connect]]);
 * **Pair again...**: a new code, address or name; the relay keeps its place, its worlds and your shortcuts to them;
 * **Reconnect** when the link is down, and **Forget this relay** (the relay keeps running its sessions; unpair this device there with `/relay unpair`);
-* the settings every relay shares: reconnecting by itself after sleep or a network drop, and how TinyFugue relays show gagged lines. Keeping relay text on this computer and asking relays to compress the link are in [[Relay history and link compression]].
+* the settings every relay shares: reconnecting by itself after sleep or a network drop, and how TfScript relays show gagged lines. Keeping relay text on this computer and asking relays to compress the link are in [[Relay history and link compression]].
 
 ## A relay's worlds
 

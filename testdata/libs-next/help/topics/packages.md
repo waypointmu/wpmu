@@ -101,6 +101,14 @@ A game can offer its own Mudlet package when you connect (Mudlet calls this `Cli
 `/set mudlet_push=ask` sets it for every world, `/worldset mymud mudlet_push=ask` for one. An offer must be an https address. The same version is not installed twice.
 <!-- end -->
 
+<!-- gui -->
+### What the game signed installs by itself
+
+A game can sign its WaypointMU packages with its own certificate. When every package it offers is signed and approved by the certificate of the very game address you are connected to, the desktop client installs and updates them without asking, and prints what it downloads and installs. **Preferences > Security > Install this game’s signed packages automatically** (on by default, and per world) turns this off.
+
+You are still asked about anything unsigned or signed by others, an expired or revoked certificate, more than the sandbox allows, a changed publisher key, and a package you removed or declined before.
+<!-- end -->
+
 ## See also
 
 [[/package]], [[/mudletrepo]], [[Mudlet compatibility]], [[Extensions]], [[Security and permissions]].

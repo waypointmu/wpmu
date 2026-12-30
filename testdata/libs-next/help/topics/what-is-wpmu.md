@@ -41,4 +41,4 @@ Connections are modern too: telnet with GMCP, MSDP, MSSP, MCCP2, NAWS, TTYPE/MTT
 * `/help <name>` shows a topic: `/help def`, `/help strlen`, `/help triggers`.
 * If a name is not a topic, `/help` searches every topic for it and lists the matches.
 * [[Command reference]] lists every command and [[Functions]] every function. The commands only wpmu has are in [[wpmu's own commands|Commands and variables index]].
-* `/help copyright` prints the licence of wpmu and the copyright notice of the tf-lib library.
+* `/help copyright` prints the licence of wpmu and the copyright notices of the script library.

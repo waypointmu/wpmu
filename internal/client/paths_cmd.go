@@ -5,6 +5,7 @@ package client
 import (
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -99,6 +100,45 @@ func (c *Client) shadowNotes() {
 	}
 }
 
+// retiredLibs are the libraries earlier releases loaded and this one does not.
+var retiredLibs = []string{"tf-lib", "cairn-tf"}
+
+// retiredOverrideNote says, once, that the person's own files of a retired library (/override) no
+// longer load. The files stay where they are; what was said is kept in the data folder, so it is
+// said again only if the list changes.
+func (c *Client) retiredOverrideNote() {
+	data := wpmuHome(c.cfg.HomeDir)
+	var files []string
+	for _, id := range retiredLibs {
+		_ = filepath.WalkDir(filepath.Join(data, "lib", id), func(p string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && !strings.HasPrefix(d.Name(), ".") {
+				files = append(files, p)
+			}
+			return nil
+		})
+	}
+	if len(files) == 0 {
+		return
+	}
+	said := filepath.Join(data, "overrides.retired")
+	list := strings.Join(files, "\n") + "\n"
+	if b, err := os.ReadFile(said); err == nil && string(b) == list {
+		return
+	}
+	own := "~/.wpmurc"
+	for _, rc := range c.rcFiles() {
+		if rc.Starter == "shared" && len(rc.Paths) > 0 {
+			own = rc.Paths[0]
+		}
+	}
+	c.echoLine("% wpmu no longer loads tf-lib or cairn-tf, so your own copies of their files (/override) have no effect:")
+	for _, f := range files {
+		c.echoLine("%   " + f)
+	}
+	c.echoLine("% They are kept. To keep a change you made, copy those definitions into " + own + ".")
+	_ = os.WriteFile(said, []byte(list), 0o644)
+}
+
 // InstallLibsMain is `wpmu --install-libs [--system] [dir|file...]`: the signed package files named
 // (or found in the folders named) are installed for everyone who reads the folder, checked against the
 // built-in root's signatures, with no network. It is what an installer runs. A package is installed
@@ -184,6 +224,10 @@ func InstallLibsMain(cfg Config, args []string, out io.Writer) int {
 	}
 	for _, d := range done {
 		fmt.Fprintf(out, "installed %s in %s\n", d, target)
+		// installing takes a release for any program; say so when this one will not load it
+		if name, ver, _ := strings.Cut(d, " "); !system && needKnown(name) && !libPresent(cfg, name) {
+			fmt.Fprintf(out, "wpmu: but this wpmu cannot use %s %s: it is for another program or version, or outside %s\n", name, ver, needFor(name).Range)
+		}
 	}
 	if len(done) == 0 {
 		fmt.Fprintln(out, "the packages are already installed")

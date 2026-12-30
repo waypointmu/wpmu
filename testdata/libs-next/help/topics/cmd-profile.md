@@ -3,33 +3,34 @@ title: /profile
 topics: /profile
 section: Commands
 order: 100
+since: wpmu 0.5.0, waypointmu-client 0.5.0
 ---
 # /profile
 
-Measure which macros use the time.
+Find out where your scripts spend their time.
 
 ## Usage
 
 ```
-/profile on|off|reset|report [-s total|own|calls|statements|tries|name]
+/profile [on | off | reset | report]
 ```
 
-## Details
-
-Turn profiling `on`, use the client, then ask for the `report`. `-s` chooses the sort order. `off` stops measuring and keeps the figures; `reset` discards them.
-
-## Examples
+## Example
 
 ```
+/def w = /test 1+1
 /profile on
-/profile report -s own
-/profile off
+/w
+/profile report
 ```
+
+The report lists, for each script and macro, the number of calls, the time, the statements run, and for triggers how often they
+were tried and matched.
 
 ## Compatibility
 
-An addition of the script engine. TinyFugue has no such command.
+Not in TinyFugue.
 
 ## See also
 
-[[/script]], [[/list]]
+[[Debugging scripts]], [[/script and /unload]]

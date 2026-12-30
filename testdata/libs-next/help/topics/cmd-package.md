@@ -80,12 +80,19 @@ A package is installed once into your **library** and runs where you **activate*
 
 Names with spaces go in quotes: `/package info "My Gui"`.
 
+## Package names
+
+Lists show each package by its short name, the last part of its id: `help` for `c/waypointmu/help`. `/package info` shows the whole id, and so does a list when two packages in it share a short name. Any command takes the short name or the whole id; when a short name fits more than one package you are asked for the whole id.
+
+Lists fit the width of the window: where there is no room, long entries are shortened and the less important columns left out, so make the window wider, or use `/package info`, to see everything.
+
 ## Details
 
 * Worlds attached from a relay are no different: `/package` there installs on this computer and runs the package here. Packages that run on the relay itself are managed on the relay.
 * Mudlet packages carry no signature. Before one is installed or added to a world you are told so and shown where it came from; nothing happens until you answer `/package yes`. A newer question replaces an unanswered one.
 * WaypointMU packages are installed only when the registry's signed list names that exact release.
 * A package's scripts may read and write only its own folder unless you grant more.
+* A panel's title names the package it came from only when nothing vouches for that package: it is not official, not signed by WaypointMU and not signed by the game that sent it. In wpmu `/set panel_package_names=always` or `never` changes that (unset is the default). In the WaypointMU Client it is **Preferences > Display > Panel titles > Package name on panel titles**: **Unverified packages only** (the default), **Always** or **Never**.
 * Mudlet packages run in Mudlet mode; a world switches to it when you add one, unless you chose native Lua for that world.
 * Package settings are checked against what the package declares: a number outside its range, a word that is not one of its choices or a colour that is not `#rrggbb` is refused. They are kept with the world's data, so they go when the package's data in that world goes (uninstalling it there; `everywhere -k` keeps them).
 * In wpmu, typing or pasting the path of a package file on the input line offers to install it.

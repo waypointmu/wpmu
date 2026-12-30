@@ -45,7 +45,7 @@ These shape the screen. wpmu obeys them. The WaypointMU Client lays out its own 
 | `/visual on\|off` | `visual` | the split screen with a separate input area (on in wpmu) |
 | `/isize n` | `isize` | the height of the input area in lines (default 3, at least 1) |
 | `/more on\|off` | `more` | pause output at each screenful (default off); turning it on reminds you that Tab scrolls |
-| `/wrap on\|off\|n` | `wrap`, `wrapsize` | wrap long lines; a number sets the width and turns wrapping on; `/nowrap` is `/wrap off` |
+| `/wrap on\|off\|n` | `wrap`, `wrapsize` | wrap long lines; a number sets the width and turns wrapping on; `/nowrap` is `/wrap off`. The width is also what the game is told (NAWS): [[The width the game is told (NAWS)]] |
 | `/wrapspace n` | `wrapspace` | how far continuation lines of a wrapped line are indented (default 4) |
 
 These are TinyFugue settings that WaypointMU keeps for scripts that read or set them. Neither client changes its behaviour for them:

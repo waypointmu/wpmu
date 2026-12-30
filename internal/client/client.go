@@ -116,6 +116,8 @@ type Config struct {
 	RestartExec  func(exe string, argv, env []string) error
 	// MigrateNote is Main's line about moving ~/.gtf to ~/.wpmu ("" = nothing moved, or not run).
 	MigrateNote string
+	// LibsNote is Main's line about libraries that came with wpmu and could not be installed.
+	LibsNote string
 	// DiagLog is the diagnostics log (diaglog.go; Main opens it with OpenDiagLog). nil: none.
 	DiagLog *diaglog.Log
 	// Remote are the --remote-inspect, --remote-act and --remote-port options (remotectl.go).
@@ -171,8 +173,9 @@ type Client struct {
 	// experimental vector sprites (/sprite): rendered-cell cache
 	spriteCache *raster.Cache
 	in          *tfe.Interp
-	host        *tf.Host   // the interpreter's host (waypointmu lang/tf); this client implements tf.Client
-	eh          engineHost // host plus the several-sockets interfaces: what the interpreter is given (sockets.go)
+	host        *tf.Host       // the interpreter's host (waypointmu lang/tf); this client implements tf.Client
+	opStop      map[int]func() // web requests a script is waiting for (ops.go)
+	eh          engineHost     // host plus the several-sockets interfaces: what the interpreter is given (sockets.go)
 	run         *engine
 	cx          *ctxState        // execution contexts and the line sequencer (contexts.go)
 	permSig     string           // the permission settings last applied (scope.go)
@@ -322,7 +325,7 @@ func New(cfg Config) (*Client, error) {
 	// the platform, before any library loads (gtfparser2 SEAM-APP-77): a terminal whose line the
 	// engine edits, with windows for /addworld and /listworlds
 	in := tfe.New(c.eh, tfe.WithoutEnvironment(), tfe.WithIdentity(identity()),
-		tfe.WithPlatform(tfe.Platform{Kind: "terminal", OS: runtime.GOOS, Terminal: os.Getenv("TERM"), Capabilities: []string{"dialogs"}}))
+		tfe.WithPlatform(tfe.Platform{Kind: "terminal", OS: runtime.GOOS, Terminal: os.Getenv("TERM"), Capabilities: []string{"dialogs", "charset_menu"}}))
 	c.host.Attach(in)
 	c.in = in
 	// Screens page exactly when %more is on (tf's default is off), checked as each line arrives:
@@ -483,6 +486,9 @@ func (c *Client) loadLibrary() error {
 	c.banner()
 	if c.migrateNote != "" {
 		c.echoLine(c.migrateNote)
+	}
+	if c.cfg.LibsNote != "" {
+		c.echoLine(c.cfg.LibsNote)
 	}
 	if dir != "" && c.cfg.LibDir == "" {
 		for _, l := range checkLibs(c.cfg.HomeDir) {
@@ -648,6 +654,7 @@ func writeStarter(path, kind string) bool {
 func (c *Client) Start() {
 	c.rcStart()                                      // remotectl.go: before any connection
 	c.Post(func(*tfe.Interp) { c.installShipped() }) // packages.go: the standard widgets
+	c.Post(func(*tfe.Interp) { c.retiredOverrideNote() })
 	if c.restored != nil {
 		c.startRestored()
 		c.Post(func(*tfe.Interp) {

@@ -54,13 +54,13 @@ A few of these hold secrets: the squatter folder, the world file and a restart s
 
 The library folder has `tf/` (TinyFugue's standard library files and its manual, unmodified), `wpmu/` (wpmu's own scripts: `layout.tf`, `identity.tf`, the demos in `examples/` and the layouts in `layouts/`), `docs/` and `install.json`, which records who installed it. See [[Installing wpmu]].
 
-Libraries are not compiled into the program. When wpmu finds no installed TinyFugue library (`tf-lib`), it offers on first start to download it: it lists the version, size, licence and source and asks first, then installs it under `~/.wpmu/libs/` (recorded in `~/.wpmu/libs.lock` and checked at every start). `wpmu --fetch-libs` does the same from the command line (`--yes` skips the question, for scripts and `--headless`). `-L<dir>` or `$TFLIBDIR` points at another copy. Without it, wpmu still runs but TF compatibility is limited, and it says so.
+The standard script library is part of the program; wpmu writes it into the `shipped/gtflib/` folder of your data folder. The other libraries are not compiled in. When wpmu finds no installed cairn-gtf or help, it offers on first start to download them: it lists the version, size, licence and source and asks first, then installs them under `~/.wpmu/pkgs/`. `wpmu --fetch-libs` does the same from the command line (`--yes` skips the question, for scripts and `--headless`).
 
-Inside wpmu the variables `TFLIBDIR` (the TinyFugue library, `tf/`), `GTFLIBDIR` (wpmu's own scripts) and `TFHELP` (the bundled manual) tell you which copy is in use; `/echo %TFLIBDIR` prints one.
+Inside wpmu the variables `TFLIBDIR` (the standard library) and `GTFLIBDIR` (wpmu's own scripts) tell you which copy is in use; `/eval /echo %TFLIBDIR` prints one.
 
 ## Licenses and notices
 
-The text of the GNU General Public License is `LICENSE` in the source tree and in release files, and `/help copyright` shows the notice of the TinyFugue library. See [[License and credits]].
+The text of the GNU General Public License is `LICENSE` in the source tree and in release files, and `/help copyright` shows the notices. See [[License and credits]].
 
 ## Windows
 

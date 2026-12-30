@@ -99,8 +99,8 @@ diagonally.
 
 ## Compatibility
 
-TinyFugue-compatible: these are TinyFugue's library files, unchanged.
+TinyFugue-compatible: they behave as TinyFugue's library files of the same names.
 
 ## See also
 
-[[Hooks]], [[/for]], [[TinTin-style commands]], [[The TinyFugue library]]
+[[Hooks]], [[/for]], [[TinTin-style commands]], [[The script library]]

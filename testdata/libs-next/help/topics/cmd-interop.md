@@ -1,37 +1,36 @@
 ---
-title: /interop, /offer and /unoffer
-topics: /interop, /offer, /unoffer
+title: /interop
+topics: /interop
 section: Commands
 order: 100
+since: wpmu 0.5.0, waypointmu-client 0.5.0
 ---
-# /interop, /offer and /unoffer
+# /interop
 
-Work with the client's other script languages.
+Run a piece of Lua or JavaScript from a TF script.
 
 ## Usage
 
 ```
-/interop [-v<var>] <lang> <code>
-/offer name...
-/unoffer name...
+/interop [-v<var>] language code
+```
+
+`language` is `lua` or `js`. `-v` stores the result in a variable. The library's `/lua` and `/js` are shorter forms.
+
+## Example
+
+```
+/interop -vn lua return 1 + 1
 ```
 
 ## Details
 
-* `/interop` runs `code` in another language, for example `lua`. With `-v` the result is kept in `var`. It needs permission to use that language. This client does not connect a language to `/interop` yet, so it says "no interpreter for ..."; use [[/lua]] to run Lua.
-* `/offer` lets the other languages call the macro `name`. `/unoffer` takes that back.
-
-## Examples
-
-```
-/def greet = /echo hello %*
-/offer greet
-```
+When the language is not there you see `% INTEROP: no interpreter for lua`.
 
 ## Compatibility
 
-An addition of the script engine. TinyFugue has no such command.
+Not in TinyFugue.
 
 ## See also
 
-[[/def]], [[/lua]]
+[[/lua]], [[/js and /loadjs]], [[/offer and /unoffer]]

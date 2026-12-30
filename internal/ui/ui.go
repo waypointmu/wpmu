@@ -372,45 +372,27 @@ func (g *grid) putLine(x, y, maxw int, cells []layout.Cell) {
 func (u *UI) inputRows() ([][]layout.Cell, int, int) {
 	w := max(u.W-1, 1) // tf wraps the input line one column short of the edge
 	ph := []rune(u.Prompt)
-	// one cell per rune of prompt + input, so the prompt keeps its colours
+	// cells as the output's: a double-width rune is followed by its filler, so that a column of
+	// the grid is a column of the terminal; the prompt keeps its colours
 	var text []layout.Cell
 	if len(u.PromptCells) > 0 && StripCells(u.PromptCells) == u.Prompt {
-		for _, c := range u.readable(u.PromptCells) {
-			if c.R != 0 { // the filler after a double-width rune
-				text = append(text, c)
-			}
-		}
+		text = append(text, u.readable(u.PromptCells)...)
 	} else {
-		for _, r := range ph {
-			text = append(text, layout.Cell{R: r})
-		}
+		text = append(text, PlainCells(string(ph), layout.Attr{})...)
 	}
 	cur := len(text)
 	if !u.Hidden {
 		ed := u.editor()
 		t := ed.Text()
 		bc := min(max(ed.Cursor(), 0), len(t))
-		for _, r := range t {
-			text = append(text, layout.Cell{R: r})
-		}
-		cur += utf8.RuneCountInString(t[:bc])
+		text = append(text, PlainCells(t, layout.Attr{})...)
+		cur += len(PlainCells(t[:bc], layout.Attr{}))
 	}
-	var cur_rows [][]layout.Cell
-	for i := 0; i == 0 || i < len(text); i += w {
-		end := min(i+w, len(text))
-		cur_rows = append(cur_rows, append([]layout.Cell(nil), text[i:end]...))
-	}
-	cy, cx := cur/w, cur%w
-	if cur > 0 && cur%w == 0 && cur == len(text) {
-		// cursor just past a full row: starts a fresh row
-		cur_rows = append(cur_rows, nil)
-	}
+	cur_rows, cy, cx := wrapInput(text, w, cur)
 	var rows [][]layout.Cell
 	for _, o := range u.old {
-		oo := []rune(o)
-		for i := 0; i == 0 || i < len(oo); i += w {
-			rows = append(rows, PlainCells(string(oo[i:min(i+w, len(oo))]), layout.Attr{}))
-		}
+		oldRows, _, _ := wrapInput(PlainCells(o, layout.Attr{}), w, -1)
+		rows = append(rows, oldRows...)
 	}
 	off := len(rows)
 	rows = append(rows, cur_rows...)
@@ -428,6 +410,34 @@ func (u *UI) inputRows() ([][]layout.Cell, int, int) {
 		cy = 0
 	}
 	return rows, cx, cy
+}
+
+// wrapInput breaks the input window's text into rows of w columns, never between a double-width
+// rune and its filler, and gives the row and column of cell cur (-1: there is no cursor).
+func wrapInput(text []layout.Cell, w, cur int) (rows [][]layout.Cell, cy, cx int) {
+	var row []layout.Cell
+	for i := 0; i < len(text); {
+		n := 1
+		if i+1 < len(text) && text[i+1].R == 0 {
+			n = 2
+		}
+		if len(row) > 0 && len(row)+n > w {
+			rows, row = append(rows, row), nil
+		}
+		if cur >= i && cur < i+n {
+			cy, cx = len(rows), len(row)
+		}
+		row = append(row, text[i:i+n]...)
+		i += n
+	}
+	rows = append(rows, row)
+	if cur == len(text) {
+		cy, cx = len(rows)-1, len(row)
+		if cx >= w { // the cursor just past a full row starts a fresh one
+			rows, cy, cx = append(rows, nil), cy+1, 0
+		}
+	}
+	return rows, cy, cx
 }
 
 func (u *UI) compose() (*grid, int, int) {

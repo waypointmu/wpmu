@@ -10,9 +10,10 @@ WaypointMU is free software. You may use it, study it, change it and share it, u
 
 ## WaypointMU
 
-wpmu, the WaypointMU Client, the engine they share and gtfparser, the interpreter of the scripting language, are Copyright (C) 2026
+wpmu, the WaypointMU Client, the engine they share are Copyright (C) 2026
 Rick Bird. They are licensed under the **GNU General Public License, version 3 or (at your option) any later version**
-(GPL-3.0-or-later).
+(GPL-3.0-or-later). The scripting engine, gtfparser2, with its standard script library (gtflib), is Copyright (C) 2026 Rick Bird
+under the MIT licence.
 
 The full text of the licence comes with the program, in the file `LICENSE`, and is in each source repository:
 
@@ -34,13 +35,8 @@ archive or a package) and keeps its own licence and copyright notice:
 
 | library | whose | licence |
 |---|---|---|
-| tf-lib | TinyFugue's standard library, unmodified | TinyFugue's own licence, the GNU GPL |
+| cairn-gtf | WaypointMU's own script library | MIT |
 | mudlet-lua | Mudlet's Lua library, unmodified | Mudlet's, GPL-2.0-or-later; some third-party files are MIT |
-
-**tf-lib** is TinyFugue's own work, distributed separately from WaypointMU under TinyFugue's licence and with TinyFugue's original
-copyright notice, which is kept in the library's folder with the licence text (`COPYING`). In wpmu, `/help copyright` prints that
-notice. WaypointMU uses the library's files exactly as TinyFugue ships them; TinyFugue's manual is not used, and this help is
-WaypointMU's own writing.
 
 **mudlet-lua** is Mudlet's own Lua code with its notice and licence files, used unchanged by worlds in [[Mudlet compatibility]] mode.
 

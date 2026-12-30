@@ -136,7 +136,7 @@ global variable and also exports it, so those programs see it; `/export name` ex
 ```
 
 The clients do not copy the whole environment they were started with into variables. They set a few themselves when they start,
-such as `HOME` (your home folder), `TERM`, `TFLIBDIR` (the library folder) and `version`; [[client]] lists the ones your client sets.
+such as `HOME` (your home folder), `TERM`, `TFLIBDIR` (the standard library's folder) and `version`; [[client]] lists the ones your client sets.
 
 ## Saving variables
 

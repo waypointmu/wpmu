@@ -62,6 +62,9 @@ var onDemandLibs = func() map[string]bool {
 // startNeeds are the libNeeds offered at start and fetched by a plain `wpmu --fetch-libs`.
 func startNeeds() []pkg.Need { return pkg.StartNeeds(libNeeds) }
 
+// wpmu is a WaypointMU client: it also takes the libraries that target waypointmu-client at its release.
+func init() { pkg.SetClientVersion(Version) }
+
 // libPresent reports whether a needed library is already reachable by the lookup wpmu uses for it
 // (an -L or environment override, the installer's library folder, a bundled copy or ~/.wpmu/lib).
 func libPresent(cfg Config, id string) bool {
@@ -94,8 +97,10 @@ func missingNeeds(cfg Config) []pkg.Need {
 
 // seedShippedLibs installs the libraries that came with the program (the .mudcpk files in its libs
 // folder, waypointmu/pkg's shipped.go) into the data folder when it has none, or an older one, so a
-// fresh install has nothing to download. What the user downloaded is never replaced.
-func seedShippedLibs(cfg Config) {
+// fresh install has nothing to download. What the user downloaded is never replaced. It returns a
+// line about what could not be installed ("" when nothing failed), which the client shows: stderr
+// is covered by the screen as soon as it starts.
+func seedShippedLibs(cfg Config) string {
 	var archives [][]byte
 	for _, sp := range pkg.ReadShipped() {
 		for _, n := range libNeeds {
@@ -105,13 +110,27 @@ func seedShippedLibs(cfg Config) {
 		}
 	}
 	if len(archives) == 0 {
-		return
+		return ""
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	if _, err := newLibs(cfg.HomeDir).InstallShipped(ctx, archives); err != nil {
-		fmt.Fprintln(os.Stderr, "wpmu: the libraries that came with it could not be installed:", err)
+	l := newLibs(cfg.HomeDir)
+	if _, err := l.InstallShipped(ctx, archives); err == nil {
+		return ""
 	}
+	// one that cannot be installed stops the whole set: take them one at a time, so the others go in
+	var failed []string
+	for _, a := range archives {
+		if _, err := l.InstallShipped(ctx, [][]byte{a}); err != nil {
+			failed = append(failed, err.Error())
+		}
+	}
+	if len(failed) == 0 {
+		return ""
+	}
+	note := "some libraries that came with wpmu could not be installed: " + strings.Join(failed, "; ")
+	fmt.Fprintln(os.Stderr, "wpmu:", note)
+	return "% " + note
 }
 
 // wpmuHome is the data folder (~/.wpmu; %APPDATA%\WaypointMU on Windows; $WPMU_HOME).

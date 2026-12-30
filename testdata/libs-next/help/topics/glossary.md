@@ -24,10 +24,10 @@ and libraries work the same in both.
 **Startup file**: a script the client runs every time it starts: `~/.tfrc` (wpmu), `~/.wpmurc` (both) and `clientrc` (the
 WaypointMU Client). See [[Startup files]].
 
-**Library**: a part of the client that is downloaded separately rather than built into the program: tf-lib, cairn-tf, help and
+**Library**: a part of the client that is downloaded separately rather than built into the program: cairn-gtf, help and
 mudlet-lua. See [[Libraries]].
 
-**tf-lib**: TinyFugue's standard library, its `.tf` files, unchanged. See [[The TinyFugue library]].
+**gtflib**: the standard script library of the scripting language, part of the program. See [[The script library]].
 
 
 **Package**: a bundle of scripts you install from a package source, for a game or a feature. See [[Packages]].

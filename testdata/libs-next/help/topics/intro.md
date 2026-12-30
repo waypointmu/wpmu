@@ -61,7 +61,7 @@ a command (`/help /def`), a function (`/help strlen()`) or an idea
 | Commands | one page for each command, from `/addworld` to `/while` |
 | Functions | the functions you use in expressions, grouped by kind |
 | Scripting language | how macros, triggers, hooks, patterns, variables and expressions work |
-| Library | the commands TinyFugue's library adds: aliases, tick timers, text tools and more |
+| Library | the commands the script library adds: aliases, tick timers, text tools and more |
 | Lua and JavaScript | the other two scripting languages and their API |
 | Reference | troubleshooting, the glossary, TinyFugue compatibility |
 | About | reporting a problem, copyright and licences |

@@ -35,7 +35,7 @@ Read WaypointMU's help: this page and every other one, from inside the program.
 | `/help name` | The topic with that name. Commands work with or without the slash (`/help def`, `/help /def`); functions with or without the parentheses (`/help strlen`, `/help strlen()`). Case does not matter. |
 | `/help topics` or `/help index` | A list of every topic, grouped by section. |
 | `/help words` | When no topic has that name, a search of all topics: the topics that mention every one of the words are listed, best match first, so you can pick one. |
-| `/help copyright` | The copyright and licence page. In wpmu it also prints the copyright notices themselves: WaypointMU's, and TinyFugue's original notice, which comes with the TinyFugue library (tf-lib). |
+| `/help copyright` | The copyright and licence page. In wpmu it also prints the copyright notices themselves: WaypointMU's, and the standard script library's. |
 
 ## Details
 

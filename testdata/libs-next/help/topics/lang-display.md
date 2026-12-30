@@ -65,9 +65,8 @@ There are no other windows in the scripting language. Lua's Mudlet windows and t
 | Esc h | half a screenful (`/dokey_hpage`) |
 | Esc Ctrl-N | one more line (`/dokey line`) |
 | Esc j | throw away what is waiting and jump to the newest text (`/dokey flush`) |
-| Ctrl-S | pause now, even with the pager off (`/dokey pause`) |
 
-`/more off` lets everything through again. These keys are bindings you can change: [[Key bindings in scripts]].
+`/more off` lets everything through again. `/dokey pause` pauses now, even with the pager off (Ctrl-S after `/require kb-tf.tf`). These keys are bindings you can change: [[Key bindings in scripts]].
 
 ## Scrolling back
 
@@ -98,7 +97,8 @@ is the window's own and is set in its preferences ("Pause output when scrolled u
 **Wrapping.** The window wraps long lines at its width. `%wrap`, `%wrapsize` and `%wrapspace` change that: `/wrap off` stops wrapping
 (the pane scrolls sideways), `/wrap 80` wraps at 80 columns and turns wrapping on, `/wrapspace 2` sets how far continuation lines are
 indented. The starting column is the preference "Wrap long lines at" (80 by default; 0 is the window's width); the commands change it
-for the session.
+for the session. `%wrapsize` is also the width the game is told through NAWS (a table or `+who` it formats for you stays
+within it): [[The width the game is told (NAWS)]].
 
 **`/more on`** is TinyFugue's pager. Output follows the bottom until a screenful of new text has arrived, then holds: the page that
 filled the screen stays in view and the status bar and a button at the bottom of the output show `--More-- (N)`, N being the lines

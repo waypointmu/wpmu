@@ -65,8 +65,8 @@ Download it again:
 
 ## Compatibility
 
-TinyFugue-compatible: this is TinyFugue's library file, unchanged.
+TinyFugue-compatible: it behaves as TinyFugue's library file of the same name.
 
 ## See also
 
-[[/quote]], [[/log]], [[Triggers]], [[The TinyFugue library]]
+[[/quote]], [[/log]], [[Triggers]], [[The script library]]

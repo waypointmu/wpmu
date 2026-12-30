@@ -14,7 +14,7 @@ Download the script libraries the client needs and has not got yet, and start us
 /fetch_libs [--all | library...]
 ```
 
-With no library named, it fetches what the client needs to start (tf-lib and cairn-tf). `--all` also fetches the libraries that are only offered when first needed, and a library name fetches just that one.
+With no library named, it fetches what the client needs to start (cairn-gtf and the help). `--all` also fetches the libraries that are only offered when first needed, and a library name fetches just that one.
 <!-- tui -->
 In wpmu, `-y` (or `--yes`) goes ahead without asking: without it, `/fetch_libs` only says what is missing and what would be downloaded.
 <!-- end -->
@@ -24,7 +24,7 @@ In wpmu, `-y` (or `--yes`) goes ahead without asking: without it, `/fetch_libs` 
 ```
 /fetch_libs
 % Looking for missing libraries in the WaypointMU registry...
-% Installed tf-lib 5.0.8 (GPL-3.0-or-later) in /Users/me/.wpmu/libs/...
+% Installed cairn-gtf 0.1.0 (MIT) in /Users/me/.wpmu/pkgs/...
 ```
 
 When everything is there:

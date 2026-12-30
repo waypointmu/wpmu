@@ -59,8 +59,8 @@ Start the countdown when the game shows you a tick, so the two stay in step. A t
 
 ## Compatibility
 
-TinyFugue-compatible: this is TinyFugue's library file, unchanged.
+TinyFugue-compatible: it behaves as TinyFugue's library file of the same name.
 
 ## See also
 
-[[/repeat]], [[Timers and processes]], [[Running commands at a time]], [[Triggers]], [[The TinyFugue library]]
+[[/repeat]], [[Timers and processes]], [[Running commands at a time]], [[Triggers]], [[The script library]]

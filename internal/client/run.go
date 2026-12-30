@@ -259,7 +259,7 @@ func Main(args []string) int {
 	if note := migrateInstallDir(home, exePath()); note != "" {
 		cfg.MigrateNote = strings.TrimPrefix(cfg.MigrateNote+"\n"+note, "\n")
 	}
-	seedShippedLibs(cfg)                                   // the libraries that came with the program, before anything looks for them
+	cfg.LibsNote = seedShippedLibs(cfg)                    // the libraries that came with the program, before anything looks for them
 	_, _ = defaultworlds.Seed(wpmuHome(cfg.HomeDir), home) // the default world, on a fresh install only
 	libsAsked := false
 	// the ordinary start is split in two (internal/detach): the client in the background, and this

@@ -30,7 +30,7 @@ If the history file is damaged, the client sets it aside under a new name, start
 
 ## Your history on the account
 
-The same window has a **My history** section for the games whose history is stored for your account (when you are signed in and the relay stores it). Kept history stays until you forget it; the rest expires.
+Coming with the cloud services: history stored for your account. The WaypointMU Client does not offer it yet, and the Relay history window shows only the history kept on this computer.
 
 ## Compressing the link
 

@@ -33,7 +33,7 @@ until the client quits, so the file adds them at every start.
   title the item is added to it after a separator, otherwise the menu is new, before Window.
 * Clicking the item runs the command as a line you typed, in the world in front.
 * Adding an item that is already there (the same path) replaces it, so loading the startup file again does not make two.
-* A shortcut may not be one the client uses itself or one a TinyFugue `/bind` holds: the item is added without it and a notice
+* A shortcut may not be one the client uses itself or one a TfScript `/bind` holds: the item is added without it and a notice
   says why.
 
 ## See also

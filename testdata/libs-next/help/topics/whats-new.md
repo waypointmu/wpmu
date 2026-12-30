@@ -8,6 +8,21 @@ order: 12
 
 The latest changes to the clients and to this help. [[client]] describes the client you are using.
 
+## 0.5.0: a new scripting engine
+
+* Scripts now run on a new engine, gtfparser2, with its standard library built into the program ([[The script library]]).
+  TinyFugue scripts are meant to run unchanged. tf-lib and cairn-tf are no longer downloaded or loaded; WaypointMU's own library is
+  now cairn-gtf.
+* **The default keys are modern** ([[keys]]); `/require kb-tf.tf` gives TinyFugue's. Completion is off until `/completions on`.
+* New for scripts: [[Lists, maps and containers]], [[/try]], [[/async and /await]], [[/on and /emit]], [[/foreach]], [[/ref]],
+  [[Script security]] (jails and ranks), and breakpoints for TF macros in the Developer Tools.
+* Gone: `/rwho`, `/finger`, `/spell_line`, `/signal`, saved histories by script.
+* **Upgrading a script that loads old tf-lib files.** These have no replacement, and `/require` or `/load` of one now says
+  "No such file or directory": `changes.tf`, `color.tf`, `cylon.tf`, `factoral.tf`, `finger.tf`, `hanoi.tf`, `kb-old.tf`,
+  `kb-os2.tf`, `kb_badterm.tf`, `kbstack.tf`, `local-eg.tf`, `rwho.tf`, `self.tf`, `spc-page.tf`, `spell.tf`, `testcolor.tf`.
+  Remove those lines. `psh.tf` is gone too, but `/psh` itself is now always there: remove the `/require psh.tf`.
+* The start-up hook is `GTF_BOOT_DONE` and the variable `gtf_front`; the earlier `WPMU_BOOT_DONE` and `wpmu_front` still work.
+
 ## The help
 
 <!-- tui -->

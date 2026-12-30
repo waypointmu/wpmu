@@ -6,7 +6,7 @@ order: 100
 ---
 # /wpmu_boot and /ext
 
-The client's own start-up steps, which cairn-tf's start-up runs in order ([[How the clients start]]). You rarely type these; they are
+The client's own start-up steps, which cairn-gtf's start-up runs in order ([[How the clients start]]). You rarely type these; they are
 listed so a custom standard library (`--stdlib`) can use them.
 
 ## Usage
@@ -22,7 +22,7 @@ listed so a custom standard library (`--stdlib`) can use them.
 | `/wpmu_boot startup` | run your startup files (step 6) |
 | `/ext activate-enabled` | start the extensions that run for the whole client, and enabled modules (step 7). Today extensions start per world, so this has nothing to start yet |
 | `/wpmu_boot restore` | connect the worlds that connect at start (step 7) |
-| `/wpmu_boot done` | the end of the start: runs the `WPMU_BOOT_DONE` hook |
+| `/wpmu_boot done` | the end of the start: runs the `GTF_BOOT_DONE` hook |
 | `/wpmu_boot status` | the start mode, the entry point, and the steps that have run |
 
 ## Details

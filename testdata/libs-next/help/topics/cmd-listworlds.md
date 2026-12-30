@@ -89,9 +89,9 @@ The manager's list is one tree: your **Local** groups, then one group per paired
 * `-c` prints what [[/saveworld]] writes.
 * Returns the number of worlds listed.
 <!-- tui -->
-* `-g` comes from cairn-tf's `/listworlds` macro (`cairn-worlds.tf`); the built-in `/@listworlds` always lists. A `/def listworlds` of your own replaces the macro ([[/wpmu_dialog]]).
+* `-g` comes from cairn-gtf's `/listworlds` macro (`cairn-worlds.tf`); the built-in `/@listworlds` always lists. A `/def listworlds` of your own replaces the macro ([[/wpmu_dialog]]).
 <!-- gui -->
-* `-g` and, in the WaypointMU Client, `/listworlds` typed alone come from cairn-tf's `/listworlds` macro (`cairn-worlds.tf`); the built-in `/@listworlds` always lists. A `/def listworlds` of your own replaces the macro ([[/wpmu_dialog]]).
+* `-g` and, in the WaypointMU Client, `/listworlds` typed alone come from cairn-gtf's `/listworlds` macro (`cairn-worlds.tf`); the built-in `/@listworlds` always lists. A `/def listworlds` of your own replaces the macro ([[/wpmu_dialog]]).
 <!-- end -->
 
 ## Compatibility

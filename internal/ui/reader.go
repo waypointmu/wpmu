@@ -65,6 +65,14 @@ func (u *UI) readerRow() ([]rune, int) {
 	return text, cur
 }
 
+// columns is the width of r on the terminal.
+func columns(r []rune) (n int) {
+	for _, c := range r {
+		n += RuneWidth(c)
+	}
+	return n
+}
+
 func (u *UI) renderReader() {
 	s := u.Scr
 	s.rewrap(u.W, u.Wrap)
@@ -160,32 +168,32 @@ func (u *UI) renderReader() {
 	if len(st.row) == 0 && st.at == 0 {
 		// the row is blank (a fresh line): write it whole
 		b.WriteString(string(row))
-		st.row, st.at = row, len(row)
+		st.row, st.at = row, columns(row)
 	} else {
 		p := 0
 		for p < len(row) && p < len(st.row) && row[p] == st.row[p] {
 			p++
 		}
-		wide := len(row) >= u.W-1 || len(st.row) >= u.W-1
+		wide := columns(row) >= u.W-1 || columns(st.row) >= u.W-1
 		switch {
 		case p == len(row) && p == len(st.row):
 			// unchanged
 		case wide && p != len(st.row):
 			// a row that wraps cannot be moved around in: written again whole
 			b.WriteString("\r\x1b[K" + string(row))
-			st.row, st.at = row, len(row)
+			st.row, st.at = row, columns(row)
 		default:
-			moveTo(p)
+			moveTo(columns(row[:p]))
 			b.WriteString(string(row[p:]))
-			st.at = len(row)
-			if len(st.row) > len(row) {
+			st.at = columns(row)
+			if columns(st.row) > columns(row) {
 				b.WriteString("\x1b[K")
 			}
 			st.row = row
 		}
 	}
-	if !(len(row) >= u.W-1) {
-		moveTo(cx)
+	if !(columns(row) >= u.W-1) {
+		moveTo(columns(row[:min(cx, len(row))]))
 	}
 	u.CursorX, u.CursorY = st.at, u.H-1
 	if b.Len() > 0 {

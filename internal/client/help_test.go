@@ -172,6 +172,9 @@ func TestEveryCommandHasAHelpPage(t *testing.T) {
 		if n == "wpmu_last" {
 			continue // the name tf-lib's /last calls (reader.go); /last has its pages, and nobody types this
 		}
+		if n == "charset_menu" {
+			continue // the library calls it to answer a game's character set menu; nobody types this
+		}
 		if n == "loadcall" {
 			continue // the engine's half of /autoload: the body of a stand-in macro; nobody types this
 		}

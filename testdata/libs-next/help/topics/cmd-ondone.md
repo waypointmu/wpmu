@@ -3,35 +3,40 @@ title: /ondone
 topics: /ondone
 section: Commands
 order: 100
+since: wpmu 0.5.0, waypointmu-client 0.5.0
 ---
 # /ondone
 
-Run something once when a process ends, a connection attempt finishes or a stream closes.
+Run something once, when a process ends, a connection attempt finishes or a file stream closes.
 
 ## Usage
 
 ```
-/ondone -p<pid>|-c<world>|-h<handle> = body
+/ondone -p<pid> = body
+/ondone -c<world> = body
+/ondone -h<handle> = body
+```
+
+## Example
+
+```
+/def demo = \
+    /repeat -1 2 /echo tick%; \
+    /ondone -p%? = /echo finished
+/demo
+tick
+tick
+finished
 ```
 
 ## Details
 
-* `-p` waits for a process, as numbered by [[/ps]].
-* `-c` waits for the connection attempt to a world; with no name, the current world.
-* `-h` waits for a stream opened with `tfopen()` to close.
-
-The body never runs at once, even when the thing has already ended: it runs at the next turn of the scheduler, with the permissions of whoever registered it.
-
-## Examples
-
-```
-/ondone -cCave = /echo the attempt to reach Cave is over
-```
+In the body `event_data()` is a map with `ok`, `reason` and `result`.
 
 ## Compatibility
 
-An addition of the script engine. TinyFugue has no such command.
+Not in TinyFugue.
 
 ## See also
 
-[[/connect]], [[/ps]], [[/await]]
+[[/repeat]], [[/ps]], [[/async and /await]]

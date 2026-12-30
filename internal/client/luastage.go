@@ -261,6 +261,8 @@ func (c *Client) cmdLoadLua(_ *tfe.Interp, args string) tfe.Value {
 		return c.luaOffNote(w)
 	}
 	if err := rt.LoadFile(name); err != nil {
+		// an error raised while the file runs is not logged: unsaid, the script just stops short
+		c.echoLine("% /loadlua " + name + ": " + err.Error())
 		return tfe.Int(0)
 	}
 	c.keepScript(userScript{World: w, Lang: "lua", Name: name})
