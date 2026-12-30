@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // A /package settings line that sets a value is kept out of the input history when it may set a
@@ -15,7 +15,7 @@ import (
 func TestSecretSettingLineNotInHistory(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	var hist []string
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		for _, l := range []string{"/package settings nosuch token hunter2", "/pkg -g settings nosuch token=hunter2",
 			"/package settings nosuch", "/package settings nosuch reset", "/echo hi"} {
 			c.onKeys(l + "\r")
@@ -36,7 +36,7 @@ func TestSecretSettingLineNotInHistory(t *testing.T) {
 
 func TestSecretInputLineParsing(t *testing.T) {
 	c, _, _ := newTestClient(t)
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		for line, want := range map[string]bool{
 			"/package settings p k v":      true,
 			"/package -w w settings p k=v": true,

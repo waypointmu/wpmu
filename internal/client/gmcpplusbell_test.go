@@ -6,15 +6,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 func TestGNextSoundRingsTheBell(t *testing.T) {
 	c, scr, d := newTestClient(t)
 	run := func(cmd string) {
-		c.Do(func(in *gtfparser.Interp) { in.Exec(cmd); c.afterTask() })
+		c.Do(func(in *tfe.Interp) { in.Exec(cmd); c.afterTask() })
 	}
 	run("/set gmcpplus_bell=on")
 	run("/addworld w localhost 4000")
@@ -35,7 +35,7 @@ func TestGNextSoundRingsTheBell(t *testing.T) {
 		t.Helper()
 		n++
 		mark := fmt.Sprintf("mark %d.", n)
-		c.Do(func(*gtfparser.Interp) { c.gp.belled = time.Time{} })
+		c.Do(func(*tfe.Interp) { c.gp.belled = time.Time{} })
 		before := scr.Bell
 		g.send("GNext.Sound.Play", map[string]any{"event": event})
 		g.srv.Send([]byte(mark + "\r\n"))

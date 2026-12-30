@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/relay"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
@@ -17,7 +17,7 @@ func relayAdminClient(t *testing.T) (*Client, *vt.Screen, string, func(string), 
 	t.Helper()
 	c, scr, _ := newTestClient(t)
 	users := filepath.Join(t.TempDir(), "users.json")
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/set relay=on")
 		in.Exec("/set relay_allow=any")
 		in.Exec("/set relay_users_file=" + users)
@@ -27,7 +27,7 @@ func relayAdminClient(t *testing.T) (*Client, *vt.Screen, string, func(string), 
 		c.afterTask()
 	})
 	eventually(t, "listening", func() bool { return v(c, "squatter_state") == "listening" })
-	keys := func(s string) { c.Do(func(*gtfparser.Interp) { c.keyboardKeys(s); c.afterTask() }) }
+	keys := func(s string) { c.Do(func(*tfe.Interp) { c.keyboardKeys(s); c.afterTask() }) }
 	typed := func(l string) { keys(l); keys("\r") }
 	return c, scr, users, keys, typed
 }
@@ -44,9 +44,9 @@ func TestRelayAdminIsTheOperatorsAlone(t *testing.T) {
 	const cmd = "/relayadmin group set vip max=4"
 
 	// a script, a macro (as a package's code is) and a trigger
-	c.Do(func(in *gtfparser.Interp) { in.Exec(cmd); c.afterTask() })
+	c.Do(func(in *tfe.Interp) { in.Exec(cmd); c.afterTask() })
 	waitScreen(t, c, scr, "only the operator can use it")
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/def sneaky = " + cmd)
 		in.Exec("/def -t'do it' evil = " + cmd)
 		in.Exec("/trigger do it")
@@ -56,19 +56,19 @@ func TestRelayAdminIsTheOperatorsAlone(t *testing.T) {
 	typed("/sneaky")
 	// an attached client
 	var out []string
-	c.Do(func(*gtfparser.Interp) { _, out = (&squatHost{c: c}).Exec(cmd, "phone") })
+	c.Do(func(*tfe.Interp) { _, out = (&squatHost{c: c}).Exec(cmd, "phone") })
 	if !strings.Contains(strings.Join(out, "\n"), "only the operator") {
 		t.Fatalf("a peer was not refused: %q", out)
 	}
 	// remote control's keys
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.rcInjected(func() { c.onKeys(cmd); c.onKeys("\r") })
 		c.afterTask()
 	})
 	if count() != 0 {
 		t.Fatal("something other than the operator changed the relay")
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Input().Set("", 0) })
+	c.Do(func(in *tfe.Interp) { in.Input().Set("", 0) })
 	typed(cmd)
 	waitScreen(t, c, scr, "group vip saved")
 	if count() != 1 {
@@ -110,7 +110,7 @@ func TestRelayAdminAccounts(t *testing.T) {
 	}
 	var hist []string
 	var input string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		hist = append(in.HistoryLines("input", ""), in.HistoryLines("local", "")...)
 		input = in.Input().Text()
 	})
@@ -143,6 +143,6 @@ func TestRelayAdminAccounts(t *testing.T) {
 
 func TestRelayAdminWithoutARelay(t *testing.T) {
 	c, scr, _ := newTestClient(t)
-	c.Do(func(*gtfparser.Interp) { c.keyboardKeys("/relayadmin"); c.keyboardKeys("\r"); c.afterTask() })
+	c.Do(func(*tfe.Interp) { c.keyboardKeys("/relayadmin"); c.keyboardKeys("\r"); c.afterTask() })
 	waitScreen(t, c, scr, "no relay is running in this wpmu")
 }

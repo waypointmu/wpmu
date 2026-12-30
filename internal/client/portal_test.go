@@ -13,8 +13,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
 
@@ -120,7 +120,7 @@ func TestPortalDamageOnly(t *testing.T) {
 func TestPortalNotOnPlainClients(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	var tier portalTier
-	c.Do(func(*gtfparser.Interp) { tier, _ = c.portalChoice() })
+	c.Do(func(*tfe.Interp) { tier, _ = c.portalChoice() })
 	if tier != portalOff {
 		t.Fatalf("a client without a terminal (tests, compat, headless) gets tier %d", tier)
 	}

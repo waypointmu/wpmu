@@ -192,17 +192,40 @@ func (r *rig) pair(role string) string {
 	r.t.Helper()
 	var info PairInfo
 	var err error
-	r.h.Do(func() { info, err = r.sq.Pair(role) })
+	r.h.Do(func() { info, err = r.sq.Pair(role, 0) })
 	if err != nil {
 		r.t.Fatal(err)
 	}
 	return info.Code
 }
 
+// enrol registers key with a pairing code. A plain ws:// rig has no certificate for the code to
+// prove, so it goes to the store directly.
+func (r *rig) enrol(key ed25519.PrivateKey, code, name string) error {
+	if r.cfg.TLS {
+		u := r.url
+		if !strings.Contains(strings.TrimPrefix(u, "wss://"), "/") {
+			u += r.cfg.Path()
+		}
+		return pairKey(u, key, code, name)
+	}
+	as, err := auth.Open(r.cfg.Dir)
+	if err != nil {
+		return err
+	}
+	_, err = as.PairRedeem("test", auth.NormalizeCode(code), auth.PublicKeyB64(key), name)
+	return err
+}
+
 func (r *rig) dial(key ed25519.PrivateKey, code, name string) (*wire.Client, error) {
+	if code != "" {
+		if err := r.enrol(key, code, name); err != nil {
+			return nil, err
+		}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return wire.Dial(ctx, r.url, wire.ClientOptions{Key: key, PairCode: code, DeviceName: name,
+	return wire.Dial(ctx, r.url, wire.ClientOptions{Key: key, DeviceName: name,
 		PinnedFingerprint: r.fp, ExpectKind: r.expectKind(), InsecureLoopback: !r.cfg.TLS})
 }
 
@@ -390,7 +413,7 @@ func TestRefusedUnpairedWrongCodeAndRateLimit(t *testing.T) {
 	r2 := newRig(t, nil)
 	r2.pair("operator")
 	_, err = r2.dial(key, "ZZZZ-ZZZZ", "x")
-	if !errors.As(err, &pe) || pe.Code != proto.ErrAuthFailed {
+	if !errors.Is(err, wire.ErrPairCode) {
 		t.Fatalf("wrong code: %v", err)
 	}
 	if r2.sq.NumPeers() != 0 {
@@ -873,17 +896,18 @@ func TestPairInfoText(t *testing.T) {
 	r := newRig(t, nil)
 	var info PairInfo
 	var err error
-	r.h.Do(func() { info, err = r.sq.Pair("") })
+	r.h.Do(func() { info, err = r.sq.Pair("", 0) })
 	if err != nil {
 		t.Fatal(err)
 	}
 	ls := info.Lines()
 	if len(ls) != 4 || !strings.HasPrefix(ls[0], "Pairing code:    ") || !strings.Contains(ls[0], "(role: admin)") ||
 		!strings.HasPrefix(ls[1], "Valid until:     ") || !strings.Contains(ls[1], "single use)") ||
-		ls[2] != "TLS fingerprint: "+r.fp || !strings.HasPrefix(ls[3], "Connect to:      wss://localhost:") || !strings.HasSuffix(ls[3], "/tfsp") {
+		!strings.HasPrefix(ls[2], "Connect to:      wss://localhost:") || !strings.HasSuffix(ls[2], "/tfsp") ||
+		!strings.HasPrefix(ls[3], "Or paste:        localhost:") || !strings.HasSuffix(ls[3], " "+info.Code) {
 		t.Fatalf("%q", ls)
 	}
-	if _, err := r.sq.Pair("root"); err == nil {
+	if _, err := r.sq.Pair("root", 0); err == nil {
 		t.Fatal("bad role accepted")
 	}
 	// pairing files are private

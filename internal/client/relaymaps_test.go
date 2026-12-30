@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/relay"
 )
 
@@ -26,7 +26,7 @@ func TestRelayMapRefreshesOffTheEngine(t *testing.T) {
 	if _, err := store.Create(relay.Player{Name: "alice", Enabled: true}, "pw1"); err != nil {
 		t.Fatal(err)
 	}
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/relaymap users json:" + path)
 		c.afterTask()
 	})
@@ -35,7 +35,7 @@ func TestRelayMapRefreshesOffTheEngine(t *testing.T) {
 	if _, err := store.Create(relay.Player{Name: "bob", Enabled: true}, "pw2"); err != nil {
 		t.Fatal(err)
 	}
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/relaymap -r users")
 		c.afterTask()
 	})
@@ -44,7 +44,7 @@ func TestRelayMapRefreshesOffTheEngine(t *testing.T) {
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/relaymap -r users")
 		c.afterTask()
 	})
@@ -84,12 +84,12 @@ func TestRelayShapeFromARecipeFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, scr, _ := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/load " + recipe)
 		c.afterTask()
 	})
 	var m *relay.RoleMap
-	c.Do(func(*gtfparser.Interp) { m = c.relayMaps.roles.Get("accounts") })
+	c.Do(func(*tfe.Interp) { m = c.relayMaps.roles.Get("accounts") })
 	if m == nil {
 		t.Fatalf("the recipe declared no accounts map; screen:\n%s", scr.Text())
 	}

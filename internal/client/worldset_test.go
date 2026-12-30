@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 func TestWorldsetSetListRemoveAndReload(t *testing.T) {
 	c, scr, _ := newTestClient(t)
 	var limits, other time.Duration
 	var mem int64
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/worldset Nexus script_memory=128M script_deadline=2s notes="red alert"`)
 		in.Exec(`/worldset Nexus script_memory=lots`)
 		in.Exec(`/worldset Nexus`)
@@ -32,7 +32,7 @@ func TestWorldsetSetListRemoveAndReload(t *testing.T) {
 	if err != nil || !strings.Contains(string(text), `/worldset Nexus notes="red alert" script_deadline=2s script_memory=128M`) {
 		t.Fatalf("file %q %v", text, err)
 	}
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/worldset -r Nexus notes`)
 		in.Exec(`/worldset -r Nexus notes`)
 	})
@@ -42,7 +42,7 @@ func TestWorldsetSetListRemoveAndReload(t *testing.T) {
 	os.MkdirAll(dataDir(c2.cfg.HomeDir), 0o700)
 	text, _ = os.ReadFile(c.worldsetsPath())
 	os.WriteFile(c2.worldsetsPath(), text, 0o600)
-	c2.Do(func(in *gtfparser.Interp) {
+	c2.Do(func(in *tfe.Interp) {
 		c2.loadWorldsets()
 		in.Exec(`/worldset`)
 	})

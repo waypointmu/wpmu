@@ -14,8 +14,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/gpcell"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
@@ -55,7 +55,7 @@ func (c *Client) setTransfer(t mpkg.Transfer) {
 		if quiet || t.Stage == mpkg.TransferCancelled {
 			c.transferSay(t.World, "% "+t.Message)
 		}
-		time.AfterFunc(transferLinger+10*time.Millisecond, func() { c.Post(func(*gtfparser.Interp) { c.scheduleRender() }) })
+		time.AfterFunc(transferLinger+10*time.Millisecond, func() { c.Post(func(*tfe.Interp) { c.scheduleRender() }) })
 	case mpkg.TransferFailed:
 		c.transferSay(t.World, "% "+t.Message+" /package retry tries again; /package dismiss clears this.")
 	}

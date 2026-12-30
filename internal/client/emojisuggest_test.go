@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // typed sends keys one by one, as a person types them.
@@ -18,7 +18,7 @@ func typed(c *Client, keys ...string) {
 
 func TestEmojiSuggestions(t *testing.T) {
 	c := sizedClient(t, 100, 30)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		// switched off: nothing appears
 		in.Exec("/set emojitype=off")
 		typed(c, "say :gri")
@@ -82,7 +82,7 @@ func TestEmojiSuggestions(t *testing.T) {
 // Enter with no list sends the line; a complete :name: converts on its closing colon.
 func TestEmojiClosingColonAndEnter(t *testing.T) {
 	c := sizedClient(t, 100, 30)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/set emojitype=on")
 		typed(c, "/set sent_test=1")
 		c.onKeys("\r")

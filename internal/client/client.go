@@ -15,21 +15,23 @@ package client
 
 import (
 	"fmt"
-	"github.com/waypointmu/waypointmu/widgetset"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/waypointmu/waypointmu/widgetset"
+
+	"github.com/waypointmu/waypointmu/debug"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/diaglog"
 	"github.com/waypointmu/waypointmu/fetch"
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/head"
@@ -40,6 +42,8 @@ import (
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/remotecontrol"
 	"github.com/waypointmu/waypointmu/speech"
+	"github.com/waypointmu/waypointmu/tfe"
+	"github.com/waypointmu/waypointmu/tfe/gtflib"
 	"github.com/waypointmu/waypointmu/world"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/raster"
@@ -56,6 +60,8 @@ type Config struct {
 	HomeDir string // default os.UserHomeDir
 	// NoUpdateCheck turns off the startup look for a newer gtf (tests, embedding).
 	NoUpdateCheck bool
+	// DevtoolsRemote is which remote heads may use the debugger (--devtools-remote); "" is off.
+	DevtoolsRemote debug.Policy
 	// Headless: no terminal and no local head (wpmu --headless); the terminal is a sink.
 	Headless bool
 	// Buffer keeps every world's scrollback on disk (buffer.go; Main sets it unless --no-buffer).
@@ -124,12 +130,14 @@ type Config struct {
 type Client struct {
 	rdr readerState // screen-reader mode (reader.go)
 
-	scrollOff   bool           // %scroll as last seen (noteScroll)
-	relayMaps   *relayMaps     // the relay lookup maps (relaymaps.go)
-	relayDecls  []relayDeclRec // the accepted /relaymap declarations, for /restart (restart_relaymaps.go)
-	progMu      sync.Mutex     // guards prog
-	prog        string         // what a package install is doing now, "" when nothing (askbar.go)
-	migrateNote string         // a line about moving ~/.gtf to ~/.wpmu, shown after the banner
+	scrollOff   bool            // %scroll as last seen (noteScroll)
+	mail        mailWatch       // local mail files being watched (mail.go)
+	peers       peerRestriction // what paired devices code may do (squatter.go)
+	relayMaps   *relayMaps      // the relay lookup maps (relaymaps.go)
+	relayDecls  []relayDeclRec  // the accepted /relaymap declarations, for /restart (restart_relaymaps.go)
+	progMu      sync.Mutex      // guards prog
+	prog        string          // what a package install is doing now, "" when nothing (askbar.go)
+	migrateNote string          // a line about moving ~/.gtf to ~/.wpmu, shown after the banner
 	// Developer Tools (devtools.go): the hub every tap and bus reports to, the open view, and
 	// whether a DevTools evaluation is running (its errors go to its result, not the screen)
 	dt           *devtools.Hub
@@ -140,7 +148,7 @@ type Client struct {
 	badges       bool       // the panel numbers are showing (^X ?)
 	pmenu        *panelMenu // the panel menu bar (^X m), when open (panelmenu.go)
 	badgeGen     int
-	cairnNoted   bool // the one-time note that the panel keys come with cairn-tf was shown (focus.go)
+	cairnNoted   bool // the one-time note that the panel keys come with cairn-gtf was shown (focus.go)
 	ctlX         bool // a ^X is held until the next key shows the chord (focuskeys.go)
 	escAt        time.Time
 	escHeld      bool        // an Esc was pressed at escAt: a second one soon after is Esc Esc (focuskeys.go)
@@ -162,7 +170,7 @@ type Client struct {
 	cfg          Config
 	// experimental vector sprites (/sprite): rendered-cell cache
 	spriteCache *raster.Cache
-	in          *gtfparser.Interp
+	in          *tfe.Interp
 	host        *tf.Host   // the interpreter's host (waypointmu lang/tf); this client implements tf.Client
 	eh          engineHost // host plus the several-sockets interfaces: what the interpreter is given (sockets.go)
 	run         *engine
@@ -194,6 +202,7 @@ type Client struct {
 	sq            *squatState               // the squatter daemon (squatter.go); inert unless squatter=on
 	bf            bufState                  // the persistent scrollback (buffer.go)
 	att           *attachState              // /attach: this wpmu as a head of another engine (attach.go); nil when not attached
+	attPairing    bool                      // /attach is proving a pairing code
 	sl            scriptLimitsState         // script limits from /set (scriptlimits.go)
 	mx            mxpState                  // MXP/Pueblo links and settings (mxp.go)
 	term          termState                 // terminal detection and the local head's display record (termdetect.go)
@@ -253,7 +262,7 @@ type Client struct {
 
 	// start-up (boot.go)
 	boot         *boot.Boot
-	worldsLoaded bool         // the saved worlds were loaded before the startup files (cairn-tf's step 5)
+	worldsLoaded bool         // the saved worlds were loaded before the startup files (cairn-gtf's step 5)
 	artAt        int          // where the startup art goes, above the banner
 	asks         []keyAsk     // questions waiting for a one-key answer
 	consent      consentState // the package and permission dialogs (consentdlg.go)
@@ -310,7 +319,10 @@ func New(cfg Config) (*Client, error) {
 
 	c.host = tf.NewHost(c)
 	c.eh = engineHost{Host: c.host, c: c}
-	in := gtfparser.New(c.eh, gtfparser.WithoutEnvironment(), gtfparser.WithIdentity(identity()))
+	// the platform, before any library loads (gtfparser2 SEAM-APP-77): a terminal whose line the
+	// engine edits, with windows for /addworld and /listworlds
+	in := tfe.New(c.eh, tfe.WithoutEnvironment(), tfe.WithIdentity(identity()),
+		tfe.WithPlatform(tfe.Platform{Kind: "terminal", OS: runtime.GOOS, Terminal: os.Getenv("TERM"), Capabilities: []string{"dialogs"}}))
 	c.host.Attach(in)
 	c.in = in
 	// Screens page exactly when %more is on (tf's default is off), checked as each line arrives:
@@ -362,16 +374,16 @@ func New(cfg Config) (*Client, error) {
 }
 
 // Interp returns the interpreter (for tests; use Do from other goroutines).
-func (c *Client) Interp() *gtfparser.Interp { return c.in }
+func (c *Client) Interp() *tfe.Interp { return c.in }
 
 // UI returns the user interface (tests).
 func (c *Client) UI() *ui.UI { return c.ui }
 
 // Do runs f on the client's goroutine and waits.
-func (c *Client) Do(f func(*gtfparser.Interp)) { c.run.Do(f) }
+func (c *Client) Do(f func(*tfe.Interp)) { c.run.Do(f) }
 
 // Post queues f on the client's goroutine.
-func (c *Client) Post(f func(*gtfparser.Interp)) {
+func (c *Client) Post(f func(*tfe.Interp)) {
 	defer func() { recover() }() // posting to a closed runner is a no-op
 	c.run.Post(f)
 }
@@ -394,7 +406,7 @@ func (c *Client) Close() {
 		ran := false
 		func() { // the squatter writes status variables: stop it on the engine goroutine
 			defer func() { recover() }()
-			c.run.Do(func(*gtfparser.Interp) {
+			c.run.Do(func(*tfe.Interp) {
 				ran = true
 				c.bufSave()
 				c.sq.stop()
@@ -417,31 +429,27 @@ func (c *Client) Close() {
 	}
 }
 
-// setupLibDir finds the tf library directory (libs.go) and adds it to the interpreter's search
-// path. With none installed, wpmu runs with limited TF compatibility.
+// setupLibDir finds the standard library's folder (libs.go) and adds it to the interpreter's
+// search path. A person's own files of it (~/.wpmu/lib/gtflib/) are looked for before it.
 func (c *Client) setupLibDir() error {
-	dir := findTFLib(c.cfg)
+	l := newLibs(c.cfg.HomeDir)
+	if f, ok := l.Find(needFor(boot.LibID)); ok { // for /override and the start's notes
+		c.libFound, c.libShadows = f, l.Shadowed(boot.LibID, f)
+	}
+	dir := stdLibDir(c.cfg)
 	c.libDir = dir
 	if dir == "" {
 		return nil
 	}
-	l := newLibs(c.cfg.HomeDir)
+	// -L's folder goes first; the library the program carries supplies what it lacks
 	search := []string{dir}
-	if f, ok := l.Find(needFor("tf-lib")); ok && f.Dir == dir {
-		// the library's local.tf is the user's own, normally absent: provide it empty, but only in
-		// a library wpmu installed in the user's own account (~/.wpmu/pkgs); never in -L,
-		// $TFLIBDIR, an administrator's or a packaged copy
-		if f.Layer == paths.LayerUser {
-			if lt := filepath.Join(dir, "local.tf"); fileMissing(lt) {
-				os.WriteFile(lt, nil, 0o644)
-			}
-		}
-		// a person's own files shadow the installed library's, file by file
-		search = l.SearchDirs("tf-lib", f)
-		c.libFound, c.libShadows = f, l.Shadowed("tf-lib", f)
+	own := filepath.Join(wpmuHome(c.cfg.HomeDir), "lib", gtflib.Name)
+	if c.cfg.LibDir == "" {
+		search = []string{own, dir}
+	} else if d, err := gtflib.Install(wpmuHome(c.cfg.HomeDir)); err == nil {
+		search = []string{dir, own, d}
 	}
-	c.in.LibDirs = append(search, c.in.LibDirs...)
-	c.in.LibHome = dir
+	c.in.SetLibDirs(append(search, c.in.LibDirs()...), dir)
 	return nil
 }
 
@@ -450,7 +458,6 @@ func (c *Client) setupLibDir() error {
 func (c *Client) setLibVars() {
 	if c.libDir != "" {
 		c.in.SetVar("TFLIBDIR", c.libDir)
-		c.in.SetVar("TFHELP", filepath.Join(c.libDir, "tf-help"))
 	}
 	c.in.SetVar("HOME", c.cfg.HomeDir)
 	c.in.SetIdentity(identity()) // %version, %app_version: this binary's, not the previous one's
@@ -482,9 +489,9 @@ func (c *Client) loadLibrary() error {
 			c.echoLine(l)
 		}
 	}
-	// TF is the boot layer (boot.go): cairn-tf's stdlib.wpmu-tui.tf loads tf-lib, wpmu's own
+	// TF is the boot layer (boot.go): cairn-gtf.tf loads gtflib, wpmu's own
 	// scripts, the saved worlds and the startup files; without it the same steps run in the fixed
-	// order (tf-lib's stdlib.tf, wpmu-lib, WORLDFILE, the startup files, gtf_startup)
+	// order (gtflib's stdlib.tf, wpmu-lib, WORLDFILE, the startup files, gtf_startup)
 	c.startBoot()
 	return nil
 }
@@ -639,11 +646,11 @@ func writeStarter(path, kind string) bool {
 // Start begins event processing (keys, resizes, startup connection and
 // commands). It returns immediately; wait on Done.
 func (c *Client) Start() {
-	c.rcStart()                                            // remotectl.go: before any connection
-	c.Post(func(*gtfparser.Interp) { c.installShipped() }) // packages.go: the standard widgets
+	c.rcStart()                                      // remotectl.go: before any connection
+	c.Post(func(*tfe.Interp) { c.installShipped() }) // packages.go: the standard widgets
 	if c.restored != nil {
 		c.startRestored()
-		c.Post(func(*gtfparser.Interp) {
+		c.Post(func(*tfe.Interp) {
 			c.squatCheck()
 			c.bufLimits()
 			c.scriptLimitsCheck()
@@ -653,7 +660,7 @@ func (c *Client) Start() {
 			c.afterTask()
 		}) // the restored variables say whether to listen
 	} else {
-		c.Post(func(in *gtfparser.Interp) {
+		c.Post(func(in *tfe.Interp) {
 			// the -c commands and the world named on the command line belong to the boot's restore
 			// step (boot.go): they run here when start-up has reached it, else when it does
 			c.startCalled = true
@@ -682,7 +689,7 @@ func (c *Client) Start() {
 	if c.cfg.Resized != nil {
 		go func() {
 			for range c.cfg.Resized {
-				c.Post(func(*gtfparser.Interp) { c.onResize(); c.afterTask() })
+				c.Post(func(*tfe.Interp) { c.onResize(); c.afterTask() })
 			}
 		}()
 	}
@@ -701,7 +708,7 @@ func (c *Client) pollLoop() {
 		case <-c.done:
 			return
 		case <-t.C:
-			c.Post(func(*gtfparser.Interp) {
+			c.Post(func(*tfe.Interp) {
 				c.in.PollVars() // variable hooks, and %wpmu_front kept read-only after timer work
 				if c.boot != nil {
 					c.boot.Poll() // the ledger, when the other client changed it
@@ -710,7 +717,6 @@ func (c *Client) pollLoop() {
 				c.squatCheck()
 				c.scriptLimitsCheck()
 				c.permSettingsCheck() // speech_packages (scope.go)
-				c.debugPoll()
 				c.termCheck()
 			})
 		}
@@ -739,7 +745,7 @@ func (c *Client) clockLoop() {
 			cur := now.Format("15:04")
 			if cur != last {
 				last = cur
-				c.Post(func(*gtfparser.Interp) { c.scheduleRender() })
+				c.Post(func(*tfe.Interp) { c.scheduleRender() })
 			}
 		}
 	}
@@ -754,7 +760,7 @@ func (c *Client) readKeys() {
 		}
 		if n > 0 {
 			b := append([]byte(nil), buf[:n]...)
-			c.Post(func(in *gtfparser.Interp) {
+			c.Post(func(in *tfe.Interp) {
 				if s := c.termFilter(string(b)); s != "" {
 					c.keyboardKeys(s) // the real keyboard (kbline.go)
 				}
@@ -762,7 +768,7 @@ func (c *Client) readKeys() {
 			})
 		}
 		if err != nil {
-			c.Post(func(in *gtfparser.Interp) { c.quit() })
+			c.Post(func(in *tfe.Interp) { c.quit() })
 			return
 		}
 	}
@@ -835,7 +841,7 @@ func (c *Client) scheduleRender() {
 			return
 		default:
 		}
-		c.run.Post(func(*gtfparser.Interp) { c.Render() })
+		c.run.Post(func(*tfe.Interp) { c.Render() })
 	})
 }
 
@@ -850,7 +856,7 @@ func (c *Client) Render() {
 }
 
 // Flush performs any pending repaint synchronously (for tests).
-func (c *Client) Flush() { c.Do(func(*gtfparser.Interp) { c.checkLayoutDeps(); c.Render() }) }
+func (c *Client) Flush() { c.Do(func(*tfe.Interp) { c.checkLayoutDeps(); c.Render() }) }
 
 // syncUI copies interpreter state that affects the display into the UI.
 func (c *Client) syncUI() {
@@ -869,8 +875,8 @@ func (c *Client) syncUI() {
 	c.cardSyncSurface()
 	c.drawBadges()
 	c.drawPanelMenu()
-	if t := c.terminalName(); c.in.Var("wpmu_terminal") != t {
-		c.in.SetVar("wpmu_terminal", t) // read-only: what wpmu knows of the terminal
+	if t := c.terminalName(); c.in.Var("gtf_terminal") != t {
+		c.in.SetVar("gtf_terminal", t) // read-only: what wpmu knows of the terminal
 	}
 	c.readerSync()
 	in := c.in
@@ -938,7 +944,7 @@ func (c *Client) screens() []*ui.Screen {
 // and an idle client would repaint ~150 times a second.
 func (c *Client) feedMoreState() {
 	for _, s := range c.order() {
-		st := gtfparser.MoreState{Paused: s.scr.Paused, Back: s.scr.Held(), New: s.scr.Held(), Above: max(s.scr.Vis()-c.ui.Winlines(), 0)}
+		st := tfe.MoreState{Paused: s.scr.Paused, Back: s.scr.Held(), New: s.scr.Held(), Above: max(s.scr.Vis()-c.ui.Winlines(), 0)}
 		st.BackFiltered, st.NewFiltered = st.Back, st.New
 		st.Active = s != c.fg() && s.scr.Unseen > 0
 		if s.moreFedName == s.sockKey() && s.moreFed == st {

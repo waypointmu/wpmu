@@ -23,7 +23,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/relay"
 )
 
@@ -258,7 +258,7 @@ func (c *Client) testRoleMap(role, key string) {
 	c.out("% relaymap: asking the " + role + " map about " + key + " ...")
 	go func() {
 		tr := m.Test(context.Background(), key)
-		c.Post(func(*gtfparser.Interp) {
+		c.Post(func(*tfe.Interp) {
 			if tr.Raw != "" {
 				raw := tr.Raw
 				if len(raw) > 2000 {
@@ -308,7 +308,7 @@ func (c *Client) relayEval(ctx context.Context, bound map[string]string, fields 
 		err error
 	}
 	done := make(chan result, 1)
-	c.Post(func(in *gtfparser.Interp) {
+	c.Post(func(in *tfe.Interp) {
 		known := map[string]bool{}
 		for n, v := range bound {
 			known[n] = true
@@ -320,7 +320,7 @@ func (c *Client) relayEval(ctx context.Context, bound map[string]string, fields 
 		out := map[string]string{}
 		var err error
 		for _, f := range fields {
-			var v gtfparser.Value
+			var v tfe.Value
 			if v, err = in.EvalExpr(prefixNames(f.Expr, known)); err != nil {
 				err = fmt.Errorf("%s: %w", f.Name, err)
 				break

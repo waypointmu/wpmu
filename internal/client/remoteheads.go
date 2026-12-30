@@ -6,11 +6,11 @@ package client
 import (
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/tfe"
 	wui "github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/wm"
 )
@@ -30,9 +30,9 @@ import (
 // remoteHeadServer is the ext.head side the squatter serves.
 func (c *Client) remoteHeadServer() *remote.Server {
 	return &remote.Server{
-		Post:    func(f func()) { c.Post(func(*gtfparser.Interp) { f(); c.afterRemote() }) },
+		Post:    func(f func()) { c.Post(func(*tfe.Interp) { f(); c.afterRemote() }) },
 		Hub:     func() *head.Hub { return c.heads },
-		Debug:   c.debugServerForHeads, // ext.head devtools while %devtools_remote allows it (debugger.go)
+		Debug:   c.debugServerForHeads, // ext.head devtools while --devtools-remote allows it (debugger.go)
 		Pkg:     c.packageHost(),       // package management for attached displays (packages.go)
 		Capture: c.relayCapture,        // quiet reads for an attached display's extension (capture.go)
 		Worlds:  c.relayWorldsHost(),   // the world list, read by every display, edited by admins (relayworlds.go)

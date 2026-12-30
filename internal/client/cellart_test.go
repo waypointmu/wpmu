@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/waypointmu/gmcpkg"
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/pkg/stdtest"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // An installed package shows compiled art in characters (testdata/shipart): the largest grid,
@@ -31,9 +31,9 @@ func TestPackageCharacterArt(t *testing.T) {
 	file := stdtest.File(t, key, "ship.mudcpk", read("mudpackage.json"),
 		map[string]string{"main.lua": read("main.lua"), "art/ship.mudart": read("art/ship.mudart")})
 	c, srv, scr := luaClient(t)
-	c.Do(func(*gtfparser.Interp) { c.Packages().Package("w", `install "`+file+`"`) })
+	c.Do(func(*tfe.Interp) { c.Packages().Package("w", `install "`+file+`"`) })
 	waitScreen(t, c, scr, "/package yes")
-	c.Do(func(*gtfparser.Interp) { c.Packages().Package("w", "yes") })
+	c.Do(func(*tfe.Interp) { c.Packages().Package("w", "yes") })
 	waitScreen(t, c, scr, "USS TEST")
 	waitScreen(t, c, scr, "LARGE")
 	say := func(s string) { srv.Send([]byte(s + "\r\n")) }

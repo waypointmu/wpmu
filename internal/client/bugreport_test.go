@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 func TestBugreportShowWritesNothingAndSaveWritesTheZip(t *testing.T) {
@@ -22,11 +22,11 @@ func TestBugreportShowWritesNothingAndSaveWritesTheZip(t *testing.T) {
 	if err := os.MkdirAll(downloads, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.devtoolsHub().Log(devtools.LogEntry{Level: devtools.LevelError, Source: "lua", Text: "login failed: password=hunter2 for connect bob s3cretpw"})
 		c.devtoolsHub().Log(devtools.LogEntry{Level: devtools.LevelInfo, Source: "lua", Text: "just chatter"})
 	})
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/bugreport") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/bugreport") })
 	waitScreen(t, c, scr, "nothing has been written")
 	waitScreen(t, c, scr, "not available in wpmu")
 	waitScreen(t, c, scr, "not recording")
@@ -34,7 +34,7 @@ func TestBugreportShowWritesNothingAndSaveWritesTheZip(t *testing.T) {
 		t.Fatalf("/bugreport wrote %v", l)
 	}
 
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/bugreport save the panel flickers") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/bugreport save the panel flickers") })
 	waitScreen(t, c, scr, "bugreport: saved")
 	waitScreen(t, c, scr, "https://github.com/waypointmu/wpmu/issues/new?template=bug-")
 	l, _ := os.ReadDir(downloads)
@@ -76,7 +76,7 @@ func TestBugreportShowWritesNothingAndSaveWritesTheZip(t *testing.T) {
 func TestBugreportCaptureOnlyWhenRecording(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	var with, without *bugReport
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		h := c.devtoolsHub()
 		h.SetRecording(true)
 		tap := h.Session("w")

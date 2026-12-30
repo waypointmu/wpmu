@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	gnet "github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
 	"github.com/waypointmu/waypointmu/swp/auth"
 	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // wireLines flattens the peer's events into "G:text" / "P:text" (game line / game prompt) entries.
@@ -60,7 +60,7 @@ func wireLines(evs ...wire.Event) (out []string) {
 func relayRun(t *testing.T, wait string, segs []string, until string) (peer []string, c *Client, scr interface{ Dump() string }, srv *nettest.Server, pc *wire.Client, id string) {
 	t.Helper()
 	cl, vs, d := squatClient(t, "/set prompt_wait="+wait)
-	cl.Do(func(in *gtfparser.Interp) {
+	cl.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -132,7 +132,7 @@ func TestRelayForwardsPromptMarkers(t *testing.T) {
 				t.Fatalf("peer got %q want %q", peer, tc.want)
 			}
 			var prompt string
-			c.Do(func(*gtfparser.Interp) { prompt = c.fg().prompt })
+			c.Do(func(*tfe.Interp) { prompt = c.fg().prompt })
 			if prompt != tc.input {
 				t.Fatalf("wpmu's input line prompt %q want %q", prompt, tc.input)
 			}
@@ -152,7 +152,7 @@ func TestRelayPromptClearedOnAnswer(t *testing.T) {
 	srv.Expect([]byte("look\r\n"))
 	var prompt string
 	eventually(t, "own prompt cleared by the peer's answer", func() bool {
-		c.Do(func(*gtfparser.Interp) { prompt = c.fg().prompt })
+		c.Do(func(*tfe.Interp) { prompt = c.fg().prompt })
 		return prompt == ""
 	})
 	_ = gnet.Prompt{}
@@ -171,8 +171,8 @@ func TestRelayBacklogPrompt(t *testing.T) {
 	_ = pc
 	key, _ := authKey(t)
 	var code string
-	c.Do(func(*gtfparser.Interp) {
-		info, err := c.sq.sq.Pair("admin")
+	c.Do(func(*tfe.Interp) {
+		info, err := c.sq.sq.Pair("admin", 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -193,11 +193,11 @@ func TestRelayBacklogPrompt(t *testing.T) {
 		t.Fatalf("late peer: %q", got)
 	}
 	// the local player answers; a third peer attaching now must not be handed the answered prompt as pending
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/send look") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/send look") })
 	srv.Expect([]byte("look\r\n"))
 	late2key, _ := authKey(t)
-	c.Do(func(*gtfparser.Interp) {
-		info, _ := c.sq.sq.Pair("admin")
+	c.Do(func(*tfe.Interp) {
+		info, _ := c.sq.sq.Pair("admin", 0)
 		code = info.Code
 	})
 	third, err := dialPeer(t, c, late2key, code, "watch")

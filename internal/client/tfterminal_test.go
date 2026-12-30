@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -17,12 +17,12 @@ import (
 func worldWith(t *testing.T, setup []string, text string) (*Client, *vt.Screen) {
 	t.Helper()
 	c, scr, d := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w localhost 4000")
 		in.Exec("/connect w")
 	})
 	srv := <-d.srv
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		for _, s := range setup {
 			in.Exec(s)
 		}
@@ -105,7 +105,7 @@ func TestWrapOffBreaksAtWords(t *testing.T) {
 func TestStatusHeightTwo(t *testing.T) {
 	c, _ := worldWith(t, []string{"/set status_height=2"}, "hello\r\n")
 	var h int
-	c.Do(func(*gtfparser.Interp) { c.Render(); h = c.ui.StatH })
+	c.Do(func(*tfe.Interp) { c.Render(); h = c.ui.StatH })
 	if h != 2 {
 		t.Fatalf("status rows = %d, want 2", h)
 	}
@@ -115,7 +115,7 @@ func TestStatusHeightTwo(t *testing.T) {
 func TestClearDone(t *testing.T) {
 	c, scr := worldWith(t, []string{"/set cleardone=on"}, "hello\r\n")
 	for _, k := range []string{"one\r", "two\r"} {
-		c.Do(func(*gtfparser.Interp) { c.onKeys(k) })
+		c.Do(func(*tfe.Interp) { c.onKeys(k) })
 		c.Flush()
 	}
 	time.Sleep(100 * time.Millisecond)

@@ -4,9 +4,9 @@
 package client
 
 import (
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/speech"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // speech.go: speech to text is not supported in wpmu, only in the WaypointMU Client (owner ruling;
@@ -24,9 +24,9 @@ func (c *Client) speechMgr() *speech.Manager {
 }
 
 // /speech: says why wpmu cannot listen.
-func (c *Client) cmdSpeech(_ *gtfparser.Interp, _ string) gtfparser.Value {
+func (c *Client) cmdSpeech(_ *tfe.Interp, _ string) tfe.Value {
 	c.termNote("% Speech to text is not available in wpmu; it works in the WaypointMU Client.")
-	return gtfparser.Int(0)
+	return tfe.Int(0)
 }
 
 // luaHost gives Lua wpmu.speech (lang/lua.SpeechHost): always unavailable here.

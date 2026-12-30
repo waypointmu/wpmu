@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/diaglog"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // /bugreport (waypointmu docs/design/20-bug-reports.md): the facts a bug report needs, gathered into
@@ -301,7 +301,7 @@ func bugZipName(dir string, now time.Time) string {
 
 // /bugreport                 show what a report would hold (writes nothing)
 // /bugreport save [-n] [summary]   write the zip and print the issue form's address
-func (c *Client) cmdBugreport(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdBugreport(_ *tfe.Interp, args string) tfe.Value {
 	verb, rest, _ := strings.Cut(strings.TrimSpace(args), " ")
 	rest = strings.TrimSpace(rest)
 	switch strings.ToLower(verb) {
@@ -319,7 +319,7 @@ func (c *Client) cmdBugreport(_ *gtfparser.Interp, args string) gtfparser.Value 
 		c.echoLine("% Read errors.txt with /bugreport errors and " + bugDiagLogName + " with /bugreport log. Then /bugreport save [-n]")
 		c.echoLine("% [one-line summary] writes the zip and prints the issue form's address (-n leaves out the diagnostics")
 		c.echoLine("% log and the DevTools capture).")
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "log":
 		txt := ""
 		if dl := c.diag(); dl != nil && dl.Level() != diaglog.Off {
@@ -327,12 +327,12 @@ func (c *Client) cmdBugreport(_ *gtfparser.Interp, args string) gtfparser.Value 
 		}
 		if txt == "" {
 			c.echoLine("% bugreport: no diagnostics log would go in (/diaglog)")
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		}
 		for _, l := range strings.Split(strings.TrimRight(txt, "\n"), "\n") {
 			c.echoLine("%   " + l)
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "errors":
 		r := c.gatherBugReport("", false)
 		for _, f := range r.files {
@@ -342,7 +342,7 @@ func (c *Client) cmdBugreport(_ *gtfparser.Interp, args string) gtfparser.Value 
 				}
 			}
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "save":
 		withExtras := true
 		if rest == "-n" || strings.HasPrefix(rest, "-n ") {
@@ -353,22 +353,22 @@ func (c *Client) cmdBugreport(_ *gtfparser.Interp, args string) gtfparser.Value 
 		dir, err := c.bugReportDir()
 		if err != nil {
 			c.echoLine("% bugreport: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		path := bugZipName(dir, c.cfg.Now())
 		if err := r.zip(path); err != nil {
 			c.echoLine("% bugreport: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		c.echoLine("% bugreport: saved " + path + ":")
 		c.bugListFiles(r)
 		c.echoLine("% Open this address, describe the problem, and drag the zip into the form (look inside it first):")
 		c.echoLine(r.issueURL())
 		c.echoLine("% The issue is public: anyone can read it and its files. " + privateDelivery())
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	c.echoLine("% usage: /bugreport [show], /bugreport errors, /bugreport log, /bugreport save [-n] [one-line summary]")
-	return gtfparser.Int(0)
+	return tfe.Int(0)
 }
 
 func (c *Client) bugListFiles(r *bugReport) {

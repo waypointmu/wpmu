@@ -10,19 +10,20 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/debug"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/lang/lua"
 	"github.com/waypointmu/waypointmu/lang/tf"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // The debugger (waypointmu docs/design/24-execution-contexts.md, phase P1): the debug protocol's
 // server with agents for TF, each world's Lua and each world's JS; /devtools' debugging commands
 // use an in-process session; a remote head (the WaypointMU Client attached to this wpmu) debugs
-// over ext.head feature devtools when %devtools_remote allows it (admin: Admin heads; operator:
-// Operator heads too; off, the default: nobody remote). Ctrl-\ stops the running script even while
+// over ext.head feature devtools when the host's policy allows it (--devtools-remote=admin: Admin
+// heads; operator: Operator heads too; off, the default: nobody remote). The policy is given by
+// whoever starts wpmu and no script can change it. Ctrl-\ stops the running script even while
 // the loop is busy with it.
 
 type debugger struct {
@@ -33,8 +34,7 @@ type debugger struct {
 	luaAgents lua.DebugAgents
 	jsAgents  js.DebugAgents
 	local     *debug.Session
-	policy    atomic.Value // string: %devtools_remote, readable off the loop
-	echo      atomic.Bool  // trace events are printed (/devtools trace on)
+	echo      atomic.Bool // trace events are printed (/devtools trace on)
 
 	// the Sources panel (debugui.go), on the loop
 	ctx    string // the context picked
@@ -46,7 +46,6 @@ type debugger struct {
 // debugInit makes the server and the local session; called in New, before any script loads.
 func (c *Client) debugInit() {
 	d := &debugger{}
-	d.policy.Store(string(debug.PolicyOff))
 	d.srv = debug.NewServer(debug.Options{
 		Run: func(f func()) error {
 			if c.run.OnLoop() {
@@ -54,13 +53,13 @@ func (c *Client) debugInit() {
 				f()
 				return nil
 			}
-			c.Do(func(*gtfparser.Interp) { c.syncDebug(); f() })
+			c.Do(func(*tfe.Interp) { c.syncDebug(); f() })
 			return nil
 		},
 		Hub:      c.devtoolsHub(),
 		Watchdog: c.run.loop.Watchdog(),
 		Contexts: c.cx.cs, // which context is running, from its accounting (contexts.go)
-		Policy:   func() debug.Policy { return debug.ParsePolicy(d.policy.Load().(string)) },
+		Policy:   c.devtoolsPolicy,
 		Now:      c.cfg.Now,
 	})
 	c.dbgr = d
@@ -90,7 +89,7 @@ func (c *Client) syncDebug() {
 }
 
 // sync brings every language's agents in step with the runtimes (any may be nil). On the loop.
-func (d *debugger) sync(in *gtfparser.Interp, lw *lua.Worlds, rs *js.Runtimes) {
+func (d *debugger) sync(in *tfe.Interp, lw *lua.Worlds, rs *js.Runtimes) {
 	d.tfAgents.Sync(d.srv, in)
 	d.luaAgents.Sync(d.srv, lw)
 	d.jsAgents.Sync(d.srv, rs)
@@ -109,17 +108,16 @@ func (c *Client) jsRuntimeDbg(st *jsStage, w string) *js.Runtime {
 	return rt
 }
 
-// debugPoll rereads %devtools_remote (pollLoop).
-func (c *Client) debugPoll() {
-	if c.dbgr != nil {
-		c.dbgr.policy.Store(string(debug.ParsePolicy(c.in.Var("devtools_remote"))))
-	}
+// devtoolsPolicy is who may debug from a remote head. It is the host's (Config.DevtoolsRemote),
+// never a script variable. Safe off the loop: the config does not change after New.
+func (c *Client) devtoolsPolicy() debug.Policy {
+	return debug.ParsePolicy(string(c.cfg.DevtoolsRemote))
 }
 
-// debugServerForHeads is the server remote heads may use: nil while %devtools_remote is off, so
+// debugServerForHeads is the server remote heads may use: nil while the policy is off, so
 // ext.head does not offer the feature. Called off the loop.
 func (c *Client) debugServerForHeads() *debug.Server {
-	if c.dbgr == nil || debug.ParsePolicy(c.dbgr.policy.Load().(string)) == debug.PolicyOff {
+	if c.dbgr == nil || c.devtoolsPolicy() == debug.PolicyOff {
 		return nil
 	}
 	return c.dbgr.srv
@@ -129,7 +127,7 @@ func (c *Client) debugServerForHeads() *debug.Server {
 // and waits for the answer (JS may answer later). Off the loop.
 func (c *Client) evalForRemote(lang, session, code string) devtools.Result {
 	ch := make(chan devtools.Result, 1)
-	run := func(*gtfparser.Interp) {
+	run := func(*tfe.Interp) {
 		c.devtoolsEvalOpt(lang, session, code, false, func(r devtools.Result) {
 			select {
 			case ch <- r:
@@ -205,7 +203,7 @@ func (c *Client) debugEvent(m debug.Message) {
 	if len(lines) == 0 {
 		return
 	}
-	c.Post(func(*gtfparser.Interp) {
+	c.Post(func(*tfe.Interp) {
 		for _, l := range lines {
 			c.echoLine(l)
 		}
@@ -284,7 +282,7 @@ func (c *Client) stopKey(b []byte) bool {
 		return false
 	}
 	n := c.debugStop("")
-	c.Post(func(*gtfparser.Interp) {
+	c.Post(func(*tfe.Interp) {
 		c.termNote(fmt.Sprintf("%% Ctrl-\\: stopped %d running script call(s).", n))
 		c.afterTask()
 	})
@@ -292,7 +290,7 @@ func (c *Client) stopKey(b []byte) bool {
 }
 
 // cmdDevtoolsDebug serves the debugging verbs of /devtools; ok is false when verb is not one.
-func (c *Client) cmdDevtoolsDebug(verb, rest string) (gtfparser.Value, bool) {
+func (c *Client) cmdDevtoolsDebug(verb, rest string) (tfe.Value, bool) {
 	call := func(method string, params any) (json.RawMessage, bool) {
 		res, err := c.dbgr.local.Call(method, params)
 		if err != nil {
@@ -306,34 +304,34 @@ func (c *Client) cmdDevtoolsDebug(verb, rest string) (gtfparser.Value, bool) {
 		for _, ci := range c.dbgr.srv.Contexts() {
 			c.echoLine(fmt.Sprintf("%% %-24s %-9s %-8s %s", ci.ID, ci.Kind, ci.State, strings.Join(ci.Langs, ",")))
 		}
-		return gtfparser.Int(1), true
+		return tfe.Int(1), true
 	case "scripts":
 		res, ok := call("Debugger.listScripts", map[string]string{"ctx": rest})
 		if !ok {
-			return gtfparser.Int(0), true
+			return tfe.Int(0), true
 		}
 		var ss []debug.Script
 		_ = json.Unmarshal(res, &ss)
 		for _, s := range ss {
 			c.echoLine(fmt.Sprintf("%% %-40s %s (%d lines)", s.ID, s.Ctx, s.Lines))
 		}
-		return gtfparser.Int(1), true
+		return tfe.Int(1), true
 	case "break", "log":
 		bp, err := parseBreak(verb == "log", rest)
 		if err != nil {
 			c.echoLine("% devtools " + verb + ": " + err.Error())
-			return gtfparser.Int(0), true
+			return tfe.Int(0), true
 		}
 		res, ok := call("Debugger.setBreakpoint", bp)
 		if !ok {
-			return gtfparser.Int(0), true
+			return tfe.Int(0), true
 		}
 		var r struct {
 			Breakpoint debug.Breakpoint `json:"breakpoint"`
 		}
 		_ = json.Unmarshal(res, &r)
 		c.echoLine("% devtools: " + bpText(r.Breakpoint))
-		return gtfparser.Int(1), true
+		return tfe.Int(1), true
 	case "breaks":
 		bps := c.dbgr.srv.Breakpoints()
 		if len(bps) == 0 {
@@ -342,13 +340,13 @@ func (c *Client) cmdDevtoolsDebug(verb, rest string) (gtfparser.Value, bool) {
 		for _, b := range bps {
 			c.echoLine("% " + bpText(b))
 		}
-		return gtfparser.Int(1), true
+		return tfe.Int(1), true
 	case "unbreak":
 		if rest == "" {
 			rest = "*"
 		}
 		_, ok := call("Debugger.removeBreakpoint", map[string]string{"id": rest})
-		return gtfparser.Bool(ok), true
+		return tfe.Bool(ok), true
 	case "cont", "continue", "step", "next", "out":
 		ctx := rest
 		if ctx == "" {
@@ -361,15 +359,15 @@ func (c *Client) cmdDevtoolsDebug(verb, rest string) (gtfparser.Value, bool) {
 		}
 		if ctx == "" {
 			c.echoLine("% devtools: nothing is paused.")
-			return gtfparser.Int(0), true
+			return tfe.Int(0), true
 		}
 		method := map[string]string{"cont": "Debugger.resume", "continue": "Debugger.resume", "step": "Debugger.stepInto",
 			"next": "Debugger.stepOver", "out": "Debugger.stepOut"}[verb]
 		_, ok := call(method, map[string]string{"ctx": ctx})
-		return gtfparser.Bool(ok), true
+		return tfe.Bool(ok), true
 	case "pause":
 		_, ok := call("Debugger.pause", map[string]string{"ctx": rest})
-		return gtfparser.Bool(ok), true
+		return tfe.Bool(ok), true
 	case "stop":
 		// typed while the loop is free: a paused run, or a script that waits (Ctrl-\ stops a busy one)
 		n := 0
@@ -383,7 +381,7 @@ func (c *Client) cmdDevtoolsDebug(verb, rest string) (gtfparser.Value, bool) {
 			}
 		}
 		c.echoLine(fmt.Sprintf("%% devtools: stopped %d script run(s).", n))
-		return gtfparser.Bool(n > 0), true
+		return tfe.Bool(n > 0), true
 	case "trace":
 		on, kinds, _ := strings.Cut(rest, " ")
 		switch strings.ToLower(on) {
@@ -393,7 +391,7 @@ func (c *Client) cmdDevtoolsDebug(verb, rest string) (gtfparser.Value, bool) {
 				ks = append(ks, k)
 			}
 			if _, ok := call("Trace.start", map[string]any{"kinds": ks}); !ok {
-				return gtfparser.Int(0), true
+				return tfe.Int(0), true
 			}
 			c.dbgr.echo.Store(true)
 			c.echoLine("% devtools: tracing (" + orAll(kinds) + "); /devtools trace off to stop.")
@@ -403,11 +401,11 @@ func (c *Client) cmdDevtoolsDebug(verb, rest string) (gtfparser.Value, bool) {
 			c.echoLine("% devtools: trace off.")
 		default:
 			c.echoLine("% usage: /devtools trace on [tf.macro,tf.command,lua.call,js.call,engine.call] | off")
-			return gtfparser.Int(0), true
+			return tfe.Int(0), true
 		}
-		return gtfparser.Int(1), true
+		return tfe.Int(1), true
 	}
-	return gtfparser.Int(0), false
+	return tfe.Int(0), false
 }
 
 func orAll(s string) string {

@@ -19,7 +19,7 @@ import (
 )
 
 const mod = "github.com/waypointmu/wpmu"
-const engine = "github.com/waypointmu/gtfparser"
+const engine = "github.com/waypointmu/waypointmu/tfe"
 
 // core is the shared WaypointMU engine module (its net/... connection stack lives there now).
 const core = "github.com/waypointmu/waypointmu"

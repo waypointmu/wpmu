@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
@@ -180,7 +180,7 @@ func (r *rig) doExec(exe string, argv, env []string) error {
 
 func (r *rig) restart(force bool) error {
 	var err error
-	r.a.Do(func(*gtfparser.Interp) { err = r.a.Restart(force) })
+	r.a.Do(func(*tfe.Interp) { err = r.a.Restart(force) })
 	return err
 }
 
@@ -208,7 +208,7 @@ func (r *rig) connect(world, port string) *nettest.Server {
 	// being established"
 	eventually(r.t, world+" connected", func() bool {
 		open := false
-		r.a.Do(func(*gtfparser.Interp) { s := r.a.sess(world); open = s != nil && s.open() && s.conn != nil })
+		r.a.Do(func(*tfe.Interp) { s := r.a.sess(world); open = s != nil && s.open() && s.conn != nil })
 		return open
 	})
 	return srv
@@ -245,14 +245,14 @@ func TestRestartKeepsScreenConnectionsAndInput(t *testing.T) {
 	srv2.Send([]byte("background news\r\n"))
 	time.Sleep(50 * time.Millisecond)
 	exec(r.a, "/fg w")
-	r.a.Do(func(*gtfparser.Interp) { r.a.onKeys("hello world"); r.a.onKeys("\x01X") }) // ^A, then X: cursor after the X
-	exec(r.a, "/set prompt_wait=60")                                                   // however slow the machine, not a prompt
-	srv.Send([]byte("partial "))                                                       // a line that is not finished
+	r.a.Do(func(*tfe.Interp) { r.a.onKeys("hello world"); r.a.onKeys("\x01X") }) // ^A, then X: cursor after the X
+	exec(r.a, "/set prompt_wait=60")                                             // however slow the machine, not a prompt
+	srv.Send([]byte("partial "))                                                 // a line that is not finished
 	time.Sleep(40 * time.Millisecond)
 	before := r.settled()
 	var paused bool
 	var heldBefore int
-	r.a.Do(func(*gtfparser.Interp) { paused, heldBefore = r.a.fg().scr.Paused, r.a.fg().scr.Held() })
+	r.a.Do(func(*tfe.Interp) { paused, heldBefore = r.a.fg().scr.Paused, r.a.fg().scr.Held() })
 	if !paused || heldBefore == 0 {
 		t.Fatalf("pager not engaged:\n%s", before)
 	}
@@ -268,7 +268,7 @@ func TestRestartKeepsScreenConnectionsAndInput(t *testing.T) {
 	var fgName, in string
 	var stillPaused bool
 	var held int
-	b.Do(func(i *gtfparser.Interp) {
+	b.Do(func(i *tfe.Interp) {
 		fgName = b.fg().World.Name
 		in = b.in.Input().Text()
 		stillPaused, held = b.fg().scr.Paused, b.fg().scr.Held()
@@ -278,11 +278,11 @@ func TestRestartKeepsScreenConnectionsAndInput(t *testing.T) {
 	}
 	// the server never saw the connection end, and the rest of the line completes it
 	srv.Send([]byte("line\r\nafter restart\r\n"))
-	b.Do(func(*gtfparser.Interp) { b.onKeys("\t\t\t") }) // page through what was held
+	b.Do(func(*tfe.Interp) { b.onKeys("\t\t\t") }) // page through what was held
 	r.wait("after restart")
 	mustContain(t, r.scr, "partial line")
 	// typing and sending work through the new process
-	b.Do(func(*gtfparser.Interp) { b.in.Input().Clear(); b.onKeys("look\r") })
+	b.Do(func(*tfe.Interp) { b.in.Input().Clear(); b.onKeys("look\r") })
 	srv.Expect([]byte("look\r\n"))
 	// the background world's unseen lines survive and can be read
 	exec(b, "/fg bg")
@@ -342,14 +342,14 @@ func TestRestartRollbackKeepsEverything(t *testing.T) {
 			srv := r.connect("w", "4000")
 			srv.Send([]byte("before\r\n"))
 			r.wait("before")
-			r.a.Do(func(*gtfparser.Interp) { r.a.onKeys("half typed") })
+			r.a.Do(func(*tfe.Interp) { r.a.onKeys("half typed") })
 			err := r.restart(false)
 			if err == nil || !strings.Contains(err.Error(), "not ready") {
 				t.Fatalf("err = %v", err)
 			}
 			srv.Send([]byte("during and after\r\n"))
 			r.wait("during and after")
-			r.a.Do(func(*gtfparser.Interp) {
+			r.a.Do(func(*tfe.Interp) {
 				if got := r.a.in.Input().Text(); got != "half typed" {
 					t.Errorf("input %q", got)
 				}
@@ -380,7 +380,7 @@ func TestRestartNeverWritesSecrets(t *testing.T) {
 	srv.Expect(nettest.IAC(telnet.DO, telnet.OptEcho))
 	r.wait("Password:")
 	time.Sleep(50 * time.Millisecond)
-	r.a.Do(func(*gtfparser.Interp) { r.a.onKeys("hunter2secret") })
+	r.a.Do(func(*tfe.Interp) { r.a.onKeys("hunter2secret") })
 	r.a.Flush()
 	if strings.Contains(r.scr.Text(), "hunter2secret") {
 		t.Fatal("the secret was echoed")
@@ -416,7 +416,7 @@ func TestRestartNeverWritesSecrets(t *testing.T) {
 	}
 	b := r.newClient()
 	var hidden bool
-	b.Do(func(*gtfparser.Interp) { hidden = !b.in.LocalEcho("w"); b.onKeys("again") })
+	b.Do(func(*tfe.Interp) { hidden = !b.in.LocalEcho("w"); b.onKeys("again") })
 	b.Flush()
 	if !hidden || strings.Contains(r.scr.Text(), "again") {
 		t.Fatalf("password mode lost (hidden=%v):\n%s", hidden, r.scr.Dump())
@@ -430,12 +430,12 @@ func TestRestartPlanAndRefusal(t *testing.T) {
 	r.connect("w", "4000")
 	// a connection still being set up cannot be carried
 	exec(r.a, "/addworld pending localhost 4001")
-	r.a.Do(func(*gtfparser.Interp) {
-		s := r.a.newSession(World{Name: "pending"}, gtfparser.ConnectOptions{}, nil)
+	r.a.Do(func(*tfe.Interp) {
+		s := r.a.newSession(World{Name: "pending"}, tfe.ConnectOptions{}, nil)
 		r.a.registerSession(s, nil)
 	})
 	var plan RestartPlan
-	r.a.Do(func(*gtfparser.Interp) { plan = r.a.RestartPlan() })
+	r.a.Do(func(*tfe.Interp) { plan = r.a.RestartPlan() })
 	if !plan.Supported || len(plan.Carried) != 1 || plan.Carried[0].Name != "w" || plan.Carried[0].Kind != "tcp" ||
 		len(plan.Ends) != 1 || plan.Ends[0].Name != "pending" || plan.Ends[0].Reason == "" {
 		t.Fatalf("%+v", plan)

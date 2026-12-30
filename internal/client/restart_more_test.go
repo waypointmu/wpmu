@@ -25,8 +25,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	gnet "github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/handoff"
 )
 
@@ -126,7 +126,7 @@ func TestRestartCarriesTLS(t *testing.T) {
 	srv.Write([]byte("secure hello\r\nhalf a l"))
 	r.wait("secure hello")
 	var plan RestartPlan
-	r.a.Do(func(*gtfparser.Interp) { plan = r.a.RestartPlan() })
+	r.a.Do(func(*tfe.Interp) { plan = r.a.RestartPlan() })
 	if len(plan.Ends) != 0 || len(plan.Carried) != 1 || plan.Carried[0].Kind != "tls" {
 		t.Fatalf("%+v", plan)
 	}
@@ -145,7 +145,7 @@ func TestRestartCarriesTLS(t *testing.T) {
 	r.wait("after restart")
 	mustContain(t, r.scr, "half a line")
 	b := r.newClient()
-	b.Do(func(*gtfparser.Interp) { b.onKeys("look\r") })
+	b.Do(func(*tfe.Interp) { b.onKeys("look\r") })
 	readN(t, srv, "look\r\n")
 }
 

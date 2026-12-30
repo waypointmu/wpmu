@@ -9,11 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // relayworld.go: an attached world's script world is its relay identity (waypointmu
@@ -213,31 +213,31 @@ func rewriteExtSwitches(doc map[string]any, old, new string) bool {
 // ones that name an attached world by its relay identity: the current world, and a -w naming an
 // attached world by its TF name.
 func (c *Client) installPackageCommands() {
-	pkg := func(in *gtfparser.Interp, args string) gtfparser.Value {
+	pkg := func(in *tfe.Interp, args string) tfe.Value {
 		if mpkg.NeedsPlayer(args) && !tf.PlayerTyped(c, args, "package", "pkg") {
 			c.echoLine(mpkg.NotTyped)
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		if c.answerByCommand(args) { // a game's question waiting above the input line
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		}
 		c.Packages().Package(c.packageCmdWorld(in), c.relayArgs(args))
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	c.in.RegisterCommand("package", pkg)
 	c.in.RegisterCommand("pkg", pkg)
-	c.in.RegisterCommand("mudletrepo", func(in *gtfparser.Interp, args string) gtfparser.Value {
+	c.in.RegisterCommand("mudletrepo", func(in *tfe.Interp, args string) tfe.Value {
 		if mpkg.NeedsPlayerRepo(args) && !tf.PlayerTyped(c, args, "mudletrepo") {
 			c.echoLine(mpkg.NotTyped)
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		c.Packages().MudletRepo(c.packageCmdWorld(in), c.relayArgs(args))
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	})
 }
 
 // packageCmdWorld is the world a client command acts on (tf's commandWorld), as scripts name it.
-func (c *Client) packageCmdWorld(in *gtfparser.Interp) string {
+func (c *Client) packageCmdWorld(in *tfe.Interp) string {
 	w := c.CurrentWorld()
 	if w == "" {
 		w = in.CurrentWorld()

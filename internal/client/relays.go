@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/ledger"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // Relays for /connect -r (waypointmu lang/tf WrapConnect; docs/design/05-forwarding.md, "Relays"):
@@ -54,7 +54,7 @@ func (r wpmuRelays) Open(relay string, w tf.RelayWorld) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		in, err := st.link.OpenWorld(ctx, pw)
-		c.Post(func(*gtfparser.Interp) {
+		c.Post(func(*tfe.Interp) {
 			if err != nil {
 				c.out("% /connect: " + relay + ": " + err.Error())
 				return

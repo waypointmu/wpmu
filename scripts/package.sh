@@ -45,15 +45,12 @@ CGO_ENABLED=0 GOOS=linux GOARCH="$goarch" GOARM="$arm" go build -trimpath -tags 
 chmod 755 "$stage/bin/wpmu"
 
 # the libraries, as in the release archive (scripts/dist.sh): pinned copies of the signed releases
-cp -R testdata/libs/tf-lib "$stage/lib/wpmu/tf"
-: > "$stage/lib/wpmu/tf/local.tf"
 cp -R gtflib/wpmu "$stage/lib/wpmu/wpmu"
-cp testdata/libs/tf-lib/TF-NOTICE.md "$stage/lib/wpmu/TF-NOTICE.md"
-for x in cairn-tf help mudlet-lua; do cp -R "testdata/libs/$x" "$stage/lib/wpmu/$x"; done
+for x in help mudlet-lua; do cp -R "testdata/libs/$x" "$stage/lib/wpmu/$x"; done
 chmod -R u+w "$stage/lib/wpmu"
 mkdir -p "$stage/lib/wpmu/docs" "$stage/share/waypointmu/libs"
 # the signed base libraries, beside the program (/usr/share/waypointmu/libs): installed at the first start
-./scripts/shipped.sh "$stage/share/waypointmu/libs" tf-lib cairn-tf help
+./scripts/shipped.sh "$stage/share/waypointmu/libs" cairn-gtf help
 cp docs/*.md "$stage/lib/wpmu/docs/"
 cp README.md LICENSE "$stage/doc/"
 printf '{\n  "scope": "package",\n  "managed_by": "package",\n  "bindir": "/usr/bin",\n  "libdir": "/usr/lib/wpmu",\n  "version": "%s"\n}\n' "$ver" > "$stage/lib/wpmu/install.json"

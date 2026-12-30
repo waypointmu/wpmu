@@ -45,7 +45,7 @@ func TestPairURLUsesTheReachableAddressWhenListeningEverywhere(t *testing.T) {
 	r := newRig(t, func(c *Config) { c.Bind = "0.0.0.0" })
 	var info PairInfo
 	var err error
-	r.h.Do(func() { info, err = r.sq.Pair("") })
+	r.h.Do(func() { info, err = r.sq.Pair("", 0) })
 	if err != nil || !strings.HasPrefix(info.URL, "wss://198.51.100.7:") {
 		t.Fatalf("%q %v", info.URL, err)
 	}

@@ -21,7 +21,7 @@ alpha beta release:
 
 # go run, as a development build
 run:  # with the repository's library copies (libraries are not in the binary); make run ARGS="localhost 4101"
-	TFLIBDIR=$(CURDIR)/testdata/libs/tf-lib WPMU_LIBDIR=$(CURDIR)/gtflib WPMU_SCRIPTLIBS=$(CURDIR)/testdata/libs go run ./cmd/wpmu $(ARGS)
+	WPMU_LIBDIR=$(CURDIR)/gtflib WPMU_SCRIPTLIBS=$(CURDIR)/testdata/libs go run ./cmd/wpmu $(ARGS)
 
 test:
 	go test ./...

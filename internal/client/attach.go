@@ -15,7 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/head"
@@ -23,6 +22,8 @@ import (
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/swp/auth"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
@@ -34,9 +35,11 @@ import (
 // sends it to the game. The engine keeps the sessions: /attach detach (or /detach) and quitting
 // leave them running there.
 //
-// Security is the squatter's: TLS with the engine's certificate pinned (the fingerprint is kept
-// in ~/.wpmu/attach/known_engines after the first connect, which shows it), an ed25519 device key
-// (~/.wpmu/attach/device.key, 0600), and a one-time pairing code made with /pair on the engine.
+// Security is the squatter's: the first time, a short pairing code made with /relay pair on the
+// engine registers this machine's ed25519 device key (~/.wpmu/attach/device.key, 0600) and proves
+// which certificate is the engine's (swp/wire, pake.go). That certificate is pinned (its
+// fingerprint is kept in ~/.wpmu/attach/known_engines); an engine paired by its public name is
+// verified as any web server is.
 
 type attachState struct {
 	link  *remote.Link
@@ -60,11 +63,11 @@ type attachRemote struct {
 func (c *Client) attachDir() string { return filepath.Join(wpmuHome(c.cfg.HomeDir), "attach") }
 
 // cmdAttach is /attach [-l] host[:port] [pairing code], /attach suspend|resume|detach|status.
-func (c *Client) cmdAttach(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdAttach(_ *tfe.Interp, args string) tfe.Value {
 	f := strings.Fields(args)
 	if len(f) == 0 || f[0] == "status" {
 		c.attachStatus()
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	switch f[0] {
 	case "suspend":
@@ -74,7 +77,7 @@ func (c *Client) cmdAttach(_ *gtfparser.Interp, args string) gtfparser.Value {
 	case "detach":
 		if c.att == nil {
 			c.out("% /attach detach: not attached")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		return c.attachDetach()
 	}
@@ -83,72 +86,93 @@ func (c *Client) cmdAttach(_ *gtfparser.Interp, args string) gtfparser.Value {
 		insecure = true
 		f = f[1:]
 	}
-	if len(f) == 0 || len(f) > 2 {
+	if len(f) == 0 || len(f) > 3 {
 		c.out("% usage: /attach [-l] host[:port] [pairing code]  (or /attach suspend|resume|detach|status)")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
-	if c.att != nil {
-		c.out("% /attach: already attached to " + c.att.target + " (/detach first)")
-		return gtfparser.Int(0)
+	if c.att != nil || c.attPairing {
+		c.out("% /attach: already attached (/detach first)")
+		return tfe.Int(0)
 	}
 	target := f[0]
-	code := ""
-	if len(f) == 2 {
-		code = strings.ToUpper(f[1])
-	}
-	url, err := remote.URLFor(target, insecure)
+	at, err := remote.ParseAddress(strings.Join(f, " "), 0)
 	if err != nil {
 		c.out("% /attach: " + err.Error())
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
-	host := target
-	if h, _, err := net.SplitHostPort(target); err == nil {
-		host = h
+	code, host := at.Code, at.Host
+	url, err := remote.URLFor(target, insecure)
+	if !strings.Contains(target, "://") && at.Path != "" {
+		url = "wss://" + net.JoinHostPort(at.Host, strconv.Itoa(at.Port)) + at.Path
+	}
+	if err != nil {
+		c.out("% /attach: " + err.Error())
+		return tfe.Int(0)
 	}
 	if insecure && !isLoopbackName(host) {
 		c.out("% /attach: -l (no TLS) is only allowed to this machine")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
+	}
+	if insecure && code != "" {
+		c.out("% /attach: a pairing code needs TLS: there is no certificate for it to prove over -l")
+		return tfe.Int(0)
 	}
 	key, err := auth.LoadOrCreateKey(filepath.Join(c.attachDir(), "device.key"))
 	if err != nil {
 		c.out("% /attach: device key: " + err.Error())
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
-	known := c.knownEngines()
-	pin := known[strings.ToLower(target)]
-	if pin == "" && !insecure {
-		c.out("% /attach: first connection to " + target + ": its certificate fingerprint will be shown and kept")
-	}
+	pin := c.knownEngines()[strings.ToLower(target)]
 	caps := c.jsCaps()
 	caps.Frontend = display.TUI
 	st := &attachState{target: target, host: host}
 	name, _ := os.Hostname()
 	// the attached worlds' scripts run here, fed by the relay's stream (attachlocal.go)
 	st.local = remote.NewLocal(remote.LocalConfig{Relay: host, Sink: attachSink{c: c, st: st}, Runner: attachRunner{c: c, st: st},
-		Post: func(f func()) { c.Post(func(*gtfparser.Interp) { f(); c.afterTask() }) },
+		Post: func(f func()) { c.Post(func(*tfe.Interp) { f(); c.afterTask() }) },
 		WorldKey: func(info proto.SessionInfo) string { // the relay identity (relayworld.go)
 			if info.Host == "" || info.Port <= 0 {
 				return c.attachNameFor(st, info)
 			}
 			return mpkg.RelayWorld(info.Host, info.Port, st.host)
 		}})
-	st.link = remote.NewLink(remote.LinkConfig{
-		URL: url, InsecureLoopback: insecure, Key: key, PairCode: code, DeviceName: "wpmu on " + name, ClientName: "wpmu", Label: c.in.Var("client_label"),
-		Fingerprint: pin, Display: &caps, Sink: st.local, AutoReconnect: true,
-	})
-	st.local.SetLink(st.link)
-	c.att = st
+	cfg := remote.LinkConfig{URL: url, InsecureLoopback: insecure, Key: key, DeviceName: "wpmu on " + name, ClientName: "wpmu",
+		Label: c.in.Var("client_label"), Fingerprint: pin, Display: &caps, Sink: st.local, AutoReconnect: true}
+	connect := func() {
+		st.link = remote.NewLink(cfg)
+		st.local.SetLink(st.link)
+		c.att = st
+		go func(l *remote.Link) {
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			_ = l.Connect(ctx) // the outcome arrives as a link state
+		}(st.link)
+	}
+	if code == "" {
+		connect()
+		return tfe.Int(1)
+	}
+	c.attPairing = true
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		_ = st.link.Connect(ctx) // the outcome arrives as a link state
+		p, err := wire.Pair(context.Background(), url, wire.PairOptions{Key: key, Code: code, DeviceName: cfg.DeviceName})
+		c.Post(func(*tfe.Interp) {
+			c.attPairing = false
+			if err != nil {
+				c.out("% /attach: " + err.Error())
+			} else {
+				c.rememberEngine(target, p.Fingerprint)
+				cfg.Fingerprint = p.Fingerprint
+				connect()
+			}
+			c.afterTask()
+		})
 	}()
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // attachDetach is /detach while attached to an engine (detach.go has the other meaning): the link
 // closes, the engine keeps every session running.
-func (c *Client) attachDetach() gtfparser.Value {
+func (c *Client) attachDetach() tfe.Value {
 	st := c.att
 	c.att = nil
 	go st.link.Close()
@@ -157,38 +181,38 @@ func (c *Client) attachDetach() gtfparser.Value {
 		c.zombie(s)
 	}
 	c.out("% detached from " + st.target + ": its sessions keep running there (/attach " + st.target + " to come back)")
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
-func (c *Client) attachSuspend() gtfparser.Value {
+func (c *Client) attachSuspend() tfe.Value {
 	st := c.att
 	if st == nil {
 		c.out("% /attach suspend: not attached")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		n := st.link.Suspend(ctx)
-		c.Post(func(*gtfparser.Interp) {
+		c.Post(func(*tfe.Interp) {
 			c.out(fmt.Sprintf("%% suspended: %d session(s) detached; they keep running on %s (/attach resume)", n, st.target))
 		})
 	}()
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
-func (c *Client) attachResume() gtfparser.Value {
+func (c *Client) attachResume() tfe.Value {
 	st := c.att
 	if st == nil {
 		c.out("% /attach resume: not attached")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		_ = st.link.Resume(ctx)
 	}()
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 func (c *Client) attachStatus() {
@@ -215,7 +239,7 @@ func (attachSink) ID() head.ID     { return "attach" }
 func (attachSink) Kind() head.Kind { return head.TUI }
 func (attachSink) Close(string)    {}
 func (k attachSink) Deliver(b []head.Message) error {
-	k.c.Post(func(*gtfparser.Interp) {
+	k.c.Post(func(*tfe.Interp) {
 		k.c.attachDeliver(k.st, b)
 		k.c.afterTask()
 	})
@@ -271,8 +295,8 @@ func (c *Client) attachLinkState(st *attachState, in remote.Info) {
 		}
 		c.out(fmt.Sprintf("%% attached to %s: %d session(s) (fingerprint %s)", st.target, len(in.Sessions), in.Fingerprint))
 		for _, s := range c.reg().Remotes(st.target) {
-			if s.state == gtfparser.SockZombie {
-				s.state = gtfparser.SockConnected
+			if s.state == tfe.SockZombie {
+				s.state = tfe.SockConnected
 			}
 		}
 	case remote.StateDetached:
@@ -288,14 +312,14 @@ func (c *Client) attachSession(st *attachState, info proto.SessionInfo) {
 	if s == nil {
 		name := c.attachNameFor(st, info)
 		w := World{Name: name, Host: info.Host, Port: strconv.Itoa(info.Port), SSL: info.TLS}
-		s = c.newSession(w, gtfparser.ConnectOptions{NoLogin: true}, c.wscreen(name))
+		s = c.newSession(w, tfe.ConnectOptions{NoLogin: true}, c.wscreen(name))
 		s.remote = &attachRemote{id: info.ID}
 		if info.Host != "" && info.Port > 0 {
 			s.key = mpkg.RelayWorld(info.Host, info.Port, st.host) // its scripts' world (relayworld.go)
 			c.relayKeyMigrate(name, s.key)
 		}
 		s.restartEnd = "held by " + st.target + " (/attach): attach again after the restart"
-		s.state = gtfparser.SockConnected
+		s.state = tfe.SockConnected
 		s.connectedAt = c.cfg.Now()
 		c.registerSession(s, nil) // under its name and its relay identity, as scripts and packages name the world
 		if c.fg() == nil {
@@ -388,6 +412,9 @@ func (c *Client) rememberEngine(target, fp string) {
 		return
 	}
 	k[strings.ToLower(target)] = fp
+	if fp == "" { // paired by name: nothing is pinned
+		delete(k, strings.ToLower(target))
+	}
 	keys := make([]string, 0, len(k))
 	for t := range k {
 		keys = append(keys, t)

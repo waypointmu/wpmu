@@ -26,6 +26,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -431,7 +432,11 @@ func (s *Squatter) serve(cfg Config, as *auth.Store, tcfg *tls.Config, fp string
 		feats = append(feats, wire.FeatureExec)
 	}
 	sc := wire.ServerConfig{Backend: &backend{s: s}, Auth: as, ServerName: "gtf/" + s.version, Logger: s.log,
-		MaxClients: cfg.MaxClients, Path: cfg.Path(), Instance: cfg.Name, Zlink: cfg.Zlink}
+		MaxClients: cfg.MaxClients, Path: cfg.Path(), Instance: cfg.Name, Zlink: cfg.Zlink, PublicURL: cfg.PublicURL}
+	sc.TrustedProxies, _ = proxyPrefixes(cfg.TrustedProxies)
+	if fp != "" {
+		sc.TLSBinding = []byte(fp)
+	}
 	if cfg.Kind == KindTF {
 		sc.Kind = proto.KindTFSquatterd
 		sc.ExtraFeatures = feats
@@ -720,8 +725,8 @@ type PairInfo struct {
 	URL         string
 }
 
-// Pair creates a single-use pairing code (role "" = squatter_pair_role).
-func (s *Squatter) Pair(role string) (PairInfo, error) {
+// Pair creates a single-use pairing code (role "" = squatter_pair_role, ttl 0 = squatter_pair_ttl).
+func (s *Squatter) Pair(role string, ttl time.Duration) (PairInfo, error) {
 	s.mu.Lock()
 	r, cfg := s.run, s.cfg
 	s.mu.Unlock()
@@ -734,26 +739,39 @@ func (s *Squatter) Pair(role string) (PairInfo, error) {
 	if !ValidRole(role) {
 		return PairInfo{}, fmt.Errorf("role must be viewer, operator or admin")
 	}
-	code, exp, err := r.as.NewPairingRole(cfg.PairTTL, role)
+	if ttl <= 0 {
+		ttl = cfg.PairTTL
+	}
+	code, exp, err := r.as.NewPairingRole(ttl, role)
 	if err != nil {
 		return PairInfo{}, err
 	}
 	return PairInfo{Code: code, Role: role, Expires: exp, Fingerprint: r.fp, URL: pairURL(cfg, r.addr)}, nil
 }
 
-// Lines formats the pairing information exactly like `squatterd pair` / `tf-squatterd pair`.
+// Lines is the pairing information: the code, its expiry, the address, and one line holding both
+// that a client takes pasted.
 func (p PairInfo) Lines() []string {
 	l := []string{
 		fmt.Sprintf("Pairing code:    %s   (role: %s)", p.Code, p.Role),
-		fmt.Sprintf("Valid until:     %s (%s, single use)", p.Expires.Format(time.RFC1123), time.Until(p.Expires).Round(time.Minute)),
-	}
-	if p.Fingerprint != "" {
-		l = append(l, "TLS fingerprint: "+p.Fingerprint)
+		fmt.Sprintf("Valid until:     %s (%s, single use)", p.Expires.Format(time.RFC1123), time.Until(p.Expires).Round(time.Second)),
 	}
 	if p.URL == "" {
 		return l
 	}
-	return append(l, "Connect to:      "+p.URL)
+	l = append(l, "Connect to:      "+p.URL)
+	u, err := url.Parse(p.URL)
+	if err != nil || u.Scheme != "wss" {
+		return append(l, "A client pairs over TLS only: set squatter_tls=on, or squatter_public_url to the proxy's wss:// address.")
+	}
+	at := u.Host
+	if u.Port() == "" {
+		at += ":443"
+	}
+	if u.Path != "" && u.Path != "/" && u.Path != "/tfsp" {
+		at += u.Path
+	}
+	return append(l, "Or paste:        "+at+" "+p.Code)
 }
 
 // StatusLines is the text of /squatter status.

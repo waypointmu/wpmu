@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/ui/wm"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/ui"
@@ -19,7 +19,7 @@ import (
 // Panel focus (waypointmu docs/design/19-window-management.md, section 2): the world's input and
 // every focusable panel form one ring, built from the window manager's resolution of the panels
 // wpmu draws (wmhost.go). The keys (Ctrl-O, the Ctrl-X family) are ordinary TF bindings to /winnav
-// in cairn-tf's cairn-kbbind.tf; Go has the same defaults for when TF binds nothing (focuskeys.go).
+// in cairn-gtf's cairn-kbbind.tf; Go has the same defaults for when TF binds nothing (focuskeys.go).
 
 // focusRing lists the places in order: the world first, then the panels in reading order.
 func (c *Client) focusRing() []string {
@@ -148,7 +148,7 @@ func (c *Client) wmPanelHook(e wm.Event) {
 		return
 	}
 	key := e.Key
-	c.Post(func(*gtfparser.Interp) { c.firePanelHook(hook, key, arg) })
+	c.Post(func(*tfe.Interp) { c.firePanelHook(hook, key, arg) })
 }
 
 // focusLabel is the focus as the status line shows it: "World w", "DevTools › Network".
@@ -222,14 +222,14 @@ const winnavUsage = "% usage: /winnav next|prev|left|right|up|down|goto <n|name>
 
 // /winnav: move between and arrange panels (19-window-management.md, section 7.1). The panel keys
 // call it; every subcommand returns true or false (and beeps on false).
-func (c *Client) cmdWinnav(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdWinnav(_ *tfe.Interp, args string) tfe.Value {
 	verb, rest, _ := strings.Cut(strings.TrimSpace(args), " ")
 	verb, rest = strings.ToLower(verb), strings.TrimSpace(rest)
 	if handled, ok := c.snapWinnav(verb, rest); handled {
 		if !ok {
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	ok := true
 	// target is the panel named in rest (or the focused one; for arranging, DevTools when the world
@@ -326,7 +326,7 @@ func (c *Client) cmdWinnav(_ *gtfparser.Interp, args string) gtfparser.Value {
 		case "", "toggle":
 		default:
 			c.echoLine("% usage: /winnav focus [on|off|toggle]")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		c.in.Exec("/set focus_mode=" + onOff(on))
 		_ = ledger.Open(dataDirFor(c.cfg.HomeDir)).Set(ledger.TUI, []string{"focus_mode"}, on)
@@ -409,11 +409,11 @@ func (c *Client) cmdWinnav(_ *gtfparser.Interp, args string) gtfparser.Value {
 	case "list":
 		c.winnavList()
 	case "keys":
-		// the bindings that run /winnav: cairn-tf's (cairn-kbbind.tf) and any of the user's
+		// the bindings that run /winnav: cairn-gtf's (cairn-kbbind.tf) and any of the user's
 		n := 0
 		for _, b := range c.in.Bindings() {
 			if strings.Contains(b.Macro.Body, "/winnav") {
-				c.echoLine(fmt.Sprintf("%% %-10s %s", gtfparser.AsciiToPrint(b.Seq), strings.TrimSpace(b.Macro.Body)))
+				c.echoLine(fmt.Sprintf("%% %-10s %s", tfe.AsciiToPrint(b.Seq), strings.TrimSpace(b.Macro.Body)))
 				n++
 			}
 		}
@@ -422,12 +422,12 @@ func (c *Client) cmdWinnav(_ *gtfparser.Interp, args string) gtfparser.Value {
 		}
 	default:
 		c.echoLine(winnavUsage)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	if !ok {
 		c.in.Exec("/beep")
 	}
-	return gtfparser.Bool(ok)
+	return tfe.Bool(ok)
 }
 
 // winnavList prints the places: number, key, title, state (* focused, h hidden, p pending,
@@ -918,7 +918,7 @@ func (c *Client) showBadges() {
 	c.badgeGen++
 	gen := c.badgeGen
 	time.AfterFunc(2*time.Second, func() {
-		c.Post(func(*gtfparser.Interp) {
+		c.Post(func(*tfe.Interp) {
 			if c.badges && c.badgeGen == gen {
 				c.badges = false
 				c.afterTask()
@@ -1094,14 +1094,14 @@ func (c *Client) winnavAPI(_ string, op, arg string) (any, error) {
 	case "keys":
 		return nil, fmt.Errorf("winnav keys is a command for people; use list")
 	}
-	if !c.cmdWinnav(c.in, strings.TrimSpace(op+" "+arg)).Truth() {
+	if !c.cmdWinnav(c.in, strings.TrimSpace(op+" "+arg)).Bool() {
 		return nil, fmt.Errorf("winnav %s: not possible here", op)
 	}
 	return c.focused(), nil
 }
 
 // cairnMissingNote is said once when panels are used and no key runs /winnav.
-const cairnMissingNote = "% The panel keys (Ctrl-O, Ctrl-X o, Ctrl-X 0 ...) come with the cairn-tf library (cairn-kbbind.tf), which is not loaded (`/lib install cairn-tf`); /winnav works without it."
+const cairnMissingNote = "% The panel keys (Ctrl-O, Ctrl-X o, Ctrl-X 0 ...) come with the cairn-gtf library (cairn-kbbind.tf), which is not loaded (`/lib install cairn-gtf`); /winnav works without it."
 
 // winnavBound reports whether any key binding runs /winnav (cairn-kbbind.tf, or the user's).
 func (c *Client) winnavBound() bool {
@@ -1113,7 +1113,7 @@ func (c *Client) winnavBound() bool {
 	return false
 }
 
-// cairnAfterRestore loads cairn-tf's key bindings after a /restart from a binary that never ran the
+// cairnAfterRestore loads cairn-gtf's key bindings after a /restart from a binary that never ran the
 // boot layer (gtf): the restored state has no /winnav keys. Installed: cairn-kbbind.tf is loaded
 // quietly, so the restored screen is unchanged. Not installed: nothing now; cairnNote says
 // how to get it when a panel is first used.
@@ -1134,7 +1134,7 @@ func (c *Client) cairnAfterRestore() {
 	}
 }
 
-// cairnNote says once, when a panel first opens, that its keys need cairn-tf.
+// cairnNote says once, when a panel first opens, that its keys need cairn-gtf.
 func (c *Client) cairnNote() {
 	if c.cairnNoted || c.winnavBound() {
 		return

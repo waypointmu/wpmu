@@ -9,17 +9,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 // outOf runs a command on the loop and returns what it printed.
 func outOf(c *Client, cmd string) string {
 	var out []string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		c.capture, c.captureWarn = &out, false
 		in.ExecFull(cmd)
 		c.capture = nil
@@ -32,23 +32,23 @@ func twoSockRig(t *testing.T) (c *Client, scr *vt.Screen, s1, s2 *nettest.Server
 	t.Helper()
 	d := &fakeDialer{t: t, srv: make(chan *nettest.Server, 8)}
 	c, scr, _ = newTestClientWith(t, d)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld -Ttiny w w.example 4000")
 		in.Exec("/connect w")
 	})
 	s1 = <-d.srv
 	s1.Send([]byte("first one\r\n"))
 	waitScreen(t, c, scr, "first one")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/connect -a w") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/connect -a w") })
 	s2 = <-d.srv
 	s2.Send([]byte("second one\r\n"))
 	waitScreen(t, c, scr, "second one")
 	return
 }
 
-func sockRows(c *Client) []gtfparser.SocketInfo {
-	var out []gtfparser.SocketInfo
-	c.Do(func(*gtfparser.Interp) { out = c.Sockets() })
+func sockRows(c *Client) []tfe.SocketInfo {
+	var out []tfe.SocketInfo
+	c.Do(func(*tfe.Interp) { out = c.Sockets() })
 	return out
 }
 
@@ -68,7 +68,7 @@ func TestConnectAnotherOpensASessionOnTheSameRecord(t *testing.T) {
 		t.Fatalf("labels %q %q", a.Label, b.Label)
 	}
 	var worlds []string
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		for _, w := range c.in.Worlds() {
 			worlds = append(worlds, w.Name)
 		}
@@ -101,7 +101,7 @@ func TestConnectAnotherOpensASessionOnTheSameRecord(t *testing.T) {
 func TestConnectAnotherWithoutALiveSessionAndByAddress(t *testing.T) {
 	d := &fakeDialer{t: t, srv: make(chan *nettest.Server, 8)}
 	c, scr, _ := newTestClientWith(t, d)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld -Ttiny w w.example 4000")
 		in.Exec("/connect -a w")
 	})
@@ -110,7 +110,7 @@ func TestConnectAnotherWithoutALiveSessionAndByAddress(t *testing.T) {
 	if socks := sockRows(c); len(socks) != 1 || socks[0].Ordinal != 1 || socks[0].Label != "" {
 		t.Fatalf("sockets %+v", socks)
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/connect -a w.example 4000") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/connect -a w.example 4000") })
 	<-d.srv
 	socks := sockRows(c)
 	if len(socks) != 2 || socks[1].World != "w" || socks[1].Ordinal != 2 {
@@ -122,7 +122,7 @@ func TestConnectAnotherWithoutALiveSessionAndByAddress(t *testing.T) {
 }
 
 func outOfWorlds(c *Client) (out []string) {
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		for _, w := range c.in.Worlds() {
 			out = append(out, w.Name)
 		}
@@ -140,7 +140,7 @@ func TestTwoSessionsListFgAndDisconnect(t *testing.T) {
 	}
 	var fg string
 	fgName := func() string {
-		c.Do(func(*gtfparser.Interp) { fg = c.fg().label() })
+		c.Do(func(*tfe.Interp) { fg = c.fg().label() })
 		return fg
 	}
 	if fgName() != "w (2)" {
@@ -161,7 +161,7 @@ func TestTwoSessionsListFgAndDisconnect(t *testing.T) {
 	}
 	exec(c, "/dc w#2")
 	var s1open bool
-	c.Do(func(*gtfparser.Interp) { s1open = c.SessionOpen("w") })
+	c.Do(func(*tfe.Interp) { s1open = c.SessionOpen("w") })
 	if !s1open {
 		t.Fatalf("/dc w#2 closed w")
 	}
@@ -169,7 +169,7 @@ func TestTwoSessionsListFgAndDisconnect(t *testing.T) {
 		t.Fatalf("dead second session not listed:\n%s", got)
 	}
 	var two *Session
-	c.Do(func(*gtfparser.Interp) { two = c.sess("w#2") })
+	c.Do(func(*tfe.Interp) { two = c.sess("w#2") })
 	if two == nil || !two.dead() {
 		t.Fatalf("second session %v", two)
 	}
@@ -201,7 +201,7 @@ func TestPerSocketEchoOffPromptAndMoreState(t *testing.T) {
 	s2.Expect(nettest.IAC(telnet.DO, telnet.OptEcho))
 	waitScreen(t, c, scr, "Password:")
 	sleepMs(50)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		one, two := c.sess("w"), c.sess("w#2")
 		if !in.LocalEcho("w") || in.LocalEcho("w#2") || !c.localEchoOf(one) || c.localEchoOf(two) {
 			t.Errorf("echo: w=%v w#2=%v", in.LocalEcho("w"), in.LocalEcho("w#2"))
@@ -217,7 +217,7 @@ func TestPerSocketEchoOffPromptAndMoreState(t *testing.T) {
 		c.onKeys("hunter2secret\r")
 	})
 	s2.Expect([]byte("hunter2secret\r\n"))
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		for _, h := range in.InputHistory() {
 			if strings.Contains(h, "hunter2") {
 				t.Errorf("the password is in the input history: %q", in.InputHistory())
@@ -240,7 +240,7 @@ func TestPerSocketEchoOffPromptAndMoreState(t *testing.T) {
 	// the server turns echo back on: only the second session's state changes
 	s2.Send(nettest.IAC(telnet.WONT, telnet.OptEcho), []byte("ok\r\n"))
 	waitScreen(t, c, scr, "ok")
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		if !in.LocalEcho("w#2") || !in.LocalEcho("w") {
 			t.Errorf("echo after WONT: w=%v w#2=%v", in.LocalEcho("w"), in.LocalEcho("w#2"))
 		}
@@ -258,7 +258,7 @@ func TestTempWorldDroppedOnlyAtTheLastSession(t *testing.T) {
 	exec(c, "/connect -a t.example 4000")
 	<-d.srv
 	var name string
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		for _, w := range c.in.Worlds() {
 			if w.Temp {
 				name = w.Name
@@ -273,7 +273,7 @@ func TestTempWorldDroppedOnlyAtTheLastSession(t *testing.T) {
 		t.Fatalf("sockets %+v", socks)
 	}
 	exists := func() bool { return c.WorldExists(name) }
-	has := func(f func() bool) (ok bool) { c.Do(func(*gtfparser.Interp) { ok = f() }); return }
+	has := func(f func() bool) (ok bool) { c.Do(func(*tfe.Interp) { ok = f() }); return }
 	exec(c, "/dc "+name+"#2", "/fg "+name) // leaving the dead second session reaps it
 	if !has(exists) || len(sockRows(c)) != 1 {
 		t.Fatalf("after closing #2: world exists=%v sockets=%+v", has(exists), sockRows(c))
@@ -299,9 +299,9 @@ func TestTempWorldFirstSessionClosesFirst(t *testing.T) {
 	exec(c, "/connect -a t.example 4000")
 	<-d.srv
 	var name string
-	c.Do(func(*gtfparser.Interp) { name = c.fg().World.Name })
+	c.Do(func(*tfe.Interp) { name = c.fg().World.Name })
 	exec(c, "/fg "+name, "/dc "+name, "/fg "+name+"#2") // leaves the dead first one: it is reaped
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if !c.WorldExists(name) || c.sess(name) != nil && c.sess(name).ordinal() != 2 {
 			t.Errorf("world %v, session %v", c.WorldExists(name), c.sess(name))
 		}
@@ -319,7 +319,7 @@ func TestTempWorldFirstSessionClosesFirst(t *testing.T) {
 func TestRenameWorldWithTwoSessions(t *testing.T) {
 	c, scr, _, s2 := twoSockRig(t)
 	exec(c, "/renameworld w v")
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		one, two := c.sess("v"), c.sess("v#2")
 		if one == nil || two == nil || one == two || c.sess("w") != nil || c.sess("w#2") != nil {
 			t.Fatalf("sessions after rename: v=%v v#2=%v w=%v w#2=%v", one != nil, two != nil, c.sess("w"), c.sess("w#2"))
@@ -351,7 +351,7 @@ func TestRenameWorldWithTwoSessions(t *testing.T) {
 func TestRegistryVerifyTwoSessionsAndInvariants(t *testing.T) {
 	c, _, _, _ := twoSockRig(t)
 	var ok bool
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		c.kbLine = "/registry verify"
 		ok = in.Exec("/registry verify").Int() == 1
 		c.kbLine = ""
@@ -360,11 +360,11 @@ func TestRegistryVerifyTwoSessionsAndInvariants(t *testing.T) {
 		t.Fatalf("/registry verify: %v", c.registryVerify())
 	}
 	var doc string
-	c.Do(func(*gtfparser.Interp) { doc = strings.Join(c.relayDoctor(), "\n") })
+	c.Do(func(*tfe.Interp) { doc = strings.Join(c.relayDoctor(), "\n") })
 	if !strings.Contains(doc, "w (2)") || !strings.Contains(doc, "ordinal=2") || strings.Count(doc, "ordinal=") != 1 {
 		t.Fatalf("doctor:\n%s", doc)
 	}
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		two := c.reg().Of(c.sess("w#2"))
 		two.Ordinal = 1 // two sessions of one world with the ordinal 1, and a name that does not follow it
 		probs := c.registryVerify()
@@ -386,7 +386,7 @@ func TestRegistryVerifyTwoSessionsAndInvariants(t *testing.T) {
 // the peer disconnects leaves the other one connected.
 func TestRelayFreshConnectMakesASessionOnTheSameRecord(t *testing.T) {
 	c, _, d := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld trek god pw localhost 4000") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/addworld trek god pw localhost 4000") })
 	id := worldIDOf(c, "trek")
 	pc, old := pairPeerIDs(t, c, false), pairPeerIDs(t, c, true)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -430,12 +430,12 @@ func TestRelayFreshConnectMakesASessionOnTheSameRecord(t *testing.T) {
 	}
 	var one, two bool
 	eventually(t, "second session ended", func() bool {
-		c.Do(func(*gtfparser.Interp) {
+		c.Do(func(*tfe.Interp) {
 			one, two = c.sess("trek") != nil && c.sess("trek").open(), c.sess("trek#2") != nil && c.sess("trek#2").open()
 		})
 		return one && !two
 	})
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if p := c.registryVerify(); len(p) != 0 {
 			t.Errorf("verify: %v", p)
 		}

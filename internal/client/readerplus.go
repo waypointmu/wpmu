@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/gplus"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/gpcell"
 	"github.com/waypointmu/wpmu/internal/readerfilter"
 )
@@ -80,18 +80,18 @@ func (c *Client) installReaderPlus() {
 }
 
 // cmdNewest is /newest: the newest line the game sent, as the reader gets it.
-func (c *Client) cmdNewest(_ *gtfparser.Interp, _ string) gtfparser.Value {
+func (c *Client) cmdNewest(_ *tfe.Interp, _ string) tfe.Value {
 	l := c.readerGameLines(1, false)
 	if len(l) == 0 {
 		c.out("Newest: nothing from the game yet.")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	c.out(l[0].res.Text)
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // cmdActivity is /activity: the new lines waiting in every world, in the order of the world list.
-func (c *Client) cmdActivity(_ *gtfparser.Interp, _ string) gtfparser.Value {
+func (c *Client) cmdActivity(_ *tfe.Interp, _ string) tfe.Value {
 	var parts []string
 	for _, s := range c.order() {
 		switch n := s.scr.Unseen; {
@@ -105,28 +105,28 @@ func (c *Client) cmdActivity(_ *gtfparser.Interp, _ string) gtfparser.Value {
 	}
 	if len(parts) == 0 {
 		c.out("Activity: no worlds are open.")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	c.out("Activity: " + strings.Join(parts, "; ") + ".")
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // cmdRaw is /raw [N]: the last N lines (default 1) exactly as the game sent them, with what the reader
 // filter made of each and which rules did it.
-func (c *Client) cmdRaw(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdRaw(_ *tfe.Interp, args string) tfe.Value {
 	n := 1
 	if a := strings.TrimSpace(args); a != "" {
 		v, err := strconv.Atoi(a)
 		if err != nil || v < 1 {
 			c.out("Usage: /raw [N]  (the last N lines as the game sent them, default 1)")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		n = min(v, 50)
 	}
 	got := c.readerGameLines(n, true)
 	if len(got) == 0 {
 		c.out("Raw: nothing from the game yet.")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	for _, l := range got {
 		c.out("Raw: " + l.raw)
@@ -139,7 +139,7 @@ func (c *Client) cmdRaw(_ *gtfparser.Interp, args string) gtfparser.Value {
 			c.out("Read as: " + l.res.Text + " (" + strings.Join(l.res.Rules, ", ") + ").")
 		}
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // ---- widgets ----
@@ -162,7 +162,7 @@ func (c *Client) readerWidgets() []readerWidget {
 	var fields []string
 	for _, r := range c.in.StatusRows(80) {
 		for _, sp := range r.Spans {
-			if sp.Field.Kind == gtfparser.StatusLiteral {
+			if sp.Field.Kind == tfe.StatusLiteral {
 				continue
 			}
 			rs := []rune(sp.Text)
@@ -253,12 +253,12 @@ func sayWidget(w readerWidget) string {
 
 // cmdReadWidget is /readwidget [NAME|list], on Ctrl+F6: what the widgets show now. A reader has no drawn
 // focus, so with no name it reads every widget, one line each; with a name (or the start of one) just that.
-func (c *Client) cmdReadWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdReadWidget(_ *tfe.Interp, args string) tfe.Value {
 	all := c.readerWidgets()
 	a := strings.TrimSpace(args)
 	if len(all) == 0 {
 		c.out("Widgets: none here. The status line and a game's widgets are read with this command.")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	if strings.EqualFold(a, "list") {
 		var names []string
@@ -266,7 +266,7 @@ func (c *Client) cmdReadWidget(_ *gtfparser.Interp, args string) gtfparser.Value
 			names = append(names, w.name)
 		}
 		c.out("Widgets: " + strings.Join(names, ", ") + ". /readwidget NAME reads one.")
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	if a == "" {
 		for _, w := range all {
@@ -274,14 +274,14 @@ func (c *Client) cmdReadWidget(_ *gtfparser.Interp, args string) gtfparser.Value
 				c.out(sayWidget(w))
 			}
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	if w, ok := findWidget(all, a); ok {
 		c.out(sayWidget(w))
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	c.out("Widgets: no widget called " + a + ". /readwidget list shows them.")
-	return gtfparser.Int(0)
+	return tfe.Int(0)
 }
 
 func findWidget(all []readerWidget, name string) (readerWidget, bool) {
@@ -324,13 +324,13 @@ func (c *Client) setAnnounceMarks(m map[string]string) {
 }
 
 // cmdAnnounce is /announce [NAME polite|assertive|off]: which widgets say so when they change.
-func (c *Client) cmdAnnounce(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdAnnounce(_ *tfe.Interp, args string) tfe.Value {
 	f := strings.Fields(args)
 	marks := c.announceMarks()
 	if len(f) == 0 {
 		if len(marks) == 0 {
 			c.out("Announce: no widget is marked, so none speaks up when it changes. /announce NAME polite or /announce NAME assertive marks one; /readwidget reads them any time.")
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		}
 		keys := make([]string, 0, len(marks))
 		for k := range marks {
@@ -340,12 +340,12 @@ func (c *Client) cmdAnnounce(_ *gtfparser.Interp, args string) gtfparser.Value {
 		for _, k := range keys {
 			c.out("Announce: " + k + " " + marks[k] + ".")
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	mode := strings.ToLower(f[len(f)-1])
 	if len(f) < 2 || (mode != "polite" && mode != "assertive" && mode != "off") {
 		c.out("Usage: /announce NAME polite|assertive|off")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	name := strings.Join(f[:len(f)-1], " ")
 	if w, ok := findWidget(c.readerWidgets(), name); ok {
@@ -359,7 +359,7 @@ func (c *Client) cmdAnnounce(_ *gtfparser.Interp, args string) gtfparser.Value {
 		c.out("Announce: " + name + " " + mode + ". A change is said as one line, at most every 2 seconds.")
 	}
 	c.setAnnounceMarks(marks)
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // announceWatch says the marked widgets whose text changed. It runs on every repaint of reader mode;
@@ -447,7 +447,7 @@ var readerKeyDefs = []struct{ key, cmd string }{
 	{"f2", "/status"}, {"f3", "/last"}, {"f4", "/room"}, {"f5", "/vitals"}, {"ctrl_f6", "/readwidget"},
 }
 
-// readerKeys binds the keys while reader mode is on and takes them off again when it is turned off. tf-lib
+// readerKeys binds the keys while reader mode is on and takes them off again when it is turned off. the library
 // already binds the key sequences to macros called key_<name> (kbbind.tf), so a key is a macro of that
 // name; one the player has defined is left alone.
 func (c *Client) readerKeys(on bool) {

@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	gnet "github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -51,7 +51,7 @@ func newTestClientWith(t *testing.T, d Dialer) (*Client, *vt.Screen, Dialer) {
 
 // askInText makes questions be asked in the output and the bar, as where no dialog can be drawn
 // (consentdlg_test.go covers the dialogs).
-func askInText(c *Client) { c.Do(func(*gtfparser.Interp) { c.consent.off = true }) }
+func askInText(c *Client) { c.Do(func(*tfe.Interp) { c.consent.off = true }) }
 
 func waitScreen(t *testing.T, c *Client, scr *vt.Screen, want string) {
 	t.Helper()
@@ -68,7 +68,7 @@ func waitScreen(t *testing.T, c *Client, scr *vt.Screen, want string) {
 
 func TestConnectGmcpPanelAndInput(t *testing.T) {
 	c, scr, d := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/def -t'secret *' -ag hush")
 		in.Exec("/panel -dock left -w 24 -border single -title Vitals vit = HP {bar \"gmcp:Char.Vitals.hp\" \"gmcp:Char.Vitals.maxhp\" width=10 chars=ascii color=red} {gmcp:Char.Vitals.hp}")
@@ -90,26 +90,26 @@ func TestConnectGmcpPanelAndInput(t *testing.T) {
 	}
 	// data is readable from scripts
 	var got string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		got = in.Run("/echo hp=$[gmcp_get(\"Char.Vitals.hp\")] j=$[gmcp_json(\"Char.Vitals\")]").String()
 		in.Run("/test echo(strcat(\"hp=\", gmcp_get(\"Char.Vitals.hp\"), \" \", gmcp_json(\"Char.Vitals\")))")
 	})
 	_ = got
 	waitScreen(t, c, scr, `hp=40 {"hp":40,"maxhp":80}`)
 	// typing goes through the engine's key dispatch to the world
-	c.Do(func(*gtfparser.Interp) { c.onKeys("look\r") })
+	c.Do(func(*tfe.Interp) { c.onKeys("look\r") })
 	srv.Expect([]byte("look\r\n"))
 	waitScreen(t, c, scr, "look") // scrolled up in the input window
 	// the status line shows the world
-	waitScreen(t, c, scr, "w___")
+	waitScreen(t, c, scr, "         w     ")
 	// panels degrade on a narrow terminal and come back
 	scr.Resize(60, 30)
-	c.Do(func(*gtfparser.Interp) { c.onResize() })
+	c.Do(func(*tfe.Interp) { c.onResize() })
 	c.Flush()
 	// read the screen on the client's goroutine, between frames: a render scheduled meanwhile
 	// writes it there, and a frame read half drawn can show the title without its border
 	var text, dump string
-	c.Do(func(*gtfparser.Interp) { text, dump = scr.Text(), scr.Dump() })
+	c.Do(func(*tfe.Interp) { text, dump = scr.Text(), scr.Dump() })
 	if strings.Contains(text, "Vitals") && !strings.Contains(text, "│") {
 		t.Fatalf("unexpected:\n%s", dump)
 	}
@@ -122,8 +122,8 @@ func TestStartupLookAndTfKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	c.Do(func(*gtfparser.Interp) { c.onKeys("abc def") })
-	c.Do(func(*gtfparser.Interp) { c.onKeys("\x01X") }) // ^A then X
+	c.Do(func(*tfe.Interp) { c.onKeys("abc def") })
+	c.Do(func(*tfe.Interp) { c.onKeys("\x01X") }) // ^A then X
 	c.Flush()
 	// The screen is read on the client's goroutine: a render scheduled by the keys may still be
 	// queued after Flush, and it writes the screen there (reading it from the test races under -race).
@@ -131,16 +131,16 @@ func TestStartupLookAndTfKeys(t *testing.T) {
 	var y, x int
 	var dump string
 	snap := func() {
-		c.Do(func(*gtfparser.Interp) { l, y, x, dump = scr.Lines(), scr.Y, scr.X, scr.Dump() })
+		c.Do(func(*tfe.Interp) { l, y, x, dump = scr.Lines(), scr.Y, scr.X, scr.Dump() })
 	}
 	snap()
-	if !strings.HasPrefix(l[20], "_________(no world)") || l[21] != "Xabc def" {
+	if !strings.HasPrefix(l[20], "         (no world)") || l[21] != "Xabc def" {
 		t.Fatalf("\n%s", dump)
 	}
 	if y != 21 || x != 1 {
 		t.Fatalf("cursor %d,%d", y, x)
 	}
-	c.Do(func(*gtfparser.Interp) { c.onKeys("\x1b[3~") }) // delete key via kbbind.tf macros
+	c.Do(func(*tfe.Interp) { c.onKeys("\x1b[3~") }) // delete key via kbbind.tf macros
 	c.Flush()
 	snap()
 	if got := l[21]; got != "Xbc def" && got != "Xabc def" {
@@ -155,27 +155,27 @@ func TestPagerAndRecall(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/set more=on")
 		in.Exec("/for i 1 40 /echo m%i")
 	})
 	c.Flush()
 	var paused bool
 	var size int64
-	c.Do(func(in *gtfparser.Interp) {
-		paused = in.Run("/test morepaused()").Truth()
+	c.Do(func(in *tfe.Interp) {
+		paused = in.Run("/test morepaused()").Bool()
 		size = in.Run("/test moresize()").Int()
 	})
 	if !paused || size == 0 {
 		t.Fatalf("paused=%v size=%d\n%s", paused, size, scr.Dump())
 	}
-	c.Do(func(*gtfparser.Interp) { c.onKeys("\t\t") }) // tab = page
+	c.Do(func(*tfe.Interp) { c.onKeys("\t\t") }) // tab = page
 	c.Flush()
 	if !strings.Contains(scr.Text(), "m40") {
 		t.Fatalf("page key did not show the rest:\n%s", scr.Dump())
 	}
 	// /recall shows history through the engine
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/recall -2") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/recall -2") })
 	c.Flush()
 }
 
@@ -197,7 +197,7 @@ func TestIdentityBannerVersionAndCopyright(t *testing.T) {
 			t.Errorf("banner lacks %q:\n%s", w, scr.Dump())
 		}
 	}
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		if v := in.Var("version"); v != VersionLine() || in.Var("app_version") != Version || in.Var("TFVERSION") != cmp.Or(coreVersion(), Version) {
 			t.Errorf("version = %q, app_version = %q, TFVERSION = %q", v, in.Var("app_version"), in.Var("TFVERSION"))
 		}
@@ -212,13 +212,13 @@ func TestIdentityBannerVersionAndCopyright(t *testing.T) {
 			t.Errorf("missing %q:\n%s", w, scr.Dump())
 		}
 	}
-	// own notice first, then the original TinyFugue text
+	// own notice first, then the standard library's
 	own := strings.Index(txt, "Copyright (C) 2026 Rick Bird\n")
-	orig := strings.Index(txt, "TinyFugue - programmable mud client")
+	orig := strings.Index(txt, "The standard library (gtflib)")
 	if own < 0 || orig < 0 || own > orig {
 		t.Errorf("copyright order wrong (own=%d orig=%d):\n%s", own, orig, scr.Dump())
 	}
-	for _, w := range []string{"WITHOUT ANY WARRANTY", "gtfparser", "Ken Keys"} {
+	for _, w := range []string{"WITHOUT ANY WARRANTY", "gtfparser2", "MIT licence"} {
 		if !strings.Contains(txt, w) {
 			t.Errorf("copyright lacks %q", w)
 		}
@@ -230,7 +230,7 @@ func TestIdentityBannerVersionAndCopyright(t *testing.T) {
 func TestPanelRepaintsOnTimerWork(t *testing.T) {
 	c, scr, _ := newTestClient(t)
 	c.Start()
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/set tickv=0")
 		in.Exec("/def -i bump = /set tickv=$[tickv + 1]%; /repeat -1 1 /bump")
 		in.Exec("/panel -dock top -h 1 t = TICK {tickv}")
@@ -240,7 +240,7 @@ func TestPanelRepaintsOnTimerWork(t *testing.T) {
 	deadline := time.Now().Add(4 * time.Second)
 	for time.Now().Before(deadline) {
 		seen := false
-		c.Do(func(*gtfparser.Interp) { seen = strings.Contains(scr.Text(), "TICK 3") }) // no Flush: the client must repaint by itself
+		c.Do(func(*tfe.Interp) { seen = strings.Contains(scr.Text(), "TICK 3") }) // no Flush: the client must repaint by itself
 		if seen {
 			return
 		}
@@ -288,10 +288,10 @@ func wantIdentityLine() string {
 // /version names us, not TinyFugue's author or release.
 func TestVersionCommandHasNoKenKeys(t *testing.T) {
 	c, scr, _ := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/version") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/version") })
 	waitScreen(t, c, scr, "Copyright (C) "+Year+" "+Holder)
 	var text string
-	c.Do(func(*gtfparser.Interp) { text = scr.Text() })
+	c.Do(func(*tfe.Interp) { text = scr.Text() })
 	if strings.Contains(text, "script compatibility") {
 		t.Fatalf("/version shows the tf compatibility text:\n%s", text)
 	}
@@ -321,7 +321,7 @@ func TestVersionComesFromVersionDir(t *testing.T) {
 // A prompt (the server's @prompt text, ANSI coloured, ended by IAC GA) goes in the input bar WITH its colours.
 func TestColouredPromptKeepsItsColourInTheInputBar(t *testing.T) {
 	c, scr, d := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -330,7 +330,7 @@ func TestColouredPromptKeepsItsColourInTheInputBar(t *testing.T) {
 	srv.Send(nettest.IAC(telnet.GA))
 	waitScreen(t, c, scr, "[N/P] Page ->")
 	var attr string
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		for y := 0; y < scr.H; y++ {
 			if strings.Contains(scr.Row(y), "[N/P] Page ->") && scr.Row(y) != "" {
 				attr = scr.CellAt(strings.Index(scr.Row(y), "["), y).Attr
@@ -346,7 +346,7 @@ func TestColouredPromptKeepsItsColourInTheInputBar(t *testing.T) {
 // program waits), and goes when the player sends a line.
 func TestPromptStaysWhenTextArrivesAfterIt(t *testing.T) {
 	c, scr, d := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -357,12 +357,12 @@ func TestPromptStaysWhenTextArrivesAfterIt(t *testing.T) {
 	srv.Send([]byte("bulletin board news\r\n"))
 	waitScreen(t, c, scr, "bulletin board news")
 	var prompt string
-	c.Do(func(*gtfparser.Interp) { prompt = c.fg().prompt })
+	c.Do(func(*tfe.Interp) { prompt = c.fg().prompt })
 	if prompt != "CobraNet>" {
 		t.Fatalf("the prompt went when text arrived after it: %q\n%s", prompt, scr.Dump())
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/send answer") })
-	c.Do(func(*gtfparser.Interp) { prompt = c.fg().prompt })
+	c.Do(func(in *tfe.Interp) { in.Exec("/send answer") })
+	c.Do(func(*tfe.Interp) { prompt = c.fg().prompt })
 	if prompt != "" {
 		t.Fatalf("the prompt stayed after the player answered: %q", prompt)
 	}
@@ -373,7 +373,7 @@ func TestPromptStaysWhenTextArrivesAfterIt(t *testing.T) {
 // idle client with a world open repainting ~150 times a second.
 func TestIdleRepaintDoesNotReschedule(t *testing.T) {
 	c, scr, d := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -383,7 +383,7 @@ func TestIdleRepaintDoesNotReschedule(t *testing.T) {
 	time.Sleep(50 * time.Millisecond) // let any repaints already scheduled run
 	for i := range 3 {
 		var pending bool
-		c.Do(func(*gtfparser.Interp) {
+		c.Do(func(*tfe.Interp) {
 			c.Render()
 			c.renderMu.Lock()
 			pending = c.renderPending

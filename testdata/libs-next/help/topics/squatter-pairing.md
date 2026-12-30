@@ -7,7 +7,7 @@ only: tui
 ---
 # Pairing devices
 
-`/relay pair [viewer|operator|admin]` prints a one-time pairing code (default role: `squatter_pair_role`, admin), when it expires, the TLS fingerprint and the address to connect to. The code works once. Nothing it prints goes into history, the log or any session's scrollback. Only you can run it by typing: a macro, a trigger or a remote device cannot make a code (your own startup files and `-c` can, which is how a headless wpmu is paired). From another shell on the same machine, `wpmu --pair [role]` makes a code for the running relay.
+`/relay pair [viewer|operator|admin] [time]` prints a one-time pairing code (default role: `squatter_pair_role`, admin), when it expires (5 minutes, or the time you give: `90s`, `5m`, `1h`), the address to connect to, and one line holding the address and the code for pasting. The code works once. Nothing it prints goes into history, the log or any session's scrollback. Only you can run it by typing: a macro, a trigger or a remote device cannot make a code (your own startup files and `-c` can, which is how a headless wpmu is paired). From another shell on the same machine, `wpmu --pair [role] [time]` makes a code for the running relay.
 
 ## Roles
 
@@ -19,9 +19,11 @@ only: tui
 
 An admin can do whatever a command typed here can do, including `/sh` and `/load` unless restricted (`squatter_restrict`). Pair only your own devices as admin, and give other people viewer or operator. See [[Relay security]].
 
-## The fingerprint
+## The certificate
 
-The first time a display connects it shows the certificate's fingerprint and remembers it (the WaypointMU Client asks you to choose Trust and pair; wpmu's `/attach` asks too). Compare it with `/relay fingerprint` or the line `/relay pair` prints. A different fingerprint later means a different certificate: do not accept it unless you changed it yourself.
+There is no fingerprint to compare. The code proves to both ends that they see the same certificate, without ever being sent, and the client remembers that certificate. A different certificate later is refused: pair again only if you changed it yourself. (`/relay fingerprint` still shows it.) Five tries burn a code.
+
+A relay behind a proxy with a certificate your system trusts is paired by its public name; set `squatter_public_url` to its `wss://` address, and `squatter_trusted_proxies` to the proxy.
 
 ## Managing devices
 

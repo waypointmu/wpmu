@@ -24,7 +24,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 
 	"github.com/waypointmu/wpmu/internal/detach"
 	"github.com/waypointmu/wpmu/internal/ui"
@@ -474,7 +474,7 @@ func (s *doorServer) post(f func(*Client)) {
 	if c == nil || closed {
 		return
 	}
-	c.Post(func(*gtfparser.Interp) {
+	c.Post(func(*tfe.Interp) {
 		s.mu.Lock()
 		closed := s.closed
 		s.mu.Unlock()
@@ -738,7 +738,7 @@ func runServer(cfg Config, restoration *Restoration) int {
 		go s.read(a)
 	}
 	go s.accept()
-	c.Post(func(*gtfparser.Interp) { s.writeInfo() })
+	c.Post(func(*tfe.Interp) { s.writeInfo() })
 	status := 0
 	select {
 	case <-c.Done():

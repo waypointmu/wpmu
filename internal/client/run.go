@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/waypointmu/waypointmu/debug"
 	"github.com/waypointmu/waypointmu/defaultworlds"
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
 	"github.com/waypointmu/waypointmu/pkg"
@@ -63,13 +64,14 @@ func instanceRemote(args []string) bool {
 const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--stdlib=<path>] [-L<dir>] [-f[file]] [-c<cmd>] [-nlq] [-v] [<world> | <host> <port>]
   --headless  run with no terminal: the rc (or -f<file>) script, squatter as configured, output
               logged under the data folder's logs/; stops on SIGINT or SIGTERM (or /quit)
+  --devtools-remote=off|admin|operator
+            which paired devices may debug this wpmu's scripts (default off: only this terminal)
   --single  run as one process, which cannot /detach (so do --headless and -c; --detachable
             overrides -c)
   -s, --reader[=on|off|auto]  screen-reader mode: plain lines that only append, no panels or redraws, and games told
             MTTS "screen reader" (also /set screenreader=on|off|auto, $WPMU_SCREENREADER; default off)
   --no-buffer  keep no scrollback on disk (the buffer under the data folder's buffer/; /scrollback)
-  -L<dir>   use <dir> as the tf library directory (default: $TFLIBDIR, the installed library,
-            or tf-lib in the data folder's libs/; see wpmu --fetch-libs)
+  -L<dir>   use <dir> as the standard library's folder (default: gtflib, which comes with wpmu)
 ` + bootUsage + `
 ` + remotecontrol.Usage + ` (default 47701)
   -f        do not load the personal config file (.tfrc)
@@ -80,7 +82,7 @@ const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--s
   -q        quiet login
   -v        show the version
        wpmu --update [-y] [-channel=stable|prerelease]   check for (or with -y install) a newer wpmu
-       wpmu --fetch-libs [--yes] [--all|<library>...]   download the script libraries wpmu needs to start (tf-lib, cairn-tf) into the data folder; others by name or --all
+       wpmu --fetch-libs [--yes] [--all|<library>...]   download the script libraries wpmu needs to start (cairn-gtf, help) into the data folder; others by name or --all
        wpmu --libs                 list the libraries wpmu needs and where each is found, or why not
        wpmu --remote-bridge        what Claude Code starts as its MCP server: connects it to the remote control of the wpmu running for you
        wpmu --paths                every place wpmu looks for startup files, its scripts and libraries (yours, the
@@ -188,6 +190,15 @@ func Main(args []string) int {
 				return 2
 			}
 			cfg.NoSystemRC = true
+		case strings.HasPrefix(a, "--devtools-remote="):
+			_, v, _ := strings.Cut(a, "=")
+			switch debug.Policy(v) {
+			case debug.PolicyOff, debug.PolicyAdmin, debug.PolicyOperator:
+				cfg.DevtoolsRemote = debug.Policy(v)
+			default:
+				fmt.Fprintln(os.Stderr, "wpmu: --devtools-remote takes off, admin or operator")
+				return 2
+			}
 		case a == "--headless":
 			headless = true
 		case a == "-s" || a == "--reader" || strings.HasPrefix(a, "--reader="):
@@ -294,10 +305,6 @@ func Main(args []string) int {
 		cfg.SingleWhy = "it runs with --headless"
 		if cfg.Remote.On() {
 			fmt.Fprintln(os.Stderr, "wpmu: remote control needs a terminal; it stays off with --headless")
-		}
-		if restoration == nil && findTFLib(cfg) == "" && !cfg.Mode.Safe { // headless never prompts (libs.go)
-			fmt.Fprintln(os.Stderr, "wpmu: the TinyFugue library (tf-lib) is not installed; run `wpmu --fetch-libs --yes` first, or pass -L<dir>")
-			return 1
 		}
 		return runHeadless(cfg, restoration)
 	}

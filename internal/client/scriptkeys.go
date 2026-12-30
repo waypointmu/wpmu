@@ -7,8 +7,8 @@ import (
 	"errors"
 	"unicode/utf8"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/keys"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // scriptkeys.go: wpmu.keys in the terminal client. A terminal reports only some chords
@@ -18,7 +18,7 @@ import (
 // newScriptKeys is the registry of the chords scripts bind; their actions run on the loop.
 func (c *Client) newScriptKeys() *keys.Registry {
 	return keys.NewRegistry(func(fn func()) {
-		c.run.Post(func(*gtfparser.Interp) {
+		c.run.Post(func(*tfe.Interp) {
 			fn()
 			c.afterTask()
 		})

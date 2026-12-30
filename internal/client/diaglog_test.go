@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/diaglog"
 	"github.com/waypointmu/waypointmu/ledger"
 	"github.com/waypointmu/waypointmu/net/nettest"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -68,7 +68,7 @@ func waitDiag(t *testing.T, data, want string) string {
 func TestDiagLogRecordsScriptErrorsAndConnections(t *testing.T) {
 	c, _, d, data := newDiagClient(t)
 	waitDiag(t, data, "INFO  run     tui "+Version+" started")
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		c.devtoolsHub().Log(devtools.LogEntry{Level: devtools.LevelError, Source: "lua", Owner: "gauges", Session: "w",
 			Text: "bad login line: connect god hunter2", Stack: []devtools.StackFrame{{Func: "update", File: "gauges.lua", Line: 12}}})
 		c.devtoolsHub().Log(devtools.LogEntry{Level: devtools.LevelInfo, Source: "lua", Text: "a script's chatter"})
@@ -84,7 +84,7 @@ func TestDiagLogRecordsScriptErrorsAndConnections(t *testing.T) {
 	if strings.Contains(s, "a script's chatter") {
 		t.Fatal("a script's info message was written at normal")
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/dc w") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/dc w") })
 	s = waitDiag(t, data, "w: connection closed")
 	if strings.Contains(s, "hunter2") || strings.Contains(s, "sekritpw") {
 		t.Fatalf("a password reached the disk:\n%s", s)
@@ -93,11 +93,11 @@ func TestDiagLogRecordsScriptErrorsAndConnections(t *testing.T) {
 
 func TestDiagLogLevelFollowsSetAndCommand(t *testing.T) {
 	c, scr, _, data := newDiagClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/set diaglog=errors"); c.afterTask() })
+	c.Do(func(in *tfe.Interp) { in.Exec("/set diaglog=errors"); c.afterTask() })
 	if lv := c.diag().Level(); lv != diaglog.Errors {
 		t.Fatalf("after /set: %s", lv)
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/diaglog level verbose"); c.afterTask() })
+	c.Do(func(in *tfe.Interp) { in.Exec("/diaglog level verbose"); c.afterTask() })
 	waitScreen(t, c, scr, "level verbose (recorded for this client)")
 	if lv := c.diag().Level(); lv != diaglog.Verbose {
 		t.Fatalf("after /diaglog level: %s", lv)
@@ -105,12 +105,12 @@ func TestDiagLogLevelFollowsSetAndCommand(t *testing.T) {
 	if v := ledger.Open(data).String("tui", "diaglog"); v != "verbose" {
 		t.Fatalf("state.json: %q", v)
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/diaglog") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/diaglog") })
 	waitScreen(t, c, scr, "diaglog: level verbose")
 	waitScreen(t, c, scr, "(being written)")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/diaglog tail 3") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/diaglog tail 3") })
 	waitScreen(t, c, scr, "level errors -> verbose")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/set diaglog=loud"); c.afterTask() })
+	c.Do(func(in *tfe.Interp) { in.Exec("/set diaglog=loud"); c.afterTask() })
 	waitScreen(t, c, scr, `"loud" is not off, errors, normal or verbose`)
 }
 
@@ -119,12 +119,12 @@ func TestBugreportCarriesTheDiagLogUnlessN(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(c.cfg.HomeDir, "Downloads"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.devtoolsHub().Log(devtools.LogEntry{Level: devtools.LevelError, Source: "tf", Text: "macro failed"})
 	})
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/bugreport") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/bugreport") })
 	waitScreen(t, c, scr, "diaglog.txt")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/bugreport log") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/bugreport log") })
 	waitScreen(t, c, scr, "ERROR script  [tf] macro failed")
 	names := func(zipPath string) string {
 		zr, err := zip.OpenReader(zipPath)
@@ -138,9 +138,9 @@ func TestBugreportCarriesTheDiagLogUnlessN(t *testing.T) {
 		}
 		return strings.Join(n, " ")
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/bugreport save with the log") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/bugreport save with the log") })
 	waitScreen(t, c, scr, "contact Nveid at startrekkin.net port 1701")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/bugreport save -n without it") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/bugreport save -n without it") })
 	waitScreen(t, c, scr, "Diagnostics log: left out (-n)")
 	zips, _ := filepath.Glob(filepath.Join(c.cfg.HomeDir, "Downloads", "wpmu-bugreport-*.zip"))
 	if len(zips) != 2 {

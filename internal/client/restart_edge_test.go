@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
 	"github.com/waypointmu/waypointmu/remotecontrol"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // After real execs, ending a connection ends it: the game sees it close. (The new process used to
@@ -56,7 +56,7 @@ func TestRestartUnderAFlood(t *testing.T) {
 	done := make(chan struct{})
 	held := make(chan struct{})
 	release := make(chan struct{})
-	r.a.Post(func(*gtfparser.Interp) {
+	r.a.Post(func(*tfe.Interp) {
 		defer close(done)
 		close(held)
 		<-release
@@ -89,7 +89,7 @@ func TestRestartRemoteChoice(t *testing.T) {
 		{inspect, inspect, inspect},
 	} {
 		r := newRig(t)
-		r.a.Do(func(*gtfparser.Interp) {
+		r.a.Do(func(*tfe.Interp) {
 			r.a.cfg.Remote = opts(tc.launch)
 			was := tc.was
 			r.a.restoreChoices(clientSection{Remote: &was})
@@ -115,7 +115,7 @@ func TestRestartLoadsScriptsAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	exec(r.a, "/loadlua "+file, "/scripts off -w other")
-	r.a.Do(func(*gtfparser.Interp) { r.a.onKeys("kk\r") })
+	r.a.Do(func(*tfe.Interp) { r.a.onKeys("kk\r") })
 	srv.Expect([]byte("from the script\r\n"))
 	if err := r.restart(false); err != nil {
 		t.Fatal(err)
@@ -124,9 +124,9 @@ func TestRestartLoadsScriptsAgain(t *testing.T) {
 	srv.Send([]byte("on we go\r\n"))
 	r.wait("on we go")
 	b := r.newClient()
-	b.Do(func(*gtfparser.Interp) { b.onKeys("kk\r") })
+	b.Do(func(*tfe.Interp) { b.onKeys("kk\r") })
 	srv.Expect([]byte("from the script\r\n"))
-	b.Do(func(*gtfparser.Interp) {
+	b.Do(func(*tfe.Interp) {
 		if !b.scriptsDisabled("other") {
 			t.Error("/scripts off was forgotten")
 		}
@@ -137,7 +137,7 @@ func TestRestartLoadsScriptsAgain(t *testing.T) {
 func TestRebootIsRestart(t *testing.T) {
 	r := newRig(t)
 	srv := r.connect("w", "4000")
-	r.a.Do(func(in *gtfparser.Interp) { in.Exec("/reboot") })
+	r.a.Do(func(in *tfe.Interp) { in.Exec("/reboot") })
 	if r.newClient() == nil {
 		t.Fatalf("/reboot did not restart:\n%s", r.scr.Dump())
 	}
@@ -186,7 +186,7 @@ func TestRestartKeepsWorldSettings(t *testing.T) {
 	r.connect("w", "4000")
 	file := filepath.Join(r.home, ".wpmu", "worldsets.tf")
 	exec(r.a, "/worldset w mouse=off", "/worldset other tls=pin")
-	r.a.Do(func(in *gtfparser.Interp) {
+	r.a.Do(func(in *tfe.Interp) {
 		r.a.armChoices()
 		in.Exec("/set mudlet_push=automatic") // not typed: held
 	})
@@ -204,7 +204,7 @@ func TestRestartKeepsWorldSettings(t *testing.T) {
 			t.Errorf("worldsets.tf lost %q:\n%s", want, data)
 		}
 	}
-	b.Do(func(*gtfparser.Interp) {
+	b.Do(func(*tfe.Interp) {
 		if v := b.guardedSetting("w", "mudlet_push"); v != "never" {
 			t.Errorf("mudlet_push became %q through /restart", v)
 		}

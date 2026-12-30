@@ -20,8 +20,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -30,12 +30,7 @@ import (
 // itself with the real exec and the real rehearsal child (this same binary).
 
 func TestMain(m *testing.M) {
-	// Libraries live outside the binary (libs.go): tests use the pinned copies in the repository.
-	if os.Getenv("TFLIBDIR") == "" {
-		if d, err := filepath.Abs("../../testdata/libs/tf-lib"); err == nil {
-			os.Setenv("TFLIBDIR", d)
-		}
-	}
+	// Libraries live outside the binary (libs.go): tests use the copies in the repository.
 	if os.Getenv("WPMU_LIBDIR") == "" {
 		if d, err := filepath.Abs("../../gtflib"); err == nil {
 			os.Setenv("WPMU_LIBDIR", d)
@@ -124,7 +119,7 @@ func helperClient() int {
 	if spec != nil {
 		// A restored generation is up once what Start queued has run (the carried connections
 		// resumed, the squatter listening again): say so, for tests that must not act earlier.
-		c.Do(func(*gtfparser.Interp) {})
+		c.Do(func(*tfe.Interp) {})
 		if f, err := os.OpenFile(filepath.Join(base.HomeDir, "generations"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
 			f.WriteString("up\n")
 			f.Close()

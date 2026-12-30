@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/lua/mudlet"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 func TestMudletKeyOf(t *testing.T) {
@@ -58,31 +58,31 @@ func TestMudletKeyOf(t *testing.T) {
 }
 
 // A Mudlet binding on a key TinyFugue does not use (Ctrl+O, Ctrl+Shift+Up) takes it; a key TF
-// binds (Ctrl+T in kbbind.tf, or Ctrl+O once /bind names it) stays TF's.
+// binds (Ctrl+U in kbbind.tf, or Ctrl+O once /bind names it) stays TF's.
 func TestMudletKeyBeyondFKeys(t *testing.T) {
 	c, _, scr := luaClient(t, `/set mudlet_lua_dir=`+pinnedMudletLua(t))
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/worldset w lua_mode=mudlet`)
 		in.Exec(`/lua tempKey(mudlet.keymodifier.Control, mudlet.key.O, function() echo("MUDLET CTRL O\n") end)`)
-		in.Exec(`/lua tempKey(mudlet.keymodifier.Control, mudlet.key.T, function() echo("MUDLET CTRL T\n") end)`)
+		in.Exec(`/lua tempKey(mudlet.keymodifier.Control, mudlet.key.U, function() echo("MUDLET CTRL U\n") end)`)
 		in.Exec(`/lua tempKey(mudlet.keymodifier.Control + mudlet.keymodifier.Shift, mudlet.key.Up, function() echo("MUDLET UP\n") end)`)
 	})
-	c.Do(func(in *gtfparser.Interp) {
-		if _, ok := in.FindKey("\x14"); !ok {
-			t.Error("kbbind.tf should bind ^T")
+	c.Do(func(in *tfe.Interp) {
+		if _, ok := in.FindKey("\x15"); !ok {
+			t.Error("kbbind.tf should bind ^U")
 		}
 	})
-	c.Do(func(*gtfparser.Interp) { c.onKeys("\x0f") })
+	c.Do(func(*tfe.Interp) { c.onKeys("\x0f") })
 	waitScreen(t, c, scr, "MUDLET CTRL O")
-	c.Do(func(*gtfparser.Interp) { c.onKeys("\x1b[1;6A") })
+	c.Do(func(*tfe.Interp) { c.onKeys("\x1b[1;6A") })
 	waitScreen(t, c, scr, "MUDLET UP")
-	c.Do(func(in *gtfparser.Interp) {
-		c.onKeys("\x14")
+	c.Do(func(in *tfe.Interp) {
+		c.onKeys("\x15")
 		in.Exec(`/bind ^O=/echo TF CTRL O`)
 		c.onKeys("\x0f")
 	})
 	waitScreen(t, c, scr, "TF CTRL O")
-	if strings.Count(scr.Text(), "MUDLET CTRL O") != 1 || strings.Contains(scr.Text(), "MUDLET CTRL T") {
+	if strings.Count(scr.Text(), "MUDLET CTRL O") != 1 || strings.Contains(scr.Text(), "MUDLET CTRL U") {
 		t.Errorf("a key TF binds went to Mudlet:\n%s", scr.Dump())
 	}
 }
@@ -115,7 +115,7 @@ echoLink("CLICK HERE", [[send("clicked")]], "a hint")
 				t.Fatal(err)
 			}
 			c, _, scr := luaClient(t, `/set mudlet_lua_dir=`+pinnedMudletLua(t))
-			c.Do(func(in *gtfparser.Interp) {
+			c.Do(func(in *tfe.Interp) {
 				in.Exec(`/worldset w lua_mode=mudlet`)
 				if tc.started {
 					in.Exec(`/lua echo("STARTED\n")`)
@@ -123,7 +123,7 @@ echoLink("CLICK HERE", [[send("clicked")]], "a hint")
 				asTyped(c, in, `/package link `+dir)
 			})
 			waitScreen(t, c, scr, "Link the Mudlet package")
-			c.Do(func(in *gtfparser.Interp) { asTyped(c, in, `/package yes`) })
+			c.Do(func(in *tfe.Interp) { asTyped(c, in, `/package yes`) })
 			waitScreen(t, c, scr, "Linked linkpkg")
 			waitScreen(t, c, scr, "PLAIN HELLO")
 			waitScreen(t, c, scr, "CLICK HERE")

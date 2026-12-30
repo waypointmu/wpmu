@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/paths"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 func envMap(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
@@ -38,7 +38,7 @@ func TestSharedStartupStarter(t *testing.T) {
 	}
 	waitScreen(t, c, scr, "% Created ")
 	var front string
-	c.Do(func(in *gtfparser.Interp) { front = in.Var("front_in_tfrc") })
+	c.Do(func(in *tfe.Interp) { front = in.Var("front_in_tfrc") })
 	if front != "tui" {
 		t.Fatalf("%%wpmu_front in ~/.tfrc = %q", front)
 	}

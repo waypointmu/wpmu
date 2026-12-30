@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/relay"
 )
 
@@ -82,7 +82,7 @@ func (w *raWindow) watch() {
 		case <-t.C:
 		}
 		gone := make(chan bool, 1)
-		w.c.Post(func(*gtfparser.Interp) {
+		w.c.Post(func(*tfe.Interp) {
 			if !w.open() {
 				gone <- true
 				return

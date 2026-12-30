@@ -18,11 +18,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/detach"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/registry"
@@ -221,7 +221,7 @@ func (st *squatState) relayApply() {
 	admin.SetBridge(bridge)
 	admin.SetPlayers(users, tokens)
 	admin.SetWall(func(text string) {
-		st.c.run.Do(func(*gtfparser.Interp) { st.c.privateLine("% RELAY: " + text) })
+		st.c.run.Do(func(*tfe.Interp) { st.c.privateLine("% RELAY: " + text) })
 	})
 	st.sq.SetExtraTag(admin)
 	if cfg.AuthFile != "" {
@@ -242,7 +242,7 @@ func (st *squatState) relayApply() {
 // their screens still hold.
 func (c *Client) squatSeed() {
 	for _, s := range c.order() {
-		if s.state == gtfparser.SockResolving || s.dead() && s.state == gtfparser.SockDead {
+		if s.state == tfe.SockResolving || s.dead() && s.state == tfe.SockDead {
 			continue
 		}
 		s.restored = nil // the screen's lines below include what was restored from the buffer
@@ -319,7 +319,7 @@ func (c *Client) squatWorldRef(s *Session) {
 // sockEvent tells the engine's notifier about a connection's life (op add, state or remove).
 func (c *Client) sockEvent(op string, s *Session) {
 	id, _ := c.worldRef(s)
-	si := gtfparser.SocketInfo{World: s.World.Name, State: s.state, WorldID: id, SSL: s.World.SSL, ID: c.sid(s), Ordinal: s.ordinal()}
+	si := tfe.SocketInfo{World: s.World.Name, State: s.state, WorldID: id, SSL: s.World.SSL, ID: c.sid(s), Ordinal: s.ordinal()}
 	if s.ordinal() > 1 {
 		si.Label = s.label()
 	}
@@ -524,7 +524,7 @@ func (h *squatHost) Do(f func()) {
 	c := h.c
 	d := make(chan struct{})
 	c.sq.q.push(func() { f(); close(d) })
-	c.Post(func(*gtfparser.Interp) { c.sq.q.drain() })
+	c.Post(func(*tfe.Interp) { c.sq.q.drain() })
 	select {
 	case <-d:
 	case <-c.done:
@@ -534,7 +534,7 @@ func (h *squatHost) Do(f func()) {
 func (h *squatHost) Post(f func()) {
 	c := h.c
 	c.sq.q.push(func() { f(); c.afterTask() })
-	c.Post(func(*gtfparser.Interp) { c.sq.q.drain() })
+	c.Post(func(*tfe.Interp) { c.sq.q.drain() })
 }
 
 func (c *Client) squatSession(id string) *Session {
@@ -687,12 +687,12 @@ func (c *Client) adhocWorld(t squatter.ConnectTarget) (name string, reuse *Sessi
 	}
 	port := strconv.Itoa(t.Port)
 	label := fmt.Sprintf("%s-%s-%d", base, t.Host, t.Port)
-	same := func(w gtfparser.WorldInfo) bool {
+	same := func(w tfe.WorldInfo) bool {
 		return strings.EqualFold(w.Host, t.Host) && w.Port == port && w.SSL == t.TLS
 	}
 	live := c.liveSession
 	// a. a saved world at this address
-	var saved []gtfparser.WorldInfo
+	var saved []tfe.WorldInfo
 	for _, w := range c.in.Worlds() {
 		if !w.Temp && same(w) && !strings.EqualFold(w.Name, "default") {
 			saved = append(saved, w)
@@ -742,16 +742,16 @@ func (c *Client) liveSession(n string) *Session {
 }
 
 // worldByID finds a world record by its stable id.
-func (c *Client) worldByID(id string) (gtfparser.WorldInfo, bool) {
+func (c *Client) worldByID(id string) (tfe.WorldInfo, bool) {
 	if id == "" {
-		return gtfparser.WorldInfo{}, false
+		return tfe.WorldInfo{}, false
 	}
 	for _, w := range c.in.Worlds() {
 		if w.ID == id {
 			return w, true
 		}
 	}
-	return gtfparser.WorldInfo{}, false
+	return tfe.WorldInfo{}, false
 }
 
 // safeWord allows only what can be a world name or host name inside a command line.
@@ -816,18 +816,79 @@ func (h *squatHost) Exec(line, device string) (bool, []string) {
 	return ok, out
 }
 
-// peerOrigin is the engine origin of a paired device's code and sets its restriction level from
-// squatter_restrict (none | shell | file | world; default file: no shell and no file access). Everything the
-// peer runs, and every macro, trigger, hook or timer it defines, carries this origin and stays restricted
-// when it fires later; the owner at the terminal is never restricted. The level is applied before the code
-// runs (an origin with no level would be unrestricted).
+// peerOrigin is the engine origin of a paired device's code, with its restriction level set from
+// squatter_restrict (none | shell | file | world; default file: no shell and no file access).
+// Everything the peer runs, and every macro, trigger, hook or timer it defines, carries this origin
+// and stays restricted when it fires later; the owner at the terminal is never restricted.
+//
+// The variable is one any script can set, a restricted peer's too, so on its word the level only
+// rises. It is lowered by the owner: the value the startup files leave, or a /set of it that the
+// owner types (ownLine).
 func (c *Client) peerOrigin(device string) string {
 	origin := "peer:" + device
-	level := restrictLevel(c.in.Var("squatter_restrict"))
-	if c.in.OriginRestriction(origin) != level {
-		c.in.SetOriginRestriction(origin, level)
+	r := &c.peers
+	if !r.known {
+		r.level, r.known = restrictLevel(""), true // no startup value to go by (a restart): the default
 	}
+	r.level = max(r.level, restrictLevel(c.in.Var("squatter_restrict")))
+	if r.origins == nil {
+		r.origins = map[string]bool{}
+	}
+	r.origins[origin] = true
+	c.applyPeerLevel(origin)
 	return origin
+}
+
+// peerRestriction is the level of paired devices' code (peerOrigin).
+type peerRestriction struct {
+	level   int
+	known   bool
+	typed   bool // the owner set it at the keyboard: origins kept from before follow
+	origins map[string]bool
+}
+
+func (c *Client) applyPeerLevel(origin string) {
+	have := c.in.OriginRestriction(origin)
+	switch {
+	case have <= c.peers.level:
+		c.in.SetOriginRestriction(origin, c.peers.level)
+	case c.peers.typed:
+		c.in.LiftOriginRestriction(origin, c.peers.level)
+	}
+}
+
+// startPeerLevel takes the level the startup files left.
+func (c *Client) startPeerLevel() {
+	c.peers.level, c.peers.known = restrictLevel(c.in.Var("squatter_restrict")), true
+}
+
+// ownLine is told each line the player entered with their own keys (kbline.go). A "/set
+// squatter_restrict=..." typed so is the owner's word on what paired devices may do.
+func (c *Client) ownLine(line string) {
+	cmd, rest, _ := strings.Cut(strings.TrimSpace(line), " ")
+	rest = strings.TrimSpace(rest)
+	value := ""
+	switch cmd {
+	case "/unset":
+		if rest != "squatter_restrict" {
+			return
+		}
+	case "/set":
+		name, v, ok := strings.Cut(rest, "=")
+		if !ok {
+			name, v, ok = strings.Cut(rest, " ")
+		}
+		if !ok || strings.TrimSpace(name) != "squatter_restrict" {
+			return
+		}
+		value = v
+	default:
+		return
+	}
+	c.peers.level, c.peers.known, c.peers.typed = restrictLevel(value), true, true
+	for origin := range c.peers.origins {
+		c.applyPeerLevel(origin)
+	}
 }
 
 // restrictLevel maps the squatter_restrict setting to the engine /restrict levels; an unknown or empty
@@ -835,13 +896,13 @@ func (c *Client) peerOrigin(device string) string {
 func restrictLevel(v string) int {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "none", "off", "0":
-		return gtfparser.RestrictNone
+		return tfe.RestrictNone
 	case "shell", "1":
-		return gtfparser.RestrictShell
+		return tfe.RestrictShell
 	case "world", "3":
-		return gtfparser.RestrictWorld
+		return tfe.RestrictWorld
 	}
-	return gtfparser.RestrictFile
+	return tfe.RestrictFile
 }
 
 func (h *squatHost) Worlds() []proto.TFWorld {
@@ -853,7 +914,7 @@ func (h *squatHost) Worlds() []proto.TFWorld {
 }
 
 // tfWorld is the wire form of a world: never the password (PassSet only) nor the macro file.
-func tfWorld(w gtfparser.WorldInfo) proto.TFWorld {
+func tfWorld(w tfe.WorldInfo) proto.TFWorld {
 	return proto.TFWorld{Name: w.Name, Host: w.Host, Port: w.Port, Type: w.Type, Char: w.Character,
 		PassSet: w.Password != "", TLS: w.SSL, Echo: w.Echo, Charset: w.Charset, Temp: w.Temp, Rev: w.Rev}
 }
@@ -889,7 +950,7 @@ func (c *Client) out(lines ...string) {
 	}
 }
 
-func (c *Client) cmdSquatter(in *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdSquatter(in *tfe.Interp, args string) tfe.Value {
 	f := strings.Fields(args)
 	sub := ""
 	rest := "" // the rest of the line after the subcommand (device names contain spaces)
@@ -899,13 +960,13 @@ func (c *Client) cmdSquatter(in *gtfparser.Interp, args string) gtfparser.Value 
 		rest = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(args), strings.Fields(args)[0]))
 	}
 	sq := c.sq.sq
-	set := func(name, val string) gtfparser.Value {
+	set := func(name, val string) tfe.Value {
 		in.SetVar(name, val)
 		c.sq.sq.Retry() // "/relay on" after an error tries again
 		c.sq.sig = ""   // re-read the variables even if none changed
 		c.squatCheck()
 		c.out(sq.StatusLines()...)
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	switch sub {
 	case "", "status":
@@ -913,79 +974,79 @@ func (c *Client) cmdSquatter(in *gtfparser.Interp, args string) gtfparser.Value 
 		if st, _ := sq.State(); st == squatter.StateOff {
 			c.out("  (/relay on starts it; put /set squatter=on in your rc file to start it every time)")
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "on", "off":
 		return set(squatter.VarEnabled, sub)
 	case "port":
 		if len(f) != 1 {
 			c.out("% usage: /relay port <number>")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		if n, err := strconv.Atoi(f[0]); err != nil || n < 0 || n > 65535 {
 			c.out("% /relay: " + f[0] + " is not a port number")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		return set(squatter.VarPort, f[0])
 	case "bind", "name":
 		if len(f) != 1 {
 			c.out("% usage: /relay " + sub + " <value>")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		return set("squatter_"+sub, f[0])
 	case "fingerprint":
 		fp := sq.Fingerprint()
 		if fp == "" {
 			c.out("% /relay: no TLS fingerprint (the squatter is off, or runs without TLS)")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		c.out("TLS fingerprint: " + fp)
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "kick":
 		if rest == "" {
 			c.out("% usage: /relay kick <device name or id prefix>")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		n, err := sq.Kick(rest)
 		if err != nil {
 			c.out("% /relay: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		c.out(fmt.Sprintf("%% squatter: %d client(s) disconnected", n))
-		return gtfparser.Int(int64(n))
+		return tfe.Int(int64(n))
 	case "unpair":
 		if rest == "" {
 			c.out("% usage: /relay unpair <device name or id prefix>")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		names, err := sq.Unpair(rest)
 		if err != nil {
 			c.out("% /relay: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		if len(names) == 0 {
 			c.out("% /relay: no paired device " + rest)
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		c.out("% squatter: unpaired " + strings.Join(names, ", "))
-		return gtfparser.Int(int64(len(names)))
+		return tfe.Int(int64(len(names)))
 	case "list":
 		c.squatList()
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "doctor":
 		c.out(c.relayDoctor()...)
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "who":
 		c.squatWho()
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "pair":
 		return c.cmdPair(in, strings.Join(f, " "))
 	case "help", "?":
 		c.showHelp("squatter") // the full text is /help squatter
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	c.out("% /relay: unknown subcommand " + sub)
 	c.out(squatUsage, "% /help squatter explains them.")
-	return gtfparser.Int(0)
+	return tfe.Int(0)
 }
 
 func (c *Client) squatList() {
@@ -1045,28 +1106,32 @@ func (c *Client) squatWho() {
 
 // cmdPair creates a one-time pairing code and prints it the way `squatterd pair` does. The code is a
 // secret: it is shown only to whoever ran the command (not recorded in history, logs or scrollback).
-func (c *Client) cmdPair(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdPair(_ *tfe.Interp, args string) tfe.Value {
 	// a code lets another device in: the player's alone (or their startup files' and -c, which is
 	// how a headless relay is paired)
 	if !c.ownStartup && !tf.PlayerTyped(c, args, "pair") && !tf.PlayerTyped(c, strings.TrimSpace("pair "+args), "relay") {
 		c.echoLine(mpkg.NotTyped)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
-	role := strings.ToLower(strings.TrimSpace(args))
-	info, err := c.sq.sq.Pair(role)
+	role, ttl, err := squatter.ParsePairArgs(strings.Fields(args))
 	if err != nil {
 		c.out("% /relay pair: " + err.Error())
-		return gtfparser.Int(0)
+		return tfe.Int(0)
+	}
+	info, err := c.sq.sq.Pair(role, ttl)
+	if err != nil {
+		c.out("% /relay pair: " + err.Error())
+		return tfe.Int(0)
 	}
 	for _, l := range info.Lines() {
 		c.privateLine(l)
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
-var sockStateNames = map[gtfparser.SockState]string{gtfparser.SockNew: "new", gtfparser.SockResolving: "resolving",
-	gtfparser.SockResolved: "resolved", gtfparser.SockConnecting: "connecting", gtfparser.SockConnected: "connected",
-	gtfparser.SockOpen: "open", gtfparser.SockZombie: "ended (unseen text)", gtfparser.SockDead: "ended"}
+var sockStateNames = map[tfe.SockState]string{tfe.SockNew: "new", tfe.SockResolving: "resolving",
+	tfe.SockResolved: "resolved", tfe.SockConnecting: "connecting", tfe.SockConnected: "connected",
+	tfe.SockOpen: "open", tfe.SockZombie: "ended (unseen text)", tfe.SockDead: "ended"}
 
 // relayDoctor is /relay doctor: what this engine holds, read only, so an operator can tell whether
 // a shell and the relay are the same engine (they are when the pid and the sessions agree).
@@ -1150,5 +1215,5 @@ func (c *Client) relayDoctor() []string {
 // relay calls it from its own goroutines, and from Start on the engine's.
 func (c *Client) relayLostHook(n relay.LostNotice) {
 	line := relay.LostLine(n)
-	c.run.Post(func(*gtfparser.Interp) { c.privateLine(line) })
+	c.run.Post(func(*tfe.Interp) { c.privateLine(line) })
 }

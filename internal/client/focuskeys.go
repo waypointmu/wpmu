@@ -12,7 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/keyname"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
@@ -21,7 +21,7 @@ import (
 //
 //   - Esc Esc (two within half a second) always gives the focus back to the world. The first Esc
 //     goes where a lone Esc always went (TF's Esc-as-meta prefix included); the second is ours.
-//   - Ctrl-O and the Ctrl-X chords have built-in defaults (the same as cairn-tf's
+//   - Ctrl-O and the Ctrl-X chords have built-in defaults (the same as cairn-gtf's
 //     cairn-kbbind.tf), used when TF binds nothing to the sequence: a TF binding always wins.
 //   - A Ctrl-X chord neither TF nor the defaults know is dropped: no control byte is ever typed
 //     into an input line.
@@ -98,7 +98,7 @@ func (c *Client) onKeysTF(s string) {
 			c.keyTimer.Stop()
 		}
 		c.keyTimer = time.AfterFunc(250*time.Millisecond, func() {
-			c.run.Post(func(*gtfparser.Interp) { c.flushKeys() })
+			c.run.Post(func(*tfe.Interp) { c.flushKeys() })
 		})
 	}
 }

@@ -120,6 +120,9 @@ type savedSession struct {
 	HistState           int
 	HasHist             bool
 	HistBase            int64         `json:",omitempty"` // offset of Hist[0], so a head's mark stays good across a restart
+	OOB                 []oobItem     `json:",omitempty"` // the recent out-of-band messages (resume.go)
+	OOBSeq              int64         `json:",omitempty"`
+	OOBCur              []byte        `json:",omitempty"` // a subnegotiation half read
 	Heads               int           `json:",omitempty"` // heads attached when saved: always 0, heads reattach themselves
 	Spill               bool          `json:",omitempty"` // the game's history was spilling to disk (spill.go): the new program goes on with the same files
 	Control             *savedControl `json:",omitempty"` // the control lease (lock.go); optional, so the handoff format stays 1
@@ -180,6 +183,7 @@ func (s *bridgeSession) save(fd int) savedSession {
 	}
 	if s.hist != nil {
 		out.HasHist, out.Hist, out.HistState, out.HistBase = true, s.hist.text, s.hist.state, s.hist.base
+		out.OOB, out.OOBSeq, out.OOBCur = s.hist.oob.items, s.hist.oob.seq, s.hist.oob.cur
 		out.Spill = s.spill != nil
 	}
 	out.Control = s.lockSaveLocked()
@@ -210,6 +214,10 @@ func (b *Bridge) load(v savedSession, game net.Conn) *bridgeSession {
 	s.lockLoad(v.Control)
 	if v.HasHist {
 		s.hist = &history{text: v.Hist, state: v.HistState, base: v.HistBase}
+		s.hist.oob.items, s.hist.oob.seq, s.hist.oob.cur = v.OOB, v.OOBSeq, v.OOBCur
+		for _, m := range v.OOB {
+			s.hist.oob.size += len(m.Data)
+		}
 		switch {
 		case b.spills != nil:
 			// the same session id, so the same directory: the spill goes on where it left off

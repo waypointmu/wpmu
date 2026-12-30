@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 type fakeDoor struct{ names []string }
@@ -18,7 +18,7 @@ func (f *fakeDoor) Detach(alias string) error { f.names = append(f.names, alias)
 // remote-control server's input.
 func TestDetachIsThePlayers(t *testing.T) {
 	c, _, scr := luaClient(t)
-	typed := func(s string) { c.Do(func(*gtfparser.Interp) { c.keyboardKeys(s); c.afterTask() }) }
+	typed := func(s string) { c.Do(func(*tfe.Interp) { c.keyboardKeys(s); c.afterTask() }) }
 
 	typed("/detach\r")
 	c.Flush()
@@ -27,7 +27,7 @@ func TestDetachIsThePlayers(t *testing.T) {
 	}
 
 	door := &fakeDoor{}
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		c.cfg.Door = door
 		in.Exec("/detach")
 		in.Exec("/def m = /detach")
@@ -36,7 +36,7 @@ func TestDetachIsThePlayers(t *testing.T) {
 	typed("/m\r")
 	typed("/eval /detach\r")
 	typed(`/lua wpmu.tf("/detach")` + "\r")
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if _, err := c.rcRun("/detach"); err == nil {
 			t.Error("remote control ran /detach")
 		}
@@ -57,7 +57,7 @@ func TestDetachIsThePlayers(t *testing.T) {
 // Scripts in Lua and JavaScript have no way to start a program at all.
 func TestScriptsStartNoPrograms(t *testing.T) {
 	c, _, scr := luaClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/lua wpmu.echo("lua-execute " .. tostring((pcall(function() return os.execute("true") end))))`)
 		in.Exec(`/lua wpmu.echo("lua-popen " .. tostring((pcall(function() return io.popen("true") end))))`)
 		in.Exec(`/js wpmu.tf.eval('/echo js ' + typeof process + ' ' + typeof require)`)

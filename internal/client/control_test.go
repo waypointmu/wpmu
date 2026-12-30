@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/head"
@@ -19,6 +18,7 @@ import (
 	"github.com/waypointmu/waypointmu/swp/auth"
 	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -73,7 +73,7 @@ type ctlRig struct {
 func newCtlRig(t *testing.T, extra ...string) *ctlRig {
 	t.Helper()
 	c, scr, d := squatClient(t, extra...)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/def -t'ping*' -w'w' trig = pong")
 		in.Exec("/connect w")
@@ -83,7 +83,7 @@ func newCtlRig(t *testing.T, extra ...string) *ctlRig {
 	srv.Send([]byte("hello\r\n"))
 	waitScreen(t, c, scr, "hello")
 	r := &ctlRig{t: t, c: c, scr: scr, srv: srv}
-	c.Do(func(*gtfparser.Interp) { r.sid = c.sess("w").squatID })
+	c.Do(func(*tfe.Interp) { r.sid = c.sess("w").squatID })
 	if r.sid == "" {
 		t.Fatal("the session has no squatter id")
 	}
@@ -101,8 +101,10 @@ func (r *ctlRig) linkAs(role, name, product, label string) (*remote.Link, *ctlSi
 	key, _ := auth.GenerateKey()
 	caps := display.GUICaps(120, 40, false)
 	sink := &ctlSink{id: name}
-	l := remote.NewLink(remote.LinkConfig{URL: "wss://" + v(r.c, "squatter_addr"), Key: key, PairCode: pairCode(r.t, r.c, role),
-		DeviceName: name, ClientName: product, Label: label, Fingerprint: v(r.c, "squatter_fingerprint"), Sink: sink, Display: &caps})
+	if err := pairKey("wss://"+v(r.c, "squatter_addr"), key, pairCode(r.t, r.c, role), name); err != nil {
+		r.t.Fatal(err)
+	}
+	l := remote.NewLink(remote.LinkConfig{URL: "wss://" + v(r.c, "squatter_addr"), Key: key, DeviceName: name, ClientName: product, Label: label, Fingerprint: v(r.c, "squatter_fingerprint"), Sink: sink, Display: &caps})
 	r.t.Cleanup(l.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -114,12 +116,12 @@ func (r *ctlRig) linkAs(role, name, product, label string) (*remote.Link, *ctlSi
 }
 
 func (r *ctlRig) paused() (p bool) {
-	r.c.Do(func(in *gtfparser.Interp) { p = in.WorldAutomationPaused("w") })
+	r.c.Do(func(in *tfe.Interp) { p = in.WorldAutomationPaused("w") })
 	return
 }
 
 func (r *ctlRig) eval(expr string) (s string) {
-	r.c.Do(func(in *gtfparser.Interp) {
+	r.c.Do(func(in *tfe.Interp) {
 		val, err := in.Eval(expr)
 		if err != nil {
 			r.t.Error(err)
@@ -130,8 +132,8 @@ func (r *ctlRig) eval(expr string) (s string) {
 }
 
 func (r *ctlRig) typed(l string) {
-	r.c.Do(func(*gtfparser.Interp) { r.c.keyboardKeys(l); r.c.afterTask() })
-	r.c.Do(func(*gtfparser.Interp) { r.c.keyboardKeys("\r"); r.c.afterTask() })
+	r.c.Do(func(*tfe.Interp) { r.c.keyboardKeys(l); r.c.afterTask() })
+	r.c.Do(func(*tfe.Interp) { r.c.keyboardKeys("\r"); r.c.afterTask() })
 }
 
 func ctx5(t *testing.T) context.Context {
@@ -145,7 +147,7 @@ func ctx5(t *testing.T) context.Context {
 // the trigger sent first would arrive before it.
 func (r *ctlRig) typedPasses(line string) {
 	r.t.Helper()
-	r.c.Do(func(in *gtfparser.Interp) { in.Exec("/send -ww " + line) })
+	r.c.Do(func(in *tfe.Interp) { in.Exec("/send -ww " + line) })
 	r.srv.Expect([]byte(line + "\r\n"))
 }
 
@@ -248,7 +250,7 @@ func TestControlRequestContestTakeAndViewer(t *testing.T) {
 // The CONTROL hook fires with controller, previous and reason, as the holder sees them.
 func TestControlHook(t *testing.T) {
 	r := newCtlRig(t)
-	r.c.Do(func(in *gtfparser.Interp) { in.Exec("/def -hCONTROL ctlhook = /set ctlseen=%1|%2|%3") })
+	r.c.Do(func(in *tfe.Interp) { in.Exec("/def -hCONTROL ctlhook = /set ctlseen=%1|%2|%3") })
 	a, _ := r.link("operator", "A")
 	if _, err := a.Assume(ctx5(t), r.sid); err != nil {
 		t.Fatal(err)
@@ -278,7 +280,7 @@ func TestAssumeAndReleaseAreTypedOnly(t *testing.T) {
 	eventually(t, "paused", r.paused)
 
 	// a script, a macro, a trigger and an attached client's command are not the player
-	r.c.Do(func(in *gtfparser.Interp) {
+	r.c.Do(func(in *tfe.Interp) {
 		in.Exec("/assume w")
 		in.Exec("/def sneaky = /assume w")
 		in.Exec("/def -t'grab' evil = /assume w")
@@ -290,11 +292,11 @@ func TestAssumeAndReleaseAreTypedOnly(t *testing.T) {
 		t.Fatal("a script or macro took control")
 	}
 	var out []string
-	r.c.Do(func(*gtfparser.Interp) { _, out = (&squatHost{c: r.c}).Exec("/assume w", "phone") })
+	r.c.Do(func(*tfe.Interp) { _, out = (&squatHost{c: r.c}).Exec("/assume w", "phone") })
 	if !r.c.sq.sq.ControlOf(r.sid).Remote {
 		t.Fatalf("a peer's command took control: %q", out)
 	}
-	r.c.Do(func(in *gtfparser.Interp) { in.Input().Set("", 0) })
+	r.c.Do(func(in *tfe.Interp) { in.Input().Set("", 0) })
 
 	// bad argument: one line of usage
 	r.typed("/assume w x")
@@ -341,7 +343,10 @@ func TestControlRecordsAndNotices(t *testing.T) {
 
 	key := func(name string, noNotices bool) *wire.Client {
 		k, _ := auth.GenerateKey()
-		pc, err := wire.Dial(ctx5(t), "wss://"+v(r.c, "squatter_addr"), wire.ClientOptions{Key: k, PairCode: pairCode(t, r.c, "operator"), DeviceName: name,
+		if err := pairKey("wss://"+v(r.c, "squatter_addr"), k, pairCode(t, r.c, "operator"), name); err != nil {
+			t.Fatal(err)
+		}
+		pc, err := wire.Dial(ctx5(t), "wss://"+v(r.c, "squatter_addr"), wire.ClientOptions{Key: k, DeviceName: name,
 			PinnedFingerprint: v(r.c, "squatter_fingerprint"), ExpectKind: proto.KindTFSquatterd, NoNotices: noNotices})
 		if err != nil {
 			t.Fatal(err)
@@ -476,10 +481,10 @@ func (t *ctlTape) notices(kind string) int {
 // holder, which runs its scripts again.
 func TestControlReturnsToTheHolderWhenTheControllerDrops(t *testing.T) {
 	r := newCtlRig(t)
-	r.c.Do(func(*gtfparser.Interp) {
+	r.c.Do(func(*tfe.Interp) {
 		r.c.sq.sq.SetControlSettings(control.Settings{Lease: 2 * time.Second, Grace: 150 * time.Millisecond, Idle: -1}, 20*time.Millisecond)
 	})
-	r.c.Do(func(in *gtfparser.Interp) { in.Exec("/def -hCONTROL ctlhook = /set ctlseen=%1|%2|%3") })
+	r.c.Do(func(in *tfe.Interp) { in.Exec("/def -hCONTROL ctlhook = /set ctlseen=%1|%2|%3") })
 	a, _ := r.link("operator", "A")
 	if _, err := a.Assume(ctx5(t), r.sid); err != nil {
 		t.Fatal(err)

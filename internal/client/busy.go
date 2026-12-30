@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // The busy indicator: one line at the bottom of the output (ui.UI.Busy) while something takes
@@ -167,7 +167,7 @@ func (c *Client) busyLoop() {
 		}
 		b.mu.Unlock()
 		if b.queued.CompareAndSwap(false, true) {
-			c.Post(func(*gtfparser.Interp) {
+			c.Post(func(*tfe.Interp) {
 				b.queued.Store(false)
 				c.BusyPaint()
 			})

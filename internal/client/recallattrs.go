@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
@@ -252,7 +252,7 @@ func (c *Client) installRecall() {
 	if !ok {
 		return
 	}
-	c.in.RegisterCommand("recall", func(in *gtfparser.Interp, args string) gtfparser.Value {
+	c.in.RegisterCommand("recall", func(in *tfe.Interp, args string) tfe.Value {
 		r := &c.rcl
 		saved := *r
 		r.recallOptions(args)

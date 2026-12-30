@@ -8,16 +8,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // engine runs the interpreter on waypointmu's core.Loop: one goroutine owns the interpreter and
-// everything the client keeps (docs/ARCHITECTURE.md). It replaces gtfparser.Runner and fixes its
+// everything the client keeps (docs/ARCHITECTURE.md). It replaces tfe.Runner and fixes its
 // three weaknesses: Post never blocks, Do called from the loop runs inline instead of deadlocking,
 // and slow work runs on core.Async workers with the result posted back.
 type engine struct {
-	in      *gtfparser.Interp
+	in      *tfe.Interp
 	loop    *core.Loop
 	done    chan struct{}
 	started atomic.Bool
@@ -44,7 +44,7 @@ func nextSource() core.Source { return core.Source(lastSource.Add(1)) }
 
 // newEngine makes the loop without starting it: work posted before start waits in the queue, so
 // the client can still set itself up (load the library) on the calling goroutine.
-func newEngine(in *gtfparser.Interp) *engine {
+func newEngine(in *tfe.Interp) *engine {
 	e := &engine{in: in, loop: core.NewLoop(core.LoopOptions{}), done: make(chan struct{})}
 	e.loop.Post(srcEngine, e.rearm)
 	return e
@@ -60,19 +60,19 @@ func (e *engine) start() {
 }
 
 // Post queues fn on the loop and returns at once; after Close it drops fn.
-func (e *engine) Post(fn func(*gtfparser.Interp)) {
+func (e *engine) Post(fn func(*tfe.Interp)) {
 	e.loop.Post(srcEngine, func() { e.task(fn) })
 }
 
 // Do runs fn on the loop and waits for it. Called on the loop it runs fn inline. After Close it
 // returns at once without running fn.
-func (e *engine) Do(fn func(*gtfparser.Interp)) {
+func (e *engine) Do(fn func(*tfe.Interp)) {
 	_ = e.loop.Do(context.Background(), func() { e.task(fn) })
 }
 
 // task runs one piece of interpreter work; busy says one is running ("Stop this script" for TF
 // interrupts the interpreter only then, debugger.go).
-func (e *engine) task(fn func(*gtfparser.Interp)) {
+func (e *engine) task(fn func(*tfe.Interp)) {
 	e.busy.Add(1)
 	defer e.busy.Add(-1)
 	fn(e.in)
@@ -96,7 +96,7 @@ func (e *engine) Close() {
 }
 
 // rearm points the loop timer at the interpreter's next due time (/repeat, /quote). It runs after
-// every piece of work, as gtfparser.Runner looked at NextDue after every call.
+// every piece of work, as tfe.Runner looked at NextDue after every call.
 func (e *engine) rearm() {
 	next, ok := e.in.NextDue()
 	if !ok {

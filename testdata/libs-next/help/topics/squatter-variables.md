@@ -22,10 +22,12 @@ The relay used to be called the squatter, so its settings keep the name `squatte
 | `squatter_scrollback` | 20000 | entries kept per session for replay |
 | `squatter_max_clients` | 8 | simultaneous clients |
 | `squatter_max_sessions` | 32 | sessions held (oldest ended ones go first) |
-| `squatter_pair_ttl` | 600 | seconds a pairing code is valid (10 to 604800) |
+| `squatter_pair_ttl` | 300 | seconds a pairing code is valid (10 to 604800) |
+| `squatter_public_url` |  | the `wss://` address clients use, when a TLS proxy or a certificate they trust stands for the relay |
+| `squatter_trusted_proxies` |  | addresses or prefixes whose `X-Forwarded-For` is believed |
 | `squatter_pair_role` | admin | the role `/relay pair` gives: viewer, operator, admin |
 | `squatter_commands` | on | off = nothing a remote sends is run as a command |
-| `squatter_restrict` | file | what code from a remote may touch: none, shell, file, world (each includes the ones before it) |
+| `squatter_restrict` | file | what code from a remote may touch: none, shell, file, world (each includes the ones before it). A script can only raise it: to lower it, type the `/set` yourself or put it in your startup file |
 | `squatter_gtf` | on | off = serve every client as a plain squatter |
 | `squatter_naws` | active | which terminal width the game is told: active (alias primary: whoever typed last), min (smallest), max (largest) or local (this terminal only). Headless, the engine's own nominal width counts only while no display does. The rows are this wpmu's own |
 | `squatter_caps` | ceiling | what the game is told about the terminal when it asks (TTYPE and MTTS, once, at connect): ceiling (the most any display may need: 256 colours, truecolor, UTF-8; each display then shows the colours it can), gui (the same), tui (256 colours, no truecolor), host (this terminal, as without the squatter; headless: tui). Lower it for a game that misbehaves with a rich terminal. See [[Attaching to a headless wpmu]] |

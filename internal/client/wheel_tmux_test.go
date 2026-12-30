@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
 
@@ -70,9 +70,9 @@ func plainMouseState(t *testing.T, env map[string]string, tmuxOpts map[string]st
 	useFakeTmux(t, tmuxOpts)
 	noLocalClipboard(t, local)
 	c, _, _ := newProbeClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/set term_probe=off") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/set term_probe=off") })
 	fillHistory(c, 5)
-	c.Do(func(*gtfparser.Interp) { on, plain = c.mouseOn, c.mousePlain })
+	c.Do(func(*tfe.Interp) { on, plain = c.mouseOn, c.mousePlain })
 	return
 }
 
@@ -119,10 +119,10 @@ func TestMouseOnInTmuxWithTmuxMouseOff(t *testing.T) {
 	setTermEnv(t, map[string]string{"TERM": "xterm-256color", "TMUX": "/tmp/tmux-1/default,1,0"})
 	useFakeTmux(t, map[string]string{"mouse": "off"})
 	c, _, _ := newProbeClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/set term_probe=off"); in.Exec("/set mouse=on") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/set term_probe=off"); in.Exec("/set mouse=on") })
 	fillHistory(c, 5)
 	var on bool
-	c.Do(func(*gtfparser.Interp) { on = c.mouseOn })
+	c.Do(func(*tfe.Interp) { on = c.mouseOn })
 	if !on {
 		t.Fatal("/set mouse=on did not take the mouse")
 	}
@@ -136,11 +136,11 @@ func TestCopyThroughTmux(t *testing.T) {
 	f := useFakeTmux(t, map[string]string{"set-clipboard": "off"})
 	c, scr, _ := newTestClient(t)
 	var path string
-	c.Do(func(*gtfparser.Interp) { path = c.copyText("hello tmux") })
+	c.Do(func(*tfe.Interp) { path = c.copyText("hello tmux") })
 	if path != "tmux" || len(f.loaded) != 1 || f.loaded[0] != "hello tmux" {
 		t.Fatalf("copy path %q loaded %q (cmds %q)", path, f.loaded, f.cmds)
 	}
-	c.Do(func(*gtfparser.Interp) { c.copyText("again") })
+	c.Do(func(*tfe.Interp) { c.copyText("again") })
 	c.Flush()
 	if n := strings.Count(scr.Text(), "set-clipboard is off"); n != 1 {
 		t.Fatalf("the set-clipboard hint shown %d times:\n%s", n, scr.Text())
@@ -153,7 +153,7 @@ func TestCopyThroughTmuxNoHint(t *testing.T) {
 	t.Setenv("SSH_CONNECTION", "1 2 3 4")
 	useFakeTmux(t, map[string]string{"set-clipboard": "external"})
 	c, scr, _ := newTestClient(t)
-	c.Do(func(*gtfparser.Interp) { c.copyText("x") })
+	c.Do(func(*tfe.Interp) { c.copyText("x") })
 	c.Flush()
 	if strings.Contains(scr.Text(), "set-clipboard") {
 		t.Fatalf("hint shown with set-clipboard external:\n%s", scr.Text())
@@ -169,7 +169,7 @@ func TestCopyOldTmuxOSC52(t *testing.T) {
 	f.loadErr = true
 	c, _, _ := newTestClient(t)
 	var got string
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		rec := &osc52Term{Terminal: c.cfg.Term}
 		c.cfg.Term = rec
 		c.copyText("hi")

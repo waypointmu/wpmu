@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/gmcp/gnext"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // SPEC.2 2.1.4, ADR 0007: a name under GNext.Relay. is never written on a direct connection to a game,
@@ -16,7 +16,7 @@ import (
 func TestRelayNamesNeverReachAGame(t *testing.T) {
 	c, _, d := newTestClient(t)
 	run := func(cmd string) {
-		c.Do(func(in *gtfparser.Interp) { in.Exec(cmd); c.afterTask() })
+		c.Do(func(in *tfe.Interp) { in.Exec(cmd); c.afterTask() })
 	}
 	run("/addworld w localhost 4000")
 	run("/connect w")
@@ -25,7 +25,7 @@ func TestRelayNamesNeverReachAGame(t *testing.T) {
 	g.wait(`"GNext 1"`)
 
 	var errs []error
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		s := c.sess("w")
 		errs = append(errs,
 			s.sendProto("gmcp", "GNext.Relay.Listen", `{"names":["Space.Event.*"]}`),

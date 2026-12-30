@@ -19,7 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/relay"
 )
 
@@ -47,43 +47,43 @@ func (c *Client) installRelayMaps() {
 	}
 	in := c.in
 	in.RegisterCommand("relaymap", c.cmdRelayMap)
-	in.RegisterFunction("relay_count", func(_ *gtfparser.Interp, a []gtfparser.Value) (gtfparser.Value, error) {
+	in.RegisterFunction("relay_count", func(_ *tfe.Interp, a []tfe.Value) (tfe.Value, error) {
 		if len(a) != 1 {
-			return gtfparser.Int(0), fmt.Errorf("relay_count needs one source name")
+			return tfe.Int(0), fmt.Errorf("relay_count needs one source name")
 		}
 		rows, err := c.relaySource(a[0].String())
 		if err != nil {
-			return gtfparser.Int(0), err
+			return tfe.Int(0), err
 		}
-		return gtfparser.Int(int64(len(rows))), nil
+		return tfe.Int(int64(len(rows))), nil
 	})
-	in.RegisterFunction("relay_field", func(_ *gtfparser.Interp, a []gtfparser.Value) (gtfparser.Value, error) {
+	in.RegisterFunction("relay_field", func(_ *tfe.Interp, a []tfe.Value) (tfe.Value, error) {
 		if len(a) != 3 {
-			return gtfparser.Str(""), fmt.Errorf("relay_field needs source, row and column")
+			return tfe.Str(""), fmt.Errorf("relay_field needs source, row and column")
 		}
 		rows, err := c.relaySource(a[0].String())
 		if err != nil {
-			return gtfparser.Str(""), err
+			return tfe.Str(""), err
 		}
 		row, err := strconv.Atoi(a[1].String())
 		if err != nil || row < 1 || row > len(rows) {
-			return gtfparser.Str(""), fmt.Errorf("relay_field: row %s is not in 1..%d", a[1].String(), len(rows))
+			return tfe.Str(""), fmt.Errorf("relay_field: row %s is not in 1..%d", a[1].String(), len(rows))
 		}
 		v, ok := relay.Field(rows[row-1], a[2].String(), time.Now())
 		if !ok {
-			return gtfparser.Str(""), fmt.Errorf("relay_field: no column %q (columns: %s)", a[2].String(), strings.Join(relay.Columns, " "))
+			return tfe.Str(""), fmt.Errorf("relay_field: no column %q (columns: %s)", a[2].String(), strings.Join(relay.Columns, " "))
 		}
-		return gtfparser.Str(v), nil
+		return tfe.Str(v), nil
 	})
-	in.RegisterFunction("relay_state", func(_ *gtfparser.Interp, a []gtfparser.Value) (gtfparser.Value, error) {
+	in.RegisterFunction("relay_state", func(_ *tfe.Interp, a []tfe.Value) (tfe.Value, error) {
 		if len(a) != 1 {
-			return gtfparser.Str(""), fmt.Errorf("relay_state needs one source name")
+			return tfe.Str(""), fmt.Errorf("relay_state needs one source name")
 		}
 		if _, err := c.relaySource(a[0].String()); err != nil {
-			return gtfparser.Str(""), err
+			return tfe.Str(""), err
 		}
 		_, _, state, _, _ := c.relayMaps.cache.Snapshot(time.Now())
-		return gtfparser.Str(state.String()), nil
+		return tfe.Str(state.String()), nil
 	})
 }
 
@@ -116,7 +116,7 @@ func (c *Client) refreshRelayMaps() {
 			// The first map that fetches is the source's rows (the search order's first answer).
 			rows, err = maps[0].Fetch()
 		}
-		c.Post(func(in *gtfparser.Interp) {
+		c.Post(func(in *tfe.Interp) {
 			if rm.gen.Load() != gen {
 				return // cleared or redeclared since this refresh started
 			}
@@ -135,7 +135,7 @@ func (c *Client) scheduleRelayRefresh(gen uint64) {
 	rm := c.relayMaps
 	time.AfterFunc(rm.interval, func() {
 		if rm.gen.Load() == gen {
-			c.Post(func(*gtfparser.Interp) {
+			c.Post(func(*tfe.Interp) {
 				if rm.gen.Load() == gen {
 					c.refreshRelayMaps()
 				}
@@ -152,10 +152,10 @@ func (c *Client) relayCountChanged(n int) {
 // cmdRelayMap: /relaymap NAME TYPE:TABLE declares a map; /relaymap -l lists them with the cache
 // state; /relaymap -q NAME KEY looks KEY up in the cache; /relaymap -r NAME refreshes now;
 // /relaymap -c removes the maps.
-func (c *Client) cmdRelayMap(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdRelayMap(_ *tfe.Interp, args string) tfe.Value {
 	rm := c.relayMaps
 	if c.cmdRoleMap(args) {
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	f := strings.Fields(args)
 	usage := "% usage: /relaymap [-k KEYVAR] [-s QUERYVAR] NAME TYPE:TABLE  |  /relaymap -l  |  /relaymap -q NAME KEY  |  /relaymap -r NAME  |  /relaymap -c"
@@ -174,7 +174,7 @@ func (c *Client) cmdRelayMap(_ *gtfparser.Interp, args string) gtfparser.Value {
 	}
 	if len(f) == 0 {
 		c.out(usage)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	switch f[0] {
 	case "-l":
@@ -189,51 +189,51 @@ func (c *Client) cmdRelayMap(_ *gtfparser.Interp, args string) gtfparser.Value {
 		if lastErr != "" {
 			c.out("% last refresh failed: " + lastErr + " (the cache keeps the last good rows)")
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "-c":
 		rm.gen.Add(1)
 		rm.set.Clear()
 		c.relayDecls = nil
 		c.out("% relaymap: maps cleared")
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "-r":
 		if len(f) != 2 || f[1] != rm.set.Source() {
 			c.out(usage)
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		c.refreshRelayMaps()
 		c.out("% relaymap: refreshing " + rm.set.Source())
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "-q":
 		if len(f) != 3 {
 			c.out(usage)
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		if f[1] != rm.set.Source() {
 			c.out(fmt.Sprintf("%% relaymap: no source %q (sources: %s)", f[1], rm.set.Source()))
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		c.relayLookup(f[2])
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	if len(f) != 2 {
 		c.out(usage)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	if f[0] != rm.set.Source() {
 		c.out(fmt.Sprintf("%% relaymap: no source %q (sources: %s)", f[0], rm.set.Source()))
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	m, err := relay.DeclareMap(f[1], c.cfg.HomeDir, opt)
 	if err != nil {
 		c.out("% relaymap: " + err.Error())
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	rm.set.Add(m)
 	c.keepRelayDecl(rm.set.Source(), args)
 	c.out("% relaymap: " + rm.set.Source() + " + " + m.Spec)
 	c.refreshRelayMaps()
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // relayLookup answers a key from the cache, on the engine, without waiting on any backend.

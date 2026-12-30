@@ -12,17 +12,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/gmcp/gnext/mux"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
 	"github.com/waypointmu/waypointmu/swp/auth"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 func TestGMCPPlusRelayWithItsOwnScreen(t *testing.T) {
 	c, _, d := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -34,8 +34,10 @@ func TestGMCPPlusRelayWithItsOwnScreen(t *testing.T) {
 
 	p := &gpProbe{}
 	key, _ := auth.GenerateKey()
-	link := remote.NewLink(remote.LinkConfig{URL: "wss://" + v(c, "squatter_addr"), Key: key, PairCode: pairCode(t, c, "operator"),
-		DeviceName: "probe", Fingerprint: v(c, "squatter_fingerprint"), Sink: p})
+	if err := pairKey("wss://"+v(c, "squatter_addr"), key, pairCode(t, c, "operator"), "probe"); err != nil {
+		t.Fatal(err)
+	}
+	link := remote.NewLink(remote.LinkConfig{URL: "wss://" + v(c, "squatter_addr"), Key: key, DeviceName: "probe", Fingerprint: v(c, "squatter_fingerprint"), Sink: p})
 	t.Cleanup(link.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -71,7 +73,7 @@ func TestGMCPPlusRelayWithItsOwnScreen(t *testing.T) {
 	g.wait(`"cmd":"ship.jump"`)
 	g.send("GNext.Cmd.Reply", map[string]any{"id": 1, "ok": true})
 	waitFor(t, "the reply", 5*time.Second, func() bool { r, _ := p.find("GNext.Cmd.Reply"); return strings.Contains(r, `"id":7`) })
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if c.kbLine != "" || len(c.asks) != 0 || len(c.pkgManager().Presented("w")) != 0 {
 			t.Error("the relay acted for the display")
 		}
@@ -82,7 +84,7 @@ func TestGMCPPlusRelayWithItsOwnScreen(t *testing.T) {
 	old := p.session
 	g.srv.Close()
 	waitFor(t, "closed with the game", 5*time.Second, func() bool { _, n := p.find("close"); return n > 0 })
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/connect w") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/connect w") })
 	g = &gpGame{t: t, srv: <-d.srv}
 	waitFor(t, "the new session", 5*time.Second, func() bool { p.mu.Lock(); defer p.mu.Unlock(); return p.session != old })
 	_, opened := p.find("open")

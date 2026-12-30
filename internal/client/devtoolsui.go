@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/devtools"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
@@ -119,7 +119,7 @@ func (c *Client) devtoolsOpen(panel int, focus bool) {
 		f.posted = true
 		f.mu.Unlock()
 		if post {
-			c.Post(func(*gtfparser.Interp) {
+			c.Post(func(*tfe.Interp) {
 				f.mu.Lock()
 				msgs := f.pending
 				f.pending, f.posted = nil, false

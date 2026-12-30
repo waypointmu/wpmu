@@ -3,7 +3,7 @@
 
 package client
 
-import "github.com/waypointmu/gtfparser"
+import "github.com/waypointmu/waypointmu/tfe"
 
 // readerdlg.go: the dialogs on the common path, as plain words for reader mode (a drawn window cannot
 // be followed by a reader). Done: the world manager (/listworlds -g) and the add-world form (/addworld
@@ -11,7 +11,7 @@ import "github.com/waypointmu/gtfparser"
 // the code and where to type it). The other dialogs are left (reader.go lists them in the QA hand-off).
 
 // readerWorldsDialog answers wpmu_dialog("worlds") and wpmu_dialog("worlds-add") in reader mode.
-func (c *Client) readerWorldsDialog(name string) gtfparser.Value {
+func (c *Client) readerWorldsDialog(name string) tfe.Value {
 	switch name {
 	case "worlds":
 		c.out("Worlds (the world manager is a drawn window; these commands do the same):")
@@ -22,5 +22,5 @@ func (c *Client) readerWorldsDialog(name string) gtfparser.Value {
 		c.out("Adding a world is a command in reader mode: /addworld NAME HOST PORT  (with TLS: /addworld -x NAME HOST PORT;",
 			"with a character: /addworld NAME CHAR PASS HOST PORT). Then /connect NAME. /listworlds shows what you have.")
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }

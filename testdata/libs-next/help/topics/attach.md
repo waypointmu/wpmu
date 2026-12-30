@@ -23,9 +23,9 @@ admin may also run commands). See [[Pairing devices]].
 A headless engine has no screen to show a code on, so make it from another shell on the
 same machine:
 
-    wpmu --pair [viewer | operator | admin] [--dir <squatter_dir>]
+    wpmu --pair [viewer | operator | admin] [time] [--dir <squatter_dir>]
 
-It prints the one-time code, the TLS fingerprint and the address to pair with, and exits; the
+It prints the one-time code, when it expires and the address to pair with, and exits; the
 running engine accepts the code at once (codes live in the squatter folder, `~/.wpmu/squatter`
 unless `squatter_dir` says otherwise). The role defaults to `%squatter_pair_role`. The headless
 log (`~/.wpmu/logs/headless.log`) says where the squatter listens, with its fingerprint, once it
@@ -33,8 +33,7 @@ starts. The code is a secret: it is shown only on the terminal that ran `wpmu --
 
 In the WaypointMU Client, pair from the World manager: choose New group, then Relay (the cloud button
 at the right of the tab bar and Session > Relays... open it too). Choose the type wpmu and give a name,
-the host, port 10328 and the code, then compare the fingerprint it shows with the one `wpmu --pair`
-printed before choosing Trust and pair.
+the host, port 10328 and the code (or paste the line holding both), and choose Pair.
 
 A head that speaks SWP's `ext.head`
 extension gets everything a window in the same process would: the session text from the engine's
@@ -109,9 +108,9 @@ rest act on this wpmu. Only game text goes to the relay.
 
 ## Security
 
-The connection is TLS with the engine's certificate pinned: the first `/attach` to an address shows
-its fingerprint and keeps it in `~/.wpmu/attach/known_engines`; a later certificate that does not
-match is refused before anything is sent. This wpmu's device key is `~/.wpmu/attach/device.key`
+The connection is TLS. The first `/attach` to an address takes the pairing code, which proves the
+engine's certificate; it is then pinned in `~/.wpmu/attach/known_engines`, and a later certificate
+that does not match is refused before anything is sent. This wpmu's device key is `~/.wpmu/attach/device.key`
 (readable by you only); it signs a fresh challenge on every connect and never leaves the machine.
 The pairing code is used once. Plain connections are refused except to this machine with `-l`.
 

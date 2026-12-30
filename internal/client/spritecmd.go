@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/raster"
 )
@@ -26,10 +26,10 @@ import (
 // colour (without it, half-transparent pixels are dropped). -z sets zone tints
 // (0..1), -g glow intensities. The sprite file format is documented in
 // internal/raster (Sprite).
-func (c *Client) cmdSprite(in *gtfparser.Interp, args string) gtfparser.Value {
-	fail := func(f string, a ...any) gtfparser.Value {
+func (c *Client) cmdSprite(in *tfe.Interp, args string) tfe.Value {
+	fail := func(f string, a ...any) tfe.Value {
 		in.Warn("sprite: " + fmt.Sprintf(f, a...))
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	w := splitWords(args)
 	var pos []string
@@ -53,7 +53,7 @@ func (c *Client) cmdSprite(in *gtfparser.Interp, args string) gtfparser.Value {
 			}
 			delete(c.panels.sprites, n)
 			c.spriteChanged(n)
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		case "-p":
 			v, ok := next()
 			if !ok {
@@ -120,10 +120,10 @@ func (c *Client) cmdSprite(in *gtfparser.Interp, args string) gtfparser.Value {
 		c.panels.sprites[panel] = blk
 		c.spriteChanged(panel)
 		in.Host.Echo(fmt.Sprintf("%% sprite %s: %dx%d cells (show it with {sprite %s})", panel, cells.W, cells.H, panel))
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	in.Host.Echo(strings.Join(cells.ANSI(), "\n"))
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // renderSpriteFile loads a sprite file (cached by content) and renders it.

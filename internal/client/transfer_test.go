@@ -8,8 +8,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
 
@@ -55,7 +55,7 @@ func TestTransferStatusKeepsFields(t *testing.T) {
 		"[world] hp:100 mp:20 12:00":                   "[world] hp:100 mp:20 12:00",
 	} {
 		rows := [][]layout.Cell{row(in)}
-		c.Do(func(*gtfparser.Interp) { c.transferStatusFor(v, rows) })
+		c.Do(func(*tfe.Interp) { c.transferStatusFor(v, rows) })
 		if got := text(rows[0]); got != want {
 			t.Errorf("%q: %q", in, got)
 		}

@@ -6,7 +6,7 @@ package client
 import (
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // wpmu.input reaches the terminal input line, wpmu.settings the world's /worldset values (a
@@ -15,7 +15,7 @@ func TestScriptInputAndSettings(t *testing.T) {
 	c, _, _ := luaClient(t)
 	var text, via, scriptvar, kecho string
 	var refused bool
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/worldset w via=direct`)
 		in.Exec(`/lua wpmu.input.set("say hel"); wpmu.input.suggest("hello")`)
 		in.Exec(`/lua assert(wpmu.input.get() == "say hel")`)

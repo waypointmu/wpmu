@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -24,7 +24,7 @@ func startClient(t *testing.T, home string, noRC bool) (*Client, *vt.Screen) {
 
 func listWorlds(c *Client) string {
 	var out []string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		c.capture = &out
 		in.Exec("/listworlds")
 		c.capture = nil
@@ -63,7 +63,7 @@ func TestWorldFileAndAnExplicitLoadworldAgree(t *testing.T) {
 func TestFeaturesReportWhatGtfHas(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	var out []string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		c.capture = &out
 		in.Exec("/features")
 		c.capture = nil
@@ -124,7 +124,7 @@ func TestStartupSaysNothingOfAMissingWorldFile(t *testing.T) {
 	home := t.TempDir()
 	c, scr := startClient(t, home, false)
 	c.Flush()
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/def -i WORLDFILE=" + filepath.ToSlash(filepath.Join(home, ".wpmu", "worlds.tf")))
 		c.runStartupMacro()
 	})
@@ -138,7 +138,7 @@ func TestWorldfileFunction(t *testing.T) {
 	home := t.TempDir()
 	c, _ := startClient(t, home, true)
 	var out []string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		c.capture = &out
 		in.Exec("/test echo(worldfile())")
 		c.capture = nil
@@ -155,7 +155,7 @@ func TestWorldFileKeepsTinyWorld(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(home, "tiny.world"), []byte("/test addworld(\"mudx\", \"\", \"127.0.0.1\", \"4000\")\n"), 0o600)
 	wf := func(c *Client) string {
 		var out []string
-		c.Do(func(in *gtfparser.Interp) {
+		c.Do(func(in *tfe.Interp) {
 			c.capture = &out
 			in.Exec("/test echo(worldfile())")
 			c.capture = nil

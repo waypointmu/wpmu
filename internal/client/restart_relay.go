@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/relay"
 )
 
@@ -210,7 +210,7 @@ func (c *Client) relayBridgeReady(b *relay.Bridge) {
 // carried end, as they always did with this command; the plan is logged first.
 func (c *Client) relayRestart(command string) error {
 	var err error
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		plan := c.RestartPlan()
 		if !plan.Supported {
 			err = fmt.Errorf("%w: %s", relay.ErrRestartUnavailable, plan.Why)

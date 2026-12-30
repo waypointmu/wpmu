@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
 
@@ -38,7 +38,7 @@ func (c *Client) panelTarget() *layout.Layout {
 //	-dock left|right|top|bottom  -w W  -h H  -title T  -border single|rounded|double|ascii
 //	-minw N  -fg COLOR  -bg COLOR  -wrap  -nowrap  -hidden  -shown
 //	-del NAME   -show NAME   -hide NAME   -toggle NAME   -list   -clear
-func (c *Client) cmdPanel(in *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdPanel(in *tfe.Interp, args string) tfe.Value {
 	toks := splitPanelArgs(args)
 	vals := map[string]string{}
 	flags := map[string]bool{}
@@ -73,12 +73,12 @@ func (c *Client) cmdPanel(in *gtfparser.Interp, args string) gtfparser.Value {
 		key, ok := panelValueOpts[name]
 		if !ok {
 			in.Warn("/panel: invalid option -" + name)
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		if !hasVal {
 			if i+1 >= len(toks) {
 				in.Warn("/panel: -" + name + " needs a value")
-				return gtfparser.Int(0)
+				return tfe.Int(0)
 			}
 			i++
 			val = toks[i]
@@ -93,18 +93,18 @@ func (c *Client) cmdPanel(in *gtfparser.Interp, args string) gtfparser.Value {
 		for _, p := range l.Panels() {
 			l.Remove(p.Name)
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "del", "delete":
 		if !l.Remove(target) {
 			in.Warn("/panel: no such panel " + target)
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "show", "hide", "toggle":
 		p := l.Get(target)
 		if p == nil {
 			in.Warn("/panel: no such panel " + target)
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		switch action {
 		case "show":
@@ -115,7 +115,7 @@ func (c *Client) cmdPanel(in *gtfparser.Interp, args string) gtfparser.Value {
 			p.Hidden = !p.Hidden
 		}
 		l.Touch(target)
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	// define or modify: name [= body]
 	rest := toks[i:]
@@ -154,25 +154,25 @@ func (c *Client) cmdPanel(in *gtfparser.Interp, args string) gtfparser.Value {
 		p.Body = body
 	} else if isNew {
 		in.Warn("/panel: new panel needs a body: /panel name = template")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	var err error
 	if v, ok := vals["dock"]; ok {
 		if p.Dock, err = layout.ParseDock(v); err != nil {
 			in.Warn("/panel: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 	}
 	if v, ok := vals["w"]; ok {
 		if p.W, err = layout.ParseDim(v); err != nil {
 			in.Warn("/panel: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 	}
 	if v, ok := vals["h"]; ok {
 		if p.H, err = layout.ParseDim(v); err != nil {
 			in.Warn("/panel: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 	}
 	if v, ok := vals["title"]; ok {
@@ -192,14 +192,14 @@ func (c *Client) cmdPanel(in *gtfparser.Interp, args string) gtfparser.Value {
 	if v, ok := vals["fg"]; ok {
 		if _, err := layout.ParseColor(v); err != nil {
 			in.Warn("/panel: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		p.Fg = v
 	}
 	if v, ok := vals["bg"]; ok {
 		if _, err := layout.ParseColor(v); err != nil {
 			in.Warn("/panel: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		p.Bg = v
 	}
@@ -217,9 +217,9 @@ func (c *Client) cmdPanel(in *gtfparser.Interp, args string) gtfparser.Value {
 	}
 	if err := l.Set(p); err != nil {
 		in.Warn("/panel: " + err.Error())
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // splitPanelArgs splits on blanks, honouring quotes, but leaves everything
@@ -227,11 +227,11 @@ func (c *Client) cmdPanel(in *gtfparser.Interp, args string) gtfparser.Value {
 // from the raw text).
 func splitPanelArgs(s string) []string { return splitWords(s) }
 
-func (c *Client) panelList(in *gtfparser.Interp, l *layout.Layout) gtfparser.Value {
+func (c *Client) panelList(in *tfe.Interp, l *layout.Layout) tfe.Value {
 	ps := l.Panels()
 	if len(ps) == 0 {
 		in.Host.Echo("% Layout " + l.Name + ": no panels.")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	in.Host.Echo("% Layout " + l.Name + ":")
 	f := c.ui.Frame()
@@ -249,7 +249,7 @@ func (c *Client) panelList(in *gtfparser.Interp, l *layout.Layout) gtfparser.Val
 		}
 		in.Host.Echo(fmt.Sprintf("%%   %-12s dock=%-6s w=%-5s h=%-5s border=%-7s %s", p.Name, p.Dock, p.W, p.H, orDash(p.Border), state))
 	}
-	return gtfparser.Int(int64(len(ps)))
+	return tfe.Int(int64(len(ps)))
 }
 
 func orDash(s string) string {
@@ -302,7 +302,7 @@ func layoutScript(l *layout.Layout) string {
 
 // /layout [list] | new NAME | use [-w WORLD] NAME | load NAME|FILE | save [FILE]
 // | show | delete NAME | clear | off | reload | dirs
-func (c *Client) cmdLayout(in *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdLayout(in *tfe.Interp, args string) tfe.Value {
 	if f := strings.Fields(args); len(f) > 0 && f[0] == "regions" {
 		rest := strings.Join(f[1:], " ")
 		if rest == "" {
@@ -337,16 +337,16 @@ func (c *Client) cmdLayout(in *gtfparser.Interp, args string) gtfparser.Value {
 		for w, n := range ps.world {
 			in.Host.Echo(fmt.Sprintf("%%   world %-12s uses %s", w, n))
 		}
-		return gtfparser.Int(int64(len(names)))
+		return tfe.Int(int64(len(names)))
 	case "new":
 		if len(f) == 0 {
 			in.Warn("/layout new: name required")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		ps.layouts[f[0]] = layout.New(f[0])
 		ps.cur = f[0]
 		c.ui.Redraw()
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "use", "switch":
 		world := ""
 		if len(f) >= 2 && f[0] == "-w" {
@@ -354,11 +354,11 @@ func (c *Client) cmdLayout(in *gtfparser.Interp, args string) gtfparser.Value {
 		}
 		if len(f) == 0 {
 			in.Warn("/layout use: name required")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		if ps.layouts[f[0]] == nil {
 			if !c.loadLayoutFile(in, f[0]) {
-				return gtfparser.Int(0)
+				return tfe.Int(0)
 			}
 			if ps.layouts[f[0]] == nil {
 				ps.layouts[f[0]] = layout.New(f[0])
@@ -371,11 +371,11 @@ func (c *Client) cmdLayout(in *gtfparser.Interp, args string) gtfparser.Value {
 		}
 		ps.seen = map[string]string{}
 		c.ui.Redraw()
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "load":
 		if len(f) == 0 {
 			in.Warn("/layout load: file or name required")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		return b2i(c.loadLayoutFile(in, f[0]))
 	case "reload":
@@ -383,7 +383,7 @@ func (c *Client) cmdLayout(in *gtfparser.Interp, args string) gtfparser.Value {
 		path := ps.files[n]
 		if path == "" {
 			in.Warn("/layout reload: layout " + n + " was not loaded from a file")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		delete(ps.layouts, n)
 		ok := c.loadLayoutFile(in, path)
@@ -395,38 +395,38 @@ func (c *Client) cmdLayout(in *gtfparser.Interp, args string) gtfparser.Value {
 		l := ps.layouts[ps.activeName(c)]
 		if l == nil {
 			in.Warn("/layout save: no active layout")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		path := c.layoutSavePath(l.Name, f)
-		if in.Restriction() >= gtfparser.RestrictFile {
+		if in.Restriction() >= tfe.RestrictFile {
 			in.Warn("/layout save: restricted")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		os.MkdirAll(filepath.Dir(path), 0o755)
 		if err := os.WriteFile(path, []byte(layoutScript(l)), 0o644); err != nil {
 			in.Warn("/layout save: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		in.Host.Echo("% Layout " + l.Name + " saved to " + path)
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "show":
 		if l := ps.layouts[ps.activeName(c)]; l != nil {
 			for ln := range strings.SplitSeq(strings.TrimRight(layoutScript(l), "\n"), "\n") {
 				in.Host.Echo(ln)
 			}
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "delete", "rm":
 		if len(f) == 0 || ps.layouts[f[0]] == nil {
 			in.Warn("/layout delete: no such layout")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		delete(ps.layouts, f[0])
 		if ps.cur == f[0] {
 			ps.cur = ""
 		}
 		c.ui.Redraw()
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "clear":
 		if l := ps.layouts[ps.activeName(c)]; l != nil {
 			for _, p := range l.Panels() {
@@ -434,20 +434,20 @@ func (c *Client) cmdLayout(in *gtfparser.Interp, args string) gtfparser.Value {
 			}
 		}
 		c.ui.Redraw()
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "off":
 		ps.cur = ""
 		ps.world = map[string]string{}
 		c.ui.Redraw()
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "dirs":
 		for _, d := range c.layoutDirs() {
 			in.Host.Echo("% " + d)
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	in.Warn("/layout: unknown subcommand " + sub + " (list new use load reload save show delete clear off dirs)")
-	return gtfparser.Int(0)
+	return tfe.Int(0)
 }
 
 // layoutSavePath is where /layout save writes: a plain name (/layout save mine) goes to the user's layout folder as mine.layout, where /layout use
@@ -481,7 +481,7 @@ func (c *Client) layoutDirs() []string {
 
 // loadLayoutFile loads name (a path, or a layout name searched as
 // NAME.layout in the layout directories).
-func (c *Client) loadLayoutFile(in *gtfparser.Interp, name string) bool {
+func (c *Client) loadLayoutFile(in *tfe.Interp, name string) bool {
 	path := ""
 	if strings.ContainsRune(name, '/') || strings.HasSuffix(name, ".layout") {
 		if _, err := os.Stat(name); err == nil {

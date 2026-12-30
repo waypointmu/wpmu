@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/waypointmu/gmcpkg"
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/pkg/stdtest"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -53,13 +53,13 @@ func TestStdPackageParity(t *testing.T) {
 					t.Fatal(err)
 				}
 				askInText(c)
-				c.Do(func(in *gtfparser.Interp) {
+				c.Do(func(in *tfe.Interp) {
 					in.Exec("/addworld w localhost 4000")
 					in.Exec("/connect w")
 				})
 				return c, <-d.srv, scr
 			}
-			typed := func(c *Client, s string) { c.Do(func(*gtfparser.Interp) { c.onKeys(s + "\r") }) }
+			typed := func(c *Client, s string) { c.Do(func(*tfe.Interp) { c.onKeys(s + "\r") }) }
 			use := func(c *Client, srv *nettest.Server, scr *vt.Screen) {
 				t.Helper()
 				srv.Send([]byte("ping\r\n"))
@@ -76,14 +76,14 @@ func TestStdPackageParity(t *testing.T) {
 			// install once the world is up
 			deadline := time.Now().Add(3 * time.Second)
 			for up := false; !up; time.Sleep(10 * time.Millisecond) {
-				c.Do(func(*gtfparser.Interp) { s := c.sessionOf("w"); up = s != nil && s.conn != nil })
+				c.Do(func(*tfe.Interp) { s := c.sessionOf("w"); up = s != nil && s.conn != nil })
 				if !up && time.Now().After(deadline) {
 					t.Fatal("never connected")
 				}
 			}
-			c.Do(func(*gtfparser.Interp) { c.Packages().Package("w", `install "`+file+`"`) })
+			c.Do(func(*tfe.Interp) { c.Packages().Package("w", `install "`+file+`"`) })
 			waitScreen(t, c, scr, "/package yes")
-			c.Do(func(*gtfparser.Interp) { c.Packages().Package("w", "yes") })
+			c.Do(func(*tfe.Interp) { c.Packages().Package("w", "yes") })
 			waitScreen(t, c, scr, "Installed dev/me/parity")
 			// "input" is not given by installing: the client asks when it is first used, and nothing
 			// is delivered before the answer. Typing in progress does not answer it.
@@ -93,17 +93,17 @@ func TestStdPackageParity(t *testing.T) {
 				t.Fatal(err)
 			}
 			allowed := func() (yes bool) {
-				c.Do(func(*gtfparser.Interp) { yes, _ = g.Allowed("w", "dev/me/parity", "input") })
+				c.Do(func(*tfe.Interp) { yes, _ = g.Allowed("w", "dev/me/parity", "input") })
 				return
 			}
-			c.Do(func(*gtfparser.Interp) { c.onKeys("say ") })
-			c.Do(func(*gtfparser.Interp) { c.onKeys("2") })
+			c.Do(func(*tfe.Interp) { c.onKeys("say ") })
+			c.Do(func(*tfe.Interp) { c.onKeys("2") })
 			if allowed() {
 				t.Fatal("a key typed into a command answered the question")
 			}
-			c.Do(func(*gtfparser.Interp) { c.onKeys("\r") })
+			c.Do(func(*tfe.Interp) { c.onKeys("\r") })
 			srv.Expect([]byte("say 2\r\n"))
-			c.Do(func(*gtfparser.Interp) { c.onKeys("2") }) // always in w
+			c.Do(func(*tfe.Interp) { c.onKeys("2") }) // always in w
 			if !allowed() {
 				t.Fatal("the answer was not kept")
 			}

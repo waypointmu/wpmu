@@ -147,7 +147,10 @@ func (r *rig) gtfPeerKey(role, name string, announce any, key ed25519.PrivateKey
 	r.t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	opts := wire.ClientOptions{Key: key, PairCode: code, DeviceName: name,
+	if err := r.enrol(key, code, name); err != nil {
+		r.t.Fatal(err)
+	}
+	opts := wire.ClientOptions{Key: key, DeviceName: name,
 		PinnedFingerprint: r.fp, ExpectKind: r.expectKind(), InsecureLoopback: !r.cfg.TLS}
 	if announce != nil {
 		opts.Ext = map[string]any{GTFName: announce}

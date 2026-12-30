@@ -8,7 +8,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/lang/js"
@@ -98,7 +98,7 @@ func (c *Client) captureRemote(s *Session, cmds []string, o wsess.CaptureOptions
 		ctx, cancel := context.WithTimeout(context.Background(), min(timeout, remote.MaxRemoteCaptureTimeout)+5*time.Second)
 		defer cancel()
 		texts, err := st.link.Capture(ctx, id, cmds, o)
-		c.Post(func(*gtfparser.Interp) {
+		c.Post(func(*tfe.Interp) {
 			if err != nil {
 				done(nil, err)
 				return

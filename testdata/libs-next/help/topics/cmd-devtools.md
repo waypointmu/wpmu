@@ -93,7 +93,7 @@ Every script runs in an *execution context*: `tf` (all of TF), `user` (your own 
 
 For now a breakpoint stops only a Lua script, and only where it could `wait()`: not inside `pcall`, an iterator or a function the client calls back. Elsewhere, and always in TF and JavaScript, it prints `[would pause]` with the values it would have shown. While a Lua script is paused the rest of the world goes on. A JavaScript breakpoint restarts its package to take effect.
 
-A WaypointMU Client attached to this wpmu can debug its worlds remotely when you allow it: `/set devtools_remote=admin` lets heads paired as admin, `operator` operators too; `off` (the default) nobody.
+A WaypointMU Client attached to this wpmu can debug its worlds remotely only if you start wpmu with `--devtools-remote=admin` (heads paired as admin) or `--devtools-remote=operator` (operators too). The default, `off`, lets nobody. A script cannot change it.
 
 ## Details
 

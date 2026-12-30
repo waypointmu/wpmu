@@ -17,12 +17,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/gmcp/gnext/mux"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/swp/auth"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -82,7 +82,7 @@ func TestGMCPPlusThroughALiveRelay(t *testing.T) {
 	}
 	t.Cleanup(c.Close)
 	keys := func(s string) {
-		c.Do(func(*gtfparser.Interp) { c.onKeys(s); c.afterTask() })
+		c.Do(func(*tfe.Interp) { c.onKeys(s); c.afterTask() })
 		c.Flush()
 	}
 	wait := func(what string, f func() bool) {
@@ -94,7 +94,7 @@ func TestGMCPPlusThroughALiveRelay(t *testing.T) {
 				t.Fatalf("timed out: %s\n%s", what, scr.Dump())
 			}
 			asked := false
-			c.Do(func(*gtfparser.Interp) { asked = len(c.asks) > 0 })
+			c.Do(func(*tfe.Interp) { asked = len(c.asks) > 0 })
 			if asked {
 				c.Flush()
 				for _, l := range strings.Split(scr.Text(), "\n") {
@@ -107,20 +107,20 @@ func TestGMCPPlusThroughALiveRelay(t *testing.T) {
 			time.Sleep(60 * time.Millisecond)
 		}
 	}
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.pkgManager().SetDeveloper("", true, gpAsker{c}, nil) // asked in the output, answered below
 		c.afterTask()
 	})
 	wait("developer mode", func() bool {
 		on := false
-		c.Do(func(*gtfparser.Interp) { on = c.pkgManager().Developer() })
+		c.Do(func(*tfe.Interp) { on = c.pkgManager().Developer() })
 		return on
 	})
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/attach " + addr + " " + codes[0]); c.afterTask() })
+	c.Do(func(in *tfe.Interp) { in.Exec("/attach " + addr + " " + codes[0]); c.afterTask() })
 	var world string
 	presented := func() bool {
 		ok := false
-		c.Do(func(*gtfparser.Interp) {
+		c.Do(func(*tfe.Interp) {
 			for _, s := range c.order() {
 				if s.remote == nil || s.gpv == nil {
 					continue
@@ -134,7 +134,7 @@ func TestGMCPPlusThroughALiveRelay(t *testing.T) {
 		return ok
 	}
 	wait("screens in the attached terminal", presented)
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		t.Logf("world %q, packages %v, subscribed %d", world, c.fg().gpv.world.Packages(), len(c.gnextClient().Subscribed(world)))
 	})
 	time.Sleep(time.Second)
@@ -144,7 +144,10 @@ func TestGMCPPlusThroughALiveRelay(t *testing.T) {
 	// a second display with other capabilities, late
 	p := &gpProbe{}
 	key, _ := auth.GenerateKey()
-	link := remote.NewLink(remote.LinkConfig{URL: "wss://" + addr, Key: key, PairCode: codes[1], DeviceName: "probe", Sink: p})
+	if err := pairKey("wss://"+addr, key, codes[1], "probe"); err != nil {
+		t.Fatal(err)
+	}
+	link := remote.NewLink(remote.LinkConfig{URL: "wss://" + addr, Key: key, DeviceName: "probe", Sink: p})
 	t.Cleanup(link.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -167,16 +170,16 @@ func TestGMCPPlusThroughALiveRelay(t *testing.T) {
 	_ = link.GPlusSend(p.session, "GNext.Core.Welcome", []byte(`{}`))
 
 	// detach and come back
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/attach suspend"); c.afterTask() })
+	c.Do(func(in *tfe.Interp) { in.Exec("/attach suspend"); c.afterTask() })
 	wait("screens gone while suspended", func() bool {
 		gone := true
-		c.Do(func(*gtfparser.Interp) {
+		c.Do(func(*tfe.Interp) {
 			for _, s := range c.order() {
 				gone = gone && s.gpv == nil
 			}
 		})
 		return gone
 	})
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/attach resume"); c.afterTask() })
+	c.Do(func(in *tfe.Interp) { in.Exec("/attach resume"); c.afterTask() })
 	wait("screens back after resume", presented)
 }

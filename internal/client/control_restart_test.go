@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/swp/auth"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // A restart carries the lease: the client that controls still does, nothing is announced, the
@@ -30,8 +30,10 @@ func TestRestartKeepsTheControlLease(t *testing.T) {
 	key, _ := auth.GenerateKey()
 	caps := display.GUICaps(120, 40, false)
 	sink := &ctlSink{id: "A"}
-	l := remote.NewLink(remote.LinkConfig{URL: "ws://" + v(a, "squatter_addr"), InsecureLoopback: true, Key: key, PairCode: pairCode(t, a, "operator"),
-		DeviceName: "A", Sink: sink, Display: &caps})
+	if err := enrolKey(a, key, pairCode(t, a, "operator"), "A"); err != nil {
+		t.Fatal(err)
+	}
+	l := remote.NewLink(remote.LinkConfig{URL: "ws://" + v(a, "squatter_addr"), InsecureLoopback: true, Key: key, DeviceName: "A", Sink: sink, Display: &caps})
 	t.Cleanup(l.Close)
 	if err := l.Connect(ctx5(t)); err != nil {
 		t.Fatal(err)
@@ -57,7 +59,7 @@ func TestRestartKeepsTheControlLease(t *testing.T) {
 	var seq uint64
 	eventually(t, "the lease in the new process", func() bool {
 		ok := false
-		b.Do(func(*gtfparser.Interp) {
+		b.Do(func(*tfe.Interp) {
 			ok = b.sq.sq.ControlOf(sid).Remote
 			seq = b.sq.sq.Control().Export()[sid].Seq
 		})
@@ -68,7 +70,7 @@ func TestRestartKeepsTheControlLease(t *testing.T) {
 	}
 	var paused bool
 	eventually(t, "automation paused in the new process", func() bool {
-		b.Do(func(in *gtfparser.Interp) { paused = in.WorldAutomationPaused("w") })
+		b.Do(func(in *tfe.Interp) { paused = in.WorldAutomationPaused("w") })
 		return paused
 	})
 	time.Sleep(150 * time.Millisecond)
@@ -84,11 +86,11 @@ func TestRestartKeepsTheControlLease(t *testing.T) {
 	}
 	eventually(t, "released in the new process", func() bool {
 		ok := false
-		b.Do(func(in *gtfparser.Interp) { ok = !b.sq.sq.ControlOf(sid).Remote && !in.WorldAutomationPaused("w") })
+		b.Do(func(in *tfe.Interp) { ok = !b.sq.sq.ControlOf(sid).Remote && !in.WorldAutomationPaused("w") })
 		return ok
 	})
 	var seq2 uint64
-	b.Do(func(*gtfparser.Interp) { seq2 = b.sq.sq.Control().Export()[sid].Seq })
+	b.Do(func(*tfe.Interp) { seq2 = b.sq.sq.Control().Export()[sid].Seq })
 	if seq2 != 2 {
 		t.Errorf("the next change after the restart is number %d, want 2", seq2)
 	}

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/handoff"
 )
 
@@ -93,7 +93,7 @@ func (c *Client) RestartPlan() RestartPlan {
 		case s.dead():
 			it.Kind = "closed"
 			p.Carried = append(p.Carried, it)
-		case s.state != gtfparser.SockConnected || s.conn == nil:
+		case s.state != tfe.SockConnected || s.conn == nil:
 			it.Reason = "connection still being established"
 			p.Ends = append(p.Ends, it)
 		default:
@@ -435,7 +435,7 @@ func (s *Session) rearmPartial() {
 	}
 	c := s.c
 	s.pendTimer = time.AfterFunc(c.in.PromptWait(), func() { // %prompt_wait, as when the text arrived
-		c.Post(func(*gtfparser.Interp) {
+		c.Post(func(*tfe.Interp) {
 			if s.pend != "" {
 				s.promptEnd()
 				c.afterTask()
@@ -463,7 +463,7 @@ type ProbeRequest struct {
 }
 
 // cmdRestart is /restart [-f] [-n].
-func (c *Client) cmdRestart(in *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdRestart(in *tfe.Interp, args string) tfe.Value {
 	force, planOnly := false, false
 	for a := range strings.FieldsSeq(args) {
 		switch a {
@@ -473,7 +473,7 @@ func (c *Client) cmdRestart(in *gtfparser.Interp, args string) gtfparser.Value {
 			planOnly = true
 		default:
 			in.Warn("/restart: usage: /restart [-f] [-n]   (-f: restart even if connections would end, -n: only show what would happen)")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 	}
 	plan := c.RestartPlan()
@@ -488,23 +488,31 @@ func (c *Client) cmdRestart(in *gtfparser.Interp, args string) gtfparser.Value {
 		if note != "" {
 			in.Host.Echo(note)
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	if note != "" {
 		in.Host.Echo(note) // the screen is carried over, so it is still there afterwards
 	}
+	// The interpreter's state cannot be saved while this command's script runs.
+	v := tfe.Int(1)
+	in.AfterRun(func() { v = c.restartNow(in, force) })
+	return v
+}
+
+// restartNow restarts, and says why when it cannot.
+func (c *Client) restartNow(in *tfe.Interp, force bool) tfe.Value {
 	if err := c.Restart(force); err != nil {
 		if ref, ok := errors.AsType[*RestartRefused](err); ok {
 			in.Host.Echo("% /restart: refused: " + err.Error())
 			for _, it := range ref.Plan.Ends {
 				in.Host.Echo("%   would end: " + it.Name + ": " + it.Reason)
 			}
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		in.Host.Echo("% /restart: " + err.Error() + "; wpmu keeps running")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // goRunPath matches where `go run` puts what it runs: a temporary build folder, or (Go 1.24 and
@@ -515,7 +523,7 @@ func builtByGoRun(exe string) bool { return goRunPath.MatchString(filepath.ToSla
 
 // cmdReboot is /reboot, TinyFugue's name for it: the same as /restart. TinyFugue's -y (do not ask)
 // has nothing to skip here.
-func (c *Client) cmdReboot(in *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdReboot(in *tfe.Interp, args string) tfe.Value {
 	f := slices.DeleteFunc(strings.Fields(args), func(a string) bool { return a == "-y" })
 	return c.cmdRestart(in, strings.Join(f, " "))
 }

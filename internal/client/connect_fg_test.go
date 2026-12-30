@@ -6,7 +6,7 @@ package client
 import (
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // A /connect typed in the foreground world brings the new world to the
@@ -20,7 +20,7 @@ func TestConnectFromForegroundTakesForeground(t *testing.T) {
 	d.server(t, c, "B")
 	waitScreen(t, c, scr, "% Connected to B.")
 	var fg string
-	c.Do(func(*gtfparser.Interp) { fg = c.ForegroundWorld() })
+	c.Do(func(*tfe.Interp) { fg = c.ForegroundWorld() })
 	if fg != "B" {
 		t.Fatalf("foreground is %q, want B", fg)
 	}
@@ -40,9 +40,9 @@ func TestConnectFromBackgroundTriggerStaysBackground(t *testing.T) {
 	a.Send([]byte("open the next\r\n"))
 	d.server(t, c, "C")
 	var fg string
-	var socks []gtfparser.SocketInfo
+	var socks []tfe.SocketInfo
 	for range 100 {
-		c.Do(func(*gtfparser.Interp) { fg = c.ForegroundWorld(); socks = c.Sockets() })
+		c.Do(func(*tfe.Interp) { fg = c.ForegroundWorld(); socks = c.Sockets() })
 		if len(socks) == 3 {
 			break
 		}

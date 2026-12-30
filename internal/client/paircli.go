@@ -11,14 +11,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/squatter"
 )
 
 // pairUsage is wpmu --pair's usage.
-const pairUsage = `usage: wpmu --pair [viewer|operator|admin] [--dir <squatter state folder>]
+const pairUsage = `usage: wpmu --pair [viewer|operator|admin] [time] [--dir <squatter state folder>]
   makes a one-time pairing code for the squatter of a wpmu running on this machine (wpmu --headless
-  has no screen for /pair) and prints it with the TLS fingerprint and the address to pair with.
+  has no screen for /pair) and prints it with the address to pair with. The time is like 90s, 5m or 1h (5 minutes).
   The role defaults to the running wpmu's squatter_pair_role (admin). --dir is the squatter_dir
   when it is not the data folder's squatter/.`
 
@@ -26,7 +26,8 @@ const pairUsage = `usage: wpmu --pair [viewer|operator|admin] [--dir <squatter s
 // state folder, which the running engine reads on every login (squatter.PairOffline). The code is a
 // secret shown only on this terminal; it is never logged.
 func PairMain(args []string, out, errw io.Writer) int {
-	role, dir := "", ""
+	dir := ""
+	var words []string
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
@@ -38,13 +39,15 @@ func PairMain(args []string, out, errw io.Writer) int {
 			dir = args[i]
 		case strings.HasPrefix(a, "--dir="):
 			dir = strings.TrimPrefix(a, "--dir=")
-		case !strings.HasPrefix(a, "-") && role == "":
-			role = strings.ToLower(a)
 		default:
-			fmt.Fprintln(errw, "wpmu --pair: unexpected "+a)
-			fmt.Fprintln(errw, pairUsage)
-			return 2
+			words = append(words, a)
 		}
+	}
+	role, ttl, err := squatter.ParsePairArgs(words)
+	if err != nil {
+		fmt.Fprintln(errw, "wpmu --pair: "+err.Error())
+		fmt.Fprintln(errw, pairUsage)
+		return 2
 	}
 	if dir == "" {
 		home, err := os.UserHomeDir()
@@ -54,7 +57,7 @@ func PairMain(args []string, out, errw io.Writer) int {
 		}
 		dir = squatter.DefaultConfig(home).Dir
 	}
-	info, running, err := squatter.PairOffline(dir, role)
+	info, running, err := squatter.PairOffline(dir, role, ttl)
 	if err != nil {
 		fmt.Fprintln(errw, "wpmu --pair:", err)
 		return 1
@@ -78,7 +81,7 @@ func (c *Client) logSquatter(log *slog.Logger, wait time.Duration) {
 		if c.closed.Load() {
 			return
 		}
-		c.Do(func(in *gtfparser.Interp) {
+		c.Do(func(in *tfe.Interp) {
 			st, addr, fp, why = in.Var(squatter.VarState), in.Var(squatter.VarAddr), in.Var(squatter.VarFingerprint), in.Var(squatter.VarError)
 		})
 		if st == squatter.StateListening || st == squatter.StateError || time.Now().After(deadline) {

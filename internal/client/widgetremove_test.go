@@ -11,19 +11,19 @@ import (
 	"testing"
 
 	"github.com/waypointmu/gmcpkg"
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 func TestGMCPPlusRemoveWidget(t *testing.T) {
 	c, scr, d := newTestClient(t)
 	run := func(cmd string) {
-		c.Do(func(in *gtfparser.Interp) { in.Exec(cmd); c.afterTask() })
+		c.Do(func(in *tfe.Interp) { in.Exec(cmd); c.afterTask() })
 		c.Flush()
 	}
 	keys := func(s string) {
-		c.Do(func(*gtfparser.Interp) { c.onKeys(s); c.afterTask() })
+		c.Do(func(*tfe.Interp) { c.onKeys(s); c.afterTask() })
 		c.Flush()
 	}
 	run("/addworld w localhost 4000")
@@ -91,7 +91,7 @@ func TestGMCPPlusRemoveWidget(t *testing.T) {
 	waitScreen(t, c, scr, "Removed Where am I and unpinned it. /widget undo")
 	run("/widget undo")
 	waitScreen(t, c, scr, "in the bar room")
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		for _, x := range c.fg().gpv.world.Catalogue() {
 			if x.ID == "where" && (!x.Pinned || !x.Chosen || x.Zone != "left") {
 				t.Errorf("after undo: %+v", x)

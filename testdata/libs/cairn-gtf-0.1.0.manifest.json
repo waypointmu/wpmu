@@ -1,0 +1,43 @@
+{
+ "id": "cairn-gtf",
+ "version": "0.1.0",
+ "kind": "library",
+ "files": [
+  {
+   "path": "cairn-boot.tf",
+   "sha256": "7ac214975114e01da9fd8661b0ec61898d51152b0974da6e3ee197912fd69631"
+  },
+  {
+   "path": "cairn-connect.tf",
+   "sha256": "50252866d5b9362d4d1243eb7d6007e1b879e36d666478d6f3c6ecc48fff5774"
+  },
+  {
+   "path": "cairn-gtf.tf",
+   "sha256": "4148b562695f17e53d847af4c8fdad65633b45b3e2d131bc1c1c90399e544f43"
+  },
+  {
+   "path": "cairn-gui.tf",
+   "sha256": "c7b1ebd7b199c489dabf30553ed6e5ca3c43c361813406ac3c015f552e9b497f"
+  },
+  {
+   "path": "cairn-kbbind.tf",
+   "sha256": "ffc4902b44aa2bdff6ae1666a8174fe7994ba768478ddef119eb43048c90fda6"
+  },
+  {
+   "path": "cairn-kbstyle.tf",
+   "sha256": "f2f4da0abfd6d8a96a4360ba18379401a2e9ab479a0741ecf7073097ac42a14a"
+  },
+  {
+   "path": "cairn-names.tf",
+   "sha256": "69ad98c06b4f89750fffe33fe838333b560f6b0d4218eb9a1fddccc1a8cb0a0f"
+  },
+  {
+   "path": "cairn-tui.tf",
+   "sha256": "a68a292eaf6f38fdd6aaac4d485ec2a1410cf765f2c4602b82dc5ddc23a2dc59"
+  },
+  {
+   "path": "cairn-worlds.tf",
+   "sha256": "03c5cb85047d0ed0e8ef6cd850400c0dccbabfcc116f251402a510e1d93e62e3"
+  }
+ ]
+}

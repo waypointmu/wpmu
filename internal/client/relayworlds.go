@@ -21,11 +21,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/session"
 	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/world"
 	"github.com/waypointmu/wpmu/internal/squatter"
 )
@@ -62,12 +62,12 @@ type relayBook struct{ c *Client }
 
 // listed says whether a world is one displays see: named worlds, not /connect host port ones, and
 // not DEFAULT (it holds defaults, not a game).
-func listed(w gtfparser.WorldInfo) bool {
+func listed(w tfe.WorldInfo) bool {
 	return !w.Temp && !strings.HasPrefix(w.Name, "(") && !strings.EqualFold(w.Name, "default")
 }
 
 // relayWorld is one world as displays see it.
-func (c *Client) relayWorld(w gtfparser.WorldInfo) wire.RelayWorld {
+func (c *Client) relayWorld(w tfe.WorldInfo) wire.RelayWorld {
 	r := wire.RelayWorld{TFWorld: tfWorld(w), ID: w.ID}
 	c.rememberWorldID(w.Name, w.ID)
 	r.MFile = "" // a macro file is code: never shown to displays
@@ -128,7 +128,7 @@ func (c *Client) tellWorldChange(ch *wire.WorldsChange) {
 }
 
 // relayWorldEvent is the engine's world event as a change for displays (squatWorldEvent).
-func (c *Client) relayWorldEvent(e gtfparser.Event) {
+func (c *Client) relayWorldEvent(e tfe.Event) {
 	if len(e.Args) < 2 {
 		return
 	}
@@ -192,7 +192,7 @@ func (b relayBook) EditWorld(e remote.WorldEdit) (remote.WorldEditResult, error)
 		}
 		e.Name, se.Name = w.Name, w.Name
 	}
-	var old *gtfparser.WorldInfo
+	var old *tfe.WorldInfo
 	if w, ok := c.in.World(e.Name); ok {
 		old = &w
 	}
@@ -235,7 +235,7 @@ func (b relayBook) EditWorld(e remote.WorldEdit) (remote.WorldEditResult, error)
 	if e.Op == wire.WorldsOpRename {
 		ch.Name, ch.OldName = e.NewName, e.Name
 	}
-	var now *gtfparser.WorldInfo
+	var now *tfe.WorldInfo
 	if e.Op != wire.WorldsOpDelete {
 		if w, ok := c.in.World(ch.Name); ok {
 			now = &w
@@ -299,7 +299,7 @@ func (c *Client) setWorldGroup(name, group string) {
 
 // saveRelayWorldLine writes the edited world's line in the world file (or drops a deleted
 // world's), leaving the rest of the file alone, as the /listworlds -g form does.
-func (c *Client) saveRelayWorldLine(op, name string, now, old *gtfparser.WorldInfo) (bool, string) {
+func (c *Client) saveRelayWorldLine(op, name string, now, old *tfe.WorldInfo) (bool, string) {
 	var err error
 	switch {
 	case op == wire.WorldsOpDelete:
@@ -322,7 +322,7 @@ func (c *Client) saveRelayWorldLine(op, name string, now, old *gtfparser.WorldIn
 // dropWorldLine removes a world's line from the world file; the rest of the file stays.
 func (c *Client) dropWorldLine(name string) (string, error) {
 	path := worldFilePath(c)
-	if c.in.Restriction() >= gtfparser.RestrictFile {
+	if c.in.Restriction() >= tfe.RestrictFile {
 		return path, errors.New("file writes are restricted")
 	}
 	b, err := os.ReadFile(path)

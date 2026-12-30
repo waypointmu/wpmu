@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/squatter"
 )
 
@@ -111,7 +111,7 @@ func (c *Client) squatLocalTyping() {
 
 // squatWorldEvent forwards the engine's world events to the squatter (any origin: typed commands,
 // scripts, or a peer's edit, which sets worldAuthor).
-func (c *Client) squatWorldEvent(e gtfparser.Event) {
+func (c *Client) squatWorldEvent(e tfe.Event) {
 	if c.sq == nil || !c.sq.active() || len(e.Args) < 2 {
 		return
 	}
@@ -146,7 +146,7 @@ func (h *squatHost) EditWorld(e squatter.WorldEdit) (squatter.WorldResult, error
 }
 
 // engineWorlds is the engine's world database as a squatter.WorldDB.
-type engineWorlds struct{ in *gtfparser.Interp }
+type engineWorlds struct{ in *tfe.Interp }
 
 func (d engineWorlds) Get(name string) (proto.TFWorld, bool) {
 	w, ok := d.in.World(name)
@@ -157,7 +157,7 @@ func (d engineWorlds) Get(name string) (proto.TFWorld, bool) {
 }
 
 func (d engineWorlds) Put(w proto.TFWorld, set bool, password string) (proto.TFWorld, error) {
-	nw := gtfparser.WorldInfo{Name: w.Name, Type: w.Type, Host: w.Host, Port: w.Port, Character: w.Char,
+	nw := tfe.WorldInfo{Name: w.Name, Type: w.Type, Host: w.Host, Port: w.Port, Character: w.Char,
 		SSL: w.TLS, Echo: w.Echo, Charset: w.Charset}
 	if cur, ok := d.in.World(w.Name); ok {
 		nw.NoProxy, nw.SrcHost, nw.MFile, nw.Password = cur.NoProxy, cur.SrcHost, cur.MFile, cur.Password
@@ -184,11 +184,11 @@ func (d engineWorlds) Rename(old, nw string) (proto.TFWorld, error) {
 
 func mapWorldErr(err error) error {
 	switch {
-	case errors.Is(err, gtfparser.ErrWorldNotFound):
+	case errors.Is(err, tfe.ErrWorldNotFound):
 		return squatter.ErrWorldMissing
-	case errors.Is(err, gtfparser.ErrWorldExists):
+	case errors.Is(err, tfe.ErrWorldExists):
 		return squatter.ErrWorldExists
-	case errors.Is(err, gtfparser.ErrWorldInUse):
+	case errors.Is(err, tfe.ErrWorldInUse):
 		return squatter.ErrWorldBusy
 	}
 	return err
@@ -198,12 +198,16 @@ func mapWorldErr(err error) error {
 // worlds, mode 0600), atomically, and keeps a backup of whatever was there that gtf did not write
 // itself (a hand-edited file). It returns whether it saved and, if not, a short reason (no paths).
 func (c *Client) saveWorlds() (bool, string) {
-	if c.in.Restriction() >= gtfparser.RestrictFile {
+	if c.in.Restriction() >= tfe.RestrictFile {
 		return false, "file access is restricted"
 	}
 	path, ok := c.in.WorldFile()
 	if !ok {
 		return false, "no WORLDFILE is defined"
+	}
+	if err := c.makeDataDir(path); err != nil {
+		c.privateLine("% squatter: could not save " + path + ": " + err.Error())
+		return false, "the world file could not be written"
 	}
 	lines := c.in.WorldDefinitions()
 	content := strings.Join(lines, "\n")

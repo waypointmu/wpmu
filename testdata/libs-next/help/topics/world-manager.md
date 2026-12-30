@@ -30,9 +30,8 @@ Nexus                a relay: the worlds defined on it, live
 
 A relay is a wpmu that keeps your worlds connected while this window is closed: `wpmu --headless` on a server, or a wpmu with its relay on (`/relay on`). Choose **New group...**, then **Relay**:
 
-1. On the relay's machine make a pairing code: `/relay pair` in a wpmu terminal, or `wpmu --pair` beside a headless one. It prints the code and the TLS fingerprint.
-2. Here choose the type (**wpmu**), give a name, the host and the port (10328 unless `squatter_port` was changed) and the code, and choose **Pair**.
-3. Compare the fingerprint shown with the one the relay printed. Only if they are identical choose **Trust and pair**.
+1. On the relay's machine make a pairing code: `/relay pair` in a wpmu terminal, or `wpmu --pair` beside a headless one. It prints the code, the address and one line holding both.
+2. Here choose the type (**wpmu**), give a name, the host and the port (10328 unless `squatter_port` was changed) and the code (or paste the line holding both into the address), and choose **Pair**.
 
 The relay is then a group in the list, and its sessions open as tabs. The cloud button at the end of the tab bar and **Relays...** in the Session menu open the World manager on a relay's group (on pairing a new one when none is paired).
 

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // connectAnother opens a second session of world on the rig's client and returns its server.
@@ -26,7 +26,7 @@ func (r *rig) connectAnother(world string, first *nettest.Server) *nettest.Serve
 	})
 	eventually(r.t, world+" #2 connected", func() bool {
 		open := false
-		r.cur().Do(func(*gtfparser.Interp) { s := r.cur().sess(world + "#2"); open = s != nil && s.open() && s.conn != nil })
+		r.cur().Do(func(*tfe.Interp) { s := r.cur().sess(world + "#2"); open = s != nil && s.open() && s.conn != nil })
 		return open
 	})
 	return srv
@@ -46,7 +46,7 @@ func TestRestartCarriesTwoSessionsOfOneWorld(t *testing.T) {
 	r.wait("line for one")
 	exec(r.a, "/fg w#2")
 	var plan RestartPlan
-	r.a.Do(func(*gtfparser.Interp) { plan = r.a.RestartPlan() })
+	r.a.Do(func(*tfe.Interp) { plan = r.a.RestartPlan() })
 	var names []string
 	for _, it := range plan.Carried {
 		if it.Section == secSessions {
@@ -60,7 +60,7 @@ func TestRestartCarriesTwoSessionsOfOneWorld(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := r.newClient()
-	b.Do(func(*gtfparser.Interp) {
+	b.Do(func(*tfe.Interp) {
 		s1, s2 := b.sess("w"), b.sess("w#2")
 		if s1 == nil || s2 == nil || s1 == s2 || !s1.open() || !s2.open() || s1.ordinal() != 1 || s2.ordinal() != 2 || s2.label() != "w (2)" {
 			t.Fatalf("sessions after restart: %v %v", s1, s2)
@@ -86,11 +86,11 @@ func TestRestartCarriesTwoSessionsOfOneWorld(t *testing.T) {
 	one.Send([]byte("one again\r\n"))
 	two.Send([]byte("two again\r\n"))
 	r.wait("two again")
-	b.Do(func(*gtfparser.Interp) { b.onKeys("to two\r") })
+	b.Do(func(*tfe.Interp) { b.onKeys("to two\r") })
 	two.Expect([]byte("to two\r\n"))
 	exec(b, "/fg w")
 	r.wait("one again")
-	b.Do(func(*gtfparser.Interp) { b.onKeys("to one\r") })
+	b.Do(func(*tfe.Interp) { b.onKeys("to one\r") })
 	one.Expect([]byte("to one\r\n"))
 }
 
@@ -140,7 +140,7 @@ func TestRestartCarriesTwoSessionsOfOneWorldWithTheSquatter(t *testing.T) {
 	if len(ss) != 2 || ss["w"] != idOne || ss["w (2)"] != idTwo {
 		t.Fatalf("sessions after the restart: %+v (were w=%s, w (2)=%s)", pc2.Sessions(), idOne, idTwo)
 	}
-	b.Do(func(*gtfparser.Interp) {
+	b.Do(func(*tfe.Interp) {
 		s1, s2 := b.sess("w"), b.sess("w#2")
 		if s1 == nil || s2 == nil || s1.squatID != idOne || s2.squatID != idTwo {
 			t.Fatalf("binds: %v %v", s1, s2)

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // A line typed while the server has echo off (a password) is sent but never
@@ -18,24 +18,24 @@ import (
 func TestEchoOffLineNotInHistory(t *testing.T) {
 	r := newRig(t)
 	srv := r.connect("w", "4000")
-	r.a.Do(func(*gtfparser.Interp) { r.a.onKeys("look\r") })
+	r.a.Do(func(*tfe.Interp) { r.a.onKeys("look\r") })
 	srv.Expect([]byte("look\r\n"))
 	srv.Send(nettest.IAC(telnet.WILL, telnet.OptEcho), []byte("Password: "))
 	srv.Expect(nettest.IAC(telnet.DO, telnet.OptEcho))
 	r.wait("Password:")
 	time.Sleep(50 * time.Millisecond)
-	r.a.Do(func(*gtfparser.Interp) { r.a.onKeys("hunter2secret\r") })
+	r.a.Do(func(*tfe.Interp) { r.a.onKeys("hunter2secret\r") })
 	srv.Expect([]byte("hunter2secret\r\n"))
 	srv.Send(nettest.IAC(telnet.WONT, telnet.OptEcho), []byte("Welcome\r\n"))
 	srv.Expect(nettest.IAC(telnet.DONT, telnet.OptEcho))
 	r.wait("Welcome")
 	time.Sleep(50 * time.Millisecond)
-	r.a.Do(func(*gtfparser.Interp) { r.a.onKeys("say hi\r") })
+	r.a.Do(func(*tfe.Interp) { r.a.onKeys("say hi\r") })
 	srv.Expect([]byte("say hi\r\n"))
 	var hist, recall []string
-	r.a.Do(func(in *gtfparser.Interp) {
+	r.a.Do(func(in *tfe.Interp) {
 		hist = in.InputHistory()
-		recall = in.HistoryLines(gtfparser.HistInput, "")
+		recall = in.HistoryLines(tfe.HistInput, "")
 	})
 	if !slices.Equal(hist, []string{"look", "say hi"}) {
 		t.Fatalf("keyboard history: %q", hist)

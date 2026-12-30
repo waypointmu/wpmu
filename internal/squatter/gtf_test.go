@@ -895,7 +895,10 @@ func TestHelloOfferForm(t *testing.T) {
 		key, _ := auth.GenerateKey()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		c, err := wire.Dial(ctx, r.url, wire.ClientOptions{Key: key, PairCode: r.pair("operator"), DeviceName: name,
+		if err := r.enrol(key, r.pair("operator"), name); err != nil {
+			t.Fatal(err)
+		}
+		c, err := wire.Dial(ctx, r.url, wire.ClientOptions{Key: key, DeviceName: name,
 			PinnedFingerprint: r.fp, ExpectKind: r.expectKind(), Offer: offer})
 		if err != nil {
 			t.Fatal(err)

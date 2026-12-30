@@ -154,6 +154,9 @@ func (c *Client) playerEnter(k string) {
 	}
 	c.onKeys(k)
 	c.kbLine = ""
+	if mine && (k == "\r" || k == "\n") {
+		c.ownLine(t0)
+	}
 	if ib := c.in.Input(); ib.Text() != t0 || ib.Cursor() != c0 { // the line was submitted
 		if mine && strings.HasPrefix(t0, "/") {
 			if g.entered == nil || len(g.entered) >= maxEntered {

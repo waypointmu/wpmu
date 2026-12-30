@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/registry"
 )
 
@@ -18,23 +18,23 @@ import (
 
 const registryRefused = "% /registry: only the player can use it: type it at this wpmu's own keyboard."
 
-func (c *Client) cmdRegistry(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdRegistry(_ *tfe.Interp, args string) tfe.Value {
 	if !tf.PlayerTyped(c, args, "registry") && !c.ownStartup {
 		c.echoLine(registryRefused)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	f := strings.Fields(args)
 	if len(f) == 0 || f[0] != "verify" {
 		c.out("% usage: /registry verify   (a read-only check of the session registry; prints problems, or \"registry ok\")")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	probs := c.registryVerify()
 	if len(probs) == 0 {
 		c.out("% registry ok")
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	c.out(probs...)
-	return gtfparser.Int(0)
+	return tfe.Int(0)
 }
 
 // registryVerify is every problem the registry check finds, as "% ..." lines.

@@ -119,16 +119,16 @@ func firstRunHome(t *testing.T) (Config, *fakeSource) {
 	return Config{HomeDir: home}, src
 }
 
-// The terminal's first-run prompt offers only cairn-tf (the boot layer, which offers the rest from
+// The terminal's first-run prompt offers only cairn-gtf (the boot layer, which offers the rest from
 // inside wpmu), and a yes is recorded in the ledger.
 func TestFirstRunOffersOnlyCairn(t *testing.T) {
 	cfg, src := firstRunHome(t)
 	var out bytes.Buffer
 	firstRunLibs(cfg, strings.NewReader("y\n"), &out)
-	if strings.Join(src.installed, ",") != "cairn-tf 0.4.0" {
+	if strings.Join(src.installed, ",") != "cairn-gtf 0.4.0" {
 		t.Fatalf("installed %v\n%s", src.installed, out.String())
 	}
-	if !strings.Contains(out.String(), "cairn-tf 0.4.0") || strings.Contains(out.String(), "tf-lib") && !strings.Contains(out.String(), "It then offers tf-lib") {
+	if !strings.Contains(out.String(), "cairn-gtf 0.4.0") || strings.Contains(out.String(), "tf-lib") {
 		t.Fatalf("output:\n%s", out.String())
 	}
 	if ledger.Open(wpmuHome(cfg.HomeDir)).Lib(boot.LibID).Decision != ledger.Installed {
@@ -141,7 +141,7 @@ func TestFirstRunCairnDeclined(t *testing.T) {
 	cfg, src := firstRunHome(t)
 	var out bytes.Buffer
 	firstRunLibs(cfg, strings.NewReader("n\n"), &out)
-	if len(src.installed) != 0 || !strings.Contains(out.String(), "/lib install cairn-tf") {
+	if len(src.installed) != 0 || !strings.Contains(out.String(), "/lib install cairn-gtf") {
 		t.Fatalf("installed %v\n%s", src.installed, out.String())
 	}
 	out.Reset()

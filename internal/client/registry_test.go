@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/pkg/itemtree"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/registry"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
@@ -20,11 +20,11 @@ import (
 func regRig(t *testing.T) *Client {
 	t.Helper()
 	c, _, _ := renameRig(t)
-	c.Do(func(in *gtfparser.Interp) {
-		s := c.newSession(World{Name: "far@h", Host: "far.example", Port: "9"}, gtfparser.ConnectOptions{NoLogin: true}, nil)
+	c.Do(func(in *tfe.Interp) {
+		s := c.newSession(World{Name: "far@h", Host: "far.example", Port: "9"}, tfe.ConnectOptions{NoLogin: true}, nil)
 		s.remote = &attachRemote{id: "e1"}
 		s.key = "far.example:9 @h"
-		s.state = gtfparser.SockConnected
+		s.state = tfe.SockConnected
 		c.registerSession(s, nil)
 	})
 	return c
@@ -36,7 +36,7 @@ func names(ss []string) string { sort.Strings(ss); return strings.Join(ss, ",") 
 // its scripts use, and a rename of the session keeps the alias.
 func TestRegistryAttachAliasOnceAndSurvivesRename(t *testing.T) {
 	c := regRig(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		got := widgetHost{c}.Worlds()
 		if names(got) != "far.example:9 @h,w" {
 			t.Errorf("widget worlds: %v (each session once, an attached one by its script key)", got)
@@ -67,7 +67,7 @@ func TestRegistryAttachAliasOnceAndSurvivesRename(t *testing.T) {
 // found in any case, in the one place that folds.
 func TestRegistryWorldEditReachesSessionAndCaseFolds(t *testing.T) {
 	c, _, _ := renameRig(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		s := c.sess("w")
 		if c.sess("W") != s || !c.HasSession("W") {
 			t.Errorf("a world is found in any case")
@@ -89,7 +89,7 @@ func TestRegistryWorldEditReachesSessionAndCaseFolds(t *testing.T) {
 // A head names a session by its world name, its script key, the registry id or the squatter's id.
 func TestRegistrySessionRef(t *testing.T) {
 	c := regRig(t)
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		s := c.sess("w")
 		rec := c.reg().Of(s)
 		c.setSquat(s, "g-test-1")
@@ -114,13 +114,13 @@ func (c *Client) packageWorldOf(ref string) string { w, _ := c.packageWorld(ref)
 // registration point; a defined world keeps its state.
 func TestRegistryReapDropsPerWorldState(t *testing.T) {
 	c, _, d := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld -Ttiny keep keep.example 4000")
 		in.Exec("/connect keep.example 4001")
 	})
 	<-d.srv
 	var tmp string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		for _, s := range c.order() {
 			if strings.HasPrefix(s.World.Name, "(") {
 				tmp = s.World.Name
@@ -139,7 +139,7 @@ func TestRegistryReapDropsPerWorldState(t *testing.T) {
 		}
 		c.Disconnect(tmp)
 	})
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		c.foreground(nil, true)
 		c.reap()
 		c.foreground(nil, true)
@@ -162,7 +162,7 @@ func TestRegistryReapDropsPerWorldState(t *testing.T) {
 // Every in-memory store moves on a rename: one registration point, so none is missed.
 func TestRegistryStoresRenameAndDrop(t *testing.T) {
 	c, _, _ := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		c.completions, c.items = map[string]*head.Completions{}, map[string]*itemtree.Tree{}
 		c.mudletOffered, c.cmdAnswered = map[string]bool{}, map[string]bool{}
 		c.completions["a"] = &head.Completions{}
@@ -195,7 +195,7 @@ func TestRegistryStoresRenameAndDrop(t *testing.T) {
 // /registry verify: clean it says "registry ok", with a store key naming no world it says so.
 func TestRegistryVerify(t *testing.T) {
 	c := regRig(t)
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if p := c.registryVerify(); len(p) != 0 {
 			t.Fatalf("clean registry reports %v", p)
 		}
@@ -217,16 +217,16 @@ func TestRegistryVerify(t *testing.T) {
 // The /registry command is the player's: typed it runs, and the text is "registry ok" when clean.
 func TestRegistryCommandTyped(t *testing.T) {
 	c, scr, _ := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) { c.kbLine = "/registry verify"; in.Exec("/registry verify") })
+	c.Do(func(in *tfe.Interp) { c.kbLine = "/registry verify"; in.Exec("/registry verify") })
 	waitScreen(t, c, scr, "registry ok")
-	c.Do(func(in *gtfparser.Interp) { c.kbLine = ""; in.Exec("/registry verify") })
+	c.Do(func(in *tfe.Interp) { c.kbLine = ""; in.Exec("/registry verify") })
 	waitScreen(t, c, scr, "only the player can use it")
 }
 
 // Every list surface returns the same set for the same viewer.
 func TestRegistryConformance(t *testing.T) {
 	c := regRig(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld -Ttiny other other.example 4000")
 		if _, err := in.AllocTempWorld("hidden.example", "4000", "hidden", false); err != nil {
 			t.Fatal(err)
@@ -286,7 +286,7 @@ func TestRegistryConformance(t *testing.T) {
 // Pipe sessions are rows in the registry (the doctor shows them) and never sockets.
 func TestRegistryPipeRows(t *testing.T) {
 	c := regRig(t)
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.reg().SyncPipes([]registry.Rec[*Session]{{ID: "pipe:s1", Name: "game.example:4000", Address: "game.example:4000", Owner: "alice", Holder: "bridge 1", State: "held"}})
 		if n := len(c.SocketFacts()); n != 2 {
 			t.Errorf("pipe rows leak into the socket list: %d", n)

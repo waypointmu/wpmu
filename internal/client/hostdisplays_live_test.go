@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/ui/wm"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
@@ -40,7 +40,7 @@ func TestHostDisplaysLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(eng.Close)
-	eng.Do(func(in *gtfparser.Interp) {
+	eng.Do(func(in *tfe.Interp) {
 		in.Exec("/set squatter_port=0")
 		in.Exec("/set squatter_bind=127.0.0.1")
 		in.Exec("/set squatter_dir=" + home + "/sq")
@@ -52,11 +52,11 @@ func TestHostDisplaysLive(t *testing.T) {
 	})
 	waitFor(t, "squatter listening", 10*time.Second, func() bool { return v(eng, "squatter_state") == "listening" })
 	time.Sleep(1500 * time.Millisecond)
-	eng.Do(func(in *gtfparser.Interp) { in.Exec("/send -wlive connect " + login) })
+	eng.Do(func(in *tfe.Interp) { in.Exec("/send -wlive connect " + login) })
 
 	waitFor(t, "the game told the host's ceiling", 30*time.Second, func() bool {
 		ok := false
-		eng.Do(func(*gtfparser.Interp) {
+		eng.Do(func(*tfe.Interp) {
 			s := eng.sess("live")
 			ok = s != nil && s.conn != nil && s.conn.Env().Snapshot().TrueColor
 		})
@@ -78,16 +78,16 @@ func TestHostDisplaysLive(t *testing.T) {
 	os.MkdirAll(dir, 0o700)
 	os.WriteFile(filepath.Join(dir, "known_engines"), []byte(saddr+" "+v(eng, "squatter_fingerprint")+"\n"), 0o600)
 	code := pairCode(t, eng, "operator")
-	hc.Do(func(in *gtfparser.Interp) { in.Exec("/attach " + saddr + " " + code) })
+	hc.Do(func(in *tfe.Interp) { in.Exec("/attach " + saddr + " " + code) })
 	waitFor(t, "the attached world on the terminal", 15*time.Second, func() bool {
 		ok := false
-		hc.Do(func(*gtfparser.Interp) { ok = hc.sess("live@127.0.0.1") != nil })
+		hc.Do(func(*tfe.Interp) { ok = hc.sess("live@127.0.0.1") != nil })
 		return ok
 	})
 
 	// each display arranges a panel of the world its own way
 	var gid, tid head.ID
-	eng.Do(func(*gtfparser.Interp) {
+	eng.Do(func(*tfe.Interp) {
 		st, err := eng.jsStageGet()
 		if err != nil {
 			t.Error(err)
@@ -113,7 +113,7 @@ func TestHostDisplaysLive(t *testing.T) {
 	a.link.Input(head.Input{Session: sid, Kind: head.Window, Data: head.WindowOp{Kind: wm.OpPlace, Window: "notes", Op: "dock", Arg: "left"}})
 	waitFor(t, "the GUI's own layout", 10*time.Second, func() bool {
 		var g, tt string
-		eng.Do(func(*gtfparser.Interp) {
+		eng.Do(func(*tfe.Interp) {
 			m := eng.js.wms["live"]
 			ag, _ := m.Arrange(string(gid))
 			at, _ := m.Arrange(string(tid))
@@ -123,8 +123,8 @@ func TestHostDisplaysLive(t *testing.T) {
 	})
 
 	a.link.Close()
-	hc.Do(func(in *gtfparser.Interp) { in.Exec("/detach") })
-	eng.Do(func(*gtfparser.Interp) {
+	hc.Do(func(in *tfe.Interp) { in.Exec("/detach") })
+	eng.Do(func(*tfe.Interp) {
 		if s := eng.sess("live"); s == nil || !s.open() {
 			t.Error("the session ended when the displays left")
 		}

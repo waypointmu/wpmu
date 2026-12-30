@@ -394,6 +394,7 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 
 	done := make(chan struct{})
 	opts := attachOptions{device: device, announce: g != nil && !g.guest && r.URL.Query().Get("announce") == "1"}
+	opts.resume, opts.from, opts.oob = resumeQuery(r.URL.Query())
 	if g != nil {
 		opts.sub = g.sub
 	}
@@ -444,7 +445,7 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 		s = nil
 	}
 	if s != nil {
-		if res, extra := s.attachAny(conn, done, attachOptions{ip: ip, device: device, announce: opts.announce, sub: opts.sub}, mode); res == attached {
+		if res, extra := s.attachAny(conn, done, attachOptions{ip: ip, device: device, announce: opts.announce, sub: opts.sub, resume: opts.resume, from: opts.from, oob: opts.oob}, mode); res == attached {
 			if extra {
 				releaseExtra()
 			}
@@ -656,19 +657,20 @@ type bridgeSession struct {
 	hist   *history      // a signed-in player's game: its recent text, under mu
 	spill  *sessionSpill // with relay_history_spill: the rest of it, on disk (spill.go); nil otherwise
 
-	mu     sync.Mutex
-	wmu    sync.Mutex // serialises writes to the WebSocket
-	gwmu   sync.Mutex // serialises writes to the game
-	ws     *websocket.Conn
-	stale  *websocket.Conn   // a resumed client that has not been given the game's GMCP state yet
-	done   chan struct{}     // closed when the attached WebSocket goes away; the handler waits on it
-	buf    []byte            // game output while no browser is attached
-	nawsOf map[string][]byte // under mu: each head's last window size (NAWS subnegotiation), for a control change
-	neg    negotiation       // the telnet options the game has turned on
-	served bool              // a browser has been attached before, so the next one is new to the game
-	hold   time.Duration
-	timer  *time.Timer
-	closed bool
+	mu         sync.Mutex
+	wmu        sync.Mutex // serialises writes to the WebSocket
+	gwmu       sync.Mutex // serialises writes to the game
+	ws         *websocket.Conn
+	stale      *websocket.Conn   // a resumed client that has not been given the game's GMCP state yet
+	markReplay bool              // the window of the old kind asked for replay marks (resume.go)
+	done       chan struct{}     // closed when the attached WebSocket goes away; the handler waits on it
+	buf        []byte            // game output while no browser is attached
+	nawsOf     map[string][]byte // under mu: each head's last window size (NAWS subnegotiation), for a control change
+	neg        negotiation       // the telnet options the game has turned on
+	served     bool              // a browser has been attached before, so the next one is new to the game
+	hold       time.Duration
+	timer      *time.Timer
+	closed     bool
 	// handing is closed by the goroutine that reads the game when it has stopped for a restart
 	handing chan struct{}
 
@@ -728,6 +730,7 @@ const statusTakenOver = websocket.StatusCode(4001)
 
 const (
 	writeTimeout     = 30 * time.Second
+	replayChunk      = 64 << 10 // one frame of a marked replay
 	maxClientMessage = 1 << 20
 )
 
@@ -750,6 +753,9 @@ type attachOptions struct {
 	device   string
 	ifFree   bool   // only if no other device is attached
 	history  bool   // the browser has seen none of this game
+	resume   bool   // &resume=1: replayed bytes are marked (resume.go)
+	from     int64  // with resume: the text offset the client has seen up to; -1: not said
+	oob      int64  // with resume: the last out-of-band message it has seen
 	announce bool   // tell the browser the session's id
 	sub      string // the signed-in player the window belongs to ("" for none)
 }
@@ -765,6 +771,11 @@ const (
 
 // attachWith is attach with what the browser asked for.
 func (s *bridgeSession) attachWith(conn *websocket.Conn, done chan struct{}, o attachOptions) attachResult {
+	var pre []byte
+	preStart := int64(-1)
+	if o.resume && o.from >= 0 {
+		pre, preStart = s.diskBefore("", headMode{from: o.from}) // read before the lock, as for a head
+	}
 	// wmu is taken before the socket is published, so held output is written before newer output.
 	s.wmu.Lock()
 	s.mu.Lock()
@@ -796,13 +807,47 @@ func (s *bridgeSession) attachWith(conn *websocket.Conn, done chan struct{}, o a
 	if o.history && s.served && s.hist != nil {
 		held = slices.Clone(s.hist.text) // all of the recent text, what was held included
 	}
+	// a client that asked for marks is told what of this is old, and where the stream stands
+	var prefix []byte
+	var mark *resumeFrame
+	var marked []byte
+	if o.resume {
+		f := resumeFrame{Type: "replay", Kind: "history", To: -1}
+		switch {
+		case s.hist != nil && s.served && (o.from >= 0 || o.history):
+			from := o.from
+			if from < 0 {
+				from = -1
+			}
+			marked, f = s.replayFromLocked(pre, preStart, from, o.oob)
+			held = nil
+		default:
+			if s.hist != nil {
+				text, oob := streamCount(held)
+				f.To, f.OOB = s.hist.total()-text, s.hist.oob.seq-oob
+				f.From = f.To
+			}
+			if s.served { // what a game has said to nobody is old; a new game's first words are not
+				marked, held = held, nil
+				f.Bytes = len(marked)
+				if s.hist != nil {
+					f.To, f.OOB = s.hist.total(), s.hist.oob.seq
+				}
+			}
+		}
+		mark = &f
+	}
 	s.buf = nil
 	s.stale = nil
+	s.markReplay = o.resume
 	if s.served {
-		held = append(s.neg.replay(), held...)
+		prefix = s.neg.replay()
 		if s.stream != nil {
 			s.stale = conn
 		}
+	}
+	if mark == nil {
+		held, prefix = append(prefix, held...), nil
 	}
 	s.served = true
 	s.noteSpillLocked()
@@ -817,6 +862,20 @@ func (s *bridgeSession) attachWith(conn *websocket.Conn, done chan struct{}, o a
 	var err error
 	if o.announce {
 		err = writeText(conn, []byte(`{"type":"session","id":"`+s.sid+`"}`))
+	}
+	if err == nil && len(prefix) > 0 {
+		err = write(conn, prefix)
+	}
+	if err == nil && mark != nil {
+		err = writeText(conn, frame(mark))
+		// in pieces: what came off disk can be large, and each piece has writeTimeout of its own
+		// (one frame on a slow link would time out, and the next attach would do the same)
+		for part := range slices.Chunk(marked, replayChunk) {
+			if err != nil {
+				break
+			}
+			err = write(conn, part)
+		}
 	}
 	if err == nil && len(held) > 0 {
 		err = write(conn, held)
@@ -935,6 +994,7 @@ func (s *bridgeSession) replayState(conn *websocket.Conn) error {
 	defer s.wmu.Unlock()
 	s.mu.Lock()
 	var p []byte
+	mark := s.markReplay
 	if s.ws == conn && s.stale == conn {
 		s.stale = nil
 		p = s.neg.stateReplay()
@@ -942,6 +1002,11 @@ func (s *bridgeSession) replayState(conn *websocket.Conn) error {
 	s.mu.Unlock()
 	if len(p) == 0 {
 		return nil
+	}
+	if mark {
+		if err := writeText(conn, frame(map[string]any{"type": "replay", "kind": "state", "bytes": len(p)})); err != nil {
+			return err
+		}
 	}
 	return write(conn, p)
 }

@@ -10,19 +10,19 @@ import (
 	"testing"
 
 	"github.com/waypointmu/gmcpkg"
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 func TestGMCPPlusWidgetKeys(t *testing.T) {
 	c, scr, d := newTestClient(t)
 	run := func(cmd string) {
-		c.Do(func(in *gtfparser.Interp) { in.Exec(cmd); c.afterTask() })
+		c.Do(func(in *tfe.Interp) { in.Exec(cmd); c.afterTask() })
 		c.Flush()
 	}
 	press := func(s string) {
-		c.Do(func(*gtfparser.Interp) { c.onKeys(s); c.afterTask() })
+		c.Do(func(*tfe.Interp) { c.onKeys(s); c.afterTask() })
 		c.Flush()
 	}
 	run("/addworld w localhost 4000")
@@ -50,7 +50,7 @@ func TestGMCPPlusWidgetKeys(t *testing.T) {
 
 	var key, zone string
 	look := func() {
-		c.Do(func(*gtfparser.Interp) {
+		c.Do(func(*tfe.Interp) {
 			key = c.gpWidgetKeys(c.fg())["where"]
 			for _, x := range c.fg().gpv.world.Catalogue() {
 				if x.ID == "where" {
@@ -88,7 +88,7 @@ func TestGMCPPlusWidgetKeys(t *testing.T) {
 	for _, r := range key {
 		press(string(r))
 	}
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if x := c.fg().gpv.world.Catalogue()[c.gp.picker.sel]; x.ID != "where" {
 			t.Error("the picker is on", x.ID)
 		}

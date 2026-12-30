@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	gnet "github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/proto/ttype"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -92,7 +92,7 @@ func TestReaderSettingResolution(t *testing.T) {
 	t.Setenv("EMACSPEAK_DIR", "")
 	c, _, _ := newReaderClient(t, "")
 	var got [6]bool
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		got[0] = c.readerOn() // nothing says: off
 		in.Exec("/set screenreader=on")
 		got[1] = c.readerOn()
@@ -112,7 +112,7 @@ func TestReaderSettingResolution(t *testing.T) {
 	}
 	// the command line beats a startup file, not a /set typed later
 	c2, _, _ := newReaderClient(t, "on")
-	c2.Do(func(in *gtfparser.Interp) {
+	c2.Do(func(in *tfe.Interp) {
 		in.Exec("/set screenreader=off") // the startup file
 		c2.readerStarted()
 		if !c2.readerOn() {
@@ -132,7 +132,7 @@ func TestReaderMTTSBit(t *testing.T) {
 	t.Setenv("WPMU_SCREENREADER", "")
 	for _, on := range []bool{false, true} {
 		c, _, d := newReaderClient(t, map[bool]string{true: "on", false: "off"}[on])
-		c.Do(func(in *gtfparser.Interp) {
+		c.Do(func(in *tfe.Interp) {
 			in.Exec("/addworld w god pw localhost 4000")
 			in.Exec("/connect w")
 		})
@@ -168,14 +168,14 @@ func TestReaderMTTSBit(t *testing.T) {
 func TestReaderMidSessionPush(t *testing.T) {
 	t.Setenv("WPMU_SCREENREADER", "")
 	c, _, d := newReaderClient(t, "off")
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
 	})
 	srv := <-d.srv
 	srv.Send(nettest.IAC(telnet.DO, telnet.OptNewEnv))
 	srv.Expect(nettest.IAC(telnet.WILL, telnet.OptNewEnv))
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/set screenreader=on") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/set screenreader=on") })
 	c.Flush()
 	// an INFO subnegotiation naming MTTS comes (IAC SB NEW-ENVIRON INFO ... MTTS ... 64+ ... IAC SE)
 	deadline := time.Now().Add(3 * time.Second)
@@ -193,7 +193,7 @@ func TestReaderMidSessionPush(t *testing.T) {
 func TestReaderScreenBytes(t *testing.T) {
 	t.Setenv("WPMU_SCREENREADER", "")
 	c, tt, d := newReaderClient(t, "on")
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -203,7 +203,7 @@ func TestReaderScreenBytes(t *testing.T) {
 	tt.reset() // after the first paint
 	srv.Send([]byte("\x1b[31mred one\x1b[0m\r\n=====================\r\nsecond line\r\n"))
 	waitRaw(t, c, tt, "second line")
-	c.Do(func(*gtfparser.Interp) { c.onKeys("look") })
+	c.Do(func(*tfe.Interp) { c.onKeys("look") })
 	c.Flush()
 	srv.Send([]byte("third line\r\n"))
 	waitRaw(t, c, tt, "third line")
@@ -227,7 +227,7 @@ func TestReaderScreenBytes(t *testing.T) {
 	// a resize writes nothing and the next line is still plain
 	tt.reset()
 	tt.Screen.Resize(90, 28)
-	c.Do(func(*gtfparser.Interp) { c.onResize() })
+	c.Do(func(*tfe.Interp) { c.onResize() })
 	c.Flush()
 	if out := tt.bytes(); cursorAddress.MatchString(out) {
 		t.Fatalf("a resize repainted the screen: %q", out)
@@ -238,7 +238,7 @@ func TestReaderScreenBytes(t *testing.T) {
 func TestReaderOffKeepsTheVisualScreen(t *testing.T) {
 	t.Setenv("WPMU_SCREENREADER", "")
 	c, tt, _ := newReaderClient(t, "")
-	c.Do(func(*gtfparser.Interp) { c.Render() })
+	c.Do(func(*tfe.Interp) { c.Render() })
 	if !c.ui.Visual || c.ui.Reader {
 		t.Fatalf("visual=%v reader=%v", c.ui.Visual, c.ui.Reader)
 	}
@@ -253,7 +253,7 @@ func TestReaderCommands(t *testing.T) {
 	var out []string
 	run := func(cmd string) []string {
 		out = nil
-		c.Do(func(in *gtfparser.Interp) {
+		c.Do(func(in *tfe.Interp) {
 			c.capture = &out
 			in.Exec(cmd)
 			c.capture = nil
@@ -273,7 +273,7 @@ func TestReaderCommands(t *testing.T) {
 	if got := strings.Join(run("/bar"), "|"); got != readerBarText {
 		t.Fatalf("bar: %q", got)
 	}
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -309,8 +309,8 @@ func TestReaderCommands(t *testing.T) {
 		t.Fatalf("a script's /last: %q", got)
 	}
 	out = nil
-	c.Do(func(*gtfparser.Interp) { c.capture = &out; c.keyboardKeys("/last 2"); c.afterTask() })
-	c.Do(func(*gtfparser.Interp) { c.keyboardKeys("\r"); c.afterTask(); c.capture = nil })
+	c.Do(func(*tfe.Interp) { c.capture = &out; c.keyboardKeys("/last 2"); c.afterTask() })
+	c.Do(func(*tfe.Interp) { c.keyboardKeys("\r"); c.afterTask(); c.capture = nil })
 	if got := strings.Join(out, "|"); got != "two|three" {
 		t.Fatalf("last 2: %q (screen %s)", got, tt.bytes())
 	}
@@ -325,7 +325,7 @@ func TestReaderDialogsArePlain(t *testing.T) {
 	c, _, _ := newReaderClient(t, "on")
 	var out []string
 	var v1, v2 int64
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		c.capture = &out
 		v1 = int64(c.openNamedDialog("worlds-add", "").Int())
 		in.Exec("/addworld Cave cave.example.org 4201")

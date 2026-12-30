@@ -4,9 +4,9 @@
 package client
 
 import (
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/line"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
 
@@ -37,14 +37,14 @@ func (c *Client) contextsInit() {
 		TF:       func(j *core.LineJob, done func(any)) { done(c.lineTF(j.Line.(*recvLine))) },
 		World: func(j *core.LineJob, done func(any)) {
 			l := j.Line.(*recvLine)
-			done(c.luaLine(j.World, l.plain, l.cells, j.TF.(*gtfparser.LineResult).Gag))
+			done(c.luaLine(j.World, l.plain, l.cells, j.TF.(*tfe.LineResult).Gag))
 		},
 		Commit: func(j *core.LineJob) {
 			var lr luaResult
 			if j.Final != nil {
 				lr = j.Final.(luaResult)
 			}
-			c.lineCommit(j.Line.(*recvLine), j.TF.(*gtfparser.LineResult), lr)
+			c.lineCommit(j.Line.(*recvLine), j.TF.(*tfe.LineResult), lr)
 		},
 	}, core.LineSequencerOptions{
 		Contexts: cs,

@@ -5,7 +5,7 @@ package client
 import (
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/wm"
 	"github.com/waypointmu/wpmu/internal/layout"
@@ -16,12 +16,12 @@ import (
 func TestLuaElementWindowAndDrag(t *testing.T) {
 	c, _, _ := luaClient(t)
 	var out string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/lua local ok, err = wpmu.ui.el.create("adjustable", "adj", {x = "10c", y = "3c", width = "20c", height = "6c", label = "Adj"}); wpmu.echo("created " .. tostring(ok) .. " " .. tostring(err))`)
 	})
 	var pl wm.Placement
 	var found bool
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		m := c.js.wms["w"]
 		if m == nil {
 			out = "no window manager"
@@ -45,7 +45,7 @@ func TestLuaElementWindowAndDrag(t *testing.T) {
 		t.Skipf("the adjustable is %s, not a float: nothing to drag", pl.Surface)
 	}
 	x, y := int(pl.Box.X)+3, int(pl.Box.Y) // its title row
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.setFg(c.sessionOf("w"))
 		if !c.elMouse(0, x, y, false) {
 			t.Errorf("a press on the title did not start a drag (box %+v)", pl.Box)
@@ -55,7 +55,7 @@ func TestLuaElementWindowAndDrag(t *testing.T) {
 		c.elMouse(0, x+4, y+2, true)
 	})
 	var moved wm.Placement
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		a, _ := c.js.wms["w"].Arrange(tuiHead)
 		for _, p := range a.Windows {
 			if p.Window == pl.Window {

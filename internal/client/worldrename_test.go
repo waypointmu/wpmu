@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/ui/wm"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
@@ -30,7 +30,7 @@ func renameRig(t *testing.T) (*Client, *vt.Screen, *nettest.Server) {
 		t.Fatal(err)
 	}
 	t.Cleanup(c.Close)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld -Ttiny w w.example 4000")
 		in.Exec("/connect w")
 	})
@@ -48,7 +48,7 @@ func TestRenameConnectedWorld(t *testing.T) {
 	var before *Session
 	var pmgr *perm.Manager
 	pkgPrincipal := perm.Principal{Kind: perm.WorldPkg, ID: "mapper", World: "w", Hash: "ed25519:K"}
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		before = c.sess("w")
 		in.Exec("/worldset w ui_place=deny")
 		_ = os.MkdirAll(c.pkgManager().DataDir("w", "mapper"), 0o700)
@@ -61,12 +61,12 @@ func TestRenameConnectedWorld(t *testing.T) {
 		p.DockTo("client/devtools", "right", wm.Depth{Frac: 0.4})
 		_ = wm.SaveProfile(c.layoutsPath("w"), "w", wm.DefaultProfile, "tui", p, nil, time.Now())
 	})
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/renameworld w haven") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/renameworld w haven") })
 
 	var s *Session
 	var oldThere bool
 	var world, fg string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		s, oldThere = c.sess("haven"), c.sess("w") != nil
 		world = in.Exec("/test fg_world()").String()
 		fg = c.fg().World.Name
@@ -75,14 +75,14 @@ func TestRenameConnectedWorld(t *testing.T) {
 		t.Fatalf("session after the rename: %p (was %p), old there %v, fg %q, fg_world %q", s, before, oldThere, fg, world)
 	}
 	// the connection is the same one: it still sends and receives
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/send look") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/send look") })
 	srv.Expect([]byte("look\r\n"))
 	srv.Send([]byte("hello after\r\n"))
 	waitScreen(t, c, scr, "hello after")
 
 	// scrollback: one buffer under the new name, with the lines from before
 	var texts []string
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		_ = c.bf.st.Flush()
 		recs, _ := c.bf.st.Tail("haven", 50)
 		for _, r := range recs {
@@ -94,7 +94,7 @@ func TestRenameConnectedWorld(t *testing.T) {
 		t.Fatalf("scrollback under the new name: %q", texts)
 	}
 	// settings, package data, grants, layouts
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if v, _ := c.ws.book.Setting("haven", "ui_place"); v != "deny" {
 			t.Errorf("worldset did not move: %q", v)
 		}
@@ -119,7 +119,7 @@ func TestRenameConnectedWorld(t *testing.T) {
 		t.Errorf("worldsets.tf:\n%s", b)
 	}
 	var n int64
-	c.Do(func(in *gtfparser.Interp) { n = in.Exec("/renameworld haven haven2").Int() })
+	c.Do(func(in *tfe.Interp) { n = in.Exec("/renameworld haven haven2").Int() })
 	if n != 1 {
 		t.Fatal("a second rename failed")
 	}
@@ -128,16 +128,16 @@ func TestRenameConnectedWorld(t *testing.T) {
 // The world form renames a connected world (it used to refuse) and refuses a name another world has.
 func TestWorldFormRenamesConnectedWorld(t *testing.T) {
 	c, scr, srv := renameRig(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/visual on")
 		in.Exec("/addworld other o.example 1")
 	})
 	keys := func(ks ...string) {
 		for _, k := range ks {
-			c.Do(func(*gtfparser.Interp) { c.onKeys(k) })
+			c.Do(func(*tfe.Interp) { c.onKeys(k) })
 		}
 	}
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		w, _ := c.in.World("w")
 		c.openWorldForm(&w)
 	})
@@ -152,8 +152,8 @@ func TestWorldFormRenamesConnectedWorld(t *testing.T) {
 		t.Fatalf("form still open (%q):\n%s", got, scr.Text())
 	}
 	var ok bool
-	var w gtfparser.WorldInfo
-	c.Do(func(in *gtfparser.Interp) {
+	var w tfe.WorldInfo
+	c.Do(func(in *tfe.Interp) {
 		ok = c.sess("renamed") != nil
 		w, _ = in.World("renamed")
 	})
@@ -176,31 +176,31 @@ func TestWorldFormType(t *testing.T) {
 	keys("\t", "\t") // Other type, then Game type
 	for i := 0; i < 30; i++ {
 		var gt string
-		c.Do(func(*gtfparser.Interp) { gt = c.dlg.field("Game type").choice() })
+		c.Do(func(*tfe.Interp) { gt = c.dlg.field("Game type").choice() })
 		if gt == "pennmush" {
 			break
 		}
 		keys("\x1b[C")
 	}
 	var typ string
-	c.Do(func(*gtfparser.Interp) { typ = formTFType(c.dlg) })
+	c.Do(func(*tfe.Interp) { typ = formTFType(c.dlg) })
 	if typ != "tiny.mush" {
 		t.Fatalf("type from game type pennmush: %q", typ)
 	}
 	// Other...: a type of one's own
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		f := c.dlg.field("Type")
 		f.ci = len(f.choices) - 1
 		c.dlg.field("Other type").set("tiny.mush.custom")
 	})
 	keys("\r")
-	var w gtfparser.WorldInfo
-	c.Do(func(in *gtfparser.Interp) { w, _ = in.World("Mush") })
+	var w tfe.WorldInfo
+	c.Do(func(in *tfe.Interp) { w, _ = in.World("Mush") })
 	if w.Type != "tiny.mush.custom" {
 		t.Fatalf("custom type %q", w.Type)
 	}
 	// editing keeps a custom type in Other type
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.openWorldForm(&w)
 		if c.dlg.field("Type").choice() != tfTypeOther || c.dlg.field("Other type").value() != "tiny.mush.custom" {
 			t.Errorf("edit form: %q %q", c.dlg.field("Type").choice(), c.dlg.field("Other type").value())
@@ -213,7 +213,7 @@ func TestDialogNoteWraps(t *testing.T) {
 	c, keys, screen := dlgClient(t)
 	keys("/addworld", "\r")
 	msg := "This is a long message that does not fit on one line of the dialog, so it has to wrap onto the next line."
-	c.Do(func(*gtfparser.Interp) { c.dlg.setNote(msg, true); c.dlgRefresh() })
+	c.Do(func(*tfe.Interp) { c.dlg.setNote(msg, true); c.dlgRefresh() })
 	if s := screen(); !strings.Contains(s, "wrap onto the next line.") {
 		t.Fatalf("note cut:\n%s", s)
 	}
@@ -223,7 +223,7 @@ func TestDialogNoteWraps(t *testing.T) {
 // session.state brings the new name, the attachment and the stream go on.
 func TestRenameSeenByAttachedDisplay(t *testing.T) {
 	c, scr, d := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -239,7 +239,7 @@ func TestRenameSeenByAttachedDisplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	readUntil(t, pc, func(l string) bool { return l == "game:Welcome" })
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/renameworld w haven") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/renameworld w haven") })
 	deadline := time.After(5 * time.Second)
 	for renamed := false; !renamed; {
 		select {
@@ -263,7 +263,7 @@ func TestRenameSeenByAttachedDisplay(t *testing.T) {
 func TestWorldRenamedHook(t *testing.T) {
 	c, _, _ := renameRig(t)
 	var got string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/def -hWORLD_RENAMED wr = /set renamed=%{*} $[fg_world()]")
 		in.Exec("/renameworld w haven")
 		got = in.Var("renamed")

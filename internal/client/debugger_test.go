@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	gtf "github.com/waypointmu/gtfparser2/engine"
 	"github.com/waypointmu/waypointmu/debug"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/display"
@@ -19,42 +19,59 @@ import (
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/swp/auth"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // The TF trace and TF logpoints, through /devtools, print in the game window.
 func TestDevtoolsTFTraceAndLogpoint(t *testing.T) {
 	c, scr, _ := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/def heal = /let n=%1%; /echo healing %n%; /return n")
 		in.Exec("/devtools trace on tf.macro")
 		in.Exec("/heal 7")
 		in.Exec("/devtools trace off")
 		in.Exec("/devtools log tf:macro/heal:2 n is %n")
 		in.Exec("/devtools break -c return")
-		in.Exec("/heal 9")
+		in.Engine().Exec("/heal 9", gtf.Source{}) // a run that cannot be held
 	})
 	waitScreen(t, c, scr, "trace > heal 7")
 	waitScreen(t, c, scr, "trace < heal")
 	waitScreen(t, c, scr, "[logpoint] tf tf:macro/heal statement 2 (heal): n is 9")
 	waitScreen(t, c, scr, "[would pause] tf tf:macro/heal statement 3")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/devtools breaks") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/devtools breaks") })
 	waitScreen(t, c, scr, "bp2 TF command /return")
+	// a run the queue started is held at the breakpoint until it is continued
+	c.Do(func(in *tfe.Interp) { in.Exec("/heal 11") })
+	waitScreen(t, c, scr, "paused (breakpoint)")
+	held := func() (p bool) {
+		c.Do(func(in *tfe.Interp) { p = in.Engine().Debugger().Paused() })
+		return
+	}
+	if !held() {
+		t.Fatal("the run is not held")
+	}
+	for i := 0; held() && i < 5; i++ { // "-c return" also stops in the library's /echo
+		c.Do(func(*tfe.Interp) { c.onKeys("/devtools cont\r") }) // typed, as the player does
+	}
+	if held() {
+		t.Fatal("/devtools cont, typed while held, did not let the run go on")
+	}
 }
 
 // A Lua breakpoint pauses the run (suspended); /devtools next steps and cont goes on.
 func TestDevtoolsLuaPauseAndStop(t *testing.T) {
 	c, scr, _ := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/lua dbgf = function() local a = 1\n a = a + 1\n wpmu.tf('/echo step ' .. a)\n return a end")
 		in.Exec("/devtools break -f dbgf")
 		in.Exec("/lua dbgf()")
 	})
 	waitScreen(t, c, scr, "paused (breakpoint)")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/devtools contexts") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/devtools contexts") })
 	waitScreen(t, c, scr, "user")
 	// the Sources panel shows the paused frame with its source and the paused line
 	var text string
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		v := &dtView{}
 		var b strings.Builder
 		for _, r := range c.sourcesRows(v) {
@@ -67,7 +84,7 @@ func TestDevtoolsLuaPauseAndStop(t *testing.T) {
 			t.Errorf("Sources lacks %q:\n%s", want, text)
 		}
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/devtools stop") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/devtools stop") })
 	waitScreen(t, c, scr, "stopped 1 script run")
 	if strings.Contains(scr.Text(), "step 2") {
 		t.Fatal("a stopped run went on")
@@ -77,11 +94,11 @@ func TestDevtoolsLuaPauseAndStop(t *testing.T) {
 // Ctrl-\ stops a script that holds the loop.
 func TestCtrlBackslashStopsBusyScript(t *testing.T) {
 	c, scr, _ := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/set script_deadline=60000")
 		in.Exec("/set lua_max_instructions=0")
 	})
-	go c.Post(func(in *gtfparser.Interp) { in.Exec("/lua while true do end") })
+	go c.Post(func(in *tfe.Interp) { in.Exec("/lua while true do end") })
 	deadline := time.Now().Add(10 * time.Second)
 	for !c.stopKey([]byte{0x1c}) {
 		if time.Now().After(deadline) {
@@ -116,8 +133,10 @@ func dbgLink(t *testing.T, c *Client, role string, rec *dbgLinkRec) *remote.Link
 	caps := display.GUICaps(120, 40, false)
 	var link *remote.Link
 	gh := gui.NewHead(gui.Options{ID: head.ID("dbg-" + role), Emit: gui.EmitFunc(func(string, any) {}), Input: func(in head.Input) { link.Input(in) }})
-	link = remote.NewLink(remote.LinkConfig{URL: "wss://" + v(c, "squatter_addr"), Key: key, PairCode: pairCode(t, c, role),
-		DeviceName: "dbg-" + role, Fingerprint: v(c, "squatter_fingerprint"), Sink: gh, Display: &caps, OnDevtools: rec.on})
+	if err := pairKey("wss://"+v(c, "squatter_addr"), key, pairCode(t, c, role), "dbg"); err != nil {
+		t.Fatal(err)
+	}
+	link = remote.NewLink(remote.LinkConfig{URL: "wss://" + v(c, "squatter_addr"), Key: key, DeviceName: "dbg-" + role, Fingerprint: v(c, "squatter_fingerprint"), Sink: gh, Display: &caps, OnDevtools: rec.on})
 	t.Cleanup(link.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -142,15 +161,20 @@ func remoteCall(t *testing.T, l *remote.Link, rec *dbgLinkRec, id int64, method 
 	return ans
 }
 
-// Remote debugging is offered only while %devtools_remote allows it, and only to the heads it
-// names; evaluation from a remote DevTools runs on this host.
+// Remote debugging is offered only while the host's policy allows it, and only to the heads it
+// names; a script cannot set the policy; evaluation from a remote DevTools runs on this host.
 func TestDevtoolsRemotePermissions(t *testing.T) {
 	c, _, _ := squatClient(t)
 	off := dbgLink(t, c, "admin", &dbgLinkRec{})
 	if slices.Contains(off.Info().Features, remote.FeatDevtools) {
-		t.Fatal("devtools offered with devtools_remote off")
+		t.Fatal("devtools offered with the policy off")
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/set devtools_remote=admin"); c.debugPoll() })
+	// a script cannot open it
+	c.Do(func(in *tfe.Interp) { in.Exec("/set devtools_remote=admin") })
+	if l := dbgLink(t, c, "admin", &dbgLinkRec{}); slices.Contains(l.Info().Features, remote.FeatDevtools) {
+		t.Fatal("a script variable offered devtools")
+	}
+	c.cfg.DevtoolsRemote = debug.PolicyAdmin // as --devtools-remote=admin starts it
 
 	rec := &dbgLinkRec{}
 	adm := dbgLink(t, c, "admin", rec)
@@ -177,7 +201,7 @@ func TestDevtoolsRemotePermissions(t *testing.T) {
 // sandbox that never opens the debug library at all, waypointmu lang/lua sandbox.go).
 func TestScriptsCannotReachTheDebugger(t *testing.T) {
 	c, scr, _ := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/lua dbgok = (debug == nil or debug.sethook == nil) and wpmu.debug == nil and wpmu.devtools == nil")
 		in.Exec("/devtools eval lua \"dbg-sandbox=\" .. tostring(dbgok)")
 	})

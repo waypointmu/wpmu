@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // Nothing but the line the player submitted at the keyboard may raise what code may do.
@@ -15,7 +15,7 @@ func TestOnlyTheKeyboardMayGiveTrust(t *testing.T) {
 	c, srv, scr := luaClient(t)
 	refusals := func() int {
 		n := 0
-		c.Do(func(*gtfparser.Interp) {
+		c.Do(func(*tfe.Interp) {
 			sb := c.sessionOf("w").scr.SB
 			for i := range sb.Logical() {
 				var b strings.Builder
@@ -30,14 +30,14 @@ func TestOnlyTheKeyboardMayGiveTrust(t *testing.T) {
 		return n
 	}
 	exec := func(lines ...string) {
-		c.Do(func(in *gtfparser.Interp) {
+		c.Do(func(in *tfe.Interp) {
 			for _, l := range lines {
 				in.Exec(l)
 			}
 		})
 	}
 	typed := func(s string) {
-		c.Do(func(*gtfparser.Interp) { c.keyboardKeys(s); c.afterTask() })
+		c.Do(func(*tfe.Interp) { c.keyboardKeys(s); c.afterTask() })
 	}
 	const cmd = "/package developer on"
 	exec("/def m = "+cmd, "/def -t'zap*' zap = "+cmd, "/def -b'^G' g = "+cmd,
@@ -48,7 +48,7 @@ func TestOnlyTheKeyboardMayGiveTrust(t *testing.T) {
 		"a macro the player names":              func() { typed("/m\r") },
 		"/eval typed":                           func() { typed("/eval " + cmd + "\r") },
 		"a trigger on game text":                func() { srv.Send([]byte("zap\r\n")) },
-		"a hook":                                func() { c.Do(func(in *gtfparser.Interp) { in.FireHookArgs("RESIZE", "1", "1") }) },
+		"a hook":                                func() { c.Do(func(in *tfe.Interp) { in.FireHookArgs("RESIZE", "1", "1") }) },
 		"a key binding":                         func() { typed("\x07") },
 		"a binding that fills the line and submits it": func() { typed("\x14") },
 		"a timer":      func() { exec("/repeat -0.02 1 " + cmd) },
@@ -72,7 +72,7 @@ func TestOnlyTheKeyboardMayGiveTrust(t *testing.T) {
 		}
 	}
 	var dev, asked bool
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		dev = c.pkgManager().Developer()
 		_, asked = c.Packages().Pending("w")
 	})
@@ -81,21 +81,21 @@ func TestOnlyTheKeyboardMayGiveTrust(t *testing.T) {
 	}
 	before := refusals()
 	typed(cmd + "\r")
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		q, ok := c.Packages().Pending("w")
 		if !ok || q.Name != "developer" {
 			t.Errorf("the typed line did not ask: %+v %v", q, ok)
 		}
 	})
 	typed("/package yes\r")
-	c.Do(func(*gtfparser.Interp) { dev = c.pkgManager().Developer() })
+	c.Do(func(*tfe.Interp) { dev = c.pkgManager().Developer() })
 	if !dev || refusals() != before {
 		t.Fatalf("typed by the player: developer %v, refusals %d\n%s", dev, refusals()-before, scr.Text())
 	}
 }
 
 // asTyped runs a line as the player's own (what the keyboard path does).
-func asTyped(c *Client, in *gtfparser.Interp, line string) {
+func asTyped(c *Client, in *tfe.Interp, line string) {
 	c.kbLine = line
 	defer func() { c.kbLine = "" }()
 	in.Exec(line)

@@ -4,13 +4,17 @@
 package squatter
 
 import (
+	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/waypointmu/waypointmu/swp/wire"
 )
 
 // Variable names (ordinary tf variables, set in the rc file or with /set).
@@ -35,6 +39,9 @@ const (
 	VarWorldSave   = "squatter_world_save"
 	VarLocal       = "squatter_local"
 	VarZlink       = "squatter_zlink" // off|on: offer compression of large frames to clients that ask for it (wire feature "zlink")
+	// behind a TLS proxy, or with a certificate the clients' systems trust: the address clients use
+	VarPublicURL      = "squatter_public_url"
+	VarTrustedProxies = "squatter_trusted_proxies" // addresses or prefixes whose X-Forwarded-For is believed
 
 	// output variables, written by the squatter (never read back)
 	VarState       = "squatter_state"
@@ -46,7 +53,7 @@ const (
 
 // ConfigVars are the configuration variables, in the order /squatter status shows them.
 var ConfigVars = []string{VarEnabled, VarPort, VarBind, VarName, VarDir, VarKind, VarTLS, VarCert, VarKey,
-	VarScrollback, VarMaxClients, VarMaxSessions, VarPairTTL, VarPairRole, VarCommands, VarGTF, VarNAWS, VarWorldSave, VarLocal, VarZlink}
+	VarScrollback, VarMaxClients, VarMaxSessions, VarPairTTL, VarPairRole, VarCommands, VarGTF, VarNAWS, VarWorldSave, VarLocal, VarZlink, VarPublicURL, VarTrustedProxies}
 
 // Defaults.
 const (
@@ -55,7 +62,7 @@ const (
 	DefaultScrollback  = 20000
 	DefaultMaxClients  = 8
 	DefaultMaxSessions = 32
-	DefaultPairTTL     = 10 * time.Minute
+	DefaultPairTTL     = 5 * time.Minute
 	DefaultPairRole    = "admin"
 )
 
@@ -80,25 +87,27 @@ type Config struct {
 	// PortExplicit says squatter_port was set (by the user or an administrator): then exactly that
 	// port is used or the squatter does not start. Otherwise Port is only a default: when another
 	// account on the machine already has it, a free one is used, and remembered for next time.
-	PortExplicit bool
-	Bind         string
-	Name         string
-	Dir          string
-	Kind         string
-	TLS          bool
-	CertFile     string
-	KeyFile      string
-	Scrollback   int
-	MaxClients   int
-	MaxSessions  int
-	PairTTL      time.Duration
-	PairRole     string
-	Commands     bool
-	GTF          bool   // negotiate the gtf extension (docs/SWP-GTF.md)
-	NAWS         string // NAWSActive, NAWSMin, NAWSMax or NAWSLocal
-	WorldSave    bool   // save the world file after a peer changed a world
-	Zlink        bool   // announce wire feature "zlink": clients that offer it get large frames compressed (default off)
-	Local        bool   // opt-in: also forward the client's own text (messages, script errors, script output, /recall) as system lines (default off: relay-local output stays local; terminal notes never go)
+	PortExplicit   bool
+	Bind           string
+	Name           string
+	Dir            string
+	Kind           string
+	TLS            bool
+	CertFile       string
+	KeyFile        string
+	Scrollback     int
+	MaxClients     int
+	MaxSessions    int
+	PairTTL        time.Duration
+	PairRole       string
+	Commands       bool
+	PublicURL      string // wss://name/path clients reach this relay at, through a proxy or not ("" none)
+	TrustedProxies string // comma-separated addresses or CIDR prefixes
+	GTF            bool   // negotiate the gtf extension (docs/SWP-GTF.md)
+	NAWS           string // NAWSActive, NAWSMin, NAWSMax or NAWSLocal
+	WorldSave      bool   // save the world file after a peer changed a world
+	Zlink          bool   // announce wire feature "zlink": clients that offer it get large frames compressed (default off)
+	Local          bool   // opt-in: also forward the client's own text (messages, script errors, script output, /recall) as system lines (default off: relay-local output stays local; terminal notes never go)
 }
 
 // DataDir is wpmu's data folder for a home folder; the squatter keeps its state in squatter/ there.
@@ -202,6 +211,20 @@ func ConfigFromVars(get func(string) string, home string) (Config, []string) {
 			warn = append(warn, fmt.Sprintf("%s: %q is not viewer, operator or admin; keeping %s", VarPairRole, v, c.PairRole))
 		}
 	}
+	if v := strings.TrimSpace(get(VarPublicURL)); v != "" {
+		if _, err := wire.HostBinding(v); err != nil {
+			warn = append(warn, fmt.Sprintf("%s: %q is not a wss:// address; ignored", VarPublicURL, v))
+		} else {
+			c.PublicURL = v
+		}
+	}
+	if v := strings.TrimSpace(get(VarTrustedProxies)); v != "" {
+		if _, err := proxyPrefixes(v); err != nil {
+			warn = append(warn, fmt.Sprintf("%s: %v; ignored", VarTrustedProxies, err))
+		} else {
+			c.TrustedProxies = v
+		}
+	}
 	boolVar(VarCommands, &c.Commands)
 	boolVar(VarGTF, &c.GTF)
 	boolVar(VarWorldSave, &c.WorldSave)
@@ -222,6 +245,43 @@ func ConfigFromVars(get func(string) string, home string) (Config, []string) {
 		}
 	}
 	return c, warn
+}
+
+// proxyPrefixes reads squatter_trusted_proxies.
+func proxyPrefixes(list string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for _, f := range strings.FieldsFunc(list, func(r rune) bool { return r == ',' || r == ' ' }) {
+		if p, err := netip.ParsePrefix(f); err == nil {
+			out = append(out, p)
+			continue
+		}
+		a, err := netip.ParseAddr(f)
+		if err != nil {
+			return nil, fmt.Errorf("%q is not an address or a prefix", f)
+		}
+		out = append(out, netip.PrefixFrom(a, a.BitLen()))
+	}
+	return out, nil
+}
+
+// ParsePairArgs reads what /relay pair and wpmu --pair take: [viewer|operator|admin] [time], in
+// either order. A time is like 90s, 5m or 1h. "" and 0 are the configured role and time.
+func ParsePairArgs(args []string) (role string, ttl time.Duration, err error) {
+	bad := errors.New("usage: [viewer|operator|admin] [time, like 90s, 5m or 1h]")
+	for _, a := range args {
+		a = strings.ToLower(a)
+		if d, derr := time.ParseDuration(a); derr == nil {
+			if ttl != 0 || d < 10*time.Second || d > 7*24*time.Hour {
+				return "", 0, errors.New("a code lasts from 10s to 168h")
+			}
+			ttl = d
+		} else if role == "" && ValidRole(a) {
+			role = a
+		} else {
+			return "", 0, bad
+		}
+	}
+	return role, ttl, nil
 }
 
 // ValidRole reports whether r is a device role.

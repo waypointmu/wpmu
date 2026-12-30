@@ -6,14 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // A Mudlet script's addon command is listed by /commands, runs with /command (its handler gets
 // sysCommandClicked), and is refused when commands_user says deny.
 func TestAddonCommandsInWpmu(t *testing.T) {
 	c, srv, scr := luaClient(t, `/set mudlet_lua_dir=`+pinnedMudletLua(t))
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/worldset w lua_mode=mudlet`)
 		in.Exec(`/lua registerAnonymousEventHandler("sysCommandClicked", function(_, id) echo("clicked " .. id .. "\n") end)`)
 		in.Exec(`/lua cmdId = addCommand{name = "Say hello", menuPath = "Greetings"}`)
@@ -26,7 +26,7 @@ func TestAddonCommandsInWpmu(t *testing.T) {
 	if !strings.Contains(text, "Greetings > Say hello") || !strings.Contains(text, "from your scripts") {
 		t.Fatalf("/commands did not list the command:\n%s", scr.Dump())
 	}
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/set commands_user=deny`)
 		in.Exec(`/lua local id, msg = addCommand{name = "Nope"}; echo("refused: " .. tostring(msg) .. "\n")`)
 	})

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/gpcell"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/ui"
@@ -49,7 +49,7 @@ type installCard struct {
 // goroutine, some just before work that holds it, so the card is painted at once.
 func (c *Client) pkgStep(ev mpkg.StepEvent) {
 	if !c.run.OnLoop() {
-		c.Post(func(*gtfparser.Interp) { c.pkgStep(ev) })
+		c.Post(func(*tfe.Interp) { c.pkgStep(ev) })
 		return
 	}
 	k := &c.card
@@ -239,7 +239,7 @@ func (c *Client) cardSyncSurface() {
 	if k := &c.card; !k.finished && !k.ticking {
 		k.ticking = true
 		time.AfterFunc(cardTick, func() {
-			c.Post(func(*gtfparser.Interp) { c.card.ticking = false; c.scheduleRender() })
+			c.Post(func(*tfe.Interp) { c.card.ticking = false; c.scheduleRender() })
 		})
 	}
 }

@@ -10,9 +10,9 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/diaglog"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // The diagnostics log (waypointmu docs/design/20-bug-reports.md, "The diagnostics log"): wpmu
@@ -92,11 +92,11 @@ func (c *Client) diagEnded(s *Session) {
 }
 
 // /diaglog [status|open|clear|tail [N]|level [<level>]]
-func (c *Client) cmdDiaglog(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdDiaglog(_ *tfe.Interp, args string) tfe.Value {
 	l := c.diag()
 	if l == nil {
 		c.echoLine("% diaglog: this wpmu was started without a diagnostics log")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	ok := diaglog.Command(l, args, diaglog.Host{
 		Echo: c.echoLine,

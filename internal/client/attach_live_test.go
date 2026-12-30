@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/swp/auth"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -44,8 +44,10 @@ func newGUIProbe(t *testing.T, eng *Client, role, name string) *guiProbe {
 	}), Input: func(in head.Input) { p.link.Input(in) }, OnResync: func(string) { p.link.ModelGet() }})
 	key, _ := auth.GenerateKey()
 	caps := display.GUICaps(140, 45, false)
-	p.link = remote.NewLink(remote.LinkConfig{URL: "wss://" + v(eng, "squatter_addr"), Key: key, PairCode: pairCode(t, eng, role),
-		DeviceName: name, Fingerprint: v(eng, "squatter_fingerprint"), Sink: p.gh, Display: &caps})
+	if err := pairKey("wss://"+v(eng, "squatter_addr"), key, pairCode(t, eng, role), name); err != nil {
+		t.Fatal(err)
+	}
+	p.link = remote.NewLink(remote.LinkConfig{URL: "wss://" + v(eng, "squatter_addr"), Key: key, DeviceName: name, Fingerprint: v(eng, "squatter_fingerprint"), Sink: p.gh, Display: &caps})
 	t.Cleanup(p.link.Close)
 	return p
 }
@@ -92,7 +94,7 @@ func TestHeadlessAttachLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(eng.Close)
-	eng.Do(func(in *gtfparser.Interp) {
+	eng.Do(func(in *tfe.Interp) {
 		in.Exec("/set squatter_port=0")
 		in.Exec("/set squatter_bind=127.0.0.1")
 		in.Exec("/set squatter_dir=" + home + "/sq")
@@ -104,7 +106,7 @@ func TestHeadlessAttachLive(t *testing.T) {
 	})
 	waitFor(t, "squatter listening", 10*time.Second, func() bool { return v(eng, "squatter_state") == "listening" })
 	time.Sleep(1500 * time.Millisecond)
-	eng.Do(func(in *gtfparser.Interp) { in.Exec("/send -wlive connect " + login) })
+	eng.Do(func(in *tfe.Interp) { in.Exec("/send -wlive connect " + login) })
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -123,10 +125,10 @@ func TestHeadlessAttachLive(t *testing.T) {
 	if n := a.link.Suspend(ctx); n != 1 {
 		t.Fatalf("suspend detached %d", n)
 	}
-	eng.Do(func(in *gtfparser.Interp) { in.Exec("/send -wlive say while head A was away") })
+	eng.Do(func(in *tfe.Interp) { in.Exec("/send -wlive say while head A was away") })
 	waitFor(t, "the engine's session still running", 15*time.Second, func() bool {
 		ok := false
-		eng.Do(func(*gtfparser.Interp) { s := eng.sess("live"); ok = s != nil && s.open() })
+		eng.Do(func(*tfe.Interp) { s := eng.sess("live"); ok = s != nil && s.open() })
 		return ok
 	})
 	time.Sleep(2 * time.Second)
@@ -154,7 +156,7 @@ func TestHeadlessAttachLive(t *testing.T) {
 	}
 	b.link.Close()
 	a.link.Close()
-	eng.Do(func(*gtfparser.Interp) {
+	eng.Do(func(*tfe.Interp) {
 		if s := eng.sess("live"); s == nil || !s.open() {
 			t.Error("the session ended when the heads left")
 		}

@@ -14,10 +14,10 @@ import (
 	"time"
 
 	"github.com/waypointmu/gmcpkg"
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
 	"github.com/waypointmu/waypointmu/pkg/stdtest"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -37,7 +37,7 @@ func TestStagingCairnWidgets(t *testing.T) {
 	r.srv.Expect([]byte("rest\r\n"))
 	waitScreen(t, r.c, r.scr, "resting (compiled layout)")
 	r.disable("TAKE HIT")
-	r.c.Do(func(*gtfparser.Interp) { r.c.Packages().Package("w", "-e "+r.id) })
+	r.c.Do(func(*tfe.Interp) { r.c.Packages().Package("w", "-e "+r.id) })
 	waitScreen(t, r.c, r.scr, "TAKE HIT")
 }
 
@@ -72,7 +72,7 @@ func (r widgetRun) click(label string) {
 	for y, line := range strings.Split(r.scr.Text(), "\n") {
 		if i := strings.Index(line, label); i >= 0 {
 			x := len([]rune(line[:i]))
-			r.c.Do(func(*gtfparser.Interp) {
+			r.c.Do(func(*tfe.Interp) {
 				r.c.onKeys(fmt.Sprintf("\x1b[<0;%d;%dM\x1b[<0;%d;%dm", x+2, y+1, x+2, y+1))
 			})
 			return
@@ -84,14 +84,14 @@ func (r widgetRun) click(label string) {
 // disable switches the package off: its window and everything it made go.
 func (r widgetRun) disable(gone string) {
 	r.t.Helper()
-	r.c.Do(func(*gtfparser.Interp) { r.c.Packages().Package("w", "-d "+r.id) })
+	r.c.Do(func(*tfe.Interp) { r.c.Packages().Package("w", "-d "+r.id) })
 	for i := 0; i < 50 && strings.Contains(r.dump(), "│"); i++ {
 		time.Sleep(50 * time.Millisecond)
 	}
 	if strings.Contains(r.scr.Text(), "│") {
 		r.t.Fatalf("a window stayed after switching the package off:\n%s", r.scr.Dump())
 	}
-	r.c.Do(func(*gtfparser.Interp) {
+	r.c.Do(func(*tfe.Interp) {
 		if n := len(r.c.js.wms["w"].Windows("")); n != 1 {
 			r.t.Errorf("%d windows left, want only the console", n)
 		}
@@ -133,9 +133,9 @@ func installWidgets(t *testing.T, env string) widgetRun {
 	}
 	file := stdtest.File(t, key, "widgets.mudcpk", manifest, files)
 	c, srv, scr := luaClient(t)
-	c.Do(func(*gtfparser.Interp) { c.Packages().Package("w", `install "`+file+`"`) })
+	c.Do(func(*tfe.Interp) { c.Packages().Package("w", `install "`+file+`"`) })
 	waitScreen(t, c, scr, "/package yes")
-	c.Do(func(*gtfparser.Interp) { c.Packages().Package("w", "yes") })
+	c.Do(func(*tfe.Interp) { c.Packages().Package("w", "yes") })
 	waitScreen(t, c, scr, "Installed "+m.ID)
 	return widgetRun{t, c, srv, scr, m.ID}
 }

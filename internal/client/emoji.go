@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/emoji"
 	gnet "github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // emoji.go is emoji shortcodes on the input line (docs/design/18-input-emoji-speech.md, A4): Tab
@@ -113,7 +113,7 @@ func (c *Client) emojiTab(s string) bool {
 }
 
 // /emoji [words] | /emoji -c <category> | /emoji pick
-func (c *Client) cmdEmoji(in *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdEmoji(in *tfe.Interp, args string) tfe.Value {
 	args = strings.TrimSpace(args)
 	if args == "pick" {
 		return c.cmdEmojiPick(in) // emojipick.go
@@ -124,7 +124,7 @@ func (c *Client) cmdEmoji(in *gtfparser.Interp, args string) gtfparser.Value {
 	if args == "" {
 		c.echoLine("% Emoji categories (/emoji -c <category>): " + strings.Join(emoji.Categories(), ", ") + ".")
 		c.echoLine("% Search with /emoji <words>; type :shortcode: or press Tab after :ab.")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	var es []emoji.Emoji
 	if rest, ok := strings.CutPrefix(args, "-c"); ok {
@@ -138,7 +138,7 @@ func (c *Client) cmdEmoji(in *gtfparser.Interp, args string) gtfparser.Value {
 		}
 		if cat == "" || want == "" {
 			c.echoLine("% /emoji: no category " + strings.TrimSpace(rest) + ".")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		for _, e := range emoji.All() {
 			if e.Category == cat {
@@ -150,7 +150,7 @@ func (c *Client) cmdEmoji(in *gtfparser.Interp, args string) gtfparser.Value {
 	}
 	if len(es) == 0 {
 		c.echoLine("% /emoji: nothing matches " + args + ".")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	const most = 40
 	for i, e := range es {
@@ -160,18 +160,18 @@ func (c *Client) cmdEmoji(in *gtfparser.Interp, args string) gtfparser.Value {
 		}
 		c.echoLine(fmt.Sprintf("%% %s :%s:  %s", e.Char, strings.Join(e.Codes, ": :"), e.Name))
 	}
-	return gtfparser.Int(int64(len(es)))
+	return tfe.Int(int64(len(es)))
 }
 
 // /emojitype [on|off] sets or shows the emojitype variable. A /worldset value still wins in its world.
-func (c *Client) cmdEmojitype(in *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdEmojitype(in *tfe.Interp, args string) tfe.Value {
 	switch v := strings.ToLower(strings.TrimSpace(args)); v {
 	case "":
 	case "on", "off":
 		in.SetVar(emojitypeVar, v)
 	default:
 		c.echoLine("% usage: /emojitype [on|off]")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	state := "off"
 	if c.emojitypeOn() {

@@ -6,8 +6,8 @@ package client
 import (
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 func TestHeadsLocalAndRemote(t *testing.T) {
@@ -17,12 +17,12 @@ func TestHeadsLocalAndRemote(t *testing.T) {
 		t.Fatalf("heads at start: %+v", hs)
 	}
 	h := &squatHost{c: c}
-	c.Do(func(*gtfparser.Interp) { h.HeadJoined("swp:7", "dev1", "Phone", "viewer") })
+	c.Do(func(*tfe.Interp) { h.HeadJoined("swp:7", "dev1", "Phone", "viewer") })
 	hs = c.Heads()
 	if len(hs) != 2 || hs[1].ID != "swp:7" || !hs[1].Remote || hs[1].Role != head.Viewer || hs[1].Name != "Phone" {
 		t.Fatalf("after join: %+v", hs)
 	}
-	c.Do(func(*gtfparser.Interp) { h.HeadLeft("swp:7", "disconnected") })
+	c.Do(func(*tfe.Interp) { h.HeadLeft("swp:7", "disconnected") })
 	if hs = c.Heads(); len(hs) != 1 {
 		t.Fatalf("after leave: %+v", hs)
 	}

@@ -15,12 +15,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/swp/auth"
+	"github.com/waypointmu/waypointmu/tfe"
 	wui "github.com/waypointmu/waypointmu/ui"
 )
 
@@ -117,8 +117,10 @@ func newPkgDisplay(t *testing.T, eng *Client, role, name string, yes bool) *pkgD
 		Input: func(in head.Input) { d.link.Input(in) }, OnResync: func(string) { d.link.ModelGet() }})
 	key, _ := auth.GenerateKey()
 	caps := display.GUICaps(140, 45, false)
-	d.link = remote.NewLink(remote.LinkConfig{URL: "wss://" + v(eng, "squatter_addr"), Key: key, PairCode: pairCode(t, eng, role),
-		DeviceName: name, Fingerprint: v(eng, "squatter_fingerprint"), Sink: d, Display: &caps})
+	if err := pairKey("wss://"+v(eng, "squatter_addr"), key, pairCode(t, eng, role), name); err != nil {
+		t.Fatal(err)
+	}
+	d.link = remote.NewLink(remote.LinkConfig{URL: "wss://" + v(eng, "squatter_addr"), Key: key, DeviceName: name, Fingerprint: v(eng, "squatter_fingerprint"), Sink: d, Display: &caps})
 	t.Cleanup(d.link.Close)
 	return d
 }
@@ -152,7 +154,7 @@ pkgLabel = Geyser.Label:new({name = "pkgLabel", x = 0, y = 0, width = 300, heigh
 // tree, and the engine's /package sees the same state. A viewer may list but not install.
 func TestAttachedDisplaySeesRelayPackages(t *testing.T) {
 	c, scr, d := squatClient(t, `/set mudlet_lua_dir=`+pinnedMudletLua(t))
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -187,7 +189,7 @@ func TestAttachedDisplaySeesRelayPackages(t *testing.T) {
 	if err := os.WriteFile(file, geyserPackage(t), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/package -w w install "+file) })
+	c.Do(func(in *tfe.Interp) { asTyped(c, in, "/package -w w install "+file) })
 	// the relay's own questions (the install consent, then which Lua library) are answered on the relay
 	answered := 0
 	deadline := time.Now().Add(10 * time.Second)
@@ -195,10 +197,10 @@ func TestAttachedDisplaySeesRelayPackages(t *testing.T) {
 		c.Flush()
 		if n := strings.Count(scr.Text(), "/package yes"); n > answered {
 			answered = n
-			c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/package yes") })
+			c.Do(func(in *tfe.Interp) { asTyped(c, in, "/package yes") })
 		}
 		var n int
-		c.Do(func(*gtfparser.Interp) { n = len(c.pkgManager().Owned("w", "geyserpkg")) })
+		c.Do(func(*tfe.Interp) { n = len(c.pkgManager().Owned("w", "geyserpkg")) })
 		if n > 0 {
 			break
 		}
@@ -210,7 +212,7 @@ func TestAttachedDisplaySeesRelayPackages(t *testing.T) {
 	}
 	var mudletOn bool
 	var owned map[string]int
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		mudletOn = c.ls != nil && c.ls.mudlet["w"] != nil
 		owned = c.pkgManager().Owned("w", "geyserpkg")
 	})
@@ -252,7 +254,7 @@ func TestAttachedDisplaySeesRelayPackages(t *testing.T) {
 	viewer.mu.Lock()
 	viewer.changed = nil
 	viewer.mu.Unlock()
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/package disable geyserpkg") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/package disable geyserpkg") })
 	waitFor(t, "pkg.changed after /package disable", 5*time.Second, func() bool { return viewer.sawChange("w") })
 	waitFor(t, "the label gone from the window", 10*time.Second, func() bool {
 		return !strings.Contains(op.mudletText("w"), "PACKAGE LABEL")
@@ -269,11 +271,11 @@ func TestAttachedDisplaySeesRelayPackages(t *testing.T) {
 // A world with a Mudlet package runs Mudlet mode unless its lua_mode says native.
 func TestPackageMudletModeFollowsPackages(t *testing.T) {
 	c, _, scr := luaClient(t, `/set mudlet_lua_dir=`+pinnedMudletLua(t))
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/lua x = 1`) // a native Lua state already runs
 	})
 	var mode string
-	c.Do(func(*gtfparser.Interp) { mode = c.luaMode("w") })
+	c.Do(func(*tfe.Interp) { mode = c.luaMode("w") })
 	if mode != "native" {
 		t.Fatalf("mode %q", mode)
 	}
@@ -282,22 +284,22 @@ func TestPackageMudletModeFollowsPackages(t *testing.T) {
 	if err := os.WriteFile(p, geyserPackage(t), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, `/package install `+p) })
+	c.Do(func(in *tfe.Interp) { asTyped(c, in, `/package install `+p) })
 	waitScreen(t, c, scr, "Install the Mudlet package")
-	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, `/package yes`) })
+	c.Do(func(in *tfe.Interp) { asTyped(c, in, `/package yes`) })
 	// which Lua library: Mudlet's, which is there (/set mudlet_lua_dir), recommended
 	waitScreen(t, c, scr, "was written for Mudlet")
 	waitScreen(t, c, scr, "(installed; recommended for Mudlet packages)")
-	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, `/package yes`) })
+	c.Do(func(in *tfe.Interp) { asTyped(c, in, `/package yes`) })
 	waitScreen(t, c, scr, "now runs Mudlet mode")
 	waitScreen(t, c, scr, "PACKAGE LABEL")
-	c.Do(func(*gtfparser.Interp) { mode = c.luaMode("w") })
+	c.Do(func(*tfe.Interp) { mode = c.luaMode("w") })
 	if mode != "mudlet" {
 		t.Fatalf("mode %q", mode)
 	}
 	// the player's own choice wins
-	c.Do(func(in *gtfparser.Interp) { in.Exec(`/worldset w lua_mode=native`) })
-	c.Do(func(*gtfparser.Interp) { mode = c.luaMode("w") })
+	c.Do(func(in *tfe.Interp) { in.Exec(`/worldset w lua_mode=native`) })
+	c.Do(func(*tfe.Interp) { mode = c.luaMode("w") })
 	if mode != "native" {
 		t.Fatalf("mode %q after /worldset", mode)
 	}

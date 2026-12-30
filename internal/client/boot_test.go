@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
 	"github.com/waypointmu/waypointmu/net/nettest"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -30,7 +30,7 @@ func newTestClientCfg(t *testing.T, extra Config) (*Client, *vt.Screen, Dialer) 
 	return c, scr, cfg.Dialer
 }
 
-// fakeCairnDir is a development copy of cairn-tf ($WPMU_SCRIPTLIBS/cairn-tf) whose terminal entry
+// fakeCairnDir is a development copy of cairn-gtf ($WPMU_SCRIPTLIBS/cairn-gtf) whose terminal entry
 // point defines a key binding (as cairn-kbbind.tf does) and finishes the start-up.
 func fakeCairnDir(t *testing.T) string {
 	t.Helper()
@@ -39,15 +39,15 @@ func fakeCairnDir(t *testing.T) string {
 	if err := os.MkdirAll(d, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(d, boot.Common), []byte("/set cairn_common=1\n"), 0o644)
-	os.WriteFile(filepath.Join(d, boot.EntryName("tui")), []byte("/eval /load -q %{wpmu_cairn}/"+boot.Common+"\n/def -i wpmu_boot_start = /wpmu_boot done\n/def -b'^Xn' = /winnav next\n/wpmu_boot_start\n"), 0o644)
+	os.WriteFile(filepath.Join(d, "common.tf"), []byte("/set cairn_common=1\n"), 0o644)
+	os.WriteFile(filepath.Join(d, boot.LibID+".tf"), []byte("/eval /load -q %{wpmu_cairn}/common.tf\n/def -i wpmu_boot_start = /wpmu_boot done\n/def -b'^Xn' = /winnav next\n/wpmu_boot_start\n"), 0o644)
 	return dev
 }
 
-// The compatibility gate (scripts/compat.py, make compat) must never load cairn-tf: its bindings
+// The compatibility gate (scripts/compat.py, make compat) must never load cairn-gtf: its bindings
 // take macro numbers, which renumber TF's own output against the gtf baseline (78 matches drop to
 // 62). The harness passes --no-stdlib; this test fails if that is ever dropped, and checks that
-// --no-stdlib keeps cairn-tf out even when it is installed where the harness points.
+// --no-stdlib keeps cairn-gtf out even when it is installed where the harness points.
 func TestCompatNeverLoadsCairn(t *testing.T) {
 	b, err := os.ReadFile("../../scripts/compat.py")
 	if err != nil {
@@ -64,21 +64,21 @@ func TestCompatNeverLoadsCairn(t *testing.T) {
 	}
 
 	t.Setenv("WPMU_SCRIPTLIBS", fakeCairnDir(t))
-	c, _, _ := newTestClientCfg(t, Config{LibDir: "../../testdata/libs/tf-lib", Mode: boot.Mode{NoStdlib: true}})
+	c, _, _ := newTestClientCfg(t, Config{Mode: boot.Mode{NoStdlib: true}})
 	var common string
 	var bound bool
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		common, bound = in.Var("cairn_common"), in.FindMacro("wpmu_boot_start") != nil
 	})
 	if common != "" || bound || c.boot.Cairn() {
-		t.Fatal("--no-stdlib loaded cairn-tf")
+		t.Fatal("--no-stdlib loaded cairn-gtf")
 	}
 
 	// without --no-stdlib the same setup does load it (so the check above means something)
-	c2, _, _ := newTestClientCfg(t, Config{LibDir: "../../testdata/libs/tf-lib"})
-	c2.Do(func(in *gtfparser.Interp) { common = in.Var("cairn_common") })
+	c2, _, _ := newTestClientCfg(t, Config{})
+	c2.Do(func(in *tfe.Interp) { common = in.Var("cairn_common") })
 	if common != "1" || !c2.boot.Cairn() || !c2.boot.Finished() {
-		t.Fatalf("cairn-tf not loaded: common %q", common)
+		t.Fatalf("cairn-gtf not loaded: common %q", common)
 	}
 }
 
@@ -90,7 +90,7 @@ func TestCompatNeverLoadsCairn(t *testing.T) {
 func TestNoWorldScreenFollowsMoreBeforeFirstRepaint(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	var got string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/for i 1 100 /echo startup line $[i]")
 		got = in.Exec(`/test strcat(more, " ", morepaused(), " ", moresize(), " ", moresize("", "nowhere"), " ", nactive("nowhere"), " ", morescroll(5))`).String()
 	})

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/emoji"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
@@ -17,7 +17,7 @@ import (
 // emojipick.go is the emoji picker (waypointmu docs/design/18-input-emoji-speech.md, A4): a modal
 // box centred over the output with a search line, a category row, a grid and a preview line.
 // /emoji pick opens it; the default key, ^X e, is a binding in our TF standard library
-// (cairn-tf's cairn-kbbind.tf: /def -i -b'^Xe' = /emoji pick), not Go, so it can be rebound like
+// (cairn-gtf's cairn-kbbind.tf: /def -i -b'^Xe' = /emoji pick), not Go, so it can be rebound like
 // any other. While it is open it has the keyboard: typing searches, arrows move, PgUp and PgDn
 // page, Tab and Shift+Tab change category, Enter inserts the emoji at the input cursor, Escape
 // closes. It never sends anything.
@@ -487,19 +487,19 @@ func (c *Client) rememberEmoji(e string) {
 }
 
 // /emoji pick
-func (c *Client) cmdEmojiPick(*gtfparser.Interp) gtfparser.Value {
+func (c *Client) cmdEmojiPick(*tfe.Interp) tfe.Value {
 	if c.readerAlt("emoji") {
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	if !c.ui.Visual {
 		c.termNote("% /emoji pick needs visual mode (/visual on).")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	c.openEmojiPicker()
 	if c.ui.Overlay == nil {
 		c.closeEmojiPicker()
 		c.termNote("% /emoji pick: the window is too small for the picker.")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }

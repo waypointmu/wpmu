@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -19,7 +19,7 @@ func luaClient(t *testing.T, setup ...string) (*Client, *nettest.Server, *vt.Scr
 	d := &mxpDialer{fakeDialer: fakeDialer{t: t, srv: make(chan *nettest.Server, 4)}, c: &cp}
 	c, scr, _ := newTestClientWith(t, d)
 	cp = c
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		for _, s := range setup {
 			in.Exec(s)
 		}
@@ -29,7 +29,7 @@ func luaClient(t *testing.T, setup ...string) (*Client, *nettest.Server, *vt.Scr
 	srv := <-d.srv
 	for deadline := time.Now().Add(3 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		var up bool
-		c.Do(func(*gtfparser.Interp) { s := c.sessionOf("w"); up = s != nil && s.conn != nil })
+		c.Do(func(*tfe.Interp) { s := c.sessionOf("w"); up = s != nil && s.conn != nil })
 		if up {
 			break
 		}
@@ -46,7 +46,7 @@ func TestNoLuaNoStage(t *testing.T) {
 	srv.Send([]byte("plain line\r\n"))
 	waitScreen(t, c, scr, "plain line")
 	var ls *luaStage
-	c.Do(func(*gtfparser.Interp) { ls = c.ls })
+	c.Do(func(*tfe.Interp) { ls = c.ls })
 	if ls != nil {
 		t.Fatal("a session that never used Lua created the Lua stage")
 	}
@@ -56,7 +56,7 @@ func TestNoLuaNoStage(t *testing.T) {
 // what is displayed (decision C14).
 func TestLuaGagAndReplaceOnScreen(t *testing.T) {
 	c, srv, scr := luaClient(t, `/def -i -ag -t'*secret*' tfgag`)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/lua wpmu.on('line', function(l) if l.text:find('hides') then return {gag = true} end if l.text:find('rewrites') then return {spans = {{s = 'REWRITTEN BY LUA'}}} end end)`)
 	})
 	srv.Send([]byte("A secret note.\r\nLua hides this one.\r\nLua rewrites this one.\r\nlast line\r\n"))
@@ -75,7 +75,7 @@ func TestLuaGagAndReplaceOnScreen(t *testing.T) {
 // A Lua alias runs at the send boundary: it consumes the line and sends its own.
 func TestLuaAliasAtSend(t *testing.T) {
 	c, srv, _ := luaClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/lua wpmu.alias{match = '^kk (.+)$', regex = true, fn = function(m) wpmu.send('kill ' .. m[1]) end}`)
 		in.Exec(`/send kk orc`)
 		in.Exec(`/send look`)
@@ -86,7 +86,7 @@ func TestLuaAliasAtSend(t *testing.T) {
 // A runaway handler is interrupted at script_deadline and reported; TF keeps working.
 func TestLuaRunawayInterrupted(t *testing.T) {
 	c, srv, scr := luaClient(t, `/set script_deadline=200`, `/def -i -t'tick*' tftick = /echo TF saw %{*}`)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/lua wpmu.on('line', function(l) if l.text == 'tick 1' then while true do end end end)`)
 	})
 	srv.Send([]byte("tick 1\r\ntick 2\r\n"))
@@ -100,19 +100,19 @@ func TestLuaRunawayInterrupted(t *testing.T) {
 // /scripts off -w stops that world's Lua; /lua then refuses until /scripts on.
 func TestScriptsOffStopsLuaOnly(t *testing.T) {
 	c, _, scr := luaClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/lua x = 1`)
 		in.Exec(`/scripts off -w w`)
 	})
 	var active bool
-	c.Do(func(*gtfparser.Interp) { active = c.luaActive("w") })
+	c.Do(func(*tfe.Interp) { active = c.luaActive("w") })
 	if active {
 		t.Fatal("Lua still active after /scripts off -w w")
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Exec(`/lua x = 2`) })
+	c.Do(func(in *tfe.Interp) { in.Exec(`/lua x = 2`) })
 	waitScreen(t, c, scr, "Lua is off for w")
-	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, `/scripts on -w w`); in.Exec(`/lua x = 3`) })
-	c.Do(func(*gtfparser.Interp) { active = c.luaActive("w") })
+	c.Do(func(in *tfe.Interp) { asTyped(c, in, `/scripts on -w w`); in.Exec(`/lua x = 3`) })
+	c.Do(func(*tfe.Interp) { active = c.luaActive("w") })
 	if !active {
 		t.Fatal("/scripts on did not let /lua start a fresh state")
 	}

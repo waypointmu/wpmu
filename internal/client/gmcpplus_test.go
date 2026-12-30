@@ -16,9 +16,9 @@ import (
 	"time"
 
 	"github.com/waypointmu/gmcpkg"
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -101,10 +101,10 @@ func gone(t *testing.T, c *Client, scr *vt.Screen, text string) {
 func TestGMCPPlusInTheTerminal(t *testing.T) {
 	c, scr, d := newTestClient(t)
 	run := func(cmd string) {
-		c.Do(func(in *gtfparser.Interp) { in.Exec(cmd); c.afterTask() })
+		c.Do(func(in *tfe.Interp) { in.Exec(cmd); c.afterTask() })
 	}
 	keys := func(s string) {
-		c.Do(func(*gtfparser.Interp) { c.onKeys(s); c.afterTask() })
+		c.Do(func(*tfe.Interp) { c.onKeys(s); c.afterTask() })
 		c.Flush()
 	}
 	run("/addworld w localhost 4000")
@@ -139,7 +139,7 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	waitScreen(t, c, scr, "a line of the game")
 
 	// the text keeps at least half of the screen above the status line
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		text, rows := c.fg().gpv.result.Text, c.ui.OutRows()
 		if text.H*2 < rows-2 || text.W < 80 {
 			t.Errorf("text %+v of %d rows", text, rows)
@@ -172,7 +172,7 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	// a screen's script raises the text, and the screen's own call lowers it; there is no client LOG
 	var resting int
 	raise := func() {
-		c.Do(func(*gtfparser.Interp) {
+		c.Do(func(*tfe.Interp) {
 			if _, err := c.pkgManager().CallExport("w", "mu/game/hud", "raise", nil); err != nil {
 				t.Error(err)
 			}
@@ -180,9 +180,9 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 		time.Sleep(250 * time.Millisecond) // the transition's four steps
 		c.Flush()
 	}
-	c.Do(func(*gtfparser.Interp) { resting = c.fg().gpv.result.Text.H })
+	c.Do(func(*tfe.Interp) { resting = c.fg().gpv.result.Text.H })
 	raise()
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if h := c.fg().gpv.result.Text.H; h <= resting {
 			t.Errorf("raised text %d rows, resting %d", h, resting)
 		}
@@ -198,7 +198,7 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	run("/developertools")
 	waitScreen(t, c, scr, "DevTools")
 	waitScreen(t, c, scr, "SCRIPTED TITLE")
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		text, panel := c.fg().gpv.result.Text, c.dtPanelRect()
 		if panel.W == 0 || text.X+text.W > panel.X {
 			t.Errorf("text %+v under DevTools %+v", text, panel)
@@ -217,7 +217,7 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	keys("\x1bOS")
 	waitScreen(t, c, scr, "Text Only")
 	gone(t, c, scr, "SCRIPTED TITLE")
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if text, rows := c.fg().gpv.result.Text, c.ui.OutRows(); text.H != rows-1 {
 			t.Errorf("hidden: text %+v of %d rows", text, rows)
 		}
@@ -284,7 +284,7 @@ func TestGMCPPlusInTheTerminal(t *testing.T) {
 	keys("\x1b[1;3A")
 	run("/inputsize +1")
 	c.Flush()
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if c.ui.ISize != 6 {
 			t.Errorf("input window %d lines", c.ui.ISize)
 		}

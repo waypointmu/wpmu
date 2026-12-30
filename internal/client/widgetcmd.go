@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/gplus"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/widgetset"
 	"github.com/waypointmu/wpmu/internal/gpcell"
 )
@@ -241,14 +241,14 @@ func (c *Client) gpUndo(s *Session) error {
 	return nil
 }
 
-func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
-	fail := func(format string, a ...any) gtfparser.Value {
+func (c *Client) cmdWidget(_ *tfe.Interp, args string) tfe.Value {
+	fail := func(format string, a ...any) tfe.Value {
 		c.out(gpcell.Clean("% /widget: " + fmt.Sprintf(format, a...)))
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
-	ok := func() gtfparser.Value {
+	ok := func() tfe.Value {
 		c.scheduleRender()
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	// definitions and switches: new, on, off, delete, and the first part of list
 	handled, mine := c.userWidgetCommand(args)
@@ -267,7 +267,7 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 		for _, l := range strings.Split(widgetUsage, "\n") {
 			c.out(l)
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	if sub == "keys" {
 		switch {
@@ -332,7 +332,7 @@ func (c *Client) cmdWidget(_ *gtfparser.Interp, args string) gtfparser.Value {
 			}
 			c.out("%    " + widgetLine(x, keys[x.ID]))
 		}
-		return gtfparser.Int(int64(len(list)))
+		return tfe.Int(int64(len(list)))
 	case "view":
 		if len(argv) != 1 {
 			return fail("view immersive, widgets or text")

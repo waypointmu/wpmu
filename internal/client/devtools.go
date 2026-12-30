@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/lang/js"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // Developer Tools (waypointmu docs/design/17-devtools.md): the engine's devtools hub is fed by
@@ -126,7 +126,7 @@ func (c *Client) devtoolsEvalOpt(lang, world, code string, record bool, done fun
 			fail(err.Error())
 		}
 	case "tf":
-		var v gtfparser.Value
+		var v tfe.Value
 		var err error
 		run := func() {
 			if expr, ok := strings.CutPrefix(strings.TrimSpace(code), "="); ok {
@@ -159,7 +159,7 @@ func devtoolsLangs() []string {
 }
 
 // /devtools [panel] | eval <lang> <code> | record on|off | export [file] | close
-func (c *Client) cmdDevtools(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdDevtools(_ *tfe.Interp, args string) tfe.Value {
 	args = strings.TrimSpace(args)
 	focus := false
 	if a, ok := strings.CutPrefix(args, "-f"); ok && (a == "" || a[0] == ' ') {
@@ -176,7 +176,7 @@ func (c *Client) cmdDevtools(_ *gtfparser.Interp, args string) gtfparser.Value {
 		lang = strings.ToLower(lang)
 		if strings.TrimSpace(code) == "" {
 			c.echoLine("% usage: /devtools eval tf|lua|js <code>")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		ok := true
 		c.devtoolsEval(lang, c.luaWorld(), code, func(r devtools.Result) {
@@ -185,7 +185,7 @@ func (c *Client) cmdDevtools(_ *gtfparser.Interp, args string) gtfparser.Value {
 			}
 			ok = r.Error == nil
 		})
-		return gtfparser.Bool(ok)
+		return tfe.Bool(ok)
 	case "record":
 		switch strings.ToLower(rest) {
 		case "on":
@@ -198,33 +198,33 @@ func (c *Client) cmdDevtools(_ *gtfparser.Interp, args string) gtfparser.Value {
 			c.echoLine(fmt.Sprintf("%% devtools: record is %s.", onOff(c.devtoolsHub().Recording())))
 		default:
 			c.echoLine("% usage: /devtools record on|off")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "export":
 		path, err := c.devtoolsExport(rest, "")
 		if err != nil {
 			c.echoLine("% devtools: export: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		c.echoLine("% devtools: saved " + path)
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "close", "off":
 		c.devtoolsClose()
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "", "console", "net", "network", "events", "elements", "sources", "storage", "perf", "performance":
 		if c.readerAlt("devtools") {
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		}
 		if c.cfg.Headless || !c.ui.Visual {
 			c.termNote("% devtools: needs the visual screen (/visual on); /devtools eval and /devtools export work anywhere.")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		c.devtoolsOpen(panelByName(strings.ToLower(verb)), focus)
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	c.echoLine("% usage: /devtools [-f] [console|net|events|elements|sources|storage|perf|close], /devtools eval <lang> <code>, /devtools record on|off, /devtools export [file]; debugging: /devtools contexts, scripts [ctx], break <script>:<line> [if <cond>], break -m <macro> | -c <command> | -f <function>, log <target> <message>, breaks, unbreak [id], cont|step|next|out [ctx], pause <ctx>, stop [ctx], trace on [kinds] | off; Ctrl-\\ stops a busy script")
-	return gtfparser.Int(0)
+	return tfe.Int(0)
 }
 
 func onOff(b bool) string {

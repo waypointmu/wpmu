@@ -5,8 +5,8 @@ package client
 import (
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -21,7 +21,7 @@ func TestJSStorageWiredAndKept(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		c.Do(func(in *gtfparser.Interp) {
+		c.Do(func(in *tfe.Interp) {
 			in.Exec("/addworld w 127.0.0.1 4000")
 			in.Exec("/addworld v 127.0.0.1 4001")
 			in.Exec("/connect w")
@@ -30,7 +30,7 @@ func TestJSStorageWiredAndKept(t *testing.T) {
 		return c, scr
 	}
 	c, scr := start()
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/js localStorage.setItem("k", "kept"); wpmu.store.set("s", {n: 7}).then(() => wpmu.tf.eval("/echo stored " + localStorage.getItem("k")), e => wpmu.tf.eval("/echo failed " + e))`)
 	})
 	waitScreen(t, c, scr, "stored kept")
@@ -38,7 +38,7 @@ func TestJSStorageWiredAndKept(t *testing.T) {
 
 	c2, scr2 := start()
 	t.Cleanup(c2.Close)
-	c2.Do(func(in *gtfparser.Interp) {
+	c2.Do(func(in *tfe.Interp) {
 		in.Exec(`/js wpmu.store.get("s").then(v => wpmu.tf.eval("/echo again " + localStorage.getItem("k") + " " + v.n))`)
 	})
 	waitScreen(t, c2, scr2, "again kept 7")

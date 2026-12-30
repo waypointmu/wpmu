@@ -19,9 +19,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/lua/mudlet"
 	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/ui/wm"
 )
 
@@ -112,7 +112,7 @@ func (c *Client) commandSetOf(world string) *wm.CommandSet {
 //	/command <id or name>       run one
 //	/command remove <id>        remove one (any owner's)
 //	/command allow|deny <pkg>   answer a package that asked to add commands
-func (c *Client) cmdCommand(in *gtfparser.Interp, args string, list bool) gtfparser.Value {
+func (c *Client) cmdCommand(in *tfe.Interp, args string, list bool) tfe.Value {
 	world := ""
 	if c.fg() != nil {
 		world = c.fg().scriptWorld()
@@ -126,7 +126,7 @@ func (c *Client) cmdCommand(in *gtfparser.Interp, args string, list bool) gtfpar
 		a := c.cmdAsks[key]
 		if a == nil {
 			c.echoLine("% /command: " + rest + " has not asked to add commands in this world")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		delete(c.cmdAsks, key)
 		if c.cmdAnswered == nil {
@@ -137,12 +137,12 @@ func (c *Client) cmdCommand(in *gtfparser.Interp, args string, list bool) gtfpar
 			f(verb == "allow")
 		}
 		c.echoLine(fmt.Sprintf("%% %s may %sadd commands in %s (this session)", rest, map[bool]string{true: "", false: "not "}[verb == "allow"], world))
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	set := c.commandSetOf(world)
 	if set == nil {
 		c.echoLine("% /command: no world with scripts here")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	if list || args == "" {
 		cmds := set.Find(args)
@@ -151,7 +151,7 @@ func (c *Client) cmdCommand(in *gtfparser.Interp, args string, list bool) gtfpar
 		}
 		if len(cmds) == 0 {
 			c.echoLine("% No addon commands.")
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		}
 		sort.Slice(cmds, func(i, j int) bool { return cmds[i].ID < cmds[j].ID })
 		for _, cm := range cmds {
@@ -172,32 +172,32 @@ func (c *Client) cmdCommand(in *gtfparser.Interp, args string, list bool) gtfpar
 			}
 			c.echoLine(fmt.Sprintf("%% %3d  %s%s%s  from %s", cm.ID, where, sc, state, ownerName(string(cm.Owner))))
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	if verb == "remove" {
 		id, err := strconv.Atoi(rest)
 		if err != nil || !set.Remove("", id) {
 			c.echoLine("% /command remove: no command " + rest)
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		c.echoLine("% Removed command " + rest)
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	id, err := strconv.Atoi(args)
 	if err != nil {
 		matches := set.Find(args)
 		if len(matches) != 1 {
 			c.echoLine(fmt.Sprintf("%% /command: %d commands match %q; give its number (/commands lists them)", len(matches), args))
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		id = matches[0].ID
 	}
 	if err := set.Run(id, world); err != nil {
 		c.echoLine("% /command: " + err.Error())
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	c.scheduleRender()
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 func ownerName(o string) string {
@@ -207,11 +207,11 @@ func ownerName(o string) string {
 	return "your scripts"
 }
 
-func (c *Client) cmdCommands(in *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdCommands(in *tfe.Interp, args string) tfe.Value {
 	return c.cmdCommand(in, args, true)
 }
 
-func (c *Client) cmdCommandOne(in *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdCommandOne(in *tfe.Interp, args string) tfe.Value {
 	return c.cmdCommand(in, args, false)
 }
 

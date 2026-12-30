@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/widgetset"
 )
 
@@ -19,12 +19,12 @@ func TestLoadJSEcho(t *testing.T) {
 	if err := os.WriteFile(p, []byte(`export function start() { wpmu.echo("hello from a loaded script"); }`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w 127.0.0.1 4000")
 		in.Exec("/connect w")
 	})
 	<-d.srv
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/loadjs " + p) })
+	c.Do(func(in *tfe.Interp) { in.Exec("/loadjs " + p) })
 	waitScreen(t, c, scr, "hello from a loaded script")
 }
 
@@ -35,13 +35,13 @@ func TestUserWidgetSwitch(t *testing.T) {
 	if err := os.WriteFile(p, []byte(`export function start() { wpmu.echo("hp widget started"); }`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w 127.0.0.1 4000")
 		in.Exec("/connect w")
 	})
 	<-d.srv
 	var loaded, before bool
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		s := c.userWidgets()
 		if err := s.Define(widgetDefForTest(p), ""); err != nil {
 			t.Error(err)
@@ -57,7 +57,7 @@ func TestUserWidgetSwitch(t *testing.T) {
 		t.Fatal("a line no one typed loaded a script")
 	}
 	waitScreen(t, c, scr, "hp widget started")
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		if _, err := c.userWidgets().Off(c.jsWorld(), "hp", false); err != nil {
 			t.Error(err)
 		}

@@ -14,18 +14,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/swp/auth"
 	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/squatter"
 )
 
 func gtfPeer(t *testing.T, c *Client, role, name string) *wire.Client {
 	t.Helper()
 	var code string
-	c.Do(func(*gtfparser.Interp) {
-		info, err := c.sq.sq.Pair(role)
+	c.Do(func(*tfe.Interp) {
+		info, err := c.sq.sq.Pair(role, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -34,7 +34,10 @@ func gtfPeer(t *testing.T, c *Client, role, name string) *wire.Client {
 	key, _ := auth.GenerateKey()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	pc, err := wire.Dial(ctx, "wss://"+v(c, "squatter_addr"), wire.ClientOptions{Key: key, PairCode: code, DeviceName: name,
+	if err := pairKey("wss://"+v(c, "squatter_addr"), key, code, name); err != nil {
+		t.Fatal(err)
+	}
+	pc, err := wire.Dial(ctx, "wss://"+v(c, "squatter_addr"), wire.ClientOptions{Key: key, DeviceName: name,
 		PinnedFingerprint: v(c, "squatter_fingerprint"), ExpectKind: proto.KindTFSquatterd,
 		Ext: map[string]any{"gtf": map[string]any{"v": 1, "features": []string{"author", "presence", "typing", "naws", "worlds"}}}})
 	if err != nil {
@@ -103,7 +106,7 @@ func TestGTFWorldEditsAgainstTheEngine(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, scr, _ := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/def WORLDFILE = " + file)
 		in.Exec(`/test addworld("old", "", "o.example", "1")`)
 	})
@@ -116,8 +119,8 @@ func TestGTFWorldEditsAgainstTheEngine(t *testing.T) {
 	}
 	rev := uint64(res["world"].(map[string]any)["rev"].(float64))
 	// the engine has it, with the password, and nothing leaked into what peers saw
-	var w gtfparser.WorldInfo
-	c.Do(func(in *gtfparser.Interp) { w, _ = in.World("nw") })
+	var w tfe.WorldInfo
+	c.Do(func(in *tfe.Interp) { w, _ = in.World("nw") })
 	if w.Host != "n.example" || w.Password != "sekrit" || w.Character != "me" || w.Rev != rev {
 		t.Fatalf("%+v", w)
 	}
@@ -145,7 +148,7 @@ func TestGTFWorldEditsAgainstTheEngine(t *testing.T) {
 	if baks, _ = filepath.Glob(file + ".gtf-bak-*"); len(baks) != 1 {
 		t.Fatalf("backups: %v", baks)
 	}
-	c.Do(func(in *gtfparser.Interp) { w, _ = in.World("nw") })
+	c.Do(func(in *tfe.Interp) { w, _ = in.World("nw") })
 	if w.Password != "sekrit" || w.Host != "n2.example" || w.Character != "" {
 		t.Fatalf("password kept, other fields replaced: %+v", w)
 	}
@@ -161,7 +164,7 @@ func TestGTFWorldEditsAgainstTheEngine(t *testing.T) {
 	}
 
 	// typed locally: the engine notifies, peers hear it as "local", and the revision moves on
-	c.Do(func(in *gtfparser.Interp) { in.ExecFull(`/test addworld("nw", "", "typed.example", "9")`) })
+	c.Do(func(in *tfe.Interp) { in.ExecFull(`/test addworld("nw", "", "typed.example", "9")`) })
 	ch = awaitExt(t, other, "world.changed", func(m map[string]any) bool { return m["author"] == "local" })
 	if ch["name"] != "nw" || uint64(ch["rev"].(float64)) <= rev2 {
 		t.Fatalf("%v", ch)
@@ -171,26 +174,26 @@ func TestGTFWorldEditsAgainstTheEngine(t *testing.T) {
 	if perr == nil || perr.Code != "conflict" || !strings.Contains(string(perr.Data), "typed.example") || strings.Contains(string(perr.Data), "sekrit") {
 		t.Fatalf("%+v", perr)
 	}
-	c.Do(func(in *gtfparser.Interp) { w, _ = in.World("nw") })
+	c.Do(func(in *tfe.Interp) { w, _ = in.World("nw") })
 	if w.Host != "typed.example" {
 		t.Fatal("a rejected update must not change anything")
 	}
 	// local /unworld and /renameworld reach peers too
-	c.Do(func(in *gtfparser.Interp) { in.ExecFull("/renameworld nw nw2") })
+	c.Do(func(in *tfe.Interp) { in.ExecFull("/renameworld nw nw2") })
 	ch = awaitExt(t, other, "world.changed", func(m map[string]any) bool { return m["op"] == "rename" })
 	if ch["oldName"] != "nw" || ch["name"] != "nw2" || ch["author"] != "local" {
 		t.Fatalf("%v", ch)
 	}
-	c.Do(func(in *gtfparser.Interp) { in.ExecFull("/unworld nw2") })
+	c.Do(func(in *tfe.Interp) { in.ExecFull("/unworld nw2") })
 	ch = awaitExt(t, other, "world.changed", func(m map[string]any) bool { return m["op"] == "delete" })
 	if ch["name"] != "nw2" {
 		t.Fatalf("%v", ch)
 	}
 	// a connected world cannot be deleted by a peer
-	c.Do(func(in *gtfparser.Interp) { in.ExecFull(`/test addworld("live", "", "localhost", "4000")`) })
-	c.Do(func(in *gtfparser.Interp) { in.ExecFull("/connect -b live") })
+	c.Do(func(in *tfe.Interp) { in.ExecFull(`/test addworld("live", "", "localhost", "4000")`) })
+	c.Do(func(in *tfe.Interp) { in.ExecFull("/connect -b live") })
 	var lrev uint64
-	c.Do(func(in *gtfparser.Interp) { x, _ := in.World("live"); lrev = x.Rev })
+	c.Do(func(in *tfe.Interp) { x, _ := in.World("live"); lrev = x.Rev })
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_, err := pc.RawRequest(ctx, "world.delete", map[string]any{"name": "live", "baseRev": lrev})
@@ -223,7 +226,7 @@ func TestSquatterWorldSaveOffAndNoWorldfile(t *testing.T) {
 		t.Fatalf("%v %v", res, perr)
 	}
 	c2, _, _ := squatClient(t) // WORLDFILE not defined (NoRC, no stdlib macro)
-	c2.Do(func(in *gtfparser.Interp) { in.Exec("/undef WORLDFILE") })
+	c2.Do(func(in *tfe.Interp) { in.Exec("/undef WORLDFILE") })
 	pc2 := gtfPeer(t, c2, "admin", "phone")
 	res, perr = put(t, pc2, proto.TFWorld{Name: "a", Host: "h", Port: "1"}, 0, nil)
 	if perr != nil || res["saved"] != false || !strings.Contains(res["saveError"].(string), "WORLDFILE") {
@@ -274,7 +277,7 @@ func TestWriteWorldFileBackupsAndPrune(t *testing.T) {
 // The squatter_naws policy through the real client: the width the game connection holds follows it.
 func TestGTFNAWSThroughTheClient(t *testing.T) {
 	c, _, d := squatClient(t, "/set squatter_naws=active")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld w god pw localhost 4000"); in.Exec("/connect w") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/addworld w god pw localhost 4000"); in.Exec("/connect w") })
 	srv := <-d.srv
 	srv.Expect([]byte("connect god pw\r\n"))
 	pc := gtfPeer(t, c, "operator", "phone")
@@ -285,7 +288,7 @@ func TestGTFNAWSThroughTheClient(t *testing.T) {
 	id := ss[0].ID
 	cols := func() int {
 		var n int
-		c.Do(func(*gtfparser.Interp) {
+		c.Do(func(*tfe.Interp) {
 			if s := c.squatSession(id); s != nil && s.conn != nil {
 				n = s.conn.Env().Snapshot().Cols
 			}
@@ -293,7 +296,7 @@ func TestGTFNAWSThroughTheClient(t *testing.T) {
 		return n
 	}
 	var local int
-	c.Do(func(*gtfparser.Interp) { local = c.wrapCols() }) // NAWS reports the column gtf wraps at
+	c.Do(func(*tfe.Interp) { local = c.wrapCols() }) // NAWS reports the column gtf wraps at
 	if cols() != local {
 		t.Fatalf("cols %d, wrap column %d", cols(), local)
 	}
@@ -311,10 +314,10 @@ func TestGTFNAWSThroughTheClient(t *testing.T) {
 	srv.Expect([]byte("hi\r\n"))
 	eventually(t, "the peer's width after its input", func() bool { return cols() == 150 })
 	// the local user types: the terminal's width is back
-	c.Do(func(*gtfparser.Interp) { c.onKeys("look\r") })
+	c.Do(func(*tfe.Interp) { c.onKeys("look\r") })
 	eventually(t, "the terminal's width after local input", func() bool { return cols() == local })
 	// the policy variable applies at once: local means peers never matter
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/set squatter_naws=local"); c.squatCheck() })
+	c.Do(func(in *tfe.Interp) { in.Exec("/set squatter_naws=local"); c.squatCheck() })
 	_ = pc.Send(ctx, id, "again")
 	time.Sleep(600 * time.Millisecond)
 	if cols() != local {
@@ -338,7 +341,7 @@ func squatterConfigFor(name, val string) (any, []string) {
 // G1: what the squatter's own commands print never enters a scrollback a paired device can replay.
 func TestSquatterCommandOutputIsNotReplayedToPeers(t *testing.T) {
 	c, scr, d := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld w god pw localhost 4000"); in.Exec("/connect w") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/addworld w god pw localhost 4000"); in.Exec("/connect w") })
 	srv := <-d.srv
 	srv.Expect([]byte("connect god pw\r\n"))
 	srv.Send([]byte("Welcome\r\n"))
@@ -347,7 +350,7 @@ func TestSquatterCommandOutputIsNotReplayedToPeers(t *testing.T) {
 	adm, _ := pairPeer(t, c, "admin", "SquatClient on my host")
 	dir := v(c, "squatter_dir")
 	fp := v(c, "squatter_fingerprint")
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		for _, l := range []string{"/relay", "/relay list", "/relay who", "/relay fingerprint", "/relay kick nobody", "/relay unpair nobody"} {
 			in.ExecFull(l)
 		}
@@ -397,14 +400,14 @@ func TestSquatterUnpairAndKickByNameWithSpaces(t *testing.T) {
 	c, scr, _ := squatClient(t)
 	_, _ = pairPeer(t, c, "operator", "SquatClient on my host")
 	_, _ = pairPeer(t, c, "operator", "SquatClient on other")
-	c.Do(func(in *gtfparser.Interp) { in.ExecFull("/relay kick SquatClient on") })
+	c.Do(func(in *tfe.Interp) { in.ExecFull("/relay kick SquatClient on") })
 	c.Flush()
-	c.Do(func(in *gtfparser.Interp) { in.ExecFull("/relay kick SquatClient on my host") })
+	c.Do(func(in *tfe.Interp) { in.ExecFull("/relay kick SquatClient on my host") })
 	waitScreen(t, c, scr, "1 client(s) disconnected")
-	c.Do(func(in *gtfparser.Interp) { in.ExecFull("/relay unpair SquatClient on my host") })
+	c.Do(func(in *tfe.Interp) { in.ExecFull("/relay unpair SquatClient on my host") })
 	waitScreen(t, c, scr, "unpaired SquatClient on my host")
 	var n int
-	c.Do(func(*gtfparser.Interp) { d, _ := c.sq.sq.Devices(); n = len(d) })
+	c.Do(func(*tfe.Interp) { d, _ := c.sq.sq.Devices(); n = len(d) })
 	if n != 1 {
 		t.Fatalf("%d devices left", n)
 	}
@@ -413,7 +416,7 @@ func TestSquatterUnpairAndKickByNameWithSpaces(t *testing.T) {
 // G2 and G5: an ad hoc connect keeps the peer's name, and tf.fg tells the foreground world.
 func TestAdhocConnectKeepsNameAndFgFlag(t *testing.T) {
 	c, scr, d := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld w god pw localhost 4000"); in.Exec("/connect w") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/addworld w god pw localhost 4000"); in.Exec("/connect w") })
 	srv := <-d.srv
 	srv.Expect([]byte("connect god pw\r\n"))
 	srv.Send([]byte("hi\r\n"))
@@ -455,14 +458,14 @@ func TestAdhocConnectKeepsNameAndFgFlag(t *testing.T) {
 // pane squatter_naws picks; /set wrap=off gives the pane's width back; left alone, nothing changes.
 func TestGTFNAWSFollowsWrapSizeThroughTheClient(t *testing.T) {
 	c, _, d := squatClient(t, "/set squatter_naws=active")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld w god pw localhost 4000"); in.Exec("/connect w") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/addworld w god pw localhost 4000"); in.Exec("/connect w") })
 	srv := <-d.srv
 	srv.Expect([]byte("connect god pw\r\n"))
 	pc := gtfPeer(t, c, "operator", "phone")
 	id := pc.Sessions()[0].ID
 	cols := func() int {
 		var n int
-		c.Do(func(*gtfparser.Interp) {
+		c.Do(func(*tfe.Interp) {
 			if s := c.squatSession(id); s != nil && s.conn != nil {
 				n = s.conn.Env().Snapshot().Cols
 			}
@@ -470,7 +473,7 @@ func TestGTFNAWSFollowsWrapSizeThroughTheClient(t *testing.T) {
 		return n
 	}
 	run := func(line string) {
-		c.Do(func(in *gtfparser.Interp) { in.Exec(line); c.afterTask() })
+		c.Do(func(in *tfe.Interp) { in.Exec(line); c.afterTask() })
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

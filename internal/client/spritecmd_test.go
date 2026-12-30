@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
@@ -47,7 +47,7 @@ func cellAt(tt *teeTerm, x, y int) vt.Cell { return tt.Screen.CellAt(x, y) }
 
 func TestSpriteCommandPrintsHalfBlocks(t *testing.T) {
 	c, tt := spriteClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/sprite " + spriteDir + "warbird.json 20 10 -b #0e1018")
 	})
 	deadline := 0
@@ -84,7 +84,7 @@ func TestSpriteCommandErrors(t *testing.T) {
 	c, tt := spriteClient(t)
 	bad := filepath.Join(t.TempDir(), "bad.json")
 	os.WriteFile(bad, []byte(`{"layers":[{"shapes":[{"type":"banana"}]}]}`), 0o644)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/sprite")
 		in.Exec("/sprite /no/such/file.json")
 		in.Exec("/sprite " + bad)
@@ -102,7 +102,7 @@ func TestSpriteCommandErrors(t *testing.T) {
 
 func TestSpritePanelAndCanvas(t *testing.T) {
 	c, tt := spriteClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/layout new sp")
 		in.Exec("/panel -dock right -w 26 -border single -title Ship ship = {sprite saucer}")
 		in.Exec("/sprite " + spriteDir + "saucer.json 24 8 -m quad -b #000000 -z hull=0.5 -g beacon=0 -p saucer")
@@ -111,7 +111,7 @@ func TestSpritePanelAndCanvas(t *testing.T) {
 		in.Exec("/panel -dock bottom -h 10 view = {canvas pic}")
 	})
 	c.Flush()
-	c.Do(func(*gtfparser.Interp) {})
+	c.Do(func(*tfe.Interp) {})
 	c.Flush()
 	txt := tt.Screen.Text()
 	if !strings.ContainsAny(txt, "▘▝▖▗▌▐▀▄▚▞▛▜▙▟") {
@@ -139,7 +139,7 @@ func TestSpritePanelAndCanvas(t *testing.T) {
 	if p := os.Getenv("SPRITE_STREAM2"); p != "" {
 		os.WriteFile(p, tt.rec.Bytes(), 0o644)
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/sprite -d saucer") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/sprite -d saucer") })
 	if _, ok := c.panels.sprites["saucer"]; ok {
 		t.Error("/sprite -d did not forget it")
 	}

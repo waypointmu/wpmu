@@ -5,14 +5,14 @@ package client
 import (
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // lua_force_mudlet reaches the resolver (mpkg Options.ForceMudlet): /worldset for one world, else /set.
 func TestLuaForceMudletSetting(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	var one, other string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld a localhost 4000")
 		in.Exec("/addworld b localhost 4001")
 		in.Exec("/set lua_force_mudlet=json")

@@ -14,16 +14,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/swp/auth"
 	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
 func v(c *Client, name string) string {
 	var s string
-	c.Do(func(in *gtfparser.Interp) { s = in.Var(name) })
+	c.Do(func(in *tfe.Interp) { s = in.Var(name) })
 	return s
 }
 
@@ -44,7 +44,7 @@ func squatClient(t *testing.T, extra ...string) (*Client, *vt.Screen, *fakeDiale
 	t.Helper()
 	c, scr, d := newTestClient(t)
 	dir := t.TempDir() + "/sq"
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/set squatter_port=0")
 		in.Exec("/set squatter_bind=127.0.0.1") // the tests stay on this machine (the default is every interface)
 		in.Exec("/set squatter_dir=" + dir)
@@ -62,8 +62,8 @@ func squatClient(t *testing.T, extra ...string) (*Client, *vt.Screen, *fakeDiale
 func pairPeer(t *testing.T, c *Client, role, name string) (*wire.Client, ed25519.PrivateKey) {
 	t.Helper()
 	var code string
-	c.Do(func(*gtfparser.Interp) {
-		info, err := c.sq.sq.Pair(role)
+	c.Do(func(*tfe.Interp) {
+		info, err := c.sq.sq.Pair(role, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -82,7 +82,12 @@ func dialPeer(t *testing.T, c *Client, key ed25519.PrivateKey, code, name string
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return wire.Dial(ctx, "wss://"+v(c, "squatter_addr"), wire.ClientOptions{Key: key, PairCode: code, DeviceName: name,
+	if code != "" {
+		if err := pairKey("wss://"+v(c, "squatter_addr"), key, code, name); err != nil {
+			return nil, err
+		}
+	}
+	return wire.Dial(ctx, "wss://"+v(c, "squatter_addr"), wire.ClientOptions{Key: key, DeviceName: name,
 		PinnedFingerprint: v(c, "squatter_fingerprint"), ExpectKind: proto.KindTFSquatterd})
 }
 
@@ -135,7 +140,7 @@ func contains(ls []string, want string) bool {
 
 func TestSquatterEndToEnd(t *testing.T) {
 	c, scr, d := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/addworld w2 god pw localhost 4001")
 		in.Exec("/def -t'secret *' -ag hush")
@@ -199,7 +204,7 @@ func TestSquatterEndToEnd(t *testing.T) {
 	got = readUntil(t, pc, func(l string) bool { return l == "echo:/echo said by the engine" })
 	waitScreen(t, c, scr, "said by the engine") // the local user sees the output: it stays on this terminal
 	// the local user's typing is mirrored to the peer as an echo from "tf"
-	c.Do(func(*gtfparser.Interp) { c.onKeys("say hi\r") })
+	c.Do(func(*tfe.Interp) { c.onKeys("say hi\r") })
 	srv.Expect([]byte("say hi\r\n"))
 	got = readUntil(t, pc, func(l string) bool { return l == "echo:say hi" })
 	for _, l := range got {
@@ -237,8 +242,8 @@ func TestSquatterEndToEnd(t *testing.T) {
 		}
 	}
 	var codeInfo []string
-	c.Do(func(in *gtfparser.Interp) {
-		i, err := c.sq.sq.Pair("viewer")
+	c.Do(func(in *tfe.Interp) {
+		i, err := c.sq.sq.Pair("viewer", 0)
 		if err != nil {
 			t.Error(err)
 			return
@@ -303,18 +308,18 @@ ended:
 
 func fgWorld(c *Client) string {
 	var w string
-	c.Do(func(*gtfparser.Interp) { w = c.ForegroundWorld() })
+	c.Do(func(*tfe.Interp) { w = c.ForegroundWorld() })
 	return w
 }
 
 func TestSquatterOffByDefaultAndVariablesApply(t *testing.T) {
 	c, _, _ := newTestClient(t)
-	c.Do(func(*gtfparser.Interp) { c.squatCheck() })
+	c.Do(func(*tfe.Interp) { c.squatCheck() })
 	if c.sq.sq.Active() || v(c, "squatter_state") != "" || v(c, "squatter_addr") != "" {
 		t.Fatal("the squatter must do nothing unless squatter=on")
 	}
 	// the tap is inert: no session id is handed out
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
 		if id := c.sess("w").squatID; id != "" {
@@ -322,7 +327,7 @@ func TestSquatterOffByDefaultAndVariablesApply(t *testing.T) {
 		}
 	})
 	// bad values: a warning, the default is kept, nothing starts
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/set squatter_port=notaport")
 		in.Exec("/set squatter_pair_role=root")
 		c.squatCheck()
@@ -330,7 +335,7 @@ func TestSquatterOffByDefaultAndVariablesApply(t *testing.T) {
 	if c.sq.sq.Active() {
 		t.Fatal("started without squatter=on")
 	}
-	c.Do(func(*gtfparser.Interp) {}) // let queued work finish
+	c.Do(func(*tfe.Interp) {}) // let queued work finish
 }
 
 func TestSquatterCommandsAndRuntimeChanges(t *testing.T) {
@@ -340,7 +345,7 @@ func TestSquatterCommandsAndRuntimeChanges(t *testing.T) {
 		t.Fatal("status variables not set")
 	}
 	run := func(cmd string) {
-		c.Do(func(in *gtfparser.Interp) { in.Exec(cmd); c.afterTask() })
+		c.Do(func(in *tfe.Interp) { in.Exec(cmd); c.afterTask() })
 	}
 	run("/relay")
 	waitScreen(t, c, scr, "squatter: listening")
@@ -355,18 +360,18 @@ func TestSquatterCommandsAndRuntimeChanges(t *testing.T) {
 	waitScreen(t, c, scr, "Paired devices (1):")
 
 	// /pair shows the code to the local user only: not in history (what /recall and /log see)
-	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/relay pair viewer") })
+	c.Do(func(in *tfe.Interp) { asTyped(c, in, "/relay pair viewer") })
 	waitScreen(t, c, scr, "Pairing code:")
 	waitScreen(t, c, scr, "Connect to:      wss://localhost:")
 	var hist []string
-	c.Do(func(in *gtfparser.Interp) { hist = in.HistoryLines("local", "") })
+	c.Do(func(in *tfe.Interp) { hist = in.HistoryLines("local", "") })
 	for _, l := range hist {
 		if strings.Contains(l, "Pairing code") || strings.Contains(l, "TLS fingerprint:") && strings.Contains(l, "Valid") {
 			t.Fatalf("pairing output recorded in history: %q", l)
 		}
 	}
-	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/relay pair root") })
-	waitScreen(t, c, scr, "role must be viewer, operator or admin")
+	c.Do(func(in *tfe.Interp) { asTyped(c, in, "/relay pair root") })
+	waitScreen(t, c, scr, "usage: [viewer|operator|admin] [time")
 
 	// changing a variable applies at once: the listener restarts, clients are dropped, sessions stay
 	run("/set squatter_name=renamed")
@@ -415,7 +420,7 @@ func TestSquatterCommandsAndRuntimeChanges(t *testing.T) {
 	if _, err := dialPeer(t, c, key, "", "pad"); err == nil {
 		t.Fatal("connected while off")
 	}
-	c.Do(func(in *gtfparser.Interp) { asTyped(c, in, "/relay pair") })
+	c.Do(func(in *tfe.Interp) { asTyped(c, in, "/relay pair") })
 	waitScreen(t, c, scr, "the squatter is not running")
 	run("/relay on")
 	eventually(t, "on again", func() bool { return v(c, "squatter_state") == "listening" })
@@ -425,7 +430,7 @@ func TestSquatterPortInUseIsReported(t *testing.T) {
 	c, scr, _ := squatClient(t)
 	_, port, _ := strings.Cut(v(c, "squatter_addr"), ":")
 	c2, scr2, _ := newTestClient(t)
-	c2.Do(func(in *gtfparser.Interp) {
+	c2.Do(func(in *tfe.Interp) {
 		in.Exec("/set squatter_dir=" + t.TempDir() + "/two")
 		in.Exec("/set squatter_port=" + port)
 		in.Exec("/set squatter_bind=127.0.0.1")
@@ -442,7 +447,7 @@ func TestSquatterPortInUseIsReported(t *testing.T) {
 
 func TestSquatterPublicBindWarnsAndPlainWSIsRefused(t *testing.T) {
 	c, scr, _ := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/set squatter_dir=" + t.TempDir() + "/p")
 		in.Exec("/set squatter_port=0")
 		in.Exec("/set squatter_bind=0.0.0.0")
@@ -450,7 +455,7 @@ func TestSquatterPublicBindWarnsAndPlainWSIsRefused(t *testing.T) {
 		c.squatCheck()
 	})
 	waitScreen(t, c, scr, "listening on every interface")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/set squatter_tls=off"); c.squatCheck() })
+	c.Do(func(in *tfe.Interp) { in.Exec("/set squatter_tls=off"); c.squatCheck() })
 	waitScreen(t, c, scr, "plain ws://")
 	if v(c, "squatter_state") != "error" {
 		t.Fatal(v(c, "squatter_state"))
@@ -459,7 +464,7 @@ func TestSquatterPublicBindWarnsAndPlainWSIsRefused(t *testing.T) {
 
 func TestSquatterSeedsConnectionsThatExistWhenSwitchedOn(t *testing.T) {
 	c, scr, d := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -467,7 +472,7 @@ func TestSquatterSeedsConnectionsThatExistWhenSwitchedOn(t *testing.T) {
 	srv.Expect([]byte("connect god pw\r\n"))
 	srv.Send([]byte("before the squatter\r\n"))
 	waitScreen(t, c, scr, "before the squatter")
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/set squatter_dir=" + t.TempDir() + "/s")
 		in.Exec("/set squatter_port=0")
 		in.Exec("/set squatter=on")
@@ -496,7 +501,7 @@ func TestSquatterSeedsConnectionsThatExistWhenSwitchedOn(t *testing.T) {
 
 func TestSquatterViewerCannotSendAndOperatorCommandsAreText(t *testing.T) {
 	c, _, d := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -524,7 +529,7 @@ func TestSquatterOnRetriesAfterError(t *testing.T) {
 	c, scr, _ := squatClient(t)
 	_, port, _ := strings.Cut(v(c, "squatter_addr"), ":")
 	c2, scr2, _ := newTestClient(t)
-	c2.Do(func(in *gtfparser.Interp) {
+	c2.Do(func(in *tfe.Interp) {
 		in.Exec("/set squatter_dir=" + t.TempDir() + "/two")
 		in.Exec("/set squatter_port=" + port)
 		in.Exec("/set squatter_bind=127.0.0.1")
@@ -532,9 +537,9 @@ func TestSquatterOnRetriesAfterError(t *testing.T) {
 		c2.squatCheck()
 	})
 	eventually(t, "error", func() bool { return v(c2, "squatter_state") == "error" })
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/relay off") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/relay off") })
 	eventually(t, "freed", func() bool { return v(c, "squatter_state") == "off" })
-	c2.Do(func(in *gtfparser.Interp) { in.Exec("/relay on"); c2.afterTask() })
+	c2.Do(func(in *tfe.Interp) { in.Exec("/relay on"); c2.afterTask() })
 	eventually(t, "listening after retry", func() bool { return v(c2, "squatter_state") == "listening" })
 	_, _, _ = scr, scr2, c
 }
@@ -561,6 +566,22 @@ func TestPeerCodeIsRestrictedByDefault(t *testing.T) {
 	if _, err := os.Stat(scratch); err == nil {
 		t.Fatal("a restricted peer created a file")
 	}
+	// nor through /eval, a function call, or by trying to lift the restriction itself
+	for _, line := range []string{
+		"/eval /eval /sh echo hi > " + scratch,
+		"/test tfopen(\"" + scratch + "\", \"w\")",
+		"/set squatter_restrict=none",
+		"/sh echo hi > " + scratch,
+		"/restrict none",
+		"/sh echo hi > " + scratch,
+	} {
+		_, _ = pc.Exec(ctx, line)
+		time.Sleep(50 * time.Millisecond)
+		if _, err := os.Stat(scratch); err == nil {
+			t.Fatalf("a restricted peer created a file with %q", line)
+		}
+	}
+	c.Do(func(in *tfe.Interp) { in.Exec("/set squatter_restrict=file") })
 	// ordinary commands still work
 	if res, _ = pc.Exec(ctx, "/echo fine"); !res.OK || res.Out[0] != "fine" {
 		t.Fatalf("%+v", res)
@@ -569,18 +590,22 @@ func TestPeerCodeIsRestrictedByDefault(t *testing.T) {
 	if res, _ = pc.Exec(ctx, "/def -t'go *' peertrig = /sh echo x > "+scratch); !res.OK {
 		t.Fatalf("%+v", res)
 	}
-	c.Do(func(in *gtfparser.Interp) { in.ProcessText(gtfparser.LineInput{Text: "go now"}) }) // server text that matches the peer's trigger
+	c.Do(func(in *tfe.Interp) { in.ProcessText(tfe.LineInput{Text: "go now"}) }) // server text that matches the peer's trigger
 	time.Sleep(100 * time.Millisecond)
 	if _, err := os.Stat(scratch); err == nil {
 		t.Fatal("a peer's trigger ran a shell command when it fired later")
 	}
 	// the owner's own shell is not restricted
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/sh echo owner > " + scratch) })
+	c.Do(func(in *tfe.Interp) { in.Exec("/sh echo owner > " + scratch) })
 	eventually(t, "the owner's /sh", func() bool { _, err := os.Stat(scratch); return err == nil })
 	_ = os.Remove(scratch)
 
 	// the owner lifts the restriction
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/set squatter_restrict=none") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/set squatter_restrict=none") })
+	if res, _ = pc.Exec(ctx, "/sh echo hi > "+scratch); !strings.Contains(strings.Join(res.Out, "\n"), "restricted") {
+		t.Fatalf("a script's /set lifted the restriction: %+v", res)
+	}
+	c.Do(func(in *tfe.Interp) { c.keyboardKeys("/set squatter_restrict=none\r"); c.afterTask() })
 	res, _ = pc.Exec(ctx, "/sh echo lifted > "+scratch)
 	if strings.Contains(strings.Join(res.Out, "\n"), "restricted") {
 		t.Fatalf("the restriction was not lifted: %+v", res)
@@ -589,13 +614,13 @@ func TestPeerCodeIsRestrictedByDefault(t *testing.T) {
 	// control: with the restriction lifted the SAME trigger does run its shell command, so the refusal
 	// above was the restriction and not a trigger that never fired
 	_ = os.Remove(scratch)
-	c.Do(func(in *gtfparser.Interp) { in.ProcessText(gtfparser.LineInput{Text: "go now"}) })
+	c.Do(func(in *tfe.Interp) { in.ProcessText(tfe.LineInput{Text: "go now"}) })
 	eventually(t, "the lifted peer's trigger", func() bool { _, err := os.Stat(scratch); return err == nil })
 }
 
 func TestRestrictLevelDefaultsToFile(t *testing.T) {
-	for in, want := range map[string]int{"": gtfparser.RestrictFile, "file": gtfparser.RestrictFile, "bogus": gtfparser.RestrictFile,
-		"none": gtfparser.RestrictNone, "shell": gtfparser.RestrictShell, "WORLD": gtfparser.RestrictWorld} {
+	for in, want := range map[string]int{"": tfe.RestrictFile, "file": tfe.RestrictFile, "bogus": tfe.RestrictFile,
+		"none": tfe.RestrictNone, "shell": tfe.RestrictShell, "WORLD": tfe.RestrictWorld} {
 		if got := restrictLevel(in); got != want {
 			t.Errorf("restrictLevel(%q) = %d, want %d", in, got, want)
 		}
@@ -606,7 +631,7 @@ func TestRestrictLevelDefaultsToFile(t *testing.T) {
 // game line is handled) is not forwarded to remote clients, only game text; squatter_local=on is the opt-in that forwards it.
 func TestSquatterDoesNotForwardTheClientsOwnText(t *testing.T) {
 	c, scr, d := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/def -t'alert*' trig = /echo trigger output")
 		in.Exec("/connect w")
@@ -625,7 +650,7 @@ func TestSquatterDoesNotForwardTheClientsOwnText(t *testing.T) {
 	readUntil(t, pc, func(l string) bool { return l == "game:Welcome" })
 
 	// local text typed or run at the terminal: command output and a script error
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/echo local note one")
 		in.Exec("/nosuchcommand")
 		in.Exec("/squat")
@@ -643,7 +668,7 @@ func TestSquatterDoesNotForwardTheClientsOwnText(t *testing.T) {
 	}
 
 	// squatter_local=on forwards it
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/set squatter_local=on")
 		c.squatCheck()
 		in.Exec("/help") // stays on this terminal even so
@@ -661,7 +686,7 @@ func TestSquatterDoesNotForwardTheClientsOwnText(t *testing.T) {
 // What is replayed to a remote client that attaches later does not include the client's own text either.
 func TestSquatterSeedSkipsTheClientsOwnText(t *testing.T) {
 	c, scr, d := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -669,9 +694,9 @@ func TestSquatterSeedSkipsTheClientsOwnText(t *testing.T) {
 	srv.Expect([]byte("connect god pw\r\n"))
 	srv.Send([]byte("game before\r\n"))
 	waitScreen(t, c, scr, "game before")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/echo local before") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/echo local before") })
 	waitScreen(t, c, scr, "local before")
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/set squatter_dir=" + t.TempDir() + "/s")
 		in.Exec("/set squatter_port=0")
 		in.Exec("/set squatter_bind=127.0.0.1")
@@ -696,7 +721,7 @@ func TestSquatterSeedSkipsTheClientsOwnText(t *testing.T) {
 // for it, neither an error nor the /restart plan, so none of it is stored in the session, replayed to the other devices or carried over a restart.
 func TestACommandADeviceTypedDoesNotForwardGtfsOutput(t *testing.T) {
 	c, scr, d := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -738,7 +763,7 @@ func TestACommandADeviceTypedDoesNotForwardGtfsOutput(t *testing.T) {
 // forward the rest of the client's own text.
 func TestSquatterTerminalNotesStayLocal(t *testing.T) {
 	c, scr, d := squatClient(t, "/set squatter_local=on")
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -755,7 +780,7 @@ func TestSquatterTerminalNotesStayLocal(t *testing.T) {
 	}
 	readUntil(t, pc, func(l string) bool { return l == "game:Welcome" })
 
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		// the notes the terminal code gives on its own, as in a real terminal
 		c.term.on, c.mouseOn = true, true
 		c.mouseNote()
@@ -799,7 +824,7 @@ func TestSquatterTerminalNotesStayLocal(t *testing.T) {
 // text goes as system lines, a terminal note never.
 func TestSquatterSeedSkipsTerminalNotes(t *testing.T) {
 	c, scr, d := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -807,12 +832,12 @@ func TestSquatterSeedSkipsTerminalNotes(t *testing.T) {
 	srv.Expect([]byte("connect god pw\r\n"))
 	srv.Send([]byte("game before\r\n"))
 	waitScreen(t, c, scr, "game before")
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/echo local before")
 		c.termNote("% wpmu has the mouse: seed note")
 	})
 	waitScreen(t, c, scr, "seed note")
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/set squatter_dir=" + t.TempDir() + "/s")
 		in.Exec("/set squatter_port=0")
 		in.Exec("/set squatter_bind=127.0.0.1")
@@ -838,7 +863,7 @@ func TestSquatterSeedSkipsTerminalNotes(t *testing.T) {
 // own screen.
 func TestSquatterForwardsTheRawGameStream(t *testing.T) {
 	c, scr, d := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/def -t'secret*' -ag hush")
 		in.Exec("/def -t'foo*' sub = /substitute REPLACED BY THE RELAY")
@@ -907,7 +932,7 @@ func TestSquatterForwardsTheRawGameStream(t *testing.T) {
 // worldNames lists the defined worlds' names.
 func worldNames(c *Client) []string {
 	var out []string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		for _, w := range in.Worlds() {
 			out = append(out, w.Name)
 		}
@@ -916,7 +941,7 @@ func worldNames(c *Client) []string {
 }
 
 func liveSessions(c *Client) (n int) {
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		for _, s := range c.order() {
 			if !s.dead() {
 				n++
@@ -948,7 +973,7 @@ func TestSquatterAdhocConnectFindsOrReuses(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			c, _, d := squatClient(t)
-			c.Do(func(in *gtfparser.Interp) {
+			c.Do(func(in *tfe.Interp) {
 				for _, l := range tc.setup {
 					in.Exec(l)
 				}
@@ -989,7 +1014,7 @@ func TestSquatterAdhocConnectFindsOrReuses(t *testing.T) {
 // this checks the selection with sessions of other worlds opened before and by a script call.
 func TestSquatterConnectReplyIsTheSessionThisCallMade(t *testing.T) {
 	c, _, d := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld other god pw localhost 4001")
 		in.Exec("/connect -b other")
 	})
@@ -1013,7 +1038,7 @@ func TestSquatterConnectReplyIsTheSessionThisCallMade(t *testing.T) {
 
 func TestRelayDoctorListsSessions(t *testing.T) {
 	c, _, d := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld trek god pw localhost 4000") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/addworld trek god pw localhost 4000") })
 	pc, _ := pairPeer(t, c, "operator", "tester")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -1023,7 +1048,7 @@ func TestRelayDoctorListsSessions(t *testing.T) {
 	}
 	<-d.srv
 	var lines []string
-	c.Do(func(*gtfparser.Interp) { lines = c.relayDoctor() })
+	c.Do(func(*tfe.Interp) { lines = c.relayDoctor() })
 	all := strings.Join(lines, "\n")
 	for _, want := range []string{"engine pid " + strconv.Itoa(os.Getpid()), "squatter: on", "squatter sessions held: 1",
 		"client sessions: 1", "trek", "localhost:4000", "kind=engine", "squat id=" + info.ID, "other wpmu instances"} {

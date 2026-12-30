@@ -4,9 +4,9 @@
 package client
 
 // boot.go: TF is the boot layer (waypointmu ruling R6a; docs/design/08, "Startup: TF is the boot
-// layer"). wpmu finds and loads cairn-tf's entry point, stdlib.wpmu-tui.tf, which runs the start-up
+// layer"). wpmu finds and loads cairn-gtf's entry point, which runs the start-up
 // through waypointmu/lang/tf/boot's commands; the steps below are wpmu's part of it. Without
-// cairn-tf (or with --no-stdlib) the same steps run in the fixed order, exactly as before.
+// cairn-gtf (or with --no-stdlib) the same steps run in the fixed order, exactly as before.
 
 import (
 	"context"
@@ -16,20 +16,23 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
 	"github.com/waypointmu/waypointmu/ledger"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/update"
 )
 
-// cairnProbe is the file that marks a folder as cairn-tf.
-const cairnProbe = boot.Common
+// isCairn reports whether dir holds cairn-gtf: its bundle or its entry script.
+func isCairn(dir string) bool {
+	_, ok := boot.EntryFile(dir)
+	return ok
+}
 
-// findCairn finds cairn-tf: $WPMU_SCRIPTLIBS (<dir>/cairn-tf or a waypointmu-libs checkout's
-// <dir>/cairn-tf/files), the library an installer put next to the binary, a bundled copy, then
+// findCairn finds cairn-gtf: $WPMU_SCRIPTLIBS (<dir>/cairn-gtf or a waypointmu-libs checkout's
+// <dir>/cairn-gtf/files), the library an installer put next to the binary, a bundled copy, then
 // ~/.wpmu/lib.
 func findCairn(home string) (string, bool) {
 	var dirs []string
@@ -38,11 +41,11 @@ func findCairn(home string) (string, bool) {
 	}
 	dirs = append(dirs, besideDirs(home, boot.LibID)...)
 	for _, d := range dirs {
-		if fileExists(filepath.Join(d, cairnProbe)) {
+		if isCairn(d) {
 			return d, true
 		}
 	}
-	if f, ok := newLibs(home).Find(needFor(boot.LibID)); ok && fileExists(filepath.Join(f.Dir, cairnProbe)) {
+	if f, ok := newLibs(home).Find(needFor(boot.LibID)); ok && isCairn(f.Dir) {
 		return f.Dir, true
 	}
 	return "", false
@@ -75,9 +78,6 @@ func (h bootHost) Locate(id string) (string, string, bool) {
 	var dir string
 	var ok bool
 	switch id {
-	case "tf-lib":
-		dir = findTFLib(c.cfg)
-		ok = dir != ""
 	case boot.LibID:
 		dir, ok = findCairn(c.cfg.HomeDir)
 	case mudletLuaID:
@@ -102,17 +102,9 @@ func (h bootHost) Locate(id string) (string, string, bool) {
 func (h bootHost) Installed(f pkg.Found, during bool) {
 	c := h.c
 	switch f.ID {
-	case "tf-lib":
-		if c.libDir == "" {
-			c.setupLibDir()
-			c.setLibVars()
-			if !during {
-				c.echoLine("% tf-lib is installed; it loads at the next start (or now: /load " + filepath.ToSlash(filepath.Join(c.libDir, "stdlib.tf")) + ").")
-			}
-		}
 	case boot.LibID:
 		if !during {
-			c.echoLine("% cairn-tf is installed; it runs from the next start.")
+			c.echoLine("% cairn-gtf is installed; it runs from the next start.")
 		}
 	case helpLibID:
 		c.help = &helpData{} // /help reads the new one
@@ -156,7 +148,7 @@ func (c *Client) newBoot() {
 	})
 }
 
-// startBoot runs start-up through the boot: cairn-tf's entry point, or the fixed order.
+// startBoot runs start-up through the boot: cairn-gtf's entry point, or the fixed order.
 func (c *Client) startBoot() {
 	for _, n := range pkg.OverrideNotes(wpmuHome(c.cfg.HomeDir)) {
 		c.echoLine(n)
@@ -170,7 +162,7 @@ func (c *Client) startBoot() {
 func (c *Client) bootStep(name string) {
 	mode := c.boot.Mode()
 	switch name {
-	case boot.StepTFLib: // the fixed order: tf-lib's stdlib.tf, as wpmu always loaded it
+	case boot.StepTFLib: // the fixed order: gtflib's stdlib.tf
 		if c.libDir == "" {
 			c.echoLine(libsMissingNote)
 			return
@@ -223,6 +215,9 @@ func (c *Client) bootStep(name string) {
 			}
 		}
 		c.ownStartup = false
+		if c.restored == nil {
+			c.startPeerLevel()
+		}
 		c.readerStarted()
 		c.startupArt(c.artAt)
 	case boot.StepActivate:
@@ -232,14 +227,14 @@ func (c *Client) bootStep(name string) {
 	case boot.StepRestore:
 		c.restoreReady = true
 		if c.startCalled { // a late restore (after a start-up question): run it now
-			c.Post(func(*gtfparser.Interp) { c.runRestore(); c.afterTask() })
+			c.Post(func(*tfe.Interp) { c.runRestore(); c.afterTask() })
 		}
 	case boot.StepDone:
 	}
 }
 
 // runStartCommands runs the -c commands, which are the player's own.
-func (c *Client) runStartCommands(in *gtfparser.Interp) {
+func (c *Client) runStartCommands(in *tfe.Interp) {
 	c.ownStartup = true
 	defer func() { c.ownStartup = false }()
 	for _, cmd := range c.cfg.Commands {
@@ -430,8 +425,8 @@ func (c *Client) answerChoice(i int, s string) (rest string) {
 // ---- the start options in Main ----
 
 const bootUsage = `  --safe      start with no libraries, startup files or extensions (only the saved worlds), to repair
-  --no-stdlib start without cairn-tf (WaypointMU's TF library) and its library checks
+  --no-stdlib start without cairn-gtf (WaypointMU's TF library) and its library checks
   --no-rc     start without the startup files (as -f)
   --no-ext    start without extensions, enabled modules and automatic connections
-  --stdlib=<path>  boot from another standard library: an entry file, or a folder with
-              stdlib.wpmu.tf and stdlib.wpmu-tui.tf ($WPMU_STDLIB; $WPMU_BOOTMODE=safe|no-stdlib|...)`
+  --stdlib=<path>  boot from another library: an entry file, or a folder with
+              cairn-gtf.gtfx or cairn-gtf.tf ($WPMU_STDLIB; $WPMU_BOOTMODE=safe|no-stdlib|...)`

@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/ledger"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/swp/auth"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // attached is a wpmu attached (/attach) to the engine eng.
@@ -29,7 +29,7 @@ func attached(t *testing.T, eng *Client) (*Client, func() string) {
 	os.MkdirAll(dir, 0o700)
 	os.WriteFile(filepath.Join(dir, "known_engines"), []byte(addr+" "+v(eng, "squatter_fingerprint")+"\n"), 0o600)
 	code := pairCode(t, eng, "operator")
-	hc.Do(func(in *gtfparser.Interp) { in.Exec("/attach " + addr + " " + code) })
+	hc.Do(func(in *tfe.Interp) { in.Exec("/attach " + addr + " " + code) })
 	waitScreen(t, hc, hscr, "attached to "+addr)
 	return hc, func() string { hc.Flush(); return hscr.Text() }
 }
@@ -54,16 +54,16 @@ func TestConnectOnTheRelay(t *testing.T) {
 
 	// a relay that is not paired is said so (asked first: a world still opening takes the foreground,
 	// and the screen with the message)
-	hc.Do(func(in *gtfparser.Interp) { in.Exec("/connect -rnexus localhost 4004") })
+	hc.Do(func(in *tfe.Interp) { in.Exec("/connect -rnexus localhost 4004") })
 	eventually(t, "the error", func() bool { return strings.Contains(text(), "no relay named nexus") })
 
 	// the relay is named by the host /attach was given: 127.0.0.1
-	hc.Do(func(in *gtfparser.Interp) { in.Exec("/connect -r 127.0.0.1 localhost 4000") })
+	hc.Do(func(in *tfe.Interp) { in.Exec("/connect -r 127.0.0.1 localhost 4000") })
 	dialed(t, d, "the engine to dial the game")
 	world := "(unnamed1)@127.0.0.1"
 	eventually(t, "the relay's world here", func() bool {
 		ok := false
-		hc.Do(func(*gtfparser.Interp) { ok = hc.sess(world) != nil && hc.sess(world).remote != nil })
+		hc.Do(func(*tfe.Interp) { ok = hc.sess(world) != nil && hc.sess(world).remote != nil })
 		return ok
 	})
 	eventually(t, "the last relay recorded", func() bool {
@@ -71,11 +71,11 @@ func TestConnectOnTheRelay(t *testing.T) {
 	})
 
 	// -r without a relay name: the only (and last) relay
-	hc.Do(func(in *gtfparser.Interp) { in.Exec("/connect -r localhost 4001") })
+	hc.Do(func(in *tfe.Interp) { in.Exec("/connect -r localhost 4001") })
 	dialed(t, d, "-r without a relay name")
 
 	// %connect_via: a plain /connect opens on the relay
-	hc.Do(func(in *gtfparser.Interp) {
+	hc.Do(func(in *tfe.Interp) {
 		in.Exec("/set connect_via=127.0.0.1")
 		in.Exec("/connect mud.example 4002")
 	})
@@ -86,7 +86,7 @@ func TestConnectOnTheRelay(t *testing.T) {
 		t.Helper()
 		eventually(t, "a local world on port "+port, func() bool {
 			ok := false
-			hc.Do(func(*gtfparser.Interp) {
+			hc.Do(func(*tfe.Interp) {
 				for _, s := range hc.order() {
 					if s.remote == nil && s.World.Port == port {
 						ok = true
@@ -96,14 +96,14 @@ func TestConnectOnTheRelay(t *testing.T) {
 			return ok
 		})
 	}
-	hc.Do(func(in *gtfparser.Interp) { in.Exec("/connect -L mud.example 4003") })
+	hc.Do(func(in *tfe.Interp) { in.Exec("/connect -L mud.example 4003") })
 	local("4003")
-	hc.Do(func(in *gtfparser.Interp) { in.Exec("/connect localhost 4005") })
+	hc.Do(func(in *tfe.Interp) { in.Exec("/connect localhost 4005") })
 	local("4005")
-	hc.Do(func(in *gtfparser.Interp) { in.Exec("/connect 127.0.0.1 4006") })
+	hc.Do(func(in *tfe.Interp) { in.Exec("/connect 127.0.0.1 4006") })
 	local("4006")
 	n := 0
-	eng.Do(func(*gtfparser.Interp) { n = len(eng.order()) })
+	eng.Do(func(*tfe.Interp) { n = len(eng.order()) })
 	if n != 3 {
 		t.Fatalf("the relay holds %d sessions, want 3", n)
 	}
@@ -112,14 +112,16 @@ func TestConnectOnTheRelay(t *testing.T) {
 // A display asks the relay to reconnect an ended world (ext.head session.reconnect).
 func TestRelayReconnectsAWorldForADisplay(t *testing.T) {
 	eng, escr, d := squatClient(t)
-	eng.Do(func(in *gtfparser.Interp) { in.Exec("/connect localhost 4000") })
+	eng.Do(func(in *tfe.Interp) { in.Exec("/connect localhost 4000") })
 	srv := <-d.srv
 	srv.Send([]byte("First visit\r\n"))
 	waitScreen(t, eng, escr, "First visit")
 
 	key, _ := auth.GenerateKey()
-	link := remote.NewLink(remote.LinkConfig{URL: "wss://" + v(eng, "squatter_addr"), Key: key, PairCode: pairCode(t, eng, "operator"),
-		DeviceName: "gui", Fingerprint: v(eng, "squatter_fingerprint"), Sink: &nullSink{}})
+	if err := pairKey("wss://"+v(eng, "squatter_addr"), key, pairCode(t, eng, "operator"), "gui"); err != nil {
+		t.Fatal(err)
+	}
+	link := remote.NewLink(remote.LinkConfig{URL: "wss://" + v(eng, "squatter_addr"), Key: key, DeviceName: "gui", Fingerprint: v(eng, "squatter_fingerprint"), Sink: &nullSink{}})
 	t.Cleanup(link.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -150,7 +152,7 @@ func TestRelayReconnectsAWorldForADisplay(t *testing.T) {
 	srv.Send([]byte("Second visit\r\n"))
 	eventually(t, "the new connection in the relay", func() bool {
 		ok := false
-		eng.Do(func(*gtfparser.Interp) { s := eng.sess("(unnamed2)"); ok = s != nil && s.open() })
+		eng.Do(func(*tfe.Interp) { s := eng.sess("(unnamed2)"); ok = s != nil && s.open() })
 		return ok
 	})
 }

@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/relay"
 )
 
@@ -82,34 +82,34 @@ var relayAdminHelp = []string{
 	"% Limits and caps last until wpmu restarts; accounts and groups are saved.",
 }
 
-func (c *Client) cmdRelayAdmin(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdRelayAdmin(_ *tfe.Interp, args string) tfe.Value {
 	if !c.raAllowed(args) {
 		c.echoLine(relayAdminRefused)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	f := strings.Fields(args)
 	if len(f) > 0 && (f[0] == "help" || f[0] == "?") {
 		c.out(relayAdminHelp...)
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	adm, addr, why := c.raRelay()
 	if adm == nil {
 		c.out(why...)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	if len(f) == 0 {
 		if c.ui.Visual && !c.cfg.Headless && !c.ownStartup && c.raOpen(adm, addr) {
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		}
 		c.raPrintSessions(adm)
 		c.out("% /relayadmin help lists the commands.")
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	if err := c.raRun(adm, args, f); err != nil {
 		c.out("% /relayadmin: " + strings.TrimPrefix(err.Error(), "relay: "))
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 func raUsage(s string) error { return fmt.Errorf("usage: /relayadmin %s", s) }
@@ -192,7 +192,7 @@ func (c *Client) raRun(adm *relay.Admin, args string, f []string) error {
 func (c *Client) raAnnounce(adm *relay.Admin, msg string, done func(string, bool)) {
 	go func() {
 		n, err := adm.Announce(msg)
-		c.Post(func(*gtfparser.Interp) {
+		c.Post(func(*tfe.Interp) {
 			if err != nil {
 				done(err.Error(), true)
 			} else {

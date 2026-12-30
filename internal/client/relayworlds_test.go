@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/session"
 	"github.com/waypointmu/waypointmu/swp/auth"
 	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/world"
 )
 
@@ -53,8 +53,10 @@ func newWorldsDisplay(t *testing.T, c *Client, role, name string) *worldsDisplay
 	t.Helper()
 	d := &worldsDisplay{}
 	key, _ := auth.GenerateKey()
-	d.link = remote.NewLink(remote.LinkConfig{URL: "wss://" + v(c, "squatter_addr"), Key: key, PairCode: pairCode(t, c, role),
-		DeviceName: name, Fingerprint: v(c, "squatter_fingerprint"), Sink: d})
+	if err := pairKey("wss://"+v(c, "squatter_addr"), key, pairCode(t, c, role), name); err != nil {
+		t.Fatal(err)
+	}
+	d.link = remote.NewLink(remote.LinkConfig{URL: "wss://" + v(c, "squatter_addr"), Key: key, DeviceName: name, Fingerprint: v(c, "squatter_fingerprint"), Sink: d})
 	t.Cleanup(d.link.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -85,7 +87,7 @@ func findWorld(l wire.WorldsList, name string) (wire.RelayWorld, bool) {
 func TestRelayWorldBookForDisplays(t *testing.T) {
 	c, _, d := squatClient(t)
 	gt := session.GameKinds[0].Type
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld trek localhost 4000")
 		in.Exec("/worldset trek group=Trek")
 		in.Exec("/worldset trek game_type=" + gt)
@@ -111,7 +113,7 @@ func TestRelayWorldBookForDisplays(t *testing.T) {
 	}
 
 	// a connected world says which session it is
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/connect trek") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/connect trek") })
 	<-d.srv
 	eventually(t, "trek lists its session", func() bool {
 		l, err := view.link.Worlds(ctx20(t))
@@ -126,7 +128,7 @@ func TestRelayWorldBookForDisplays(t *testing.T) {
 	}
 
 	// the terminal renames a connected world: every display hears it, from the relay itself
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/renameworld trek voyager") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/renameworld trek voyager") })
 	eventually(t, "the rename reached both displays", func() bool {
 		return len(adm.changes()) >= 1 && len(view.changes()) >= 1
 	})
@@ -147,7 +149,7 @@ func TestRelayWorldBookForDisplays(t *testing.T) {
 		t.Fatalf("put answer %+v (%+v)", res, res.Change)
 	}
 	var group, file string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		group, _ = c.ws.book.Setting("dune", world.GroupSetting)
 		file = worldFilePath(c)
 	})
@@ -200,7 +202,7 @@ func TestRelayWorldBookForDisplays(t *testing.T) {
 	}
 
 	// a terminal /worldset of the group is a change too
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/worldset other group=Misc") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/worldset other group=Misc") })
 	eventually(t, "the group change arrived", func() bool {
 		for _, ch := range view.changes() {
 			if ch.Name == "other" && ch.World != nil && ch.World.Group == "Misc" {
@@ -210,7 +212,7 @@ func TestRelayWorldBookForDisplays(t *testing.T) {
 		return false
 	})
 	// and /unworld
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/unworld other") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/unworld other") })
 	eventually(t, "the delete arrived", func() bool {
 		cs := view.changes()
 		last := cs[len(cs)-1]

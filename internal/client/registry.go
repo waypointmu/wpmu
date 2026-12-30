@@ -6,7 +6,7 @@ package client
 import (
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/registry"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
@@ -116,12 +116,12 @@ func (c *Client) syncWorlds() {
 }
 
 // worldList is the engine's worlds for one audience, through the registry's one enumerator.
-func (c *Client) worldList(v registry.WorldViewer) []gtfparser.WorldInfo {
+func (c *Client) worldList(v registry.WorldViewer) []tfe.WorldInfo {
 	c.syncWorlds()
 	rows := c.reg().Worlds(v)
-	out := make([]gtfparser.WorldInfo, 0, len(rows))
+	out := make([]tfe.WorldInfo, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, r.Info.(gtfparser.WorldInfo))
+		out = append(out, r.Info.(tfe.WorldInfo))
 	}
 	return out
 }
@@ -140,7 +140,7 @@ func (c *Client) socketSessions(aud registry.Audience) []*Session {
 // (it runs after a rename has moved its state). A live session carries a copy of its world's
 // definition; an edit reaches it here (the name stays the session's own: a rename is worldRenamed's).
 // A world deleted while no session holds it leaves no per-world state behind.
-func (c *Client) worldChanged(e gtfparser.Event) {
+func (c *Client) worldChanged(e tfe.Event) {
 	c.syncWorlds()
 	if len(e.Args) < 2 || e.Kind == "renameworld" {
 		return

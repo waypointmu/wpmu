@@ -15,12 +15,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/paths"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/remotecontrol"
+	"github.com/waypointmu/waypointmu/tfe"
 
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/registry"
@@ -49,7 +49,7 @@ func (c *Client) rcStart() {
 	if c.cfg.Headless {
 		return
 	}
-	c.Post(func(*gtfparser.Interp) {
+	c.Post(func(*tfe.Interp) {
 		c.rc.hub = c.devtoolsHub()
 		ctl := remotecontrol.NewControl(c.rcConfig(c.cfg.Remote))
 		c.rc.ctl.Store(ctl)
@@ -70,7 +70,7 @@ func (c *Client) rcConfig(o remotecontrol.Options) remotecontrol.Config {
 	return remotecontrol.Config{Options: o, App: "wpmu", Version: Version,
 		Dir: wpmuHome(c.cfg.HomeDir), DefaultPort: remotePort, Host: rcHost{c},
 		Socket: remoteSocket(c.cfg.HomeDir), Bridge: exePath() + " --remote-bridge",
-		Changed: func() { c.Post(func(*gtfparser.Interp) { c.scheduleRender() }) }}
+		Changed: func() { c.Post(func(*tfe.Interp) { c.scheduleRender() }) }}
 }
 
 func (c *Client) rcClose() { c.rc.ctl.Load().Close() }
@@ -86,20 +86,20 @@ func (c *Client) rcShow(st remotecontrol.State) {
 }
 
 // cmdRemote is /remote: the player's alone, and only as a line typed at this keyboard.
-func (c *Client) cmdRemote(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdRemote(_ *tfe.Interp, args string) tfe.Value {
 	if !tf.PlayerTyped(c, args, "remote") {
 		c.echoLine(mpkg.NotTyped)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	verb, err := remotecontrol.ParseCommand(args)
 	if err != nil {
 		c.echoLine(err.Error())
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	ctl := c.rc.ctl.Load()
 	if ctl == nil || c.cfg.Headless {
 		c.echoLine("% /remote: not available here")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	c.rc.ask = ""
 	switch verb {
@@ -110,7 +110,7 @@ func (c *Client) cmdRemote(_ *gtfparser.Interp, args string) gtfparser.Value {
 	default:
 		if len(c.asks) > 0 {
 			c.echoLine("% /remote: answer the question that is waiting first.")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		title, text := remotecontrol.Question(verb, ctl.State().Port)
 		c.rc.ask = verb
@@ -118,7 +118,7 @@ func (c *Client) cmdRemote(_ *gtfparser.Interp, args string) gtfparser.Value {
 		c.privateLine("%   " + text)
 		c.privateLine("% Press y to allow it; n, Esc or Enter leaves it as it is. (one key)")
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // rcSwitch changes the server away from the client's goroutine: closing it waits for requests in
@@ -130,7 +130,7 @@ func (c *Client) rcSwitch(ctl *remotecontrol.Control, inspect, act bool) {
 	}
 	go func() {
 		st := ctl.Set(inspect, act)
-		c.Post(func(*gtfparser.Interp) { c.rcShow(st); c.afterTask() })
+		c.Post(func(*tfe.Interp) { c.rcShow(st); c.afterTask() })
 	}()
 }
 
@@ -203,7 +203,7 @@ var errClosing = errors.New("wpmu is closing")
 // Do runs fn on the client's goroutine.
 func (h rcHost) Do(fn func()) (err error) {
 	done := make(chan error, 1)
-	h.c.Post(func(*gtfparser.Interp) {
+	h.c.Post(func(*tfe.Interp) {
 		defer func() {
 			if r := recover(); r != nil {
 				h.c.cfg.DiagLog.Errorf("remote", "", "a request failed: %v", r)

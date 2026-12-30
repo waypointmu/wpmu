@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/gpcell"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
@@ -116,10 +116,10 @@ func (c *Client) snapReady() {
 	}
 }
 
-func (c *Client) cmdSnapRegion(_ *gtfparser.Interp, args string) gtfparser.Value {
-	fail := func(format string, a ...any) gtfparser.Value {
+func (c *Client) cmdSnapRegion(_ *tfe.Interp, args string) tfe.Value {
+	fail := func(format string, a ...any) tfe.Value {
 		c.out("% /snapregion: " + fmt.Sprintf(format, a...))
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	if err := c.snapLoadZones(); err != nil {
 		c.out("% /snapregion: " + err.Error())
@@ -138,16 +138,16 @@ func (c *Client) cmdSnapRegion(_ *gtfparser.Interp, args string) gtfparser.Value
 		a = snapStart(max(c.ui.W, 100))
 	}
 	c.snapPlace(a)
-	done := func() gtfparser.Value {
+	done := func() tfe.Value {
 		c.snapSave(a)
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	switch sub {
 	case "help":
 		for _, l := range strings.Split(snapUsage, "\n") {
 			c.out(l)
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "list", "ls":
 		for _, d := range snapZoneDefs {
 			state, in := "off", []string{}
@@ -166,7 +166,7 @@ func (c *Client) cmdSnapRegion(_ *gtfparser.Interp, args string) gtfparser.Value
 			lock = ", locked"
 		}
 		c.out("% " + a.Mode + lock + ". /snapregion help")
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "on", "off":
 		if len(argv) == 0 {
 			return fail("%s NAME...; /snapregion list shows them", sub)
@@ -243,7 +243,7 @@ func (c *Client) cmdSnapRegion(_ *gtfparser.Interp, args string) gtfparser.Value
 		if !c.snapEditOpen() {
 			return fail("the editor needs the full screen display (/visual on)")
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "snap", "free":
 		a.Mode = sub
 		return done()
@@ -255,7 +255,7 @@ func (c *Client) cmdSnapRegion(_ *gtfparser.Interp, args string) gtfparser.Value
 		c.hostProfile().Widgets = nil
 		c.saveWorldProfile()
 		c.afterTask()
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	return fail("unknown: %s (/snapregion help)", sub)
 }
@@ -333,7 +333,7 @@ func (c *Client) snapFind(args []string) (snapWidget, []string, bool) {
 
 // snapWidgetCmd is /widget for an arranged widget. handled is false when the command is not about
 // one (a GMCP+ game's views, styles and picker stay with that code).
-func (c *Client) snapWidgetCmd(sub string, argv []string) (handled bool, v gtfparser.Value) {
+func (c *Client) snapWidgetCmd(sub string, argv []string) (handled bool, v tfe.Value) {
 	if c.fg() == nil || !c.ui.Visual {
 		return false, v
 	}
@@ -344,13 +344,13 @@ func (c *Client) snapWidgetCmd(sub string, argv []string) (handled bool, v gtfpa
 	if len(c.snap.widgets) == 0 && len(c.snap.undo) == 0 {
 		return false, v
 	}
-	fail := func(format string, a ...any) (bool, gtfparser.Value) {
+	fail := func(format string, a ...any) (bool, tfe.Value) {
 		c.out("% /widget: " + fmt.Sprintf(format, a...))
-		return true, gtfparser.Int(0)
+		return true, tfe.Int(0)
 	}
-	ok := func() (bool, gtfparser.Value) {
+	ok := func() (bool, tfe.Value) {
 		c.afterTask()
-		return true, gtfparser.Int(1)
+		return true, tfe.Int(1)
 	}
 	hasGP := c.fg().gpv != nil && len(c.fg().gpv.world.Packages()) > 0
 	switch sub {

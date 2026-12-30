@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/registry"
 	"github.com/waypointmu/wpmu/internal/ui"
@@ -36,7 +36,7 @@ func (c *Client) target(t tf.Target) *ui.Screen {
 }
 
 // PrintAttr implements tf.Output.
-func (c *Client) PrintAttr(t tf.Target, s gtfparser.AttrString) bool {
+func (c *Client) PrintAttr(t tf.Target, s tfe.AttrString) bool {
 	cells := c.attrCells(s)
 	if c.addLine(c.target(t), cells) {
 		return true
@@ -50,7 +50,7 @@ func (c *Client) PrintText(t tf.Target, attrs, text string) { c.echoTo(c.target(
 
 // WorldOutput implements tf.Output (tf: world_output): history, log, the screen, and the activity
 // bookkeeping when the world is in the background. Triggers do not see it.
-func (c *Client) WorldOutput(world string, t gtfparser.AttrString) {
+func (c *Client) WorldOutput(world string, t tfe.AttrString) {
 	if s := c.sess(world); s != nil {
 		c.showWorldLine(s, c.attrCells(t), t.Text, nil)
 	}
@@ -133,7 +133,7 @@ func (c *Client) IsForeground(world string) bool {
 }
 
 // ConnectWorld implements tf.Sessions.
-func (c *Client) ConnectWorld(w gtfparser.WorldInfo, o gtfparser.ConnectOptions) error {
+func (c *Client) ConnectWorld(w tfe.WorldInfo, o tfe.ConnectOptions) error {
 	return c.connect(w, o)
 }
 
@@ -205,7 +205,7 @@ func (c *Client) RequestEcho(world string, on bool) {
 
 // WorldEvent implements tf.Sessions. A rename moves the world's state first (worldrename.go), then
 // attached displays and peers with the worlds feature hear of it.
-func (c *Client) WorldEvent(e gtfparser.Event) {
+func (c *Client) WorldEvent(e tfe.Event) {
 	if e.Kind == "renameworld" && len(e.Args) >= 2 {
 		c.worldRenamed(e.Args[0], e.Args[1])
 	}
@@ -307,7 +307,7 @@ func (c *Client) Disconnect(world string) error { return c.host.Disconnect(world
 func (c *Client) MoreScroll(n int) int { return c.host.MoreScroll(n) }
 
 // Sockets is tf's socket list.
-func (c *Client) Sockets() []gtfparser.SocketInfo { return c.eh.Sockets() }
+func (c *Client) Sockets() []tfe.SocketInfo { return c.eh.Sockets() }
 
 // processLine is the pipeline for one line received from a world:
 // triggers and gags, attributes, display, history and log. The line goes through the execution
@@ -335,12 +335,12 @@ func (c *Client) processLine(s *Session, line string) {
 }
 
 // lineTF is the TF stage of a received line: triggers, hooks, gags and tf's watchdog.
-func (c *Client) lineTF(l *recvLine) *gtfparser.LineResult {
+func (c *Client) lineTF(l *recvLine) *tfe.LineResult {
 	s := l.s
-	var res *gtfparser.LineResult
+	var res *tfe.LineResult
 	c.inLine = true
 	c.withWorld(s, func() {
-		res = c.in.ProcessText(gtfparser.LineInput{Text: l.plain, World: s.World.Name})
+		res = c.in.ProcessText(tfe.LineInput{Text: l.plain, World: s.World.Name, OwnRecord: true})
 		// tf gags a line its watchdog or watchname catches, after the triggers ran
 		if !res.Gag && c.in.CheckWatch(s.World.Name, res.Line.Text) {
 			res.Gag = true
@@ -351,7 +351,7 @@ func (c *Client) lineTF(l *recvLine) *gtfparser.LineResult {
 }
 
 // lineCommit shows (or gags) a received line once TF and the scripts have answered.
-func (c *Client) lineCommit(l *recvLine, res *gtfparser.LineResult, lr luaResult) {
+func (c *Client) lineCommit(l *recvLine, res *tfe.LineResult, lr luaResult) {
 	if l.att != nil {
 		c.attachCommit(l, res, lr) // an attached world's line: what the relay's display shows (attachlocal.go)
 		return
@@ -385,7 +385,7 @@ func (c *Client) bell() {
 	}
 }
 
-func (c *Client) showWorldLine(s *Session, cells []layout.Cell, plain string, res *gtfparser.LineResult) {
+func (c *Client) showWorldLine(s *Session, cells []layout.Cell, plain string, res *tfe.LineResult) {
 	attrs := ""
 	noActive := false
 	if res != nil {

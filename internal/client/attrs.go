@@ -4,17 +4,17 @@
 package client
 
 import (
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
 
-// Attribute rendering. The engine owns tf's attribute model (gtfparser.Attr,
+// Attribute rendering. The engine owns tf's attribute model (tfe.Attr,
 // AttrString, ParseAttrs); the client only maps it onto terminal cells.
 
 // attrCtx is the interpreter's attribute context (waypointmu lang/tf).
-func (c *Client) attrCtx() gtfparser.AttrCtx { return tf.AttrCtx(c.in) }
+func (c *Client) attrCtx() tfe.AttrCtx { return tf.AttrCtx(c.in) }
 
 func colorOf(n int) layout.Color {
 	if n < 16 {
@@ -24,20 +24,20 @@ func colorOf(n int) layout.Color {
 }
 
 // toLayout applies an engine attribute to a cell attribute.
-func toLayout(a gtfparser.Attr, base layout.Attr) layout.Attr {
-	if a&(gtfparser.AttrNone|gtfparser.AttrExclusive) != 0 {
+func toLayout(a tfe.Attr, base layout.Attr) layout.Attr {
+	if a&(tfe.AttrNone|tfe.AttrExclusive) != 0 {
 		base = layout.Attr{}
 	}
-	if a&gtfparser.AttrUnderline != 0 {
+	if a&tfe.AttrUnderline != 0 {
 		base.Underline = true
 	}
-	if a&gtfparser.AttrReverse != 0 {
+	if a&tfe.AttrReverse != 0 {
 		base.Reverse = true
 	}
-	if a&(gtfparser.AttrBold|gtfparser.AttrHilite) != 0 {
+	if a&(tfe.AttrBold|tfe.AttrHilite) != 0 {
 		base.Bold = true
 	}
-	if a&gtfparser.AttrItalic != 0 {
+	if a&tfe.AttrItalic != 0 {
 		base.Italic = true
 	}
 	if a.HasFg() {
@@ -50,7 +50,7 @@ func toLayout(a gtfparser.Attr, base layout.Attr) layout.Attr {
 }
 
 // attrCells builds terminal cells for an attributed string.
-func (c *Client) attrCells(s gtfparser.AttrString) []layout.Cell {
+func (c *Client) attrCells(s tfe.AttrString) []layout.Cell {
 	var out []layout.Cell
 	for _, sp := range s.Spans(c.attrCtx()) {
 		out = append(out, ui.PlainCells(sp.Text, toLayout(sp.Attr, layout.Attr{}))...)
@@ -77,12 +77,12 @@ func (c *Client) attrsCells(text, attrs string) []layout.Cell {
 
 // overlay applies a trigger result's attributes to the cells decoded from the
 // line's ANSI (byte offsets in plain index the spans).
-func (c *Client) overlay(cells []layout.Cell, plain string, res *gtfparser.LineResult) []layout.Cell {
+func (c *Client) overlay(cells []layout.Cell, plain string, res *tfe.LineResult) []layout.Cell {
 	if res.Substituted {
 		return c.attrCells(res.Line)
 	}
 	spans := res.Spans(c.in)
-	if len(spans) == 0 || (len(spans) == 1 && spans[0].Attr&gtfparser.AttrDisplay == 0) {
+	if len(spans) == 0 || (len(spans) == 1 && spans[0].Attr&tfe.AttrDisplay == 0) {
 		return cells
 	}
 	out := append([]layout.Cell(nil), cells...)
@@ -97,7 +97,7 @@ func (c *Client) overlay(cells []layout.Cell, plain string, res *gtfparser.LineR
 	at := 0
 	for _, sp := range spans {
 		end := at + len(sp.Text)
-		if sp.Attr&gtfparser.AttrDisplay != 0 {
+		if sp.Attr&tfe.AttrDisplay != 0 {
 			for i := range out {
 				if off[i] >= at && off[i] < end {
 					out[i].A = toLayout(sp.Attr, out[i].A)

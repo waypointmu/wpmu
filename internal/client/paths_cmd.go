@@ -11,9 +11,9 @@ import (
 	"strings"
 
 	"github.com/waypointmu/gmcpkg"
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/paths"
 	"github.com/waypointmu/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // PathsText is the listing of where wpmu looks for everything and what it found, layer by layer
@@ -28,18 +28,18 @@ func PathsMain(cfg Config, out io.Writer) int {
 	return 0
 }
 
-func (c *Client) cmdPaths(in *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdPaths(in *tfe.Interp, args string) tfe.Value {
 	for _, ln := range strings.Split(strings.TrimRight(PathsText(c.cfg.HomeDir), "\n"), "\n") {
 		c.echoLine(ln)
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // cmdOverride is /override <library>/<file>: start your own copy of a library file. The installed
 // file is copied to ~/.wpmu/lib/<library>/<file>, where it is found before the installed one, and
 // what it was copied from is remembered so that you are told when a library update changes it.
 // /override alone lists your overrides.
-func (c *Client) cmdOverride(in *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdOverride(in *tfe.Interp, args string) tfe.Value {
 	args = strings.TrimSpace(args)
 	if args == "" || args == "-l" {
 		n := 0
@@ -56,21 +56,21 @@ func (c *Client) cmdOverride(in *gtfparser.Interp, args string) gtfparser.Value 
 			n++
 		}
 		if n == 0 {
-			c.echoLine("% No overrides. /override tf-lib/<file> starts one (a copy of the installed file you then edit).")
+			c.echoLine("% No overrides. /override cairn-gtf/<file> starts one (a copy of the installed file you then edit).")
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	id, rel, ok := strings.Cut(args, "/")
 	if !ok || id == "" || rel == "" {
-		in.Warn("override: usage: /override <library>/<file>   (for example /override tf-lib/bind.tf)")
-		return gtfparser.Int(0)
+		in.Warn("override: usage: /override <library>/<file>   (for example /override cairn-gtf/cairn-kbbind.tf)")
+		return tfe.Int(0)
 	}
 	home := c.cfg.HomeDir
 	l := newLibs(home)
 	f, found := l.Find(needFor(id))
 	if !found {
 		in.Warn("override: the library " + id + " is not installed (wpmu --libs)")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	dst, err := l.Override(id, rel, f)
 	switch err {
@@ -81,12 +81,12 @@ func (c *Client) cmdOverride(in *gtfparser.Interp, args string) gtfparser.Value 
 		c.echoLine("% " + dst + " is already your override.")
 	case pkg.ErrNotInLibrary:
 		in.Warn("override: " + id + " has no file " + rel)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	default:
 		in.Warn("override: " + err.Error())
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // shadowNotes says, at start, which of your override files shadow a library file that has changed.

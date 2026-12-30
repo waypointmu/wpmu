@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	shared "github.com/waypointmu/waypointmu/help"
 	"github.com/waypointmu/waypointmu/net/nettest"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/squatter"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
@@ -57,7 +57,7 @@ func TestHelpFixtureIsTheMinimumVersion(t *testing.T) {
 // helpText runs /help and returns what it printed.
 func helpText(c *Client, topic string) string {
 	var out []string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		c.capture = &out
 		c.showHelp(topic)
 		c.capture = nil
@@ -116,8 +116,8 @@ func TestHelpShowsOurTopicsAndSearches(t *testing.T) {
 		t.Error(got)
 	}
 	cp := helpText(c, "copyright")
-	if !strings.Contains(cp, "Copyright (C) 2026 Rick Bird") || !strings.Contains(cp, "TinyFugue's original copyright") {
-		t.Fatalf("copyright: wpmu's notice, then the tf-lib library's:\n%.600s", cp)
+	if !strings.Contains(cp, "Copyright (C) 2026 Rick Bird") || !strings.Contains(cp, "standard library (gtflib)") {
+		t.Fatalf("copyright: wpmu's notice, then the standard library's:\n%.600s", cp)
 	}
 	var list string
 	for n := 1; ; n++ {
@@ -140,7 +140,7 @@ func TestHelpShowsOurTopicsAndSearches(t *testing.T) {
 
 // commandNames is the interpreter's command table: every command a line starting with / can run, builtins and the ones wpmu and the
 // engine registered.
-func commandNames(t *testing.T, in *gtfparser.Interp) []string {
+func commandNames(t *testing.T, in *tfe.Interp) []string {
 	t.Helper()
 	out := in.CommandNames()
 	if len(out) < 150 {
@@ -163,8 +163,17 @@ func TestEveryCommandHasAHelpPage(t *testing.T) {
 		if n == "widget" || n == "widgets" || n == "snapregion" || n == "snapregions" || n == "inputsize" || n == "remote" || n == "relayadmin" || n == "developertools" || n == "emojitype" || n == "paths" || n == "override" {
 			continue // their pages belong in the help library; they explain themselves until then
 		}
+		if n == "~yield_to_host" {
+			continue // the library calls it to stand aside for the application's /lua and /js; nobody types this
+		}
+		if n == "tfe_capture" {
+			continue // the adapter reads listings through it (tfe); nobody types this
+		}
 		if n == "wpmu_last" {
 			continue // the name tf-lib's /last calls (reader.go); /last has its pages, and nobody types this
+		}
+		if n == "loadcall" {
+			continue // the engine's half of /autoload: the body of a stand-in macro; nobody types this
 		}
 		tp, ok := ix.Lookup("/" + n)
 		if !ok {
@@ -231,7 +240,7 @@ func TestHelpPagerSpaceAndEsc(t *testing.T) {
 	}
 	t.Cleanup(c.Close)
 	room := 0
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		room = c.helpRoom()
 		c.showHelp("def2")
 	})
@@ -239,19 +248,19 @@ func TestHelpPagerSpaceAndEsc(t *testing.T) {
 	if !strings.Contains(scr.Text(), helpPrompt) {
 		t.Fatalf("no pager prompt:\n%s", scr.Dump())
 	}
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if c.ui.CursorY != c.ui.MainRect().Y+c.ui.MainRect().H-1 || c.ui.CursorX != len(helpPrompt) {
 			t.Errorf("cursor at %d,%d, not at the end of the prompt", c.ui.CursorX, c.ui.CursorY)
 		}
 	})
 	held := 0
-	c.Do(func(*gtfparser.Interp) { held = len(c.helpRest) })
+	c.Do(func(*tfe.Interp) { held = len(c.helpRest) })
 	if held == 0 || room >= shared.PageHeight {
 		t.Fatalf("room %d, held %d", room, held)
 	}
-	c.Do(func(*gtfparser.Interp) { c.onKeys(" ") })
+	c.Do(func(*tfe.Interp) { c.onKeys(" ") })
 	c.Flush()
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if len(c.helpRest) >= held && c.helpRest != nil {
 			t.Errorf("space did not page: %d held", len(c.helpRest))
 		}
@@ -260,9 +269,9 @@ func TestHelpPagerSpaceAndEsc(t *testing.T) {
 			t.Errorf("a key reached the input line: %q", c.in.Input().Text())
 		}
 	})
-	c.Do(func(*gtfparser.Interp) { c.showHelp("def4"); c.onKeys("\x1b") })
+	c.Do(func(*tfe.Interp) { c.showHelp("def4"); c.onKeys("\x1b") })
 	c.Flush()
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if c.helpRest != nil || c.ui.PagerPrompt != "" {
 			t.Error("esc did not stop the pager")
 		}

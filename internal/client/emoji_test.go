@@ -4,40 +4,40 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 func inputText(c *Client) string {
 	var s string
-	c.Do(func(in *gtfparser.Interp) { s = in.Input().Text() })
+	c.Do(func(in *tfe.Interp) { s = in.Input().Text() })
 	return s
 }
 
 // Tab after a shortcode word completes it; anything else is TinyFugue's Tab as before.
 func TestEmojiTab(t *testing.T) {
 	c, scr, _ := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Input().Set("say hi :tad", -1) })
-	c.Do(func(*gtfparser.Interp) { c.onKeys("\t") })
+	c.Do(func(in *tfe.Interp) { in.Input().Set("say hi :tad", -1) })
+	c.Do(func(*tfe.Interp) { c.onKeys("\t") })
 	if got := inputText(c); got != "say hi 🎉" {
 		t.Fatalf("unique match: %q", got)
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Input().Set("hi :smi", -1) })
-	c.Do(func(*gtfparser.Interp) { c.onKeys("\t") })
+	c.Do(func(in *tfe.Interp) { in.Input().Set("hi :smi", -1) })
+	c.Do(func(*tfe.Interp) { c.onKeys("\t") })
 	if got := inputText(c); got != "hi :smi" {
 		t.Fatalf("ambiguous word changed: %q", got)
 	}
 	waitScreen(t, c, scr, ":smile:")
-	c.Do(func(in *gtfparser.Interp) { in.Input().Set("x :+1:", -1) })
-	c.Do(func(*gtfparser.Interp) { c.onKeys("\t") })
+	c.Do(func(in *tfe.Interp) { in.Input().Set("x :+1:", -1) })
+	c.Do(func(*tfe.Interp) { c.onKeys("\t") })
 	if got := inputText(c); got != "x 👍" {
 		t.Fatalf("closed shortcode: %q", got)
 	}
 	// off: the shortcode stays literal
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/set emoji=off")
 		in.Input().Set("x :tada", -1)
 	})
-	c.Do(func(*gtfparser.Interp) { c.onKeys("\t") })
+	c.Do(func(*tfe.Interp) { c.onKeys("\t") })
 	if got := inputText(c); strings.Contains(got, "🎉") {
 		t.Fatalf("emoji=off still converted: %q", got)
 	}
@@ -48,7 +48,7 @@ func TestEmojiLatin1World(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	var ok bool
 	var why string
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		// a foreground world that is not connected: its charset setting decides
 		c.setFg(&Session{World: World{Name: "old", Charset: "ISO-8859-1"}})
 		ok, why = c.emojiWorld()
@@ -61,10 +61,10 @@ func TestEmojiLatin1World(t *testing.T) {
 
 func TestEmojiCommand(t *testing.T) {
 	c, scr, _ := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/emoji party popper") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/emoji party popper") })
 	waitScreen(t, c, scr, "🎉 :tada:")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/emoji") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/emoji") })
 	waitScreen(t, c, scr, "Smileys & Emotion")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/speech") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/speech") })
 	waitScreen(t, c, scr, "not available")
 }

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/emoji"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
@@ -18,7 +18,7 @@ func sizedClient(t *testing.T, w, h int) *Client {
 		t.Fatal(err)
 	}
 	t.Cleanup(c.Close)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/visual on") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/visual on") })
 	return c
 }
 
@@ -34,8 +34,8 @@ func TestEmojiPickerSize(t *testing.T) {
 	} {
 		t.Run(fmt.Sprintf("%dx%d", tc.w, tc.h), func(t *testing.T) {
 			c := sizedClient(t, tc.w, tc.h)
-			c.Do(func(in *gtfparser.Interp) { in.Exec("/emoji pick") })
-			c.Do(func(*gtfparser.Interp) {
+			c.Do(func(in *tfe.Interp) { in.Exec("/emoji pick") })
+			c.Do(func(*tfe.Interp) {
 				o := c.ui.Overlay
 				if o == nil {
 					t.Fatal("no picker drawn")
@@ -87,7 +87,7 @@ func TestEmojiPickerSize(t *testing.T) {
 // The Auto tab lists every emojitype conversion; the header says whether emojitype is on.
 func TestEmojiPickerAutoTab(t *testing.T) {
 	c := sizedClient(t, 100, 30)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/set emojitype=on")
 		in.Exec("/emoji pick")
 		p := c.emo.picker

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -34,7 +34,7 @@ func writeRC(t *testing.T, path, body string) {
 
 func vars(c *Client, names ...string) map[string]string {
 	out := map[string]string{}
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		for _, n := range names {
 			out[n] = in.Var(n)
 		}
@@ -73,7 +73,7 @@ func TestSystemRCSurvivesNoRCAndKeepsItsRestriction(t *testing.T) {
 	}
 	var level int
 	var after string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		level = in.Restriction()
 		var out []string
 		c.capture = &out
@@ -85,7 +85,7 @@ func TestSystemRCSurvivesNoRCAndKeepsItsRestriction(t *testing.T) {
 		t.Fatalf("the administrator's /restrict is not in force: level %d", level)
 	}
 	_ = after
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		if in.Restriction() < 1 {
 			t.Fatal("the user lowered the administrator's restriction")
 		}

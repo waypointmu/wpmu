@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
 
@@ -35,7 +35,7 @@ func (c *Client) raiseAlert(msg string) {
 		if len(rows) > 0 {
 			sp := rows[0].Spans
 			for i, f := range sp {
-				if f.Field.Kind == gtfparser.StatusInternal && f.Field.Name == "world" && i+1 < len(sp) {
+				if f.Field.Kind == tfe.StatusInternal && f.Field.Name == "world" && i+1 < len(sp) {
 					pos = sp[i+1].Col
 					if pos+ln > w {
 						pos = 0
@@ -58,7 +58,7 @@ func (c *Client) raiseAlert(msg string) {
 	d := time.Duration(secs * float64(time.Second))
 	c.alertUntil = c.cfg.Now().Add(d)
 	time.AfterFunc(d, func() {
-		c.Post(func(*gtfparser.Interp) {
+		c.Post(func(*tfe.Interp) {
 			if c.alertSeq == id && c.alert != nil {
 				c.clearAlert()
 				c.scheduleRender()

@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/relay"
 )
 
@@ -100,12 +100,12 @@ func TestRestartCarriesBridgeGames(t *testing.T) {
 	r := newSqRig(t)
 	r.connect("w", "4000")
 	g := newBridgeGame(t)
-	r.a.Do(func(*gtfparser.Interp) { r.a.sq.bridges = append(r.a.sq.bridges, g.b) })
+	r.a.Do(func(*tfe.Interp) { r.a.sq.bridges = append(r.a.sq.bridges, g.b) })
 	g.open(t)
 	waitSessions(t, "the game is held", g.b, 1)
 
 	var plan RestartPlan
-	r.a.Do(func(*gtfparser.Interp) { plan = r.a.RestartPlan() })
+	r.a.Do(func(*tfe.Interp) { plan = r.a.RestartPlan() })
 	found := false
 	for _, it := range plan.Carried {
 		if it.Section == secRelay && strings.Contains(it.Name, "127.0.0.1:"+strconv.Itoa(g.port)) && it.Kind == "tcp" {
@@ -124,7 +124,7 @@ func TestRestartCarriesBridgeGames(t *testing.T) {
 		t.Fatal("no new client")
 	}
 	fresh := newBridgeGame(t)
-	nc.Do(func(*gtfparser.Interp) { nc.relayBridgeReady(fresh.b) })
+	nc.Do(func(*tfe.Interp) { nc.relayBridgeReady(fresh.b) })
 	waitSessions(t, "the game came through, once", fresh.b, 1)
 	got := fresh.b.Sessions()[0]
 	if got.Host != "127.0.0.1" || got.Port != g.port {
@@ -142,7 +142,7 @@ func TestRestartRollbackPutsTheBridgeBack(t *testing.T) {
 	r := newSqRig(t)
 	r.connect("w", "4000")
 	g := newBridgeGame(t)
-	r.a.Do(func(*gtfparser.Interp) { r.a.sq.bridges = append(r.a.sq.bridges, g.b) })
+	r.a.Do(func(*tfe.Interp) { r.a.sq.bridges = append(r.a.sq.bridges, g.b) })
 	g.open(t)
 	waitSessions(t, "the game is held", g.b, 1)
 	r.probe = func(ProbeRequest) error { return errors.New("the new binary says no") }
@@ -163,7 +163,7 @@ func TestRelayRestartCommandUsesClientRestart(t *testing.T) {
 	r := newSqRig(t)
 	r.connect("w", "4000")
 	g := newBridgeGame(t)
-	r.a.Do(func(*gtfparser.Interp) { r.a.relayBridgeReady(g.b) })
+	r.a.Do(func(*tfe.Interp) { r.a.relayBridgeReady(g.b) })
 	g.open(t)
 	waitSessions(t, "the game is held", g.b, 1)
 	if err := r.a.relayRestart("99"); err != nil {

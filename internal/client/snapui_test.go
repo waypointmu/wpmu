@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	"github.com/waypointmu/gmcpkg"
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
 	"github.com/waypointmu/waypointmu/pkg/stdtest"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // A widget a GMCP+ game offers and a window a package opens are arranged together: /widget moves,
@@ -20,11 +20,11 @@ import (
 func TestSnapBothSources(t *testing.T) {
 	c, scr, d := newTestClient(t)
 	run := func(cmd string) {
-		c.Do(func(in *gtfparser.Interp) { in.Exec(cmd); c.afterTask() })
+		c.Do(func(in *tfe.Interp) { in.Exec(cmd); c.afterTask() })
 		c.Flush()
 	}
 	keys := func(s string) {
-		c.Do(func(*gtfparser.Interp) { c.onKeys(s); c.afterTask() })
+		c.Do(func(*tfe.Interp) { c.onKeys(s); c.afterTask() })
 		c.Flush()
 	}
 	run("/addworld w localhost 4000")
@@ -63,14 +63,14 @@ func TestSnapBothSources(t *testing.T) {
 	}
 	file := stdtest.File(t, key, "ship.mudcpk", read("mudpackage.json"),
 		map[string]string{"main.lua": read("main.lua"), "art/ship.mudart": read("art/ship.mudart")})
-	c.Do(func(*gtfparser.Interp) { c.Packages().Package("w", `install "`+file+`"`) })
+	c.Do(func(*tfe.Interp) { c.Packages().Package("w", `install "`+file+`"`) })
 	waitScreen(t, c, scr, "/package yes")
-	c.Do(func(*gtfparser.Interp) { c.Packages().Package("w", "yes") })
+	c.Do(func(*tfe.Interp) { c.Packages().Package("w", "yes") })
 	waitScreen(t, c, scr, "Ship")
 
 	const ship = "Ship"
 	look := func() (a *snapArr, pkg string) {
-		c.Do(func(*gtfparser.Interp) {
+		c.Do(func(*tfe.Interp) {
 			c.snapReady()
 			a = c.snapNow()
 			if w, ok := c.snapRef(ship); ok {
@@ -119,7 +119,7 @@ func TestSnapBothSources(t *testing.T) {
 	}
 	// read again from disk
 	var again *snapArr
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.wprof = nil
 		again = c.snapStored()
 	})

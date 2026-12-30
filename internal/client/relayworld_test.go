@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // What wpmu kept under an attached world's old key (its TF name) moves to the relay identity, with
@@ -27,7 +27,7 @@ func TestRelayKeyMigrate(t *testing.T) {
 		}
 	}
 	var oldPkg, newPkg, oldMud, newMud string
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		oldPkg = filepath.Join(home, "packages", "w_relayhost")
 		newPkg = filepath.Join(home, "packages", strings.TrimPrefix(c.mudletHome(key), filepath.Join(home, "mudlet")+string(filepath.Separator)))
 		oldMud, newMud = c.mudletHome(old), c.mudletHome(key)
@@ -35,7 +35,7 @@ func TestRelayKeyMigrate(t *testing.T) {
 	write(filepath.Join(oldPkg, "index.json"), `{"schema":2}`)
 	write(filepath.Join(oldMud, "profile.txt"), "mine")
 	write(filepath.Join(home, "packages", "activations.json"), `{"schema":1,"global":[{"id":"x","state":"active","excluded":["w_relayhost"]}]}`)
-	c.Do(func(*gtfparser.Interp) { c.relayKeyMigrate(old, key) })
+	c.Do(func(*tfe.Interp) { c.relayKeyMigrate(old, key) })
 	for _, p := range []string{filepath.Join(newPkg, "index.json"), filepath.Join(newMud, "profile.txt"),
 		filepath.Join(oldPkg+".pre-relaykey", "index.json"), filepath.Join(oldMud+".pre-relaykey", "profile.txt"),
 		filepath.Join(home, "packages", "activations.json.pre-relaykey")} {
@@ -52,7 +52,7 @@ func TestRelayKeyMigrate(t *testing.T) {
 	}
 	// a second world under the same old name with data already under the key: left alone
 	write(filepath.Join(oldPkg, "index.json"), `{"schema":2}`)
-	c.Do(func(*gtfparser.Interp) { c.relayKeyMigrate(old, key) })
+	c.Do(func(*tfe.Interp) { c.relayKeyMigrate(old, key) })
 	if _, err := os.Stat(filepath.Join(oldPkg, "index.json")); err != nil {
 		t.Error("data under the old key was moved onto the new key's")
 	}

@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -43,7 +43,7 @@ func TestAttachedPackagesLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(eng.Close)
-	eng.Do(func(in *gtfparser.Interp) {
+	eng.Do(func(in *tfe.Interp) {
 		in.Exec("/set mudlet_lua_dir=" + pinnedMudletLua(t))
 		in.Exec("/set squatter_port=0")
 		in.Exec("/set squatter_bind=127.0.0.1")
@@ -56,7 +56,7 @@ func TestAttachedPackagesLive(t *testing.T) {
 	})
 	waitFor(t, "squatter listening", 10*time.Second, func() bool { return v(eng, "squatter_state") == "listening" })
 	time.Sleep(1500 * time.Millisecond)
-	eng.Do(func(in *gtfparser.Interp) { in.Exec("/send -wlive connect " + login) })
+	eng.Do(func(in *tfe.Interp) { in.Exec("/send -wlive connect " + login) })
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -77,7 +77,7 @@ func TestAttachedPackagesLive(t *testing.T) {
 	t.Logf("engine: %s", res.Msg)
 	var mudletOn bool
 	var owned map[string]int
-	eng.Do(func(*gtfparser.Interp) {
+	eng.Do(func(*tfe.Interp) {
 		mudletOn = eng.ls != nil && eng.ls.mudlet["live"] != nil
 		owned = eng.pkgManager().Owned("live", pkgName)
 	})

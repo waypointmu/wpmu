@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/swp/auth"
 	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/squatter"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
@@ -24,8 +24,8 @@ import (
 func pairPeerIDs(t *testing.T, c *Client, noIDs bool) *wire.Client {
 	t.Helper()
 	var code string
-	c.Do(func(*gtfparser.Interp) {
-		info, err := c.sq.sq.Pair("operator")
+	c.Do(func(*tfe.Interp) {
+		info, err := c.sq.sq.Pair("operator", 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -34,7 +34,10 @@ func pairPeerIDs(t *testing.T, c *Client, noIDs bool) *wire.Client {
 	key, _ := auth.GenerateKey()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	pc, err := wire.Dial(ctx, "wss://"+v(c, "squatter_addr"), wire.ClientOptions{Key: key, PairCode: code, DeviceName: "ids",
+	if err := pairKey("wss://"+v(c, "squatter_addr"), key, code, "ids"); err != nil {
+		t.Fatal(err)
+	}
+	pc, err := wire.Dial(ctx, "wss://"+v(c, "squatter_addr"), wire.ClientOptions{Key: key, DeviceName: "ids",
 		PinnedFingerprint: v(c, "squatter_fingerprint"), ExpectKind: proto.KindTFSquatterd, NoIDs: noIDs})
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +47,7 @@ func pairPeerIDs(t *testing.T, c *Client, noIDs bool) *wire.Client {
 }
 
 func worldIDOf(c *Client, name string) (id string) {
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		if w, ok := in.World(name); ok {
 			id = w.ID
 		}
@@ -55,7 +58,7 @@ func worldIDOf(c *Client, name string) (id string) {
 func TestHolderIDIsKeptAndAnnounced(t *testing.T) {
 	c, _, _ := squatClient(t)
 	var holder, dir string
-	c.Do(func(*gtfparser.Interp) { holder, dir = c.sq.sq.HolderID(), c.sq.sq.Config().Dir })
+	c.Do(func(*tfe.Interp) { holder, dir = c.sq.sq.HolderID(), c.sq.sq.Config().Dir })
 	if holder == "" {
 		t.Fatal("no holder id")
 	}
@@ -77,7 +80,7 @@ func TestHolderIDIsKeptAndAnnounced(t *testing.T) {
 		t.Errorf("a peer that did not offer ids was told the holder id %q", old.HolderID())
 	}
 	var lines []string
-	c.Do(func(*gtfparser.Interp) { lines = c.relayDoctor() })
+	c.Do(func(*tfe.Interp) { lines = c.relayDoctor() })
 	if all := strings.Join(lines, "\n"); !strings.Contains(all, "holder id: "+holder) {
 		t.Errorf("doctor lacks the holder id:\n%s", all)
 	}
@@ -85,7 +88,7 @@ func TestHolderIDIsKeptAndAnnounced(t *testing.T) {
 
 func TestSquatterConnectByRecordIDAndFresh(t *testing.T) {
 	c, _, d := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld trek god pw localhost 4000") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/addworld trek god pw localhost 4000") })
 	id := worldIDOf(c, "trek")
 	if id == "" {
 		t.Fatal("a saved world has no id with ids on")
@@ -131,7 +134,7 @@ func TestSquatterConnectByRecordIDAndFresh(t *testing.T) {
 
 func TestSquatterIDsOnlyForAPeerThatAgreed(t *testing.T) {
 	c, _, d := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld trek god pw localhost 4000") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/addworld trek god pw localhost 4000") })
 	id := worldIDOf(c, "trek")
 	newPeer, oldPeer := pairPeerIDs(t, c, false), pairPeerIDs(t, c, true)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -162,7 +165,7 @@ func TestSquatterIDsOnlyForAPeerThatAgreed(t *testing.T) {
 func TestWorldIDSurvivesRenameAndReload(t *testing.T) {
 	c, _, _ := squatClient(t)
 	path := filepath.Join(t.TempDir(), "worlds.tf")
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld trek god pw localhost 4000")
 		in.Exec("/renameworld trek trek2")
 		in.Exec("/saveworld " + path)
@@ -179,13 +182,13 @@ func TestWorldIDSurvivesRenameAndReload(t *testing.T) {
 		t.Fatalf("the saved world file lacks the id marker %q:\n%s", id, b)
 	}
 	c2, _, _ := newTestClient(t)
-	c2.Do(func(in *gtfparser.Interp) { in.Exec("/loadworld " + path); c2.squatCheck() })
+	c2.Do(func(in *tfe.Interp) { in.Exec("/loadworld " + path); c2.squatCheck() })
 	if got := worldIDOf(c2, "trek2"); got != id {
 		t.Fatalf("reloaded id %q, want %q", got, id)
 	}
 	// ids can be switched off before start-up
 	c3, _, _ := newTestClient(t)
-	c3.Do(func(in *gtfparser.Interp) {
+	c3.Do(func(in *tfe.Interp) {
 		in.Exec("/set world_ids=off")
 		in.Exec("/addworld x god pw localhost 1")
 		c3.squatCheck()
@@ -197,14 +200,14 @@ func TestWorldIDSurvivesRenameAndReload(t *testing.T) {
 
 func TestRelayBookCarriesIDsAndEditsByID(t *testing.T) {
 	c, _, _ := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld trek god pw localhost 4000")
 		in.Exec("/addworld sf god pw localhost 4001")
-		in.Exec("/connect -b (temp) localhost 4002")
+		in.Exec("/connect -b localhost 4002")
 	})
 	id, sfID := worldIDOf(c, "trek"), worldIDOf(c, "sf")
 	var list wire.WorldsList
-	c.Do(func(*gtfparser.Interp) { list = relayBook{c}.Worlds() })
+	c.Do(func(*tfe.Interp) { list = relayBook{c}.Worlds() })
 	got := map[string]string{}
 	for _, w := range list.Worlds {
 		got[w.Name] = w.ID
@@ -213,7 +216,7 @@ func TestRelayBookCarriesIDsAndEditsByID(t *testing.T) {
 		t.Fatalf("book %v, want trek=%s sf=%s and no temp world", got, id, sfID)
 	}
 	var tw []proto.TFWorld
-	c.Do(func(*gtfparser.Interp) { tw = (&squatHost{c}).Worlds() })
+	c.Do(func(*tfe.Interp) { tw = (&squatHost{c}).Worlds() })
 	temps := 0
 	for _, w := range tw {
 		if w.Temp {
@@ -224,11 +227,11 @@ func TestRelayBookCarriesIDsAndEditsByID(t *testing.T) {
 		t.Errorf("squatHost.Worlds hides the temp world: %v", tw)
 	}
 	edit := func(e remote.WorldEdit) (res remote.WorldEditResult, err error) {
-		c.Do(func(*gtfparser.Interp) { res, err = relayBook{c}.EditWorld(e) })
+		c.Do(func(*tfe.Interp) { res, err = relayBook{c}.EditWorld(e) })
 		return
 	}
 	rev := func(name string) (r uint64) {
-		c.Do(func(in *gtfparser.Interp) { w, _ := in.World(name); r = w.Rev })
+		c.Do(func(in *tfe.Interp) { w, _ := in.World(name); r = w.Rev })
 		return
 	}
 	// rename by id: the name field is empty, the id is kept, and the change names it
@@ -256,7 +259,7 @@ func TestRelayBookCarriesIDsAndEditsByID(t *testing.T) {
 
 func TestRelayDoctorWorldChecksAndIDs(t *testing.T) {
 	c, _, d := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/addworld trek god pw localhost 4000") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/addworld trek god pw localhost 4000") })
 	pc := pairPeerIDs(t, c, false)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -265,10 +268,10 @@ func TestRelayDoctorWorldChecksAndIDs(t *testing.T) {
 	}
 	<-d.srv
 	var lines []string
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		// two sessions whose world has no record: one another holder's (expected), one a mistake
-		far := &Session{World: gtfparser.WorldInfo{Name: "far", Host: "h", Port: "1"}, key: "h:1 @relay", scr: ui.NewScreen("far", 10)}
-		lost := &Session{World: gtfparser.WorldInfo{Name: "lost", Host: "h", Port: "2"}, scr: ui.NewScreen("lost", 10)}
+		far := &Session{World: tfe.WorldInfo{Name: "far", Host: "h", Port: "1"}, key: "h:1 @relay", scr: ui.NewScreen("far", 10)}
+		lost := &Session{World: tfe.WorldInfo{Name: "lost", Host: "h", Port: "2"}, scr: ui.NewScreen("lost", 10)}
 		c.registerSession(far, nil)
 		c.registerSession(lost, nil)
 		lines = c.relayDoctor()

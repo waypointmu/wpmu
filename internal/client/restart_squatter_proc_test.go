@@ -35,8 +35,9 @@ func (p *proc) match(re *regexp.Regexp) string {
 func (p *proc) pairingInfo() (code, fp, url string) {
 	p.keys("/relay pair\r")
 	code = p.match(regexp.MustCompile(`Pairing code:\s+(\S+)`))
-	fp = strings.Join(strings.Fields(p.match(regexp.MustCompile(`(?s)TLS fingerprint:\s+([0-9A-F:\s]+?)\s*Connect to:`))), "") // wrapped over two rows
 	url = p.match(regexp.MustCompile(`Connect to:\s+(wss://\S+)`))
+	p.keys("/relay fingerprint\r")
+	fp = strings.Join(strings.Fields(p.match(regexp.MustCompile(`TLS fingerprint:\s+((?:[0-9A-F]{2}[:\s]+){31}[0-9A-F]{2})`))), "") // wrapped over two rows
 	return
 }
 
@@ -53,7 +54,10 @@ func TestRestartRealExecKeepsSquatterClientConnected(t *testing.T) {
 	p.waitFor("hello")
 	code, fp, url := p.pairingInfo()
 	key, _ := auth.GenerateKey()
-	pc, err := wire.Dial(bg(t), url, wire.ClientOptions{Key: key, PairCode: code, DeviceName: "phone", PinnedFingerprint: fp, ExpectKind: proto.KindTFSquatterd})
+	if err := pairKey(url, key, code, "phone"); err != nil {
+		t.Fatal(err)
+	}
+	pc, err := wire.Dial(bg(t), url, wire.ClientOptions{Key: key, DeviceName: "phone", PinnedFingerprint: fp, ExpectKind: proto.KindTFSquatterd})
 	if err != nil {
 		t.Fatal(err)
 	}

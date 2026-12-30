@@ -5,14 +5,16 @@ package client
 
 import (
 	"context"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	gnet "github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/net/nettest"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -84,24 +86,26 @@ func newConnTest(t *testing.T) (*Client, *vt.Screen, *scriptDialer) {
 }
 
 func exec(c *Client, cmds ...string) {
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		for _, cmd := range cmds {
 			in.Exec(cmd)
 		}
 	})
 }
 
+var statusClock = regexp.MustCompile(` \d\d:\d\d\s*$`)
+
 func statusRow(scr *vt.Screen) string {
 	for _, l := range scr.Lines() {
-		if strings.HasPrefix(l, "_") {
+		if statusClock.MatchString(l) { // the library pads the status line with spaces
 			return l
 		}
 	}
 	return ""
 }
 
-func sockets(c *Client) (out []gtfparser.SocketInfo) {
-	c.Do(func(*gtfparser.Interp) { out = c.Sockets() })
+func sockets(c *Client) (out []tfe.SocketInfo) {
+	c.Do(func(*tfe.Interp) { out = c.Sockets() })
 	return
 }
 
@@ -132,11 +136,11 @@ func TestConnectRefusedMessages(t *testing.T) {
 	waitScreen(t, c, scr, "% Connection to (unnamed1) failed: 127.0.0.1 3: Connection refused")
 	mustContain(t, scr, "% Trying to connect to (unnamed1): 127.0.0.1 3.")
 	mustNotContain(t, scr, "No world", "---- World")
-	if st := statusRow(scr); !strings.HasPrefix(st, "_________!(unnamed1)") {
+	if st := statusRow(scr); !strings.HasPrefix(st, "         !(unnamed1)") {
 		t.Fatalf("status %q", st)
 	}
 	s := sockets(c)
-	if len(s) != 1 || s[0].State != gtfparser.SockZombie {
+	if len(s) != 1 || s[0].State != tfe.SockZombie {
 		t.Fatalf("sockets %+v", s)
 	}
 }
@@ -189,10 +193,10 @@ func TestForeignCloseKeepsDeadSocketUntilReplaced(t *testing.T) {
 	waitScreen(t, c, scr, "hello")
 	srv.Close()
 	waitScreen(t, c, scr, "% Connection to A closed by foreign host.")
-	if st := statusRow(scr); !strings.HasPrefix(st, "_________!A") {
+	if st := statusRow(scr); !strings.HasPrefix(st, "         !A") {
 		t.Fatalf("status %q", st)
 	}
-	if s := sockets(c); len(s) != 1 || s[0].State != gtfparser.SockZombie {
+	if s := sockets(c); len(s) != 1 || s[0].State != tfe.SockZombie {
 		t.Fatalf("sockets %+v", s)
 	}
 	exec(c, "/connect B")
@@ -280,7 +284,7 @@ func TestBackgroundConnectIsAlerted(t *testing.T) {
 	exec(c, "/connect -b B")
 	d.server(t, c, "B")
 	waitScreen(t, c, scr, "% Connected to B.")
-	if st := statusRow(scr); !strings.Contains(st, "A") || strings.Contains(st, "B_") {
+	if st := statusRow(scr); !strings.Contains(st, "A") || slices.Contains(strings.Fields(st), "B") {
 		t.Fatalf("status %q", st)
 	}
 	exec(c, "/fg B")
@@ -332,7 +336,7 @@ func TestBackgroundConnectKeepsForeground(t *testing.T) {
 	d.server(t, c, "B")
 	waitScreen(t, c, scr, "% Connected to B.") // the status-line alert
 	var fg string
-	c.Do(func(*gtfparser.Interp) { fg = c.ForegroundWorld() })
+	c.Do(func(*tfe.Interp) { fg = c.ForegroundWorld() })
 	if fg != "A" {
 		t.Fatalf("foreground is %q", fg)
 	}

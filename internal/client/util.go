@@ -5,7 +5,7 @@ package client
 
 import "strings"
 
-// Help implements gtfparser.HelpHost (the topic text comes from tf-help).
+// Help implements tfe.HelpHost (the topic text comes from tf-help).
 func (c *Client) Help(topic string) { c.showHelp(topic) }
 
 // splitWords splits on blanks, honouring double and single quotes.

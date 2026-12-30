@@ -22,8 +22,8 @@ package client
 import (
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/registry"
 )
 
@@ -98,7 +98,7 @@ func (c *Client) localEchoOf(s *Session) bool { return c.in.LocalEcho(s.sockKey(
 
 // connectAnother opens an extra session on the world's existing record: the same definition, no
 // second record. With no live session of the world it is a plain connect.
-func (c *Client) connectAnother(w World, o gtfparser.ConnectOptions) error {
+func (c *Client) connectAnother(w World, o tfe.ConnectOptions) error {
 	o.Another = true
 	return c.connect(w, o)
 }
@@ -114,13 +114,13 @@ type engineHost struct {
 }
 
 var (
-	_ gtfparser.AnotherHost  = engineHost{}
-	_ gtfparser.SocketIDHost = engineHost{}
-	_ gtfparser.SocketHost   = engineHost{}
+	_ tfe.AnotherHost  = engineHost{}
+	_ tfe.SocketIDHost = engineHost{}
+	_ tfe.SocketHost   = engineHost{}
 )
 
 // Sockets is tf.Host's list with every session's id, ordinal and label (SocketFacts' order).
-func (h engineHost) Sockets() []gtfparser.SocketInfo {
+func (h engineHost) Sockets() []tfe.SocketInfo {
 	out := h.Host.Sockets()
 	ss := h.c.socketSessions(registry.Sockets)
 	if len(ss) != len(out) {
@@ -136,8 +136,8 @@ func (h engineHost) Sockets() []gtfparser.SocketInfo {
 	return out
 }
 
-// ConnectAnother implements gtfparser.AnotherHost (/connect -a).
-func (h engineHost) ConnectAnother(world string, o gtfparser.ConnectOptions) error {
+// ConnectAnother implements tfe.AnotherHost (/connect -a).
+func (h engineHost) ConnectAnother(world string, o tfe.ConnectOptions) error {
 	w, ok := h.c.in.World(world)
 	if !ok {
 		return tf.ErrNoWorld(world)
@@ -145,7 +145,7 @@ func (h engineHost) ConnectAnother(world string, o gtfparser.ConnectOptions) err
 	return h.c.connectAnother(w, o)
 }
 
-// DisconnectSocket implements gtfparser.SocketIDHost (/dc name#N).
+// DisconnectSocket implements tfe.SocketIDHost (/dc name#N).
 func (h engineHost) DisconnectSocket(id string) error {
 	c := h.c
 	s := c.sessByID(id)
@@ -156,7 +156,7 @@ func (h engineHost) DisconnectSocket(id string) error {
 		return h.Host.Disconnect(s.World.Name) // the first session: exactly /dc name
 	}
 	s.flushPartial()
-	msg := gtfparser.AttrString{Text: "% Connection to " + s.label() + " closed."}
+	msg := tfe.AttrString{Text: "% Connection to " + s.label() + " closed."}
 	c.showWorldLine(s, c.attrCells(msg), msg.Text, nil)
 	if c.fg() != s {
 		c.PrintAttr(tf.Target{Fg: true}, msg)
@@ -170,7 +170,7 @@ func (h engineHost) DisconnectSocket(id string) error {
 	return nil
 }
 
-// ForegroundSocket implements gtfparser.SocketIDHost (/fg name#N).
+// ForegroundSocket implements tfe.SocketIDHost (/fg name#N).
 func (h engineHost) ForegroundSocket(id string, quiet bool) error {
 	s := h.c.sessByID(id)
 	if s == nil {
@@ -183,7 +183,7 @@ func (h engineHost) ForegroundSocket(id string, quiet bool) error {
 	return nil
 }
 
-// ForegroundSocketID implements gtfparser.SocketIDHost.
+// ForegroundSocketID implements tfe.SocketIDHost.
 func (h engineHost) ForegroundSocketID() string {
 	if f := h.c.fg(); f != nil {
 		return h.c.sid(f)
@@ -191,7 +191,7 @@ func (h engineHost) ForegroundSocketID() string {
 	return ""
 }
 
-// CurrentSocketID implements gtfparser.SocketIDHost.
+// CurrentSocketID implements tfe.SocketIDHost.
 func (h engineHost) CurrentSocketID() string {
 	if s := h.c.curSock(); s != nil {
 		return h.c.sid(s)

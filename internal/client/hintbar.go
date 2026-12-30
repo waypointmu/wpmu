@@ -14,9 +14,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/hints"
 	"github.com/waypointmu/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/ui/wm"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
@@ -185,7 +185,7 @@ func (c *Client) readerMode() bool {
 	if c.readerOn() {
 		return true
 	}
-	switch strings.ToLower(strings.TrimSpace(c.in.Var("wpmu_reader"))) {
+	switch strings.ToLower(strings.TrimSpace(c.in.Var("gtf_reader"))) {
 	case "on", "1", "yes":
 		return true
 	}
@@ -269,7 +269,7 @@ func (c *Client) firstUseOn(feature string) {
 
 // /hints [on|off|auto] [category] | list | reset [category] | dismiss | show <category> <text>
 // [-1 id] [-p prio]: the hint bar (19-window-management.md §7.3).
-func (c *Client) cmdHints(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdHints(_ *tfe.Interp, args string) tfe.Value {
 	s := c.hintsService()
 	f := strings.Fields(args)
 	setMode := func(m string) {
@@ -286,17 +286,17 @@ func (c *Client) cmdHints(_ *gtfparser.Interp, args string) gtfparser.Value {
 		} else {
 			setMode(hints.ModeOff)
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	switch strings.ToLower(f[0]) {
 	case "on", "off", "auto":
 		if len(f) > 1 {
 			if f[0] == "auto" {
 				c.echoLine("% usage: /hints on|off <category>")
-				return gtfparser.Int(0)
+				return tfe.Int(0)
 			}
 			s.SetCategory(f[1], f[0] == "on")
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		}
 		setMode(strings.ToLower(f[0]))
 	case "list":
@@ -318,13 +318,13 @@ func (c *Client) cmdHints(_ *gtfparser.Interp, args string) gtfparser.Value {
 	case "dismiss":
 		if !s.Dismiss("") {
 			c.in.Exec("/beep")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 	case "show":
 		// /hints show <category> <text> [-1 id] [-p prio]: a hint from TF, the user's own
 		if len(f) < 3 {
 			c.echoLine("% usage: /hints show <category> <text> [-1 id] [-p prio]")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		h := hints.Hint{Owner: "user", Category: f[1], Context: "world"}
 		var words []string
@@ -346,13 +346,13 @@ func (c *Client) cmdHints(_ *gtfparser.Interp, args string) gtfparser.Value {
 		}
 		if err := s.Show(h); err != nil {
 			c.echoLine("% " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 	default:
 		c.echoLine("% usage: /hints [on|off|auto] [category] | list | reset [category] | dismiss | show <category> <text> [-1 id] [-p prio]")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // hintsAPI is wpmu.hints for Lua and JavaScript: show, clear, on.

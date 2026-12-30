@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	gnet "github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // mxpDialer is the test dialer with the client's real option choice (mxp=off refuses option 91).
@@ -29,7 +29,7 @@ func mxpClient(t *testing.T, setup ...string) (*Client, *nettest.Server, func(st
 	d := &mxpDialer{fakeDialer: fakeDialer{t: t, srv: make(chan *nettest.Server, 4)}, c: &cp}
 	c, scr, _ := newTestClientWith(t, d)
 	cp = c
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		for _, s := range setup {
 			in.Exec(s)
 		}
@@ -39,7 +39,7 @@ func mxpClient(t *testing.T, setup ...string) (*Client, *nettest.Server, func(st
 	srv := <-d.srv
 	for deadline := time.Now().Add(3 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		var up bool
-		c.Do(func(*gtfparser.Interp) { s := c.sessionOf("w"); up = s != nil && s.conn != nil })
+		c.Do(func(*tfe.Interp) { s := c.sessionOf("w"); up = s != nil && s.conn != nil })
 		if up {
 			break
 		}
@@ -56,7 +56,7 @@ func mxpClient(t *testing.T, setup ...string) (*Client, *nettest.Server, func(st
 
 func varOf(c *Client, name string) string {
 	var v string
-	c.Do(func(in *gtfparser.Interp) { v = in.Var(name) })
+	c.Do(func(in *tfe.Interp) { v = in.Var(name) })
 	return v
 }
 
@@ -117,10 +117,10 @@ func TestMXPPuebloTextIsPlain(t *testing.T) {
 	waitVar(t, c, "got", `<send href="x">y</send> &lt;`)
 	srv.Send([]byte("<b>x</b><BR>\r\n"))
 	shows("<b>x</b><BR>")
-	c.Do(func(*gtfparser.Interp) { c.onKeys("\x1b;") })
+	c.Do(func(*tfe.Interp) { c.onKeys("\x1b;") })
 	var sel uint32
 	var nlinks int
-	c.Do(func(*gtfparser.Interp) { sel, nlinks = c.mx.sel, len(c.mxpVisibleLinks()) })
+	c.Do(func(*tfe.Interp) { sel, nlinks = c.mx.sel, len(c.mxpVisibleLinks()) })
 	if sel != 0 || nlinks != 0 {
 		t.Fatalf("plain text has links: sel %d, visible %d", sel, nlinks)
 	}
@@ -131,9 +131,9 @@ func TestLinkKeyLeftToTFWithoutLinks(t *testing.T) {
 	c, srv, shows := mxpClient(t)
 	srv.Send([]byte("plain text\r\n"))
 	shows("plain text")
-	c.Do(func(*gtfparser.Interp) { c.onKeys("\x1b;") })
+	c.Do(func(*tfe.Interp) { c.onKeys("\x1b;") })
 	var sel uint32
-	c.Do(func(*gtfparser.Interp) { sel = c.mx.sel })
+	c.Do(func(*tfe.Interp) { sel = c.mx.sel })
 	if sel != 0 {
 		t.Fatal("the link key took Esc-; with no link visible")
 	}

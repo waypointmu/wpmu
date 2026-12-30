@@ -48,7 +48,10 @@ func TestExtHeadCarriedAcrossRestart(t *testing.T) {
 	key, _ := auth.GenerateKey()
 	sink := &snapSink{}
 	caps := display.GUICaps(100, 30, false)
-	l := remote.NewLink(remote.LinkConfig{URL: url, Key: key, PairCode: code, DeviceName: "gui", Fingerprint: fp, Display: &caps, Sink: sink})
+	if err := pairKey(url, key, code, "gui"); err != nil {
+		t.Fatal(err)
+	}
+	l := remote.NewLink(remote.LinkConfig{URL: url, Key: key, DeviceName: "gui", Fingerprint: fp, Display: &caps, Sink: sink})
 	if err := l.Connect(bg(t)); err != nil {
 		t.Fatal(err)
 	}

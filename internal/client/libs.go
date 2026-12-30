@@ -3,15 +3,15 @@
 
 package client
 
-// libs.go: script libraries live outside the binary (waypointmu ruling R6).
+// libs.go: script libraries.
 //
-// The TinyFugue library (tf-lib) is found, in order:
-//  1. -L<dir>
-//  2. $TFLIBDIR (as TinyFugue)
-//  3. the library an installer put next to this binary (<prefix>/lib/wpmu/tf, from the release archive)
-//  4. <exe>/../share/waypointmu/libs/tf-lib (bundled by a package manager)
-//  5. ~/.wpmu/lib/tf-lib/<version>/, downloaded by `wpmu --fetch-libs` or the first-run prompt
-//     and recorded in ~/.wpmu/packages.json
+// The standard library, gtflib (the engine's own, MIT), comes with the program (waypointmu
+// tfe/gtflib) and is written under the data folder at start. -L<dir> or, in developer mode,
+// $GTFLIB names another folder instead. TinyFugue's library (tf-lib) and cairn-tf are not used:
+// an installed copy stays on disk and is never loaded.
+//
+// Everything else is a signed release from the registry, cairn-gtf (WaypointMU's library, the
+// boot layer) and the help first.
 //
 // wpmu's own scripts (wpmu-lib: identity.tf, layout.tf, squatcap.tf, startup.tf) are versioned
 // with wpmu itself, so they ship in wpmu's release archive (<prefix>/lib/wpmu/wpmu) rather than as
@@ -21,9 +21,11 @@ package client
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
 	"github.com/waypointmu/waypointmu/ledger"
+	"github.com/waypointmu/waypointmu/tfe/gtflib"
 	"io"
 	"os"
 	"path/filepath"
@@ -34,13 +36,12 @@ import (
 	"github.com/waypointmu/waypointmu/pkg"
 )
 
-// libNeeds are the libraries this wpmu works with (tf-lib first: findTFLib reads libNeeds[0]):
-// the TinyFugue library, WaypointMU's TF layer and the help, and Mudlet's Lua library for lua_mode=mudlet. Each is a signed release
-// of waypointmu-libs listed in the registry. tf-lib, cairn-tf and the help are offered at start;
-// the others are on demand (onDemandLibs).
+// libNeeds are the libraries this wpmu works with: WaypointMU's library and the help, and
+// Mudlet's Lua library for lua_mode=mudlet. Each is a signed release of waypointmu-libs listed in
+// the registry. cairn-gtf and the help are offered at start; the others are on demand
+// (onDemandLibs).
 var libNeeds = []pkg.Need{
-	{ID: "tf-lib", Range: "^5.0.8"},
-	{ID: boot.LibID, Range: "^0.1.3"}, // cairn-tf: WaypointMU's TF library, the boot layer (boot.go); 0.1.1: ^X t, ^X T, ^X a; 0.1.2: /lconnect, /rconnect; 0.1.3: /addworld and /listworlds -g open the world dialogs (cairn-worlds.tf)
+	{ID: boot.LibID, Range: "^0.1.0"}, // cairn-gtf: WaypointMU's library, the boot layer (boot.go)
 	// help: the help topics (help.go). A floor, never a ceiling: the first help that documents every wpmu command; any newer is
 	// accepted. Raise it when a command is added (testdata/libs/help is that release; TestEveryCommandHasAHelpPage reads testdata/libs-next/help, the next one).
 	{ID: helpLibID, Range: ">=" + helpMinVersion},
@@ -65,8 +66,6 @@ func startNeeds() []pkg.Need { return pkg.StartNeeds(libNeeds) }
 // (an -L or environment override, the installer's library folder, a bundled copy or ~/.wpmu/lib).
 func libPresent(cfg Config, id string) bool {
 	switch id {
-	case "tf-lib":
-		return findTFLib(cfg) != ""
 	case mudletLuaID:
 		_, ok := findMudletLua(cfg.HomeDir, "")
 		return ok
@@ -135,27 +134,25 @@ func libFound(home, id string) (pkg.Found, bool) {
 	return newLibs(home).Find(needFor(id))
 }
 
-// findTFLib returns the tf library directory, or "" when none is installed.
-func findTFLib(cfg Config) string {
+// stdLibDir is the standard library's folder: -L, the developer's $GTFLIB, or gtflib as the
+// program carries it, written under the data folder. "" when it cannot be written.
+func stdLibDir(cfg Config) string {
 	if cfg.LibDir != "" {
 		return cfg.LibDir
 	}
-	if d := override(cfg.HomeDir, "TFLIBDIR"); d != "" {
+	if d := override(cfg.HomeDir, "GTFLIB"); d != "" {
 		return d
 	}
-	if d, rec, ok := installedLib(cfg.HomeDir); ok && rec.Version == Version && developer(cfg.HomeDir) {
-		if st, err := os.Stat(filepath.Join(d, "tf", "stdlib.tf")); err == nil && !st.IsDir() {
-			return filepath.Join(d, "tf")
-		}
+	d, err := gtflib.Install(wpmuHome(cfg.HomeDir))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "wpmu: the standard library could not be written:", err)
+		return ""
 	}
-	if f, ok := newLibs(cfg.HomeDir).Find(libNeeds[0]); ok {
-		return f.Dir
-	}
-	return ""
+	return d
 }
 
-// libsMissingNote is shown when the tf library is not installed.
-const libsMissingNote = "% The TinyFugue library (tf-lib) is not installed, so TF compatibility is limited. Run `wpmu --fetch-libs` to download it."
+// libsMissingNote is shown when there is no standard library.
+const libsMissingNote = "% The standard library (gtflib) could not be read, so TF compatibility is limited."
 
 func humanSize(n int64) string {
 	switch {
@@ -276,10 +273,10 @@ func libMissingWhy(home, id string) string {
 }
 
 // fetchLibsUsage is `wpmu --fetch-libs`'s usage line.
-const fetchLibsUsage = "usage: wpmu --fetch-libs [--yes] [--all | <library>...]   (no library: what wpmu needs to start, tf-lib and cairn-tf)"
+const fetchLibsUsage = "usage: wpmu --fetch-libs [--yes] [--all | <library>...]   (no library: what wpmu needs to start, cairn-gtf and help)"
 
 // FetchLibsMain is `wpmu --fetch-libs [--yes] [--all | <id>...]`: with no library named, the start
-// needs (tf-lib, cairn-tf); the on-demand one (mudlet-lua) by name or --all.
+// needs (cairn-gtf, help); the on-demand one (mudlet-lua) by name or --all.
 func FetchLibsMain(args []string, in io.Reader, out io.Writer) int {
 	yes, all := false, false
 	var ids []string
@@ -382,9 +379,6 @@ func LibsMain(cfg Config, out io.Writer) int {
 		var dir string
 		var ok bool
 		switch n.ID {
-		case "tf-lib":
-			dir = findTFLib(cfg)
-			ok = dir != ""
 		case mudletLuaID:
 			dir, ok = findMudletLua(cfg.HomeDir, "")
 		case boot.LibID:
@@ -438,11 +432,11 @@ func declineUpgrade(home string, n pkg.Need) {
 	f.Close()
 }
 
-// firstRunLibs runs before the terminal UI starts. It offers only cairn-tf, WaypointMU's TF
+// firstRunLibs runs before the terminal UI starts. It offers only cairn-gtf, WaypointMU's
 // library: R6 forbids compiling it in, and it is what offers every other library (from TF, inside
 // the screen, through /lib offer). Not offered when -L is given (the person manages their
 // libraries), in a start mode that does not use it (--safe, --no-stdlib, --stdlib), or after a no
-// (recorded in the ledger, ~/.wpmu/state.json; /lib install cairn-tf fetches it later). Network
+// (recorded in the ledger, ~/.wpmu/state.json; /lib install cairn-gtf fetches it later). Network
 // errors and a no leave wpmu running in the fixed order.
 func firstRunLibs(cfg Config, in io.Reader, out io.Writer) {
 	if cfg.LibDir != "" || cfg.Mode.Safe || cfg.Mode.NoStdlib || cfg.Mode.Stdlib != "" {
@@ -467,19 +461,21 @@ func firstRunLibs(cfg Config, in io.Reader, out io.Writer) {
 	n := needFor(boot.LibID)
 	miss, err := l.Resolve(ctx, []pkg.Need{n})
 	switch {
+	case errors.Is(err, pkg.ErrNotFound): // not in the registry: nothing to offer
+		return
 	case err != nil:
 		fmt.Fprintln(out, "wpmu: cannot reach the library repository:", err)
 		return
 	case len(miss) == 0:
 		return
 	}
-	fmt.Fprintln(out, "wpmu starts from its TF library, cairn-tf, which is not part of the program:")
+	fmt.Fprintln(out, "wpmu starts from its library, cairn-gtf, which is not part of the program:")
 	describeOne(out, miss[0])
 	fmt.Fprintln(out, "It is checked against the repository's signatures before it is installed under "+filepath.Join(wpmuHome(""), "pkgs")+".")
-	fmt.Fprintln(out, "It then offers tf-lib from inside wpmu; the other libraries are offered only when something first needs them.")
+	fmt.Fprintln(out, "The other libraries are offered only when something first needs them.")
 	if !askYes(in, out, "Download now? [Y/n] ") {
 		_ = led.SetLib(boot.LibID, func(x *ledger.Lib) { x.Decision = ledger.Declined; x.LastOffered = time.Now().Unix() })
-		fmt.Fprintln(out, "Not downloaded; wpmu starts without it. `/lib install cairn-tf` fetches it later.")
+		fmt.Fprintln(out, "Not downloaded; wpmu starts without it. `/lib install cairn-gtf` fetches it later.")
 		return
 	}
 	if err := install(ctx, out, l, miss); err != nil {

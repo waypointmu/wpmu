@@ -86,6 +86,9 @@ func (ep Endpoint) Alive() bool {
 
 // pairURL is the address a client should pair with.
 func pairURL(cfg Config, addr string) string {
+	if cfg.PublicURL != "" {
+		return cfg.PublicURL
+	}
 	host, _ := os.Hostname()
 	if host == "" {
 		host = "<this-host>"
@@ -112,10 +115,11 @@ func pairURL(cfg Config, addr string) string {
 // `wpmu --pair` does for a headless engine. role "" is the running squatter's squatter_pair_role
 // (admin when none runs). running reports whether a listening squatter published the directory;
 // without one the code still works once a squatter using this directory starts, until it expires.
-func PairOffline(dir, role string) (info PairInfo, running bool, err error) {
+func PairOffline(dir, role string, ttl time.Duration) (info PairInfo, running bool, err error) {
 	ep, eerr := ReadEndpoint(dir)
 	running = eerr == nil && ep.Alive()
-	ttl := DefaultPairTTL
+	asked := ttl
+	ttl = DefaultPairTTL
 	if role == "" {
 		role = DefaultPairRole
 		if running && ep.PairRole != "" {
@@ -127,6 +131,9 @@ func PairOffline(dir, role string) (info PairInfo, running bool, err error) {
 	}
 	if running && ep.PairTTL > 0 {
 		ttl = time.Duration(ep.PairTTL) * time.Second
+	}
+	if asked > 0 {
+		ttl = asked
 	}
 	if st, serr := os.Stat(dir); serr != nil || !st.IsDir() {
 		return PairInfo{}, running, fmt.Errorf("no squatter state in %s (start wpmu with squatter=on first, or give --dir)", dir)

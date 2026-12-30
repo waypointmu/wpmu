@@ -9,21 +9,21 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	gnet "github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
 
 func TestBusyLineDelayFramesAndEnd(t *testing.T) {
 	c, scr, _ := newTestClient(t)
 	now := time.Now()
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.busy.now = func() time.Time { return now }
 		c.term.caps.UTF8, c.term.caps.Glyphs.Braille = true, true
 	})
 	t.Setenv("TERM", "xterm-256color")
 	at := func(d time.Duration) (line, screen string) {
-		c.Do(func(*gtfparser.Interp) {
+		c.Do(func(*tfe.Interp) {
 			now = now.Add(d)
 			c.Render()
 			line, screen = c.ui.Busy, scr.Text()
@@ -42,11 +42,11 @@ func TestBusyLineDelayFramesAndEnd(t *testing.T) {
 	if line, _ := at(busyFrame); line != "⠙ "+label+" 2 of 3" {
 		t.Fatalf("next frame: %q", line)
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/set reduced_motion=on") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/set reduced_motion=on") })
 	if line, _ := at(busyFrame); line != label+" 2 of 3" {
 		t.Fatalf("reduced motion: %q", line)
 	}
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/set reduced_motion=off")
 		c.term.caps.UTF8, c.term.caps.Glyphs.Braille = false, false
 	})
@@ -57,7 +57,7 @@ func TestBusyLineDelayFramesAndEnd(t *testing.T) {
 	if line, screen := at(0); line != "" || strings.Contains(screen, "Typhon") {
 		t.Fatalf("still there %q:\n%s", line, screen)
 	}
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		sb := c.fgScreen().SB
 		for i := range sb.Len() {
 			if strings.Contains(ui.StripCells(sb.Phys(i)), "Typhon") {
@@ -81,12 +81,12 @@ func (d hangDialer) Dial(ctx context.Context, w World, tr *DialTrace) (*gnet.Con
 func TestBusyLineWhileConnecting(t *testing.T) {
 	d := hangDialer{release: make(chan struct{})}
 	c, scr, _ := newTestClientWith(t, d)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld slow localhost 4000")
 		in.Exec("/connect slow")
 	})
 	// nothing but the indicator's own ticks repaints from here on
-	text := func() (s string) { c.Do(func(*gtfparser.Interp) { s = scr.Text() }); return }
+	text := func() (s string) { c.Do(func(*tfe.Interp) { s = scr.Text() }); return }
 	wait := func(shown bool) {
 		t.Helper()
 		for deadline := time.Now().Add(3 * time.Second); strings.Contains(text(), "Connecting to slow...") != shown; {
@@ -103,7 +103,7 @@ func TestBusyLineWhileConnecting(t *testing.T) {
 
 func TestBusyLineEndsOnDisconnect(t *testing.T) {
 	c, _, _ := newTestClientWith(t, hangDialer{release: make(chan struct{})})
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld slow localhost 4000")
 		in.Exec("/connect slow")
 		in.Exec("/dc slow")

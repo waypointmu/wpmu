@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
 
@@ -161,7 +161,7 @@ func (c *Client) termProbe() {
 			c.onKeys(string(rest))
 		}
 		c.termProbeEnded()
-		c.run.Post(func(*gtfparser.Interp) { c.afterTask() })
+		c.run.Post(func(*tfe.Interp) { c.afterTask() })
 	})
 }
 

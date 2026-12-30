@@ -8,21 +8,21 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
-// gtfparser.Runner's channel held 256 items and Post blocked when it was full. On core.Loop a
+// tfe.Runner's channel held 256 items and Post blocked when it was full. On core.Loop a
 // flood of posts while the loop is busy returns at once.
 func TestPostNeverBlocksWhileTheLoopIsBusy(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	release := make(chan struct{})
 	busy := make(chan struct{})
-	c.Post(func(*gtfparser.Interp) { close(busy); <-release })
+	c.Post(func(*tfe.Interp) { close(busy); <-release })
 	<-busy
 	posted := make(chan struct{})
 	go func() {
 		for range 100000 {
-			c.Post(func(*gtfparser.Interp) {})
+			c.Post(func(*tfe.Interp) {})
 		}
 		close(posted)
 	}()
@@ -32,16 +32,16 @@ func TestPostNeverBlocksWhileTheLoopIsBusy(t *testing.T) {
 		t.Fatal("Post blocked while the loop was busy")
 	}
 	close(release)
-	c.Do(func(*gtfparser.Interp) {}) // everything queued runs
+	c.Do(func(*tfe.Interp) {}) // everything queued runs
 }
 
-// gtfparser.Runner's Do called from its own goroutine waited forever. Now it runs inline.
+// tfe.Runner's Do called from its own goroutine waited forever. Now it runs inline.
 func TestDoFromTheLoopRunsInline(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	done := make(chan bool, 1)
-	go c.Do(func(*gtfparser.Interp) {
+	go c.Do(func(*tfe.Interp) {
 		ran := false
-		c.Do(func(*gtfparser.Interp) { ran = true })
+		c.Do(func(*tfe.Interp) { ran = true })
 		done <- ran
 	})
 	select {
@@ -60,12 +60,12 @@ func TestSlowWorkDoesNotStallTheLoop(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	block := make(chan struct{})
 	result := make(chan bool, 1)
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		asyncNet(c.run, func(context.Context) (int, error) { <-block; return 42, nil },
 			func(v int, err error) { result <- c.run.OnLoop() && v == 42 && err == nil })
 	})
 	other := make(chan struct{})
-	c.Post(func(*gtfparser.Interp) { close(other) })
+	c.Post(func(*tfe.Interp) { close(other) })
 	select {
 	case <-other:
 	case <-time.After(2 * time.Second):

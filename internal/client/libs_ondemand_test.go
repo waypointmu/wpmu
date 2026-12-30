@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
 	"github.com/waypointmu/waypointmu/pkg"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -52,12 +52,12 @@ func answerAsk(t *testing.T, c *Client, yes bool) boot.Question {
 	t.Helper()
 	eventually(t, "a question", func() bool {
 		n := 0
-		c.Do(func(*gtfparser.Interp) { n = len(c.asks) })
+		c.Do(func(*tfe.Interp) { n = len(c.asks) })
 		return n > 0
 	})
 	var q boot.Question
 	var ok bool
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if len(c.asks) > 0 {
 			a := c.asks[0]
 			c.asks = c.asks[1:]
@@ -86,7 +86,7 @@ func TestJavaScriptOffersNoLibrary(t *testing.T) {
 	exec(c, "/js wpmu.tf.eval('/echo ran ' + 'one')")
 	waitScreen(t, c, scr, "ran one")
 	var asks int
-	c.Do(func(*gtfparser.Interp) { asks = len(c.asks) })
+	c.Do(func(*tfe.Interp) { asks = len(c.asks) })
 	if asks != 0 || len(src.installed) != 0 {
 		t.Fatalf("asked %d, installed %v", asks, src.installed)
 	}
@@ -100,13 +100,13 @@ func needIDs(ns []pkg.Need) string {
 	return strings.Join(ids, " ")
 }
 
-// tf-lib, cairn-tf and the help are offered at start; mudlet-lua is on demand.
-func TestStartNeedsAreTFLibCairnAndHelp(t *testing.T) {
-	if got := needIDs(startNeeds()); got != "tf-lib cairn-tf help" {
+// cairn-gtf and the help are offered at start; mudlet-lua is on demand.
+func TestStartNeedsAreCairnAndHelp(t *testing.T) {
+	if got := needIDs(startNeeds()); got != "cairn-gtf help" {
 		t.Fatalf("start needs %q", got)
 	}
 	for _, n := range libNeeds {
-		if !onDemandLibs[n.ID] && n.ID != "tf-lib" && n.ID != boot.LibID && n.ID != helpLibID {
+		if !onDemandLibs[n.ID] && n.ID != boot.LibID && n.ID != helpLibID {
 			t.Fatalf("%s is neither a start need nor on demand", n.ID)
 		}
 	}
@@ -125,11 +125,11 @@ func TestOnDemandNeedsMarked(t *testing.T) {
 	}
 }
 
-// cairnOnly is a $WPMU_SCRIPTLIBS holding the pinned cairn-tf and nothing else.
+// cairnOnly is a $WPMU_SCRIPTLIBS holding the pinned cairn-gtf and nothing else.
 func cairnOnly(t *testing.T) string {
 	t.Helper()
 	dev := t.TempDir()
-	src, err := filepath.Abs("../../testdata/libs/cairn-tf")
+	src, err := filepath.Abs("../../testdata/libs/cairn-gtf")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,27 +139,27 @@ func cairnOnly(t *testing.T) string {
 	return dev
 }
 
-// The owner's case: a first start with tf-lib and cairn-tf in place and
-// mudlet-lua missing asks nothing; cairn-tf's real entry point runs to the end.
+// The owner's case: a first start with tf-lib and cairn-gtf in place and
+// mudlet-lua missing asks nothing; cairn-gtf's real entry point runs to the end.
 func TestStartAsksNothingForOnDemandLibraries(t *testing.T) {
 	t.Setenv("WPMU_SCRIPTLIBS", cairnOnly(t))
 	t.Setenv("WPMU_HOME", "")
 	t.Setenv("WPMU_MUDLET_LUA", "")
-	c, _, _ := newTestClientCfg(t, Config{LibDir: "../../testdata/libs/tf-lib"})
+	c, _, _ := newTestClientCfg(t, Config{})
 	var missing, needs string
 	var asks int
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		missing = in.Exec("/test lib_missing()").String()
 		needs = in.Exec("/test lib_needs()").String()
 		asks = len(c.asks)
 	})
 	if !c.boot.Cairn() || !c.boot.Finished() {
-		t.Fatal("cairn-tf did not run the start-up to the end")
+		t.Fatal("cairn-gtf did not run the start-up to the end")
 	}
 	if asks != 0 || missing != "" {
 		t.Fatalf("asked at start: %d questions, lib_missing() %q", asks, missing)
 	}
-	if needs != "tf-lib cairn-tf help mudlet-lua" {
+	if needs != "cairn-gtf help mudlet-lua" {
 		t.Fatalf("lib_needs() %q", needs) // every library is the boot's; only the start needs are offered at start
 	}
 }
@@ -170,9 +170,9 @@ func TestFetchLibsStartNeedsByDefault(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"--yes"}, "cairn-tf help tf-lib"},
+		{[]string{"--yes"}, "cairn-gtf help"},
 		{[]string{"--yes", mudletLuaID}, "mudlet-lua"},
-		{[]string{"--yes", "--all"}, "cairn-tf help mudlet-lua tf-lib"},
+		{[]string{"--yes", "--all"}, "cairn-gtf help mudlet-lua"},
 	} {
 		_, src := firstRunHome(t)
 		var out bytes.Buffer
@@ -210,15 +210,14 @@ func TestLibsStatusIgnoresOnDemand(t *testing.T) {
 	t.Setenv("WPMU_HOME", "")
 	t.Setenv("WPMU_MUDLET_LUA", "")
 	var out bytes.Buffer
-	cfg := Config{HomeDir: t.TempDir(), LibDir: "../../testdata/libs/tf-lib"}
+	cfg := Config{HomeDir: t.TempDir()}
 	if code := LibsMain(cfg, &out); code != 0 || !strings.Contains(out.String(), "offered when first needed") {
 		t.Fatalf("exit %d\n%s", code, out.String())
 	}
-	cfg.LibDir = ""
-	t.Setenv("TFLIBDIR", "")
+	t.Setenv("WPMU_SCRIPTLIBS", t.TempDir()) // no cairn-gtf anywhere
 	out.Reset()
 	if code := LibsMain(cfg, &out); code != 1 {
-		t.Fatalf("tf-lib missing should fail: exit %d\n%s", code, out.String())
+		t.Fatalf("cairn-gtf missing should fail: exit %d\n%s", code, out.String())
 	}
 }
 
@@ -231,7 +230,7 @@ func TestMudletModeOffersMudletLua(t *testing.T) {
 	newBootSource = func(h string) boot.Source { src.home = h; return bootSource{src} }
 	t.Cleanup(func() { newBootSource = old })
 	c, _, scr := luaClient(t, `/set mudlet_lua_dir=/nonexistent/mudlet-lua`)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/worldset w lua_mode=mudlet`)
 		in.Exec(`/lua wpmu.echo("native " .. type(cecho))`)
 	})
@@ -241,9 +240,9 @@ func TestMudletModeOffersMudletLua(t *testing.T) {
 		t.Fatalf("question %+v", q)
 	}
 	waitScreen(t, c, scr, "/lib install mudlet-lua")
-	c.Do(func(in *gtfparser.Interp) { in.Exec(`/lua_reload`) })
+	c.Do(func(in *tfe.Interp) { in.Exec(`/lua_reload`) })
 	var asks int
-	c.Do(func(*gtfparser.Interp) { asks = len(c.asks) })
+	c.Do(func(*tfe.Interp) { asks = len(c.asks) })
 	if asks != 0 || len(src.installed) != 0 {
 		t.Fatalf("asked again (%d) or installed %v", asks, src.installed)
 	}

@@ -11,12 +11,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/gmcp"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/widgetset"
 	"github.com/waypointmu/wpmu/internal/gpcell"
 	"github.com/waypointmu/wpmu/internal/registry"
@@ -41,7 +41,7 @@ func (h widgetHost) LoadScript(world, path string) error {
 			return errors.New("Lua scripts are off for " + world + " (/scripts on)")
 		}
 		if rt.Running() { // wpmu.use from a script of the same state: after that call
-			go c.Post(func(*gtfparser.Interp) {
+			go c.Post(func(*tfe.Interp) {
 				if rt := c.luaRuntime(world); rt != nil {
 					_ = rt.LoadFile(path)
 				}

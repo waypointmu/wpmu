@@ -99,7 +99,10 @@ func TestBufferSurvivesRestart(t *testing.T) {
 	// a display that attaches now
 	code, fp, url := p.pairingInfo()
 	key, _ := auth.GenerateKey()
-	pc, err := wire.Dial(bg(t), url, wire.ClientOptions{Key: key, PairCode: code, DeviceName: "phone", PinnedFingerprint: fp, ExpectKind: proto.KindTFSquatterd})
+	if err := pairKey(url, key, code, "phone"); err != nil {
+		t.Fatal(err)
+	}
+	pc, err := wire.Dial(bg(t), url, wire.ClientOptions{Key: key, DeviceName: "phone", PinnedFingerprint: fp, ExpectKind: proto.KindTFSquatterd})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +223,10 @@ func TestBufferRestoresAtStart(t *testing.T) {
 	key, _ := auth.GenerateKey()
 	sink := &lineSink{}
 	caps := display.GUICaps(100, 30, false)
-	l := remote.NewLink(remote.LinkConfig{URL: url, Key: key, PairCode: code, DeviceName: "gui", Fingerprint: fp, Display: &caps, Sink: sink})
+	if err := pairKey(url, key, code, "gui"); err != nil {
+		t.Fatal(err)
+	}
+	l := remote.NewLink(remote.LinkConfig{URL: url, Key: key, DeviceName: "gui", Fingerprint: fp, Display: &caps, Sink: sink})
 	if err := l.Connect(bg(t)); err != nil {
 		t.Fatal(err)
 	}

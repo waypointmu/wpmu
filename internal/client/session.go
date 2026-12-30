@@ -15,13 +15,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/bufstore"
 	gnet "github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/net/certpin"
 	"github.com/waypointmu/waypointmu/net/route"
 	"github.com/waypointmu/waypointmu/net/telnet"
 	wsess "github.com/waypointmu/waypointmu/session"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/client/data"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/registry"
@@ -29,7 +29,7 @@ import (
 )
 
 // World is a world definition (the engine's database entry).
-type World = gtfparser.WorldInfo
+type World = tfe.WorldInfo
 
 // Session is one world connection with its own screen.
 type Session struct {
@@ -39,13 +39,13 @@ type Session struct {
 	scr         *ui.Screen
 	ansi        ui.AnsiParser
 	store       *data.Store
-	state       gtfparser.SockState
+	state       tfe.SockState
 	pend        string         // partial line (no newline yet)
 	charset     string         // the charset a script chose (wpmu.session, setServerEncoding): kept for the next connection
 	loop        *gnet.Loopback // what scripts feed while the world is not connected (sessionhost.go)
 	prompt      string         // current prompt text (plain)
 	promptCells []layout.Cell  // the same with its colours (the server's prompt is ANSI); nil when a script set it
-	opts        gtfparser.ConnectOptions
+	opts        tfe.ConnectOptions
 	addr        string // "ip port" being tried / connected to
 	// gt is the connection's game-type detection (gametype.go); gtLast the result last announced,
 	// gtGen the version probe's generation
@@ -70,7 +70,7 @@ type Session struct {
 
 	// the paging state last given to the engine (feedMoreState): it is sent again only when it
 	// changes, since SetMoreState notifies "status" and that schedules a repaint
-	moreFed     gtfparser.MoreState
+	moreFed     tfe.MoreState
 	moreFedName string // the world name it was given under ("" = never fed)
 
 	// pump moves the connection's events to the loop through a bounded inbox (waypointmu/session):
@@ -97,24 +97,25 @@ type Session struct {
 	restored           []bufstore.Record // lines the screen was filled with from the buffer, for the squatter (buffer.go)
 }
 
-func (s *Session) open() bool { return s.state == gtfparser.SockConnected }
-func (s *Session) dead() bool { return s.state >= gtfparser.SockZombie }
+func (s *Session) open() bool { return s.state == tfe.SockConnected }
+func (s *Session) dead() bool { return s.state >= tfe.SockZombie }
 
-func (c *Client) newSession(w World, o gtfparser.ConnectOptions, scr *ui.Screen) *Session {
+func (c *Client) newSession(w World, o tfe.ConnectOptions, scr *ui.Screen) *Session {
 	return c.newSessionOrd(w, o, scr, 1)
 }
 
 // newSessionOrd is newSession for the ord-th session of a world: its screen is kept under the
 // session's own key (the world's name for the first, "name#N" for the others).
-func (c *Client) newSessionOrd(w World, o gtfparser.ConnectOptions, scr *ui.Screen, ord int) *Session {
+func (c *Client) newSessionOrd(w World, o tfe.ConnectOptions, scr *ui.Screen, ord int) *Session {
 	now := c.cfg.Now()
-	s := &Session{c: c, World: w, store: data.New(), scr: scr, opts: o, state: gtfparser.SockResolving, lastRecv: now, lastSend: now, ord: ord}
+	s := &Session{c: c, World: w, store: data.New(), scr: scr, opts: o, state: tfe.SockResolving, lastRecv: now, lastSend: now, ord: ord}
 	fresh := scr == nil
 	if fresh {
 		s.scr = ui.NewScreen(s.sockKey(), 20000)
 		c.reg().SetScreen(s.sockKey(), s.scr)
 	}
 	s.scr.More = c.in.TermSettings().More
+	s.scr.SetRing(c.scrollOff)
 	s.scr.OnPause = func() { c.in.FireHook("MORE", "") }
 	s.scr.Tap = func(cells []layout.Cell) { c.squatTap(s, cells) }
 	s.scr.SB.Keep = c.limitKeep(w.Name)
@@ -140,11 +141,11 @@ func (c *Client) fgContext() bool {
 // (opensock) the new world is brought to the foreground first, so the
 // progress messages appear on its own, empty screen; a failed connection
 // stays there as a dead socket until another world replaces it.
-func (c *Client) connect(w World, o gtfparser.ConnectOptions) error { return c.connectOrd(w, o, 0) }
+func (c *Client) connect(w World, o tfe.ConnectOptions) error { return c.connectOrd(w, o, 0) }
 
 // connectOrd is connect for a session of a given ordinal (0: decide). A restart reconnects the
 // further sessions of a world into the places they had (restart_child.go).
-func (c *Client) connectOrd(w World, o gtfparser.ConnectOptions, want int) error {
+func (c *Client) connectOrd(w World, o tfe.ConnectOptions, want int) error {
 	old := c.sess(w.Name)
 	if old != nil && old.World.Name != w.Name && !strings.EqualFold(old.World.Name, w.Name) {
 		old = nil // the name resolved to another world's script key
@@ -207,7 +208,7 @@ func (c *Client) connectOrd(w World, o gtfparser.ConnectOptions, want int) error
 }
 
 // dial opens the connection of a session connect made. On the loop.
-func (c *Client) dial(s *Session, w World, o gtfparser.ConnectOptions) {
+func (c *Client) dial(s *Session, w World, o tfe.ConnectOptions) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	s.cancel = cancel
 	c.BusyBegin(s.busyID(), "Connecting to "+w.Name+"…", 0)
@@ -238,34 +239,34 @@ func (c *Client) dial(s *Session, w World, o gtfparser.ConnectOptions) {
 		Mode: mode, Path: path,
 		Kind: func(k string) { kind = k }, // on the dialing goroutine, before the result is posted
 		Lookup: func() {
-			c.Post(func(*gtfparser.Interp) {
-				if s.state == gtfparser.SockResolving {
-					c.fireWorld(s, gtfparser.HookEvent{Name: "PENDING", Args: []string{w.Name}, World: w.Name})
+			c.Post(func(*tfe.Interp) {
+				if s.state == tfe.SockResolving {
+					c.fireWorld(s, tfe.HookEvent{Name: "PENDING", Args: []string{w.Name}, World: w.Name})
 					c.afterTask()
 				}
 			})
 		},
 		Try: func(addr string) {
-			c.Post(func(*gtfparser.Interp) {
+			c.Post(func(*tfe.Interp) {
 				if !s.dead() {
-					s.state = gtfparser.SockConnecting
+					s.state = tfe.SockConnecting
 					s.addr = addr
 					c.sockEvent("state", s)
-					c.fireWorld(s, gtfparser.HookEvent{Name: "PENDING", Args: []string{w.Name, addr}, World: w.Name})
+					c.fireWorld(s, tfe.HookEvent{Name: "PENDING", Args: []string{w.Name, addr}, World: w.Name})
 					c.afterTask()
 				}
 			})
 		},
 		Failed: func(addr, why string) {
-			c.Post(func(*gtfparser.Interp) {
+			c.Post(func(*tfe.Interp) {
 				if !s.dead() {
-					c.fireWorld(s, gtfparser.HookEvent{Name: "ICONFAIL", Args: []string{w.Name, addr + ":", why}, World: w.Name})
+					c.fireWorld(s, tfe.HookEvent{Name: "ICONFAIL", Args: []string{w.Name, addr + ":", why}, World: w.Name})
 					c.afterTask()
 				}
 			})
 		},
 		Connected: func(addr string) { // the address that won the race (posted before the connection)
-			c.Post(func(*gtfparser.Interp) {
+			c.Post(func(*tfe.Interp) {
 				if !s.dead() {
 					s.addr = addr
 				}
@@ -283,7 +284,7 @@ func (c *Client) dial(s *Session, w World, o gtfparser.ConnectOptions) {
 			}
 			return
 		}
-		c.Post(func(*gtfparser.Interp) {
+		c.Post(func(*tfe.Interp) {
 			if c.closed.Load() { // the client closed after the dial: the session is gone, start nothing
 				if conn != nil {
 					conn.Close()
@@ -315,7 +316,7 @@ func (c *Client) dial(s *Session, w World, o gtfparser.ConnectOptions) {
 				c.tlsInsecureNote(s)
 			}
 			s.w = wsess.NewWriter(sendQueueCap, nil)
-			s.state = gtfparser.SockConnected
+			s.state = tfe.SockConnected
 			c.sockEvent("state", s)
 			c.squatConnected(s)
 			s.connectedAt = c.cfg.Now()
@@ -324,10 +325,10 @@ func (c *Client) dial(s *Session, w World, o gtfparser.ConnectOptions) {
 			if c.readerOn() && c.readerBarMode() == "on" {
 				c.readerBar(false)
 			}
-			c.fireWorld(s, gtfparser.HookEvent{Name: "CONNECT", Args: []string{w.Name}, World: w.Name})
+			c.fireWorld(s, tfe.HookEvent{Name: "CONNECT", Args: []string{w.Name}, World: w.Name})
 			c.packagesConnect(w.Name)
 			c.luaEvent(w.Name, "connect", map[string]any{"world": w.Name})
-			c.fireWorld(s, gtfparser.HookEvent{Name: "WORLD_READY", Args: []string{w.Name}, World: w.Name})
+			c.fireWorld(s, tfe.HookEvent{Name: "WORLD_READY", Args: []string{w.Name}, World: w.Name})
 			c.echoTo(s.scr, "", route.Line(kind))
 			if !c.cfg.NoLogin && !o.NoLogin && w.Character != "" && w.Password != "" && loginOn(c.in.Var("login")) {
 				c.withWorld(s, func() { c.in.FireHookArgs("LOGIN", w.Name, w.Character, w.Password) })
@@ -370,7 +371,7 @@ func (s *Session) isQuiet(line string) bool {
 }
 
 // fireWorld fires an event on behalf of s's world.
-func (c *Client) fireWorld(s *Session, ev gtfparser.HookEvent) *gtfparser.HookResult {
+func (c *Client) fireWorld(s *Session, ev tfe.HookEvent) *tfe.HookResult {
 	if c.dt.Active() {
 		args := make([]any, len(ev.Args))
 		for i, a := range ev.Args {
@@ -378,7 +379,7 @@ func (c *Client) fireWorld(s *Session, ev gtfparser.HookEvent) *gtfparser.HookRe
 		}
 		c.dt.Event(s.World.Name, ev.Name, "tf", args...)
 	}
-	var r *gtfparser.HookResult
+	var r *tfe.HookResult
 	c.withWorld(s, func() { r = c.in.FireHookEvent(ev) })
 	return r
 }
@@ -395,12 +396,12 @@ func (c *Client) connectFailed(s *Session, err error) {
 	}
 	if de.Lookup {
 		// tf's CONFAILHP wording
-		c.fireWorld(s, gtfparser.HookEvent{Name: "CONFAIL", World: name,
+		c.fireWorld(s, tfe.HookEvent{Name: "CONFAIL", World: name,
 			Args:    []string{name, s.World.Host, s.World.Port + ":", de.Why},
 			Message: "% Unable to connect to " + name + ": " + s.World.Host + " " + s.World.Port + ": " + de.Why, HasMsg: true})
 		return
 	}
-	c.fireWorld(s, gtfparser.HookEvent{Name: "CONFAIL", Args: []string{name, de.Addr + ":", de.Why}, World: name})
+	c.fireWorld(s, tfe.HookEvent{Name: "CONFAIL", Args: []string{name, de.Addr + ":", de.Why}, World: name})
 	if de.Cert != nil {
 		c.tlsRefused(s, de.Cert)
 	}
@@ -567,7 +568,7 @@ func (c *Client) onNet(s *Session, ev gnet.Event) {
 		c.zombie(s)
 		c.devtoolsHub().Session(s.World.Name).Note("connection closed")
 		c.devtoolsEvent(s.World.Name, "session.disconnected", "engine", s.World.Name, s.endDetail)
-		c.fireWorld(s, gtfparser.HookEvent{Name: "DISCONNECT", Args: []string{s.World.Name}, World: s.World.Name})
+		c.fireWorld(s, tfe.HookEvent{Name: "DISCONNECT", Args: []string{s.World.Name}, World: s.World.Name})
 		c.luaEvent(s.World.Name, "disconnect", map[string]any{"world": s.World.Name})
 	}
 }
@@ -639,7 +640,7 @@ func (s *Session) feed(txt string) {
 	if s.pend != "" {
 		c := s.c
 		s.pendTimer = time.AfterFunc(c.in.PromptWait(), func() { // %prompt_wait
-			c.Post(func(*gtfparser.Interp) {
+			c.Post(func(*tfe.Interp) {
 				if s.pend != "" {
 					s.promptEnd()
 					c.afterTask()
@@ -707,7 +708,7 @@ func (c *Client) zombie(s *Session) {
 	}
 	c.diagEnded(s)
 	c.captureEnded(s) // running quiet reads fail (capture.go)
-	s.state = gtfparser.SockZombie
+	s.state = tfe.SockZombie
 	c.sockEvent("state", s)
 	c.squatEnded(s)
 	s.close()
@@ -721,7 +722,7 @@ func (c *Client) zombie(s *Session) {
 // world goes with its socket, a defined one keeps its screen.
 func (c *Client) reap() {
 	for _, s := range c.order() {
-		if s.state != gtfparser.SockDead || s == c.fg() {
+		if s.state != tfe.SockDead || s == c.fg() {
 			continue
 		}
 		id := c.sid(s)
@@ -735,7 +736,7 @@ func (c *Client) reap() {
 			c.reg().DropScreen(s.sockKey())
 			c.in.SetLocalEcho(s.sockKey(), true)
 			c.in.SetPrompt(s.sockKey(), "")
-			c.in.SetMoreState(s.sockKey(), gtfparser.MoreState{})
+			c.in.SetMoreState(s.sockKey(), tfe.MoreState{})
 		}
 		if len(c.worldSessions(s.World.Name)) > 0 {
 			c.in.WorldClosedSocket(s.World.Name, id) // another session still holds the world: a temp record stays
@@ -764,8 +765,8 @@ func (c *Client) foreground(s *Session, quiet bool) {
 	if c.fg() == s {
 		return
 	}
-	if old := c.fg(); old != nil && old.state == gtfparser.SockZombie {
-		old.state = gtfparser.SockDead // its text has been seen
+	if old := c.fg(); old != nil && old.state == tfe.SockZombie {
+		old.state = tfe.SockDead // its text has been seen
 	}
 	c.setFg(s)
 	virt := c.in.TermSettings().Virtscreen
@@ -774,7 +775,7 @@ func (c *Client) foreground(s *Session, quiet bool) {
 		c.in.SetWorld("")
 		// with %virtscreen on every world has its own screen, so there is no
 		// "switch" line to print
-		c.in.FireHookEvent(gtfparser.HookEvent{Name: "WORLD", Message: "---- No world ----", HasMsg: virt == false, NoMessage: virt})
+		c.in.FireHookEvent(tfe.HookEvent{Name: "WORLD", Message: "---- No world ----", HasMsg: virt == false, NoMessage: virt})
 		c.reap()
 		return
 	}
@@ -794,10 +795,10 @@ func (c *Client) foreground(s *Session, quiet bool) {
 	}
 	c.in.SetWorld(s.World.Name)
 	text := "---- World " + s.label() + " ----"
-	if s.state >= gtfparser.SockZombie {
+	if s.state >= tfe.SockZombie {
 		text = "---- World " + s.label() + " (dead) ----"
 	}
-	c.in.FireHookEvent(gtfparser.HookEvent{Name: "WORLD", Args: []string{s.World.Name}, World: s.World.Name, Message: text, HasMsg: !virt, NoMessage: virt})
+	c.in.FireHookEvent(tfe.HookEvent{Name: "WORLD", Args: []string{s.World.Name}, World: s.World.Name, Message: text, HasMsg: !virt, NoMessage: virt})
 	if quiet {
 		s.scr.Flush(c.ui.Winlines())
 	}

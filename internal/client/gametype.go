@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	wsess "github.com/waypointmu/waypointmu/session"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/world"
 )
 
@@ -83,7 +83,7 @@ func (c *Client) gameTypeSent(s *Session, text string) {
 	s.gtGen++
 	gen := s.gtGen
 	time.AfterFunc(gameTypeProbeDelay, func() {
-		c.Post(func(*gtfparser.Interp) { c.gameTypeProbe(s, gen) })
+		c.Post(func(*tfe.Interp) { c.gameTypeProbe(s, gen) })
 	})
 }
 
@@ -96,7 +96,7 @@ func (c *Client) gameTypeProbe(s *Session, gen int) {
 		return
 	}
 	time.AfterFunc(gameTypeProbeWait, func() {
-		c.Post(func(*gtfparser.Interp) {
+		c.Post(func(*tfe.Interp) {
 			if s.gtGen == gen {
 				s.gt.ProbeExpired()
 			}

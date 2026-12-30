@@ -8,16 +8,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
 	wsess "github.com/waypointmu/waypointmu/session"
 	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 func gameTypeOf(c *Client, w string) (g wsess.GameType) {
-	c.Do(func(*gtfparser.Interp) { g, _ = c.GameType(w) })
+	c.Do(func(*tfe.Interp) { g, _ = c.GameType(w) })
 	return g
 }
 
@@ -40,7 +40,7 @@ func waitGameType(t *testing.T, c *Client, w, want string) wsess.GameType {
 // functions read it.
 func TestGameTypeDetectedAndOverridden(t *testing.T) {
 	c, scr, d := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -52,22 +52,22 @@ func TestGameTypeDetectedAndOverridden(t *testing.T) {
 	if g.Source != wsess.GameSourceMSSP || g.Family != "mush" {
 		t.Fatalf("%+v", g)
 	}
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Run(`/echo t=$[gametype()] f=$[gametype_info("family")]`)
 		in.Exec("/gametype")
 	})
 	waitScreen(t, c, scr, "t=pennmush f=mush")
 	waitScreen(t, c, scr, "game type pennmush (PennMUSH, mssp 0.95")
 	// the world's setting wins at once over a live connection, and goes back to detection with auto
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/worldset w game_type=cobramush") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/worldset w game_type=cobramush") })
 	if g := waitGameType(t, c, "w", "cobramush"); g.Source != wsess.GameSourceWorld || g.Detected != "pennmush" {
 		t.Fatalf("%+v", g)
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/worldset w game_type=klingon") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/worldset w game_type=klingon") })
 	waitScreen(t, c, scr, "unknown game type")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/worldset w game_type=auto") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/worldset w game_type=auto") })
 	waitGameType(t, c, "w", "pennmush")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/gametype evennia") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/gametype evennia") })
 	if g := waitGameType(t, c, "w", "evennia"); g.Source != wsess.GameSourceUser {
 		t.Fatalf("%+v", g)
 	}
@@ -76,7 +76,7 @@ func TestGameTypeDetectedAndOverridden(t *testing.T) {
 // A world connected with game_type set starts with it, and no probe is sent.
 func TestGameTypeWorldSettingAtConnect(t *testing.T) {
 	c, _, d := cairnClient(t) // /addworld's settings: cairn-tf's /addworld runs wpmu's (/@addworld)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w localhost 4000 game_type=cobramush")
 		in.Exec("/connect w")
 	})
@@ -92,7 +92,7 @@ func TestGameTypeProbeAfterLogin(t *testing.T) {
 	gameTypeProbeDelay = 10 * time.Millisecond
 	t.Cleanup(func() { gameTypeProbeDelay = old })
 	c, scr, d := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -113,7 +113,7 @@ func TestGameTypeProbeAfterLogin(t *testing.T) {
 func TestAddworldSettings(t *testing.T) {
 	c, scr, _ := cairnClient(t) // cairn-tf's /addworld runs wpmu's (/@addworld), which takes the settings
 	var file, gt string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld -Ttiny.mush Typhon typhon.example.org 1701 game_type=cobramush lua_mode=mudlet script_memory=64M")
 		in.Exec("/addworld Moo moo.example.org 7777 a=b")
 		in.Exec("/addtiny Tiny tiny.example.org 4201 game_type=pennmush")
@@ -130,7 +130,7 @@ func TestAddworldSettings(t *testing.T) {
 	if gt != "pennmush" {
 		t.Fatalf("/addtiny game_type %q", gt)
 	}
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld Bad bad.example.org 1 game_type=klingon")
 	})
 	waitScreen(t, c, scr, "unknown game type")
@@ -170,7 +170,7 @@ func waitSessionGameType(t *testing.T, pc *wire.Client, id, want string) proto.S
 // attached display when detection finds a type or a saved override replaces it.
 func TestRelaySessionInfoCarriesGameType(t *testing.T) {
 	c, _, d := squatClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w localhost 4000")
 		in.Exec("/connect w")
 	})
@@ -192,7 +192,7 @@ func TestRelaySessionInfoCarriesGameType(t *testing.T) {
 	if in := waitSessionGameType(t, pc, id, "pennmush"); in.GameTypeSource != wsess.GameSourceMSSP {
 		t.Fatalf("%+v", in)
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/worldset w game_type=cobramush") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/worldset w game_type=cobramush") })
 	if in := waitSessionGameType(t, pc, id, "cobramush"); in.GameTypeSource != wsess.GameSourceWorld {
 		t.Fatalf("%+v", in)
 	}

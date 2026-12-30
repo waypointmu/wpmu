@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
 	"github.com/waypointmu/waypointmu/remotecontrol"
+	"github.com/waypointmu/waypointmu/tfe"
 
 	"github.com/waypointmu/wpmu/internal/layout"
 )
@@ -18,22 +18,22 @@ import (
 // gives no consent and runs nothing refused.
 func TestRemoteControlIsThePlayers(t *testing.T) {
 	c, _, scr := luaClient(t)
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.rc.hub = c.devtoolsHub()
 		c.rc.ctl.Store(remotecontrol.NewControl(remotecontrol.Config{App: "wpmu", Dir: t.TempDir(),
 			Options: remotecontrol.Options{}, DefaultPort: 0, Host: rcHost{c}}))
 	})
-	typed := func(s string) { c.Do(func(*gtfparser.Interp) { c.keyboardKeys(s); c.afterTask() }) }
+	typed := func(s string) { c.Do(func(*tfe.Interp) { c.keyboardKeys(s); c.afterTask() }) }
 	state := func() (ask string, on, act bool) {
-		c.Do(func(*gtfparser.Interp) { ask, on, act = c.rc.ask, c.rc.on, c.rc.act })
+		c.Do(func(*tfe.Interp) { ask, on, act = c.rc.ask, c.rc.on, c.rc.act })
 		return
 	}
 	do := func(f func() error) (err error) {
-		c.Do(func(*gtfparser.Interp) { err = f() })
+		c.Do(func(*tfe.Interp) { err = f() })
 		return
 	}
 
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/def m = /remote act"); in.Exec("/remote act") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/def m = /remote act"); in.Exec("/remote act") })
 	typed("/m\r")
 	typed("/eval /remote act\r")
 	if err := do(func() error { return c.rcType("/remote act", []string{"enter"}) }); err == nil {
@@ -69,11 +69,11 @@ func TestRemoteControlIsThePlayers(t *testing.T) {
 
 	// a question waiting for the player does not see the server's keys
 	answered := false
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.askKey(boot.Question{Text: "Allow it?"}, func(bool) { answered = true })
 	})
 	do(func() error { return c.rcType("y", []string{"backspace"}) })
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if answered || len(c.asks) != 1 {
 			t.Errorf("answered %v, %d waiting", answered, len(c.asks))
 		}
@@ -82,7 +82,7 @@ func TestRemoteControlIsThePlayers(t *testing.T) {
 
 	// nor can its clicks on the question bar (askbar.go)
 	picked := false
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.askChoice(boot.Question{Title: "Install it", Text: "Install it?"},
 			[]keyChoice{{'y', "install", func() { picked = true }}, {'n', "no", func() { picked = true }}}, 'n')
 		c.asks[0].idle = true
@@ -99,7 +99,7 @@ func TestRemoteControlIsThePlayers(t *testing.T) {
 		t.Fatalf("no question bar\n%s", scr.Text())
 	}
 	do(func() error { return c.rcClick(x, y, "click") })
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if picked || len(c.asks) != 1 {
 			t.Errorf("a remote click answered: %v, %d waiting", picked, len(c.asks))
 		}
@@ -115,7 +115,7 @@ func TestRemoteControlIsThePlayers(t *testing.T) {
 		if err := do(func() error { return c.rcType(cmd, []string{"enter"}) }); err == nil {
 			t.Errorf("%s was submitted", cmd)
 		}
-		c.Do(func(in *gtfparser.Interp) {
+		c.Do(func(in *tfe.Interp) {
 			if line := in.Input().Text(); line != "" {
 				t.Errorf("%s was left on the input line: %q", cmd, line)
 				in.Input().Set("", 0)

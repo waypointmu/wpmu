@@ -9,9 +9,9 @@ package client
 import (
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // Doorway is what a client in the background can do with the terminal that shows it.
@@ -24,18 +24,18 @@ type Doorway interface {
 // cmdDetach is /detach. While attached to an engine (/attach) it leaves the engine, as it always
 // has. Otherwise it puts this whole client in the background: the player's alone, and only as a
 // line typed at this keyboard, so no script, trigger or remote control takes the terminal away.
-func (c *Client) cmdDetach(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdDetach(_ *tfe.Interp, args string) tfe.Value {
 	if c.att != nil {
 		return c.attachDetach()
 	}
 	if !tf.PlayerTyped(c, args, "detach") {
 		c.echoLine(mpkg.NotTyped)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	f := strings.Fields(args)
 	if len(f) > 1 {
 		c.out("% usage: /detach [name]")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	if c.cfg.Door == nil {
 		why := c.cfg.SingleWhy
@@ -43,7 +43,7 @@ func (c *Client) cmdDetach(_ *gtfparser.Interp, args string) gtfparser.Value {
 			why = "it runs as one process"
 		}
 		c.out("% /detach: not attached to an engine (/attach), and this wpmu cannot go to the background: " + why + ".")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	alias := ""
 	if len(f) == 1 {
@@ -51,9 +51,9 @@ func (c *Client) cmdDetach(_ *gtfparser.Interp, args string) gtfparser.Value {
 	}
 	if err := c.cfg.Door.Detach(alias); err != nil {
 		c.out("% /detach: " + err.Error())
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // terminalReturned redraws on a terminal the client just got: one it was attached to, or its own

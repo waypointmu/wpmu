@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/waypointmu/gmcpkg"
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -23,11 +23,11 @@ func askGame(t *testing.T) (c *Client, scr *vt.Screen, g *gpGame, keys func(stri
 	t.Helper()
 	c, scr, d := newTestClient(t)
 	run = func(cmd string) {
-		c.Do(func(in *gtfparser.Interp) { in.Exec(cmd); c.afterTask() })
+		c.Do(func(in *tfe.Interp) { in.Exec(cmd); c.afterTask() })
 		c.Flush()
 	}
 	keys = func(s string) {
-		c.Do(func(*gtfparser.Interp) { c.keyboardKeys(s); c.afterTask() })
+		c.Do(func(*tfe.Interp) { c.keyboardKeys(s); c.afterTask() })
 		c.Flush()
 	}
 	run("/addworld w localhost 4000")
@@ -90,7 +90,7 @@ func TestAskBarStaysAndClicks(t *testing.T) {
 	// milliseconds, varying with the machine) must not decide what counts as a double click.
 	var clock atomic.Int64
 	clock.Store(time.Now().UnixNano())
-	c.Do(func(*gtfparser.Interp) { c.cfg.Now = func() time.Time { return time.Unix(0, clock.Load()) } })
+	c.Do(func(*tfe.Interp) { c.cfg.Now = func() time.Time { return time.Unix(0, clock.Load()) } })
 	clickButton(t, scr, keys, " yes ") // trust
 	waitScreen(t, c, scr, "Install ")
 	waitScreen(t, c, scr, "yes   no")
@@ -107,11 +107,11 @@ func TestAskBarStaysAndClicks(t *testing.T) {
 func TestAskBarOnlyThePlayerAnswers(t *testing.T) {
 	c, scr, g, keys, run := askGame(t)
 	pending := func() (n int) {
-		c.Do(func(*gtfparser.Interp) { n = len(c.asks) })
+		c.Do(func(*tfe.Interp) { n = len(c.asks) })
 		return n
 	}
 	first := func() (id int) {
-		c.Do(func(*gtfparser.Interp) { id = c.asks[0].id })
+		c.Do(func(*tfe.Interp) { id = c.asks[0].id })
 		return id
 	}
 	was := first()
@@ -121,7 +121,7 @@ func TestAskBarOnlyThePlayerAnswers(t *testing.T) {
 	run("/say_yes")
 	run("/dokey newline")
 	run("/test kbhead() , kbdel(0)")
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		// what a script or an attached display can press, and a mouse report a script made up
 		for _, k := range []string{"y", "\r", "\x1b[<0;2;20M\x1b[<0;2;20m"} {
 			c.in.KeyPressed(k)
@@ -145,7 +145,7 @@ func TestAskBarOnlyThePlayerAnswers(t *testing.T) {
 func TestAskBarForATypedQuestion(t *testing.T) {
 	c, scr, _ := newTestClient(t)
 	keys := func(s string) {
-		c.Do(func(*gtfparser.Interp) { c.keyboardKeys(s); c.afterTask() })
+		c.Do(func(*tfe.Interp) { c.keyboardKeys(s); c.afterTask() })
 		c.Flush()
 	}
 	keys("/package developer on\r")
@@ -153,7 +153,7 @@ func TestAskBarForATypedQuestion(t *testing.T) {
 	waitScreen(t, c, scr, "Nothing changes until you answer. Type /package yes or /package no")
 	clickButton(t, scr, keys, " no ")
 	gone(t, c, scr, "yes   no")
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if c.pkgManager().Developer() {
 			t.Error("developer mode went on after no")
 		}

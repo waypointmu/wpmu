@@ -16,7 +16,7 @@ import (
 
 	"github.com/waypointmu/waypointmu/ledger"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/update"
 )
 
@@ -47,18 +47,18 @@ func newUpdater(home string) *update.Updater {
 	return u
 }
 
-func (c *Client) cmdUpdate(in *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdUpdate(in *tfe.Interp, args string) tfe.Value {
 	a := parseUpdateArgs(strings.Fields(args))
 	if a.bad != "" {
 		in.Warn("update: unknown option -" + a.bad + " (use -y, -r, -channel=stable|prerelease, -check=on|off)")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	home := c.cfg.HomeDir
 	s := applySettings(home, a, c.echoLine)
 	u := newUpdater(home)
 	if u.Version == "" {
 		in.Warn("update: unknown running version")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	c.echoLine("% Checking for updates ...")
 	type ran struct {
@@ -106,7 +106,7 @@ func (c *Client) cmdUpdate(in *gtfparser.Interp, args string) gtfparser.Value {
 			c.afterTask()
 		}
 	})
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // startUpdateCheck says at startup when a newer version is known, and once a day asks GitHub.

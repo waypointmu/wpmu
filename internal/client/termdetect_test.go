@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/display"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
@@ -36,7 +36,7 @@ func newProbeClient(t *testing.T) (*Client, *io.PipeWriter, *vt.Screen) {
 }
 
 func caps(c *Client) (out display.Caps) {
-	c.Do(func(*gtfparser.Interp) { out = c.term.caps })
+	c.Do(func(*tfe.Interp) { out = c.term.caps })
 	return
 }
 
@@ -49,7 +49,7 @@ func TestProbeRepliesNeverReachTheInputLine(t *testing.T) {
 	deadline := time.Now().Add(3 * time.Second)
 	for {
 		var active bool
-		c.Do(func(*gtfparser.Interp) { active = c.term.prober.Active() })
+		c.Do(func(*tfe.Interp) { active = c.term.prober.Active() })
 		if active {
 			break
 		}
@@ -64,14 +64,14 @@ func TestProbeRepliesNeverReachTheInputLine(t *testing.T) {
 	for time.Now().Before(deadline) {
 		var text string
 		var done bool
-		c.Do(func(*gtfparser.Interp) { text, done = c.in.Input().Text(), c.term.res != nil })
+		c.Do(func(*tfe.Interp) { text, done = c.in.Input().Text(), c.term.res != nil })
 		if done && text == "hi" {
 			got := caps(c)
 			if got.Depth != display.Depth24 || got.Images != "sixel" {
 				t.Fatalf("caps after probe: depth %d images %q", got.Depth, got.Images)
 			}
 			var d layout.Depth
-			c.Do(func(*gtfparser.Interp) { d = c.ui.Depth })
+			c.Do(func(*tfe.Interp) { d = c.ui.Depth })
 			if d != layout.DepthTrue {
 				t.Fatalf("renderer depth %d, want true colour", d)
 			}
@@ -80,7 +80,7 @@ func TestProbeRepliesNeverReachTheInputLine(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	var text string
-	c.Do(func(*gtfparser.Interp) { text = c.in.Input().Text() })
+	c.Do(func(*tfe.Interp) { text = c.in.Input().Text() })
 	t.Fatalf("input line %q (want \"hi\"), probe finished: %v", text, caps(c).Probe.State)
 }
 
@@ -102,7 +102,7 @@ func TestDepthFromEnvironmentAndOverride(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			setTermEnv(t, tc.env)
 			c, _, _ := newProbeClient(t)
-			c.Do(func(in *gtfparser.Interp) {
+			c.Do(func(in *tfe.Interp) {
 				in.Exec("/set term_probe=off")
 				if tc.set != "" {
 					in.Exec(tc.set)
@@ -111,7 +111,7 @@ func TestDepthFromEnvironmentAndOverride(t *testing.T) {
 			})
 			var d layout.Depth
 			var tc24 bool
-			c.Do(func(*gtfparser.Interp) { d, tc24 = c.ui.Depth, c.trueColor() })
+			c.Do(func(*tfe.Interp) { d, tc24 = c.ui.Depth, c.trueColor() })
 			if d != tc.want {
 				t.Fatalf("depth %d, want %d", d, tc.want)
 			}
@@ -127,7 +127,7 @@ func TestTermProbeOffSendsNoQueries(t *testing.T) {
 	setTermEnv(t, map[string]string{"TERM": "xterm-256color"})
 	c, _, _ := newProbeClient(t)
 	var active bool
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/set term_probe=off")
 		c.afterTask()
 		active = c.term.prober.Active()
@@ -142,7 +142,7 @@ func TestNoDetectionKeepsDefaults(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	var d layout.Depth
 	var s string
-	c.Do(func(*gtfparser.Interp) { d, s = c.ui.Depth, c.termFilter("\x1b[?62;4c") })
+	c.Do(func(*tfe.Interp) { d, s = c.ui.Depth, c.termFilter("\x1b[?62;4c") })
 	if d != layout.Depth256 || s != "\x1b[?62;4c" {
 		t.Fatalf("depth %d, filter %q", d, s)
 	}

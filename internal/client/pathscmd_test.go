@@ -17,7 +17,7 @@ func TestPathsTextListsEveryLayer(t *testing.T) {
 	for _, want := range []string{
 		"startup files, in the order they run", "/etc/wpmu/common.rc", "/etc/wpmu/tui.rc",
 		filepath.Join(home, ".wpmurc"), "the program's own scripts", "packages (the newest version",
-		"/usr/local/share/waypointmu/pkgs", "tf-lib",
+		"/usr/local/share/waypointmu/pkgs", "cairn-gtf",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("--paths lacks %q:\n%s", want, out)

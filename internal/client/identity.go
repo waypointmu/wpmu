@@ -6,8 +6,9 @@ package client
 import (
 	"cmp"
 	"runtime/debug"
+	"strconv"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu"
 )
 
@@ -27,7 +28,7 @@ const (
 	Year      = "2026"
 	License   = "GPL-3.0-or-later"
 	ClientURL = "https://github.com/waypointmu/wpmu"
-	EngineURL = "https://github.com/waypointmu/gtfparser"
+	EngineURL = "https://github.com/waypointmu/waypointmu/tfe"
 )
 
 // Version is the release string, "0.2.0-alpha.12": the build scripts count it (scripts/version.sh)
@@ -55,8 +56,10 @@ func VersionLine() string {
 
 // identity is what /version and the version variable report: wpmu's own version and the commit built,
 // with the engine under it. Never TinyFugue's: %TFVERSION is the engine version, /ver is /version.
-func identity() gtfparser.Identity {
-	id := gtfparser.Identity{Name: Name, Version: Version, Variant: ShortName, Source: cmp.Or(buildSource, stampedSource())}
+func identity() tfe.Identity {
+	id := tfe.Identity{Name: Name, Version: Version, Variant: ShortName, Source: cmp.Or(buildSource, stampedSource())}
+	id.Year, _ = strconv.Atoi(Year)
+	id.Holder = Holder
 	if v := coreVersion(); v != "" {
 		id.Engine, id.EngineVersion = "waypointmu "+v, v
 	}
@@ -90,7 +93,7 @@ func CopyrightLine() string {
 }
 
 // EngineVersion reports the linked gtfparser module version, if known.
-func EngineVersion() string { return moduleVersion("github.com/waypointmu/gtfparser") }
+func EngineVersion() string { return moduleVersion("github.com/waypointmu/waypointmu/tfe") }
 
 // coreVersion is the linked engine: its tag, or the branch and commit of a local checkout.
 func coreVersion() string {
@@ -138,10 +141,6 @@ var ownNotice = []string{
 	"",
 	"The notice above covers wpmu's own code.  wpmu is not TinyFugue: it is a",
 	"separate program, compatible with TinyFugue and its scripting language, and",
-	"not affiliated with TinyFugue's authors.  The tf-lib library, which wpmu",
-	"downloads separately (it is not part of the wpmu program), holds",
-	"TinyFugue's standard library and its manual, unmodified; those are",
-	"TinyFugue's, and TinyFugue's original copyright and license notice, which",
-	"applies to them, follows.",
+	"not affiliated with TinyFugue's authors.",
 	"",
 }

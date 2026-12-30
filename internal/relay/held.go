@@ -252,6 +252,8 @@ type history struct {
 	text  []byte
 	state int
 	base  int64 // bytes cut from the front so far: text[0] is offset base of the game's whole text
+	// oob is the game's out-of-band messages, which text leaves out (resume.go).
+	oob oobLog
 	// sink, if set, is given each run of new text and its offset before anything is cut (spill.go).
 	sink func(off int64, p []byte)
 }
@@ -284,18 +286,24 @@ func (h *history) feed(p []byte) {
 				h.state = histData
 			case c == 250:
 				h.state = histSub
+				h.oob.cur = []byte{255, 250}
 			case c >= 251 && c <= 254:
 				h.state = histOption
+			case c == cmdGA || c == cmdEOR:
+				h.oob.add(h.total(), []byte{255, c})
+				h.state = histData
 			default:
 				h.state = histData
 			}
 		case histOption:
 			h.state = histData
 		case histSub:
+			h.oob.sub(c, false, 0)
 			if c == 255 {
 				h.state = histSubIAC
 			}
 		case histSubIAC:
+			h.oob.sub(c, c == 240, h.total())
 			if c == 240 {
 				h.state = histData
 			} else {

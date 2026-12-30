@@ -6,10 +6,10 @@ package client
 import (
 	"encoding/json"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/line"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
@@ -107,7 +107,7 @@ func (r attachRunner) Line(world string, l line.Line, live bool) []line.Line {
 // attachCommit is the sequencer's last stage for an attached world's line: the line as TF and the
 // scripts left it (gagged, substituted, hilited) and the lines they added, recorded in the world's
 // history; handed to Line when it waits for them, else shown at once.
-func (c *Client) attachCommit(l *recvLine, res *gtfparser.LineResult, lr luaResult) {
+func (c *Client) attachCommit(l *recvLine, res *tfe.LineResult, lr luaResult) {
 	s, cells, plain, src := l.s, l.cells, l.plain, *l.att
 	world := s.scriptWorld()
 	if res.Bell {

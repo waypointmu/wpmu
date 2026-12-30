@@ -11,7 +11,7 @@ package client
 import (
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 const (
@@ -44,7 +44,7 @@ func (c *Client) whenExtensionsReady(s *Session, fn func()) {
 			if c.closed.Load() {
 				return
 			}
-			c.Post(func(*gtfparser.Interp) { check(); c.afterTask() })
+			c.Post(func(*tfe.Interp) { check(); c.afterTask() })
 		})
 	}
 	check()

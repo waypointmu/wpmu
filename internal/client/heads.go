@@ -4,9 +4,9 @@
 package client
 
 import (
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/head"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // The client's displays are heads in a waypointmu head.Hub (docs/design/05-forwarding.md): the
@@ -76,6 +76,6 @@ func (h *squatHost) HeadLeft(id, reason string) { h.c.heads.Detach(head.ID(id), 
 // Heads lists the attached displays (tests, /relay status later).
 func (c *Client) Heads() []head.Info {
 	var out []head.Info
-	c.run.Do(func(*gtfparser.Interp) { out = c.heads.List() })
+	c.run.Do(func(*tfe.Interp) { out = c.heads.List() })
 	return out
 }

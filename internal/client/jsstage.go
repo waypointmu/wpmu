@@ -21,7 +21,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/fetch"
@@ -30,6 +29,7 @@ import (
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/tfe"
 	wui "github.com/waypointmu/waypointmu/ui"
 	"github.com/waypointmu/waypointmu/ui/wm"
 )
@@ -360,13 +360,13 @@ func (c *Client) jsCloseAll() {
 // jsWorld is the world a /js command acts for: the current context, else the foreground world.
 func (c *Client) jsWorld() string { return c.luaWorld() }
 
-func (c *Client) jsOffNote(world string) gtfparser.Value {
+func (c *Client) jsOffNote(world string) tfe.Value {
 	if world == "" {
 		c.echoLine("% JS is off (/scripts on to turn it back on).")
 	} else {
 		c.echoLine("% JS is off for " + world + " (/scripts on -w " + world + ").")
 	}
-	return gtfparser.Int(0)
+	return tfe.Int(0)
 }
 
 // jsConsole runs fn with world's console realm, loading it first when needed.
@@ -406,11 +406,11 @@ func (c *Client) jsConsole(world string, fn func(*js.Realm)) error {
 }
 
 // /js <code>: run code in the current world's JS console (global code; wpmu.* is there).
-func (c *Client) cmdJS(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdJS(_ *tfe.Interp, args string) tfe.Value {
 	code := strings.TrimSpace(args)
 	if code == "" {
 		c.echoLine("% usage: /js <code>")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	w := c.jsWorld()
 	if c.scriptsDisabled(w) {
@@ -419,26 +419,26 @@ func (c *Client) cmdJS(_ *gtfparser.Interp, args string) gtfparser.Value {
 	if err := c.jsConsole(w, func(r *js.Realm) { _ = r.Eval(code) }); err != nil {
 		c.echoLine("% /js: " + err.Error())
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // /loadjs <file>: load an ES module (export function start) into the current world, in its own
 // realm. A relative name resolves in ~/.wpmu/js. Loading the same file again replaces it.
-func (c *Client) cmdLoadJS(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdLoadJS(_ *tfe.Interp, args string) tfe.Value {
 	name := strings.TrimSpace(args)
 	if name == "" {
 		c.echoLine("% usage: /loadjs <file>")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	w := c.jsWorld()
 	if c.scriptsDisabled(w) {
 		return c.jsOffNote(w)
 	}
 	if !c.loadJSFile(w, name) {
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	c.keepScript(userScript{World: w, Lang: "js", Name: name})
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // loadJSFile loads the player's script name into world w.

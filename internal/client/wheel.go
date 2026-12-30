@@ -163,8 +163,8 @@ func (c *Client) historyScroll(n int) {
 	c.MoreScroll(n)
 }
 
-// pageKeys: PageUp and PageDown scroll the history when TF binds nothing to them (tf-lib is not
-// installed). A TF binding (tf-lib's kbbind.tf, or the user's) always wins, screen up or not.
+// pageKeys: PageUp and PageDown scroll the history when TF binds nothing to them (the standard library is not
+// installed). A TF binding (the library's kbbind.tf, or the user's) always wins, screen up or not.
 func (c *Client) pageKeys(s string) bool {
 	if s != "\x1b[5~" && s != "\x1b[6~" {
 		return false

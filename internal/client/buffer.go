@@ -25,11 +25,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/bufstore"
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/line"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
@@ -411,7 +411,7 @@ func (c *Client) bufClose() {
 }
 
 // cmdScrollback is /scrollback status|clear [world|-all]|export <world> <file> [text|ansi|ndjson].
-func (c *Client) cmdScrollback(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdScrollback(_ *tfe.Interp, args string) tfe.Value {
 	f := strings.Fields(args)
 	if len(f) == 0 {
 		f = []string{"status"}
@@ -424,14 +424,14 @@ func (c *Client) cmdScrollback(_ *gtfparser.Interp, args string) gtfparser.Value
 		default:
 			c.out("% scrollback: not kept (wpmu --no-buffer, or a build without a database)")
 		}
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	switch f[0] {
 	case "status":
 		ws, total, err := st.Status()
 		if err != nil {
 			c.out("% scrollback: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		on := "on"
 		if !varDefault(c.in.Var("scrollback_store"), true) {
@@ -458,7 +458,7 @@ func (c *Client) cmdScrollback(_ *gtfparser.Interp, args string) gtfparser.Value
 		if err := st.Err(); err != nil {
 			c.out("% scrollback: last write failed: " + err.Error())
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "clear":
 		w := ""
 		switch {
@@ -469,21 +469,21 @@ func (c *Client) cmdScrollback(_ *gtfparser.Interp, args string) gtfparser.Value
 			w = c.fg().World.Name
 		default:
 			c.out("% usage: /scrollback clear [world|-all]")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		if err := st.Clear(w); err != nil {
 			c.out("% scrollback: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		if w == "" {
 			w = "every world"
 		}
 		c.out("% scrollback: cleared the stored history of " + w + " (the screen is unchanged)")
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "export":
 		if len(f) < 3 {
 			c.out("% usage: /scrollback export <world> <file> [text|ansi|ndjson]")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		format := bufstore.FormatText
 		if len(f) > 3 {
@@ -493,7 +493,7 @@ func (c *Client) cmdScrollback(_ *gtfparser.Interp, args string) gtfparser.Value
 		case bufstore.FormatText, bufstore.FormatANSI, bufstore.FormatNDJSON:
 		default:
 			c.out("% scrollback: the format is text, ansi or ndjson")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		path := f[2]
 		if rest, ok := strings.CutPrefix(path, "~/"); ok {
@@ -502,7 +502,7 @@ func (c *Client) cmdScrollback(_ *gtfparser.Interp, args string) gtfparser.Value
 		fh, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 		if err != nil {
 			c.out("% scrollback: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		n, err := st.Export(fh, f[1], format)
 		if cerr := fh.Close(); err == nil {
@@ -510,13 +510,13 @@ func (c *Client) cmdScrollback(_ *gtfparser.Interp, args string) gtfparser.Value
 		}
 		if err != nil {
 			c.out("% scrollback: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		c.out(fmt.Sprintf("%% scrollback: %d lines of %s written to %s", n, f[1], path))
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	c.out("% usage: /scrollback status|clear [world|-all]|export <world> <file> [text|ansi|ndjson]")
-	return gtfparser.Int(0)
+	return tfe.Int(0)
 }
 
 func (c *Client) bufCap() int64 {

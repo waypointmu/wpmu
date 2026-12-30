@@ -15,7 +15,7 @@ Turns wpmu's remote relay on and off, and manages the devices paired with it. Th
 ```
 /relay [status]            whether it is on, and where it listens
 /relay on | off            start or stop it
-/relay pair [role]         print a one-time pairing code
+/relay pair [role] [time]  print a one-time pairing code (time: 90s, 5m, 1h)
 /relay list                connected clients and paired devices
 /relay who                 who is attached, what each views and
                            types in, and who controls

@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/relay"
 )
 
@@ -42,7 +42,7 @@ func TestRestartCarriesRelayMaps(t *testing.T) {
 		"/relaymap -k members_key accounts rest:GET "+srv.URL+"/m?id=%{key} -H 'Authorization: Bearer %{members_key}' -r '{\"sub\":\"%{sub}\",\"status\":\"%{status}\"}' -x 'may_connect=$[status=~\"active\"]'",
 		"/relaymap users json:"+users)
 	var before string
-	r.a.Do(func(*gtfparser.Interp) {
+	r.a.Do(func(*tfe.Interp) {
 		if m := r.a.relayMaps.roles.Get("accounts"); m != nil {
 			before = m.Describe()
 		}
@@ -59,7 +59,7 @@ func TestRestartCarriesRelayMaps(t *testing.T) {
 	}
 	var m *relay.RoleMap
 	var nusers int
-	nc.Do(func(*gtfparser.Interp) {
+	nc.Do(func(*tfe.Interp) {
 		m = nc.relayMaps.roles.Get("accounts")
 		nusers = len(nc.relayMaps.set.Maps())
 	})
@@ -98,7 +98,7 @@ func TestRestartRelayMapsClearedAndRedeclared(t *testing.T) {
 	}
 	nc := r.cur()
 	var got []string
-	nc.Do(func(*gtfparser.Interp) {
+	nc.Do(func(*tfe.Interp) {
 		for _, m := range nc.relayMaps.roles.All() {
 			got = append(got, m.Name())
 		}
@@ -117,7 +117,7 @@ func TestRestartWithoutRelayMapsDeclaresNone(t *testing.T) {
 		t.Fatal(err)
 	}
 	nc := r.cur()
-	nc.Do(func(*gtfparser.Interp) {
+	nc.Do(func(*tfe.Interp) {
 		if n := len(nc.relayMaps.roles.All()) + len(nc.relayMaps.set.Maps()); n != 0 {
 			t.Errorf("%d maps appeared from nowhere", n)
 		}

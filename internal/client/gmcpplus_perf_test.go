@@ -23,11 +23,11 @@ import (
 	"time"
 
 	"github.com/waypointmu/gmcpkg"
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/gplus"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/gpcell"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
@@ -49,7 +49,7 @@ func TestPackFrameTimes(t *testing.T) {
 	}
 	t.Cleanup(c.Close)
 	// the test's own home: developer mode takes packages over http from this computer
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		std, err := c.pkgManager().Std()
 		if err != nil {
 			t.Fatal(err)
@@ -58,7 +58,7 @@ func TestPackFrameTimes(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w localhost 4000")
 		in.Exec("/connect w")
 		c.afterTask()
@@ -112,12 +112,12 @@ func TestPackFrameTimes(t *testing.T) {
 		time.Sleep(200 * time.Millisecond)
 		c.Flush()
 		var have int
-		c.Do(func(*gtfparser.Interp) { have = len(c.fg().gpv.world.Packages()) })
+		c.Do(func(*tfe.Interp) { have = len(c.fg().gpv.world.Packages()) })
 		if have == len(offers) {
 			break
 		}
 		if strings.Contains(scr.Text(), "?") {
-			c.Do(func(*gtfparser.Interp) { c.onKeys("y"); c.afterTask() })
+			c.Do(func(*tfe.Interp) { c.onKeys("y"); c.afterTask() })
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("%d of %d packages\n%s", have, len(offers), scr.Text())
@@ -179,7 +179,7 @@ func TestPackFrameTimes(t *testing.T) {
 				if i%2 == 1 {
 					key = "\x15"
 				}
-				c.Do(func(*gtfparser.Interp) { c.onKeys(key); c.afterTask() })
+				c.Do(func(*tfe.Interp) { c.onKeys(key); c.afterTask() })
 				c.Flush()
 				typed = max(typed, time.Since(start))
 			}
@@ -191,7 +191,7 @@ func TestPackFrameTimes(t *testing.T) {
 			for _, size := range sizes {
 				for _, pixels := range []bool{true, false} {
 					var line string
-					c.Do(func(*gtfparser.Interp) {
+					c.Do(func(*tfe.Interp) {
 						v := c.fg().gpv
 						m := v.world.Model()
 						if len(m.Screens) == 0 {

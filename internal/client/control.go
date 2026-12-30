@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/head/control"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/squatter"
 	"github.com/waypointmu/wpmu/internal/ui"
@@ -128,63 +128,63 @@ func (c *Client) controlAllowed(args, name string) bool {
 }
 
 // cmdAssume is /assume [session|world]: take control of the session from the client that holds it.
-func (c *Client) cmdAssume(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdAssume(_ *tfe.Interp, args string) tfe.Value {
 	if !c.controlAllowed(args, "assume") {
 		c.echoLine(mpkg.NotTyped)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	arg := strings.TrimSpace(args)
 	if strings.ContainsAny(arg, " \t") {
 		c.out(controlUsage)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	s, ok := c.controlTarget("assume", arg)
 	if !ok {
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	switch err := c.sq.sq.LocalAssume(s.squatID); {
 	case err == nil:
 		c.out("% You have taken control of " + s.World.Name + ". Its triggers and timers run here; /release gives it back.")
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case errors.Is(err, squatter.ErrAlreadyControl):
 		c.out("% /assume: you already have control of " + s.World.Name + ".")
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case errors.Is(err, control.ErrHeld):
 		c.out("% /assume: " + s.World.Name + ": control is held by another account.")
 	default:
 		c.out("% /assume: " + s.World.Name + ": " + err.Error())
 	}
-	return gtfparser.Int(0)
+	return tfe.Int(0)
 }
 
 // cmdRelease is /release [session|world]: step down. Control returns to this relay.
-func (c *Client) cmdRelease(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdRelease(_ *tfe.Interp, args string) tfe.Value {
 	if !c.controlAllowed(args, "release") {
 		c.echoLine(mpkg.NotTyped)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	arg := strings.TrimSpace(args)
 	if strings.ContainsAny(arg, " \t") {
 		c.out(controlUsage)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	s, ok := c.controlTarget("release", arg)
 	if !ok {
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	switch err := c.sq.sq.LocalRelease(s.squatID); {
 	case err == nil:
 		c.out("% You have released control of " + s.World.Name + ". Control is back with this relay.")
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case errors.Is(err, squatter.ErrNothingToGive):
 		c.out("% /release: no client holds control of " + s.World.Name + ": this relay's scripts run already.")
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case errors.Is(err, squatter.ErrControlledBy):
 		c.out("% /release: a client holds control of " + s.World.Name + "; /assume takes it from there.")
 	default:
 		c.out("% /release: " + s.World.Name + ": " + err.Error())
 	}
-	return gtfparser.Int(0)
+	return tfe.Int(0)
 }
 
 // ---- who controls ----

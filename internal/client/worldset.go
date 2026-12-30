@@ -8,11 +8,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/core"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/world"
 )
 
@@ -58,18 +58,18 @@ func (c *Client) saveWorldsets() {
 	}
 }
 
-func (c *Client) cmdWorldset(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdWorldset(_ *tfe.Interp, args string) tfe.Value {
 	a, err := world.ParseWorldset(strings.TrimSpace(args))
 	if err != nil {
 		c.out("% /worldset: " + err.Error())
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	b := c.ws.book
 	// loosening what a game or package may do is the player's alone, once start-up is over
 	if !c.ws.loading && !c.ownStartup && c.choices.Armed() && !tf.PlayerTyped(c, args, "worldset") {
 		if n := c.worldsetLoosens(a.World, a.Names, a.Pairs); n != "" {
 			c.echoLine(mpkg.NotTyped)
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 	}
 	switch {
@@ -81,12 +81,12 @@ func (c *Client) cmdWorldset(_ *gtfparser.Interp, args string) gtfparser.Value {
 		for _, w := range ws {
 			c.out(b.Line(w))
 		}
-		return gtfparser.Int(int64(len(ws)))
+		return tfe.Int(int64(len(ws)))
 	case a.Remove:
 		for _, n := range a.Names {
 			if !b.Unset(a.World, n) {
 				c.out("% /worldset: " + a.World + " has no " + n + ".")
-				return gtfparser.Int(0)
+				return tfe.Int(0)
 			}
 			if strings.EqualFold(n, tlsVar) {
 				c.tlsSettingChanged(a.World, true, "") //nolint:errcheck // removal cannot fail
@@ -96,21 +96,21 @@ func (c *Client) cmdWorldset(_ *gtfparser.Interp, args string) gtfparser.Value {
 		l := b.Line(a.World)
 		if l == "" {
 			c.out("% No settings for " + a.World + ".")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 		c.out(l)
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	default:
 		for _, p := range a.Pairs {
 			if strings.EqualFold(p[0], tlsVar) {
 				if err := c.tlsSettingChanged(a.World, false, p[1]); err != nil {
 					c.out("% /worldset: " + p[0] + ": " + err.Error())
-					return gtfparser.Int(0)
+					return tfe.Int(0)
 				}
 			}
 			if err := b.Set(a.World, p[0], p[1]); err != nil {
 				c.out("% /worldset: " + p[0] + ": " + err.Error())
-				return gtfparser.Int(0)
+				return tfe.Int(0)
 			}
 		}
 		if _, err := b.ScriptLimits(a.World, c.ScriptLimits()); err != nil {
@@ -133,7 +133,7 @@ func (c *Client) cmdWorldset(_ *gtfparser.Interp, args string) gtfparser.Value {
 		}
 	}
 	c.saveWorldsets()
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 func pairNames(p [][2]string) []string {

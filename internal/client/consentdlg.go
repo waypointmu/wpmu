@@ -23,10 +23,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/emoji"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/gpcell"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
@@ -216,7 +216,7 @@ func (c *Client) consentSync() {
 		if !st.wake {
 			st.wake = true
 			time.AfterFunc(wait, func() {
-				c.Post(func(*gtfparser.Interp) { st.wake = false; c.scheduleRender() })
+				c.Post(func(*tfe.Interp) { st.wake = false; c.scheduleRender() })
 			})
 		}
 		return

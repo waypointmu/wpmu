@@ -7,14 +7,14 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // With `more` off, PageUp scrolls and stays: through a TF binding, and with none (no tf-lib).
 func TestPageKeysScrollWithMoreOff(t *testing.T) {
 	for _, bound := range []bool{true, false} {
 		c, _, _ := newTestClient(t)
-		c.Do(func(in *gtfparser.Interp) {
+		c.Do(func(in *tfe.Interp) {
 			in.Exec("/set more=off")
 			if bound {
 				in.Exec("/def -ib'^[[5~' = /dokey pageback")
@@ -26,9 +26,9 @@ func TestPageKeysScrollWithMoreOff(t *testing.T) {
 		})
 		c.Flush()
 		press := func(k string) (back int, typed string) {
-			c.Do(func(*gtfparser.Interp) { c.onKeys(k) })
+			c.Do(func(*tfe.Interp) { c.onKeys(k) })
 			c.Flush()
-			c.Do(func(in *gtfparser.Interp) { back, typed = c.scrolledBack(), in.Input().Text() })
+			c.Do(func(in *tfe.Interp) { back, typed = c.scrolledBack(), in.Input().Text() })
 			return
 		}
 		one, typed := press("\x1b[5~")

@@ -16,10 +16,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/swp/auth"
 	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/handoff"
 )
 
@@ -106,8 +106,8 @@ func withPrefix(lines []string, p, start string) []string {
 func pairPeerOn(t *testing.T, c *Client, tlsOn bool, name string, tune func(*tls.Config)) (*wire.Client, ed25519.PrivateKey) {
 	t.Helper()
 	var code string
-	c.Do(func(*gtfparser.Interp) {
-		info, err := c.sq.sq.Pair("operator")
+	c.Do(func(*tfe.Interp) {
+		info, err := c.sq.sq.Pair("operator", 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -124,13 +124,22 @@ func pairPeerOn(t *testing.T, c *Client, tlsOn bool, name string, tune func(*tls
 
 func dialPeerOn(t *testing.T, c *Client, tlsOn bool, key ed25519.PrivateKey, code, name string, tune func(*tls.Config)) (*wire.Client, error) {
 	t.Helper()
-	opts := wire.ClientOptions{Key: key, PairCode: code, DeviceName: name, ExpectKind: proto.KindTFSquatterd, TLSTune: tune}
+	opts := wire.ClientOptions{Key: key, DeviceName: name, ExpectKind: proto.KindTFSquatterd, TLSTune: tune}
 	scheme := "ws://"
 	if tlsOn {
 		scheme = "wss://"
 		opts.PinnedFingerprint = v(c, "squatter_fingerprint")
 	} else {
 		opts.InsecureLoopback = true
+	}
+	if code != "" {
+		pair := func() error { return enrolKey(c, key, code, name) }
+		if tlsOn {
+			pair = func() error { return pairKey(scheme+v(c, "squatter_addr"), key, code, name) }
+		}
+		if err := pair(); err != nil {
+			return nil, err
+		}
 	}
 	return wire.Dial(bg(t), scheme+v(c, "squatter_addr"), opts)
 }
@@ -145,7 +154,7 @@ func (r *rig) squatterOnPlain(tlsOn bool) {
 
 func peerCount(c *Client) int {
 	var n int
-	c.Do(func(*gtfparser.Interp) { n = c.sq.sq.NumPeers() })
+	c.Do(func(*tfe.Interp) { n = c.sq.sq.NumPeers() })
 	return n
 }
 
@@ -337,7 +346,7 @@ func TestRestartRunsRequestsStillInTheQueue(t *testing.T) {
 	}
 	var err error
 	a := r.a
-	a.Do(func(*gtfparser.Interp) {
+	a.Do(func(*tfe.Interp) {
 		go func() { _ = pc.Send(bg(t), id, "in flight") }()
 		eventually(t, "the request to reach the engine's queue", func() bool {
 			a.sq.q.mu.Lock()
@@ -381,7 +390,7 @@ func TestRestartDropsOnlyTheClientThatCannotBeCarried(t *testing.T) {
 	srv.Send([]byte("one\r\n"))
 	eventually(t, "one", func() bool { return tg.has("game:one") && to.has("game:one") })
 	var plan RestartPlan
-	r.a.Do(func(*gtfparser.Interp) { plan = r.a.RestartPlan() })
+	r.a.Do(func(*tfe.Interp) { plan = r.a.RestartPlan() })
 	if len(plan.Ends) != 0 {
 		t.Fatalf("a client that reconnects must not block the restart: %+v", plan.Ends)
 	}

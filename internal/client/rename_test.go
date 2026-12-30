@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // The first run after the rename moves ~/.gtf to ~/.wpmu; later runs, or a home that already has
@@ -93,7 +93,7 @@ func TestLegacyEnvNames(t *testing.T) {
 func TestRCFiles(t *testing.T) {
 	val := func(c *Client, name string) string {
 		var v string
-		c.Do(func(in *gtfparser.Interp) { v = in.Var(name) })
+		c.Do(func(in *tfe.Interp) { v = in.Var(name) })
 		return v
 	}
 	home := t.TempDir()

@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/line"
 	gnet "github.com/waypointmu/waypointmu/net"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/client/data"
 	"github.com/waypointmu/wpmu/internal/handoff"
 	"github.com/waypointmu/wpmu/internal/layout"
@@ -82,26 +82,26 @@ type connRec struct {
 }
 
 type sessionRec struct {
-	World          string                   `json:"world"`
-	Ord            int                      `json:"ord,omitempty"` // 2.. for a further session of the world (absent: the first)
-	SID            string                   `json:"sid,omitempty"` // the registry id it had (informational: ids are minted again)
-	State          int                      `json:"state"`
-	Opts           gtfparser.ConnectOptions `json:"opts"`
-	Addr           string                   `json:"addr,omitempty"`
-	NumQuiet       int                      `json:"numquiet,omitempty"`
-	ConnectedAt    int64                    `json:"connectedAt,omitempty"`
-	LastRecv       int64                    `json:"lastRecv,omitempty"`
-	LastSend       int64                    `json:"lastSend,omitempty"`
-	Pend           string                   `json:"pend,omitempty"` // the line being received (a prompt not yet shown)
-	Prompt         string                   `json:"prompt,omitempty"`
-	Ansi           ui.AnsiParser            `json:"ansi"`
-	ActiveNotified bool                     `json:"activeNotified,omitempty"`
-	Store          data.State               `json:"store"`
-	Conn           *connRec                 `json:"conn,omitempty"`
-	Reconnect      bool                     `json:"reconnect,omitempty"` // could not be carried: the new process connects again
-	EndReason      string                   `json:"endReason,omitempty"`
-	Pueblo         bool                     `json:"pueblo,omitempty"`  // the Pueblo banner was answered (mxp.go decCarry)
-	DecSeen        int                      `json:"decSeen,omitempty"` // game lines the markup decoder has seen
+	World          string             `json:"world"`
+	Ord            int                `json:"ord,omitempty"` // 2.. for a further session of the world (absent: the first)
+	SID            string             `json:"sid,omitempty"` // the registry id it had (informational: ids are minted again)
+	State          int                `json:"state"`
+	Opts           tfe.ConnectOptions `json:"opts"`
+	Addr           string             `json:"addr,omitempty"`
+	NumQuiet       int                `json:"numquiet,omitempty"`
+	ConnectedAt    int64              `json:"connectedAt,omitempty"`
+	LastRecv       int64              `json:"lastRecv,omitempty"`
+	LastSend       int64              `json:"lastSend,omitempty"`
+	Pend           string             `json:"pend,omitempty"` // the line being received (a prompt not yet shown)
+	Prompt         string             `json:"prompt,omitempty"`
+	Ansi           ui.AnsiParser      `json:"ansi"`
+	ActiveNotified bool               `json:"activeNotified,omitempty"`
+	Store          data.State         `json:"store"`
+	Conn           *connRec           `json:"conn,omitempty"`
+	Reconnect      bool               `json:"reconnect,omitempty"` // could not be carried: the new process connects again
+	EndReason      string             `json:"endReason,omitempty"`
+	Pueblo         bool               `json:"pueblo,omitempty"`  // the Pueblo banner was answered (mxp.go decCarry)
+	DecSeen        int                `json:"decSeen,omitempty"` // game lines the markup decoder has seen
 }
 
 type sessionsSection struct {
@@ -232,7 +232,7 @@ func (c *Client) saveCore(f *handoff.File, w *RestartWriter, plan RestartPlan) e
 					rec.EndReason = it.Reason
 				}
 			}
-			rec.State = int(gtfparser.SockResolving)
+			rec.State = int(tfe.SockResolving)
 			rec.Pend = ""
 		} else if s.conn != nil && s.open() {
 			st, tlsBlob, file, err := s.conn.Export()
@@ -574,7 +574,7 @@ func (c *Client) restoreSession(r *Restoration, rec sessionRec, wasFg bool) erro
 	ord := max(rec.Ord, 1) // files from before several sessions per world have none: the first
 	scr := c.wscreen(registry.SockName(rec.World, ord))
 	s := c.newSessionOrd(w, rec.Opts, scr, ord)
-	s.state = gtfparser.SockState(rec.State)
+	s.state = tfe.SockState(rec.State)
 	s.addr, s.numquiet = rec.Addr, rec.NumQuiet
 	s.connectedAt, s.lastRecv, s.lastSend = fromNano(rec.ConnectedAt), fromNano(rec.LastRecv), fromNano(rec.LastSend)
 	s.pend, s.prompt, s.ansi, s.activeNotified = rec.Pend, rec.Prompt, rec.Ansi, rec.ActiveNotified
@@ -582,7 +582,7 @@ func (c *Client) restoreSession(r *Restoration, rec sessionRec, wasFg bool) erro
 	c.registerSession(s, nil)
 	if rec.Reconnect {
 		c.reconnect = append(c.reconnect, reconnectRec{world: rec.World, ord: ord, opts: rec.Opts, wasFg: wasFg, reason: rec.EndReason})
-		s.state = gtfparser.SockDead
+		s.state = tfe.SockDead
 		return nil
 	}
 	if rec.Conn != nil {
@@ -651,7 +651,7 @@ func (c *Client) restorePanels(ps panelsSection) error {
 type reconnectRec struct {
 	world  string
 	ord    int // 2.. for a further session of the world, which reconnects beside the first
-	opts   gtfparser.ConnectOptions
+	opts   tfe.ConnectOptions
 	wasFg  bool
 	reason string
 }

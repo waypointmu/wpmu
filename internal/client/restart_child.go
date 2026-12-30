@@ -8,7 +8,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/registry"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
@@ -20,7 +20,7 @@ import (
 // prompt timer back, sessions the old process could not carry are connected
 // again, and the carried alert gets its remaining time.
 func (c *Client) startRestored() {
-	c.Post(func(in *gtfparser.Interp) {
+	c.Post(func(in *tfe.Interp) {
 		// the portal's "coming out" (portal.go), before the sockets resume: what the games send
 		// meanwhile waits in them and is shown right after
 		c.termCheck() // first: the restored /set color_depth is what it draws with
@@ -57,7 +57,7 @@ func (c *Client) startRestored() {
 		if c.alert != nil && c.pendingAlert > 0 {
 			id := c.alertSeq
 			time.AfterFunc(c.pendingAlert, func() {
-				c.Post(func(*gtfparser.Interp) {
+				c.Post(func(*tfe.Interp) {
 					if c.alertSeq == id && c.alert != nil {
 						c.clearAlert()
 						c.scheduleRender()

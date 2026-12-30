@@ -7,16 +7,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	wsess "github.com/waypointmu/waypointmu/session"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // wpmu.session.capture: the commands go out between marker lines and the game's answer comes back
 // to the script instead of the screen, the triggers and the history.
 func TestLuaSessionCaptureQuietRead(t *testing.T) {
 	c, srv, scr := luaClient(t, `/def -i -t'*hidden thing*' sawit = /echo TRIGGER FIRED`)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/lua local ls, err = wpmu.session.capture({"examine me"}, {timeout = 3000}); wpmu.echo("captured: " .. (ls and table.concat(ls, "|") or ("error " .. tostring(err))))`)
 	})
 	answerCapture(t, srv, "examine me", "A hidden thing.\r\nIt glows.\r\n", "after the capture\r\n")
@@ -34,7 +34,7 @@ func TestLuaSessionCaptureQuietRead(t *testing.T) {
 		}
 	}
 	var hist []string
-	c.Do(func(in *gtfparser.Interp) { hist = in.HistoryLines(gtfparser.HistWorld, "w") })
+	c.Do(func(in *tfe.Interp) { hist = in.HistoryLines(tfe.HistWorld, "w") })
 	for _, h := range hist {
 		if strings.Contains(h, "hidden thing") {
 			t.Fatalf("a captured line is in the world's history: %q", hist)
@@ -73,7 +73,7 @@ func TestRelayCapture(t *testing.T) {
 		err   error
 	}
 	got := make(chan res, 2)
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.setSquat(c.sessionOf("w"), "s1")
 		c.relayCapture(nil, "nosuch", []string{"x"}, wsess.CaptureOptions{}, func(l []string, err error) { got <- res{l, err} })
 		c.relayCapture(nil, "s1", []string{"examine me"}, wsess.CaptureOptions{}, func(l []string, err error) { got <- res{l, err} })

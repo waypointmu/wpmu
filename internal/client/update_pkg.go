@@ -10,7 +10,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/update"
 )
 
@@ -49,30 +49,30 @@ func newerInstalled(home string) (string, bool) {
 	return v, update.Newer(Version, v)
 }
 
-func (c *Client) cmdUpdate(in *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdUpdate(in *tfe.Interp, args string) tfe.Value {
 	a := parseUpdateArgs(strings.Fields(args))
 	if a.bad != "" {
 		in.Warn("update: unknown option -" + a.bad + " (use -r, -check=on|off)")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	home := c.cfg.HomeDir
 	applySettings(home, a, c.echoLine)
 	if a.install && !a.restart {
 		c.echoLine("% This wpmu was installed by the system package manager and cannot install updates itself.")
 		c.echoLine("% " + adminAdvice)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	v, newer := newerInstalled(home)
 	switch {
 	case newer && a.restart:
 		if restartHook == nil {
 			c.echoLine("% wpmu " + v + " is installed; this build cannot restart in place. Quit wpmu and start it again.")
-			return gtfparser.Int(1)
+			return tfe.Int(1)
 		}
 		c.echoLine("% Restarting into wpmu " + v + " (connections stay open) ...")
 		if err := restartHook(c, false); err != nil {
 			c.echoLine("% restart: " + err.Error())
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 	case newer:
 		c.echoLine(fmt.Sprintf("%% wpmu %s is installed on this system (you are running %s).", v, Version))
@@ -87,7 +87,7 @@ func (c *Client) cmdUpdate(in *gtfparser.Interp, args string) gtfparser.Value {
 		c.echoLine("% wpmu " + Version + " is the newest version installed on this system.")
 		c.echoLine("% " + adminAdvice)
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // startUpdateCheck says at startup when a newer gtf than the running one is installed. No network.

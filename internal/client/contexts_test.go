@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/core"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // The execution contexts (waypointmu doc 24 P2): TF has its context from the start, a world's Lua
@@ -15,7 +15,7 @@ import (
 // then display) and each world's state is published per line.
 func TestContextsLinesAndWorldContext(t *testing.T) {
 	c, srv, scr := luaClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec(`/lua wpmu.on('line', function(l) if l.text:find('hides') then return {gag = true} end end)`)
 	})
 	srv.Send([]byte("Lua hides this one.\r\nfirst\r\nsecond\r\n"))
@@ -26,7 +26,7 @@ func TestContextsLinesAndWorldContext(t *testing.T) {
 		st              *core.WorldState
 		dbg             []string
 	)
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		_, tfCtx = c.cx.cs.Get(core.ContextID(core.KindTF, ""))
 		_, worldCtx = c.cx.cs.World("w")
 		stats = c.cx.lines.Stats("w")

@@ -42,7 +42,7 @@ connections alive, with your scrollback, so you pick up exactly where you left o
 ```
 wpmu                       start wpmu as normal, in tmux or screen, or just in your terminal
 /relay on                  start the relay; it prints the address it listens on
-/relay pair                print a one-time pairing code and the TLS fingerprint
+/relay pair [role] [time]  print a one-time pairing code (5 minutes) and the address
 /attach host[:port] code   from another wpmu: show the relay's worlds here (also /attach suspend, /attach resume, /detach)
 ```
 
@@ -227,8 +227,7 @@ Download `WayPointMU-Setup` from the
     chmod +x WayPointMU-Setup
     ./WayPointMU-Setup
 
-It installs the whole set in one go: wpmu, the WaypointMU desktop client and their signed libraries (the TinyFugue
-library, cairn-tf, help, the Object Editor). Run again later it updates, repairs or removes them. It opens a graphical
+It installs the whole set in one go: wpmu, the WaypointMU desktop client and their signed libraries (cairn-gtf, help, the Object Editor). Run again later it updates, repairs or removes them. It opens a graphical
 wizard when you double-click it, a full-screen text wizard when you run it in a terminal, and installs without
 questions with `--yes`. It is for Linux x86-64; the releases are betas, so they are marked pre-release. Check the
 download against `SHA256SUMS` on the same page (`sha256sum -c SHA256SUMS`). For Windows and macOS the desktop
@@ -261,9 +260,8 @@ Copyright (C) 2026 Rick Bird. WaypointMU is free software, licensed
 GPL-3.0-or-later; see `LICENSE`.
 
 - TinyFugue (GPL-2.0-or-later) is the
-  program wpmu is compatible with; wpmu is not affiliated with it. TinyFugue's standard library and manual
-  are not compiled into wpmu: they are the `tf-lib` library (unmodified, from
-  [waypointmu-libs](https://github.com/waypointmu/waypointmu-libs), see its [`TF-NOTICE.md`](https://github.com/waypointmu/waypointmu-libs/blob/main/tf-lib/files/TF-NOTICE.md)), installed next to the
-  binary by the release archive or downloaded with `wpmu --fetch-libs`, and keep their own copyright notices. `/help copyright` shows wpmu's notice first, then TinyFugue's.
+  program wpmu is compatible with; wpmu is not affiliated with it. Its standard library is not used:
+  wpmu loads `gtflib`, the library of [gtfparser2](https://github.com/waypointmu/gtfparser2) (MIT), which
+  comes with the program. `/help copyright` shows the notices.
 - The [PCRE2](https://www.pcre.org/) project, whose regexp semantics the engine's `pcre`
   package follows.

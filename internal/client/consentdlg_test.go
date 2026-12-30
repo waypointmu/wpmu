@@ -10,17 +10,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/keys"
 	"github.com/waypointmu/waypointmu/perm"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 func TestPermDialog(t *testing.T) {
 	c, scr, _ := newTestClient(t)
 	now := time.Unix(1000, 0)
 	var got []perm.Answer
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.consent.off = false
 		c.cfg.Now = func() time.Time { return now }
 		for range 2 {
@@ -30,7 +30,7 @@ func TestPermDialog(t *testing.T) {
 	})
 	waitScreen(t, c, scr, "> Don't allow <")
 	press := func(after time.Duration, s ...string) {
-		c.Do(func(*gtfparser.Interp) {
+		c.Do(func(*tfe.Interp) {
 			now = now.Add(after)
 			for _, k := range s {
 				c.keyboardKeys(k)
@@ -45,7 +45,7 @@ func TestPermDialog(t *testing.T) {
 	press(time.Second, "1", "2", "\r")
 	press(time.Second, "y", "e", "s", "\r")
 	waitScreen(t, c, scr, "Typing does not answer this")
-	c.Do(func(*gtfparser.Interp) { // not the player's keys
+	c.Do(func(*tfe.Interp) { // not the player's keys
 		c.rcInjected(func() { c.onKeys("\x1b[A"); c.onKeys("\r") })
 	})
 	if len(got) != 0 {
@@ -102,7 +102,7 @@ func TestConsentBody(t *testing.T) {
 func TestScriptKeys(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	var hit []string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		reg := c.scripts().keys
 		for _, chord := range []string{"Ctrl+Alt+F9", "Alt+1", "Alt+F8", "Ctrl+o"} {
 			if _, err := reg.Bind("test", chord, func() {}); err != nil {

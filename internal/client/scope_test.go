@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/perm"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // wpmu's text permission prompt: one key answers it; "every world where it is active" is offered
@@ -15,21 +15,21 @@ import (
 func TestPermAskChoices(t *testing.T) {
 	c, scr, _ := newTestClient(t)
 	var got []perm.Answer
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.permAsk(perm.Question{Principal: perm.Principal{Kind: perm.WorldPkg, ID: "mapper", World: "w"}, Cap: perm.Capability("net:example.com"), Why: "maps"},
 			func(a perm.Answer) { got = append(got, a) })
 		c.permAsk(perm.Question{Principal: perm.Principal{Kind: perm.WorldPkg, ID: "gamepkg", World: "w", Pushed: true}, Cap: perm.Capability("net:example.com")},
 			func(a perm.Answer) { got = append(got, a) })
 	})
 	waitScreen(t, c, scr, "3 in every game that uses it")
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if rest := c.answerKey("x"); rest != "x" {
 			t.Errorf("a key that is no choice was taken: %q", rest)
 		}
 		c.answerKey("3")
 	})
 	waitScreen(t, c, scr, "gamepkg in w asks")
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if rest := c.answerKey("3"); rest != "3" {
 			t.Errorf("every world offered to a game's package")
 		}
@@ -44,7 +44,7 @@ func TestPermAskChoices(t *testing.T) {
 func TestPrincipalFromActivation(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	var u, p perm.Principal
-	c.Do(func(*gtfparser.Interp) { u, p = c.principal("w", "console"), c.principal("w", "pkg:mapper") })
+	c.Do(func(*tfe.Interp) { u, p = c.principal("w", "console"), c.principal("w", "pkg:mapper") })
 	if u.Kind != perm.User || p.Kind != perm.WorldPkg || p.World != "w" || p.ID != "mapper" {
 		t.Fatalf("user %+v, package %+v", u, p)
 	}

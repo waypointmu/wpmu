@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
 
@@ -32,11 +32,11 @@ import (
 //	/canvas sprite NAME FILE x y [w h] [zones=id=v,..] [glows=id=v,..]   (experimental) rasterise a vector sprite file
 //
 // Any drawing command accepts a=ALPHA (0..1). Colors are #rrggbb, names, or 256:N.
-func (c *Client) cmdCanvas(in *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdCanvas(in *tfe.Interp, args string) tfe.Value {
 	w := splitWords(args)
-	fail := func(f string, a ...any) gtfparser.Value {
+	fail := func(f string, a ...any) tfe.Value {
 		in.Warn("canvas: " + fmt.Sprintf(f, a...))
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	if len(w) == 0 {
 		return fail("usage: /canvas new|clear|del|px|line|rect|fill|rrect|circle|disc|arc|glow|grad|text|list NAME ...")
@@ -52,7 +52,7 @@ func (c *Client) cmdCanvas(in *gtfparser.Interp, args string) gtfparser.Value {
 			cw, ch := c.panels.canvases[n].Cells()
 			in.Host.Echo(fmt.Sprintf("%% canvas %s: %dx%d cells (%dx%d pixels)", n, cw, ch, cw, ch*2))
 		}
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	if len(w) < 2 {
 		return fail("/canvas %s needs a canvas name", op)
@@ -117,11 +117,11 @@ func (c *Client) cmdCanvas(in *gtfparser.Interp, args string) gtfparser.Value {
 		}
 		c.panels.canvases[name] = cv
 		c.canvasChanged(name)
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	case "del":
 		delete(c.panels.canvases, name)
 		c.canvasChanged(name)
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	cv, ok := c.panels.canvases[name]
 	if !ok {
@@ -241,7 +241,7 @@ func (c *Client) cmdCanvas(in *gtfparser.Interp, args string) gtfparser.Value {
 	default:
 		return fail("unknown operation %q", op)
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // canvasChanged tells the active layout that a canvas it may show has changed.

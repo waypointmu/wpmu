@@ -6,7 +6,6 @@ package client
 import (
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/display"
 	"github.com/waypointmu/waypointmu/front/gui"
 	"github.com/waypointmu/waypointmu/front/remote"
@@ -15,6 +14,7 @@ import (
 	"github.com/waypointmu/waypointmu/net/proto/ttype"
 	"github.com/waypointmu/waypointmu/net/telnet"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/ui/wm"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
@@ -22,7 +22,7 @@ import (
 // attachDisplay attaches a remote head with a display record, as remote.Server and the hub do.
 func attachDisplay(t *testing.T, c *Client, id, device string, role head.Role, caps display.Caps) {
 	t.Helper()
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		if err := c.heads.Attach(sinkHead{id: head.ID(id), kind: head.Remote}, head.Info{Remote: true, Device: device, Name: id, Role: role}); err != nil {
 			t.Fatal(err)
 		}
@@ -36,7 +36,7 @@ func attachDisplay(t *testing.T, c *Client, id, device string, role head.Role, c
 func TestHostPlainClientUnchanged(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	var e telnet.EnvInfo
-	c.Do(func(*gtfparser.Interp) { e = telnet.EnvInfo{TermName: "xterm"}; c.hostTelnet(&e) })
+	c.Do(func(*tfe.Interp) { e = telnet.EnvInfo{TermName: "xterm"}; c.hostTelnet(&e) })
 	if e.TrueColor || e.TermName != "xterm" {
 		t.Fatalf("a plain client's terminal answer changed: %+v", e)
 	}
@@ -48,7 +48,7 @@ func TestHostPlainClientUnchanged(t *testing.T) {
 func TestHostCeilingAndPerDisplayDownConversion(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	var e telnet.EnvInfo
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.cfg.Headless = true
 		e = telnet.EnvInfo{TermName: "xterm", UTF8: true, Charset: "UTF-8"}
 		c.hostTelnet(&e)
@@ -56,7 +56,7 @@ func TestHostCeilingAndPerDisplayDownConversion(t *testing.T) {
 	if !e.TrueColor || ttype.Bits(e)&ttype.TrueColor == 0 {
 		t.Fatalf("the host does not advertise truecolor: %+v", e)
 	}
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.in.SetVar(varSquatterCaps, "tui")
 		e = telnet.EnvInfo{TermName: "xterm"}
 		c.hostTelnet(&e)
@@ -102,7 +102,7 @@ func lineOf(p proto.Line) line.Line {
 func TestHostWindowKeysAndLayoutPerDisplay(t *testing.T) {
 	c, _, _ := newTestClient(t)
 	var m *wm.WM
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		st, err := c.jsStageGet()
 		if err != nil {
 			t.Fatal(err)
@@ -117,30 +117,30 @@ func TestHostWindowKeysAndLayoutPerDisplay(t *testing.T) {
 	attachDisplay(t, c, "7", "dev-gui", head.Viewer, display.GUICaps(160, 50, false))
 	attachDisplay(t, c, "8", "dev-term", head.Operator, display.Caps{Frontend: display.TUI, Cols: 100, Rows: 30, Depth: display.Depth256})
 	var in7, in8 head.Info
-	c.Do(func(*gtfparser.Interp) { in7, _ = c.heads.Info("7"); in8, _ = c.heads.Info("8") })
+	c.Do(func(*tfe.Interp) { in7, _ = c.heads.Info("7"); in8, _ = c.heads.Info("8") })
 
 	// ^X then n from the terminal display: its own ring moves, the host terminal's and the GUI's do not
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.headInput(in8, head.Input{Head: "8", Session: "w", Kind: head.Key, Key: "^X"})
 		c.headInput(in8, head.Input{Head: "8", Session: "w", Kind: head.Key, Key: "n"})
 	})
 	var f7, f8, fLocal string
-	c.Do(func(*gtfparser.Interp) { f7, f8, fLocal = m.HeadFocus("7"), m.HeadFocus("8"), m.HeadFocus(tuiHead) })
+	c.Do(func(*tfe.Interp) { f7, f8, fLocal = m.HeadFocus("7"), m.HeadFocus("8"), m.HeadFocus(tuiHead) })
 	if f8 == wm.WorldKey || f7 != wm.WorldKey || fLocal != wm.WorldKey {
 		t.Fatalf("^X n: terminal %s, GUI %s, host %s", f8, f7, fLocal)
 	}
 	// the GUI (a viewer: arranging its own display is presentation) docks the map left
-	c.Do(func(*gtfparser.Interp) {
+	c.Do(func(*tfe.Interp) {
 		c.headInput(in7, head.Input{Head: "7", Session: "w", Kind: head.Window, Data: head.WindowOp{Kind: wm.OpPlace, Window: "map", Op: "dock", Arg: "left"}})
 	})
 	var a7, a8 wm.Arrangement
-	c.Do(func(*gtfparser.Interp) { a7, _ = m.Arrange("7"); a8, _ = m.Arrange("8") })
+	c.Do(func(*tfe.Interp) { a7, _ = m.Arrange("7"); a8, _ = m.Arrange("8") })
 	if dockOf(a7, "map") != "left" || dockOf(a8, "map") != "right" {
 		t.Fatalf("map: GUI %s, terminal %s", dockOf(a7, "map"), dockOf(a8, "map"))
 	}
 	// kept under the GUI's device id in this host's panel-layouts/w.json
 	var path string
-	c.Do(func(*gtfparser.Interp) { path = c.layoutsPath("w") })
+	c.Do(func(*tfe.Interp) { path = c.layoutsPath("w") })
 	if p := wm.LoadProfile(path, wm.DefaultProfile, wm.HeadFront("dev-gui")); p.Panels["user/map"] == nil || !p.Panels["user/map"].Pinned {
 		t.Fatalf("the GUI's layout was not saved under its device: %+v", p)
 	}
@@ -148,10 +148,10 @@ func TestHostWindowKeysAndLayoutPerDisplay(t *testing.T) {
 		t.Fatalf("the host terminal's profile changed: %+v", p.Panels)
 	}
 	// the same device on a new connection gets its layout back
-	c.Do(func(*gtfparser.Interp) { c.heads.Detach("7", "gone") })
+	c.Do(func(*tfe.Interp) { c.heads.Detach("7", "gone") })
 	attachDisplay(t, c, "9", "dev-gui", head.Viewer, display.GUICaps(160, 50, false))
 	var a9 wm.Arrangement
-	c.Do(func(*gtfparser.Interp) { a9, _ = m.Arrange("9") })
+	c.Do(func(*tfe.Interp) { a9, _ = m.Arrange("9") })
 	if dockOf(a9, "map") != "left" {
 		t.Fatalf("the GUI's layout did not come back: %s", dockOf(a9, "map"))
 	}

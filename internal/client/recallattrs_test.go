@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -27,7 +27,7 @@ func lastRow(scr *vt.Screen, s string) (string, bool) {
 func TestRecallKeepsAttributes(t *testing.T) {
 	c, scr, _ := newTestClient(t)
 	run := func(cmd string) {
-		c.Do(func(in *gtfparser.Interp) { in.Exec(cmd) })
+		c.Do(func(in *tfe.Interp) { in.Exec(cmd) })
 		c.Flush()
 	}
 	run("/echo -aBCred alpha red bold")
@@ -88,7 +88,7 @@ func TestRecallKeepsAttributes(t *testing.T) {
 	}
 	// redirected output is text
 	var v string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/def -i recget = /set rec=$(/recall -l /1 alpha*)")
 		in.Exec("/recget")
 		v = in.Var("rec")
@@ -101,7 +101,7 @@ func TestRecallKeepsAttributes(t *testing.T) {
 // The newest line with a text decides: a plain repeat of a coloured line recalls plain.
 func TestRecallNewestLineWins(t *testing.T) {
 	c, scr, _ := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/echo -aCgreen same text")
 		in.Exec("/echo same text")
 		in.Exec("/echo zzz")
@@ -116,7 +116,7 @@ func TestRecallNewestLineWins(t *testing.T) {
 // A game's coloured line comes back from /recall in its colours, as the trigger hilite left it.
 func TestRecallWorldLineColours(t *testing.T) {
 	c, scr, d := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w localhost 4000")
 		in.Exec("/def -t'*dragon*' -aB drag")
 		in.Exec("/connect w")
@@ -128,7 +128,7 @@ func TestRecallWorldLineColours(t *testing.T) {
 	if shown == "" {
 		t.Fatal("the game line has no attributes")
 	}
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/recall 2") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/recall 2") })
 	waitScreen(t, c, scr, "Recall end")
 	if got, _ := lastRow(scr, "A red dragon roars."); got != shown {
 		t.Fatalf("recalled %q, shown %q", got, shown)

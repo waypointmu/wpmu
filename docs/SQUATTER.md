@@ -17,8 +17,8 @@ every other event source.
 In wpmu:
 
 ```
-/squatter on         start it; says which address(es) it listens on
-/pair                print a one-time pairing code
+/relay on            start it; says which address(es) it listens on
+/relay pair          print a one-time pairing code (lasts 5 minutes)
 ```
 
 That is all: by default it listens on every interface (port 10328), so SquatClient can connect to the
@@ -29,8 +29,10 @@ alone shows the state, listen address and TLS fingerprint. To listen somewhere e
 
 In SquatClient add a squatter of type **"gtf (GoTinyFugue)"** (SquatClient's label; wpmu is the renamed gtf) (it is stored as kind `tf-squatterd`
 with flavor `wpmu`; older SquatClients can use kind "TinyFugue", with the TinyFugue-only features
-unavailable) with host `localhost` (or the machine's name), port `10328`, enter the pairing code and check that the fingerprint SquatClient shows is the one wpmu
-printed. From then on the device is remembered; the code is dead after one use.
+unavailable) with host `localhost` (or the machine's name), port `10328`, and enter the pairing code. There is no
+fingerprint to compare: the code proves the certificate (see "Pairing"). The `Or paste:` line holds
+the address and the code together for clients that take it pasted. From then on the device is
+remembered; the code is dead after one use.
 
 ## Variables
 
@@ -53,8 +55,10 @@ devices are kept**. Switching `squatter=off` drops everything the squatter held.
 | `squatter_scrollback` | `20000` | entries kept per session for replay (memory only) |
 | `squatter_max_clients` | `8` | simultaneous clients |
 | `squatter_max_sessions` | `32` | sessions held; the oldest *ended* ones are forgotten first |
-| `squatter_pair_ttl` | `600` | seconds a pairing code stays valid (10 to 604800) |
+| `squatter_pair_ttl` | `300` | seconds a pairing code stays valid (10 to 604800); `/relay pair 30m` overrides it for one code |
 | `squatter_pair_role` | `admin` | role given by `/pair` without an argument: `viewer`, `operator`, `admin` |
+| `squatter_public_url` | unset | the `wss://` address clients reach the relay at, when a TLS proxy or a certificate the clients' systems trust stands for it (see "Behind a proxy"); `/relay pair` then prints it |
+| `squatter_trusted_proxies` | unset | addresses or CIDR prefixes (comma separated) whose `X-Forwarded-For` is believed, for the lockout of failed attempts |
 | `squatter_commands` | `on` | `off`: nothing a remote client sends is ever executed as a command (admin `tf.exec` and `/lines` become refused / plain text) |
 | `squatter_restrict` | `file` | what code from a remote client may touch: `none` (everything, as the owner), `shell` (no shell: `/sh`, `/quote !`, pipes), `file` (also no file access: `/load`, `/log`, `/save`, `tfopen`, ...), `world` (also no new connections). The restriction follows the code: macros, triggers, hooks and timers a peer defines carry the peer's origin and stay restricted when they fire later; the owner at the terminal is never restricted. Applies at once; lifting it is the owner's choice (`/set squatter_restrict=none`). See the engine's origin documentation (`docs/engine/origins.md`) |
 | `squatter_gtf` | `on` | `off`: never negotiate the wpmu extension ([SWP-GTF.md](SWP-GTF.md)); every peer is served as a plain tf-squatterd client |
@@ -81,7 +85,7 @@ reason, and is not retried until a variable changes or you type `/squatter on`.
 | `/squatter unpair NAME` | forget a paired device (same matching) and disconnect it |
 | `/squatter fingerprint` | print the TLS fingerprint |
 | `/squatter port N`, `bind ADDR`, `name NAME` | set `%squatter_port`, `%squatter_bind`, `%squatter_name` |
-| `/pair [viewer\|operator\|admin]` | a one-time pairing code, printed like `squatterd pair`:<br>`Pairing code:    ABCD-EFGH   (role: admin)`<br>`Valid until:     <time> (10m0s, single use)`<br>`TLS fingerprint: AA:BB:...`<br>`Connect to:      wss://host:10328/tfsp` |
+| `/relay pair [viewer\|operator\|admin] [time]` | a one-time pairing code, lasting `time` (`90s`, `5m`, `1h`; default `squatter_pair_ttl`):<br>`Pairing code:    ABCD-EFGH   (role: admin)`<br>`Valid until:     <time> (5m0s, single use)`<br>`Connect to:      wss://host:10328/tfsp`<br>`Or paste:        host:10328 ABCD-EFGH`. `/pair` is the same; from another shell, `wpmu --pair [role] [time]` |
 
 `/pair` prints the code only to the person who ran it: it is not added to history or the log
 (`/recall`, `/log`) and, when an admin runs it from SquatClient, it comes back in the `tf.exec` reply and
@@ -101,19 +105,66 @@ so use `%{*}` or `%1`..): `SQUAT_PAIR` (a device was just paired), `SQUAT_CONNEC
 The hooks are an engine feature (`core:` commit "optional hook events SQUAT_CONNECT, SQUAT_DISCONNECT,
 SQUAT_PAIR" in gtfparser, listed in its CORE-CHANGES.md); wpmu needs an engine that has them.
 
-## Walk-through of a pairing
+## Pairing
 
-1. `/squatter on`. wpmu creates `~/.wpmu/squatter/` (0700) and a self-signed ECDSA P-256 certificate
+1. `/relay on`. wpmu creates `~/.wpmu/squatter/` (0700) and a self-signed ECDSA P-256 certificate
    (key 0600) the first time, and listens.
-2. `/pair` prints the code and the certificate fingerprint.
-3. SquatClient connects, receives the TLS certificate and shows its fingerprint (trust on first use);
-   compare it with the printed one, accept, enter the code. SquatClient sends its ed25519 public key
-   with a signature over the server's challenge plus the code; wpmu registers the device (`devices.json`)
-   and consumes the code.
-4. Later connections need no code: the signature proves possession of the key. `/squatter unpair NAME`
+2. `/relay pair` prints a code (8 characters), its expiry and the address.
+3. The client connects over TLS and runs a password-authenticated key exchange (OPAQUE, RFC 9807,
+   ristretto255-SHA512, `github.com/bytemare/opaque`; the messages are in waypointmu `swp/wire/pake.go`)
+   with the code as the password. The code itself is never sent. Both sides bind the exchange to the
+   certificate the client sees, so something in between with its own certificate fails, and what it saw
+   gives it nothing to guess the code with offline. On success wpmu registers the device's ed25519 key
+   (`devices.json`) and consumes the code, and the client pins the certificate.
+4. Later connections need no code: the signature proves possession of the key. `/relay unpair NAME`
    revokes a device immediately (its connection is dropped and a reconnect is refused).
-5. Five failed attempts from one address in five minutes lock that address out for five minutes (the
-   reference daemon's rate limit, `rate_limited`).
+5. Every attempt counts, against the address (five failures in five minutes lock it out for five
+   minutes) and against the code (five tries burn it). A registered device is not locked out by others.
+
+## Behind a proxy
+
+wpmu can sit behind something that already serves `wss://` with a certificate clients trust (nginx,
+Caddy, a Cloudflare Tunnel). On the same machine:
+
+```
+/set squatter_tls=off
+/set squatter_bind=127.0.0.1
+/set squatter_public_url=wss://relay.example.org/tfsp
+/set squatter_trusted_proxies=127.0.0.1
+/relay on
+```
+
+Caddy:
+
+```
+relay.example.org {
+    reverse_proxy 127.0.0.1:10328
+}
+```
+
+nginx needs the WebSocket upgrade headers, `X-Forwarded-For` and a long read timeout:
+
+```
+location /tfsp {
+    proxy_pass http://127.0.0.1:10328;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_read_timeout 1h;
+}
+```
+
+The path may have a prefix (`squatter_public_url=wss://example.org/mush/tfsp`); wpmu serves both that
+path and `/tfsp`, so the proxy may strip the prefix or keep it. A client that verifies the certificate
+against its system's roots pairs bound to the public host name and pins nothing, so certificate
+renewals need nothing. wpmu accepts that binding only when `squatter_public_url` is set. Set
+`squatter_trusted_proxies` to the proxy's address only: whoever is listed there chooses the address a
+failed attempt counts against.
+
+A proxy on **another** machine cannot reach a plain `ws://` relay (`squatter_tls=off` is loopback only,
+on purpose). Keep `squatter_tls=on` and have the proxy connect to wpmu over TLS, or run a tunnel to
+wpmu's loopback.
 
 ## What SquatClient sees: mapping wpmu onto the protocol
 
@@ -257,7 +308,7 @@ the router's public address (and a port forward) or Tailscale.
   typed command do, including `/sh` and `/load` unless you restricted it (`/restrict`). Pair
   operator or viewer devices with `/pair operator`, or set `squatter_commands=off`.
 * TLS is on unless `squatter_tls=off`, which is refused for non-loopback binds. The certificate is
-  self-signed; trust is by fingerprint (shown by `/squatter fingerprint` and `/pair`). Supply
+  self-signed; a client learns it in pairing and pins it (`/relay fingerprint` shows it). Supply
   `squatter_cert`/`squatter_key` to use your own.
 * The state directory is created 0700, the key 0600, `devices.json` and `pairing.json` 0600. Pairing
   codes and passwords are never written to a log (the squatter has no log; the wire server's logger is

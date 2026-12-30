@@ -6,7 +6,7 @@ package client
 import (
 	"time"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // onKeys feeds raw terminal bytes to the engine, which owns the key bindings
@@ -182,7 +182,7 @@ func (c *Client) onKeys(s string) {
 	c.squatLocalTyping()
 	if c.in.PendingKeys() != "" {
 		c.keyTimer = time.AfterFunc(250*time.Millisecond, func() {
-			c.run.Post(func(*gtfparser.Interp) { c.flushKeys() })
+			c.run.Post(func(*tfe.Interp) { c.flushKeys() })
 		})
 	}
 }

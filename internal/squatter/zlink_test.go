@@ -28,7 +28,10 @@ func zdial(r *rig, zlink bool) *wire.Client {
 	key, _ := auth.GenerateKey()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	c, err := wire.Dial(ctx, r.url, wire.ClientOptions{Key: ed25519.PrivateKey(key), PairCode: r.pair("operator"), DeviceName: "z",
+	if err := r.enrol(ed25519.PrivateKey(key), r.pair("operator"), "z"); err != nil {
+		r.t.Fatal(err)
+	}
+	c, err := wire.Dial(ctx, r.url, wire.ClientOptions{Key: ed25519.PrivateKey(key), DeviceName: "z",
 		PinnedFingerprint: r.fp, ExpectKind: r.expectKind(), InsecureLoopback: !r.cfg.TLS, Zlink: zlink})
 	if err != nil {
 		r.t.Fatal(err)

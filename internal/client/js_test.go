@@ -6,19 +6,19 @@ package client
 import (
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // /js runs console code in the current world; a JS trigger runs after TF's on a game line; two /js
 // lines typed before the console realm has loaded share one realm.
 func TestJSConsoleTrigger(t *testing.T) {
 	c, scr, d := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w 127.0.0.1 4000")
 		in.Exec("/connect w")
 	})
 	srv := <-d.srv
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/js var n = 0; wpmu.triggers.add({pattern: 'orc', fn: function() { n++; wpmu.tf.eval('/echo js saw ' + wpmu.line.text()) }})")
 		in.Exec("/js wpmu.tf.eval('/echo js says ' + (6 * 7))")
 	})

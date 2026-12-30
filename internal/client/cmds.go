@@ -6,14 +6,14 @@ package client
 import (
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 )
 
 type (
-	cmdf = func(*gtfparser.Interp, string) gtfparser.Value
-	fnf  = func(*gtfparser.Interp, []gtfparser.Value) (gtfparser.Value, error)
+	cmdf = func(*tfe.Interp, string) tfe.Value
+	fnf  = func(*tfe.Interp, []tfe.Value) (tfe.Value, error)
 )
 
 // install registers the gtf-only commands and functions. Everything that is
@@ -35,6 +35,7 @@ func (c *Client) install() {
 	c.installGameType()                             // gametype.go: /gametype, gametype(), gametype_info()
 	c.installConnectDisplay()                       // worlddlg.go: /connect takes a display name
 	c.installAddworld()                             // addworld.go: /addworld with per-world settings
+	c.installSaveworld()                            // savedir.go: /saveworld makes the data folder
 	c.installRelayMaps()                            // relaymaps.go: /relaymap and relay_count/relay_field
 	c.installWorldDialogs()                         // worlddlg.go: wpmu_dialog() and wpmu_typed() (cairn-worlds.tf)
 	in.RegisterCommand("diaglog", c.cmdDiaglog)     // diaglog.go
@@ -52,16 +53,16 @@ func (c *Client) install() {
 		"msdp_get": c.fnMsdpGet, "mssp_get": c.fnMsspGet,
 		"gmcp_send": c.fnGmcpSend2, "msdp_send": c.fnMsdpSend2,
 		// the terminal size, so a script can size a canvas to the screen
-		"term_width": func(*gtfparser.Interp, []gtfparser.Value) (gtfparser.Value, error) {
-			return gtfparser.Int(int64(c.ui.W)), nil
+		"term_width": func(*tfe.Interp, []tfe.Value) (tfe.Value, error) {
+			return tfe.Int(int64(c.ui.W)), nil
 		},
-		"term_height": func(*gtfparser.Interp, []gtfparser.Value) (gtfparser.Value, error) {
-			return gtfparser.Int(int64(c.ui.H)), nil
+		"term_height": func(*tfe.Interp, []tfe.Value) (tfe.Value, error) {
+			return tfe.Int(int64(c.ui.H)), nil
 		},
 		// the world definitions file the WORLDFILE macro names ("" when none is defined), "~" expanded: lets a script decide what to do with it
-		"worldfile": func(in *gtfparser.Interp, _ []gtfparser.Value) (gtfparser.Value, error) {
+		"worldfile": func(in *tfe.Interp, _ []tfe.Value) (tfe.Value, error) {
 			p, _ := in.WorldFile()
-			return gtfparser.Str(p), nil
+			return tfe.Str(p), nil
 		},
 	}
 	for n, f := range funcs {
@@ -69,27 +70,27 @@ func (c *Client) install() {
 	}
 }
 
-func arg(a []gtfparser.Value, i int) string {
+func arg(a []tfe.Value, i int) string {
 	if i < len(a) {
 		return a[i].String()
 	}
 	return ""
 }
 
-func b2i(b bool) gtfparser.Value {
+func b2i(b bool) tfe.Value {
 	if b {
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
-	return gtfparser.Int(0)
+	return tfe.Int(0)
 }
 
 func (c *Client) sessionOf(world string) *Session { return c.pick(world) }
 
 // gmcp("Package json" [, world]) sends, as in real tf.
-func (c *Client) fnGmcpSend(_ *gtfparser.Interp, a []gtfparser.Value) (gtfparser.Value, error) {
+func (c *Client) fnGmcpSend(_ *tfe.Interp, a []tfe.Value) (tfe.Value, error) {
 	s := c.sessionOf(arg(a, 1))
 	if s == nil || s.conn == nil {
-		return gtfparser.Int(0), nil
+		return tfe.Int(0), nil
 	}
 	name, js := splitFirstWord(arg(a, 0))
 	return b2i(s.sendProto("gmcp", name, js) == nil), nil
@@ -97,10 +98,10 @@ func (c *Client) fnGmcpSend(_ *gtfparser.Interp, a []gtfparser.Value) (gtfparser
 
 // msdp("VAR=value" [, world]) sends, as in real tf (simple "VAR=val" or
 // "VAR={ a b }" forms).
-func (c *Client) fnMsdpSend(_ *gtfparser.Interp, a []gtfparser.Value) (gtfparser.Value, error) {
+func (c *Client) fnMsdpSend(_ *tfe.Interp, a []tfe.Value) (tfe.Value, error) {
 	s := c.sessionOf(arg(a, 1))
 	if s == nil || s.conn == nil {
-		return gtfparser.Int(0), nil
+		return tfe.Int(0), nil
 	}
 	txt := arg(a, 0)
 	name, val, _ := strings.Cut(txt, "=")
@@ -123,10 +124,10 @@ func splitFirstWord(s string) (string, string) {
 	return s, ""
 }
 
-func (c *Client) fnGmcpSend2(in *gtfparser.Interp, a []gtfparser.Value) (gtfparser.Value, error) {
+func (c *Client) fnGmcpSend2(in *tfe.Interp, a []tfe.Value) (tfe.Value, error) {
 	s := c.sessionOf(arg(a, 2))
 	if s == nil || s.conn == nil {
-		return gtfparser.Int(0), nil
+		return tfe.Int(0), nil
 	}
 	var v any
 	if len(a) > 1 && a[1].String() != "" {
@@ -135,10 +136,10 @@ func (c *Client) fnGmcpSend2(in *gtfparser.Interp, a []gtfparser.Value) (gtfpars
 	return b2i(s.sendProto("gmcp", arg(a, 0), v) == nil), nil
 }
 
-func (c *Client) fnMsdpSend2(in *gtfparser.Interp, a []gtfparser.Value) (gtfparser.Value, error) {
+func (c *Client) fnMsdpSend2(in *tfe.Interp, a []tfe.Value) (tfe.Value, error) {
 	s := c.sessionOf("")
 	if s == nil || s.conn == nil {
-		return gtfparser.Int(0), nil
+		return tfe.Int(0), nil
 	}
 	var v any
 	if len(a) == 2 {
@@ -153,7 +154,7 @@ func (c *Client) fnMsdpSend2(in *gtfparser.Interp, a []gtfparser.Value) (gtfpars
 	return b2i(s.sendProto("msdp", arg(a, 0), v) == nil), nil
 }
 
-func (c *Client) lookupData(scheme string, a []gtfparser.Value) (any, bool) {
+func (c *Client) lookupData(scheme string, a []tfe.Value) (any, bool) {
 	s := c.sessionOf(arg(a, 1))
 	if s == nil {
 		return nil, false
@@ -161,26 +162,26 @@ func (c *Client) lookupData(scheme string, a []gtfparser.Value) (any, bool) {
 	return s.store.Resolve(scheme + ":" + arg(a, 0))
 }
 
-func (c *Client) fnGmcpGet(_ *gtfparser.Interp, a []gtfparser.Value) (gtfparser.Value, error) {
+func (c *Client) fnGmcpGet(_ *tfe.Interp, a []tfe.Value) (tfe.Value, error) {
 	v, _ := c.lookupData("gmcp", a)
-	return gtfparser.Str(layout.ToString(v)), nil
+	return tfe.Str(layout.ToString(v)), nil
 }
-func (c *Client) fnGmcpHas(_ *gtfparser.Interp, a []gtfparser.Value) (gtfparser.Value, error) {
+func (c *Client) fnGmcpHas(_ *tfe.Interp, a []tfe.Value) (tfe.Value, error) {
 	_, ok := c.lookupData("gmcp", a)
 	return b2i(ok), nil
 }
-func (c *Client) fnGmcpJSON(_ *gtfparser.Interp, a []gtfparser.Value) (gtfparser.Value, error) {
+func (c *Client) fnGmcpJSON(_ *tfe.Interp, a []tfe.Value) (tfe.Value, error) {
 	s := c.sessionOf(arg(a, 1))
 	if s == nil {
-		return gtfparser.Str(""), nil
+		return tfe.Str(""), nil
 	}
-	return gtfparser.Str(s.store.JSON("gmcp:" + arg(a, 0))), nil
+	return tfe.Str(s.store.JSON("gmcp:" + arg(a, 0))), nil
 }
-func (c *Client) fnMsdpGet(_ *gtfparser.Interp, a []gtfparser.Value) (gtfparser.Value, error) {
+func (c *Client) fnMsdpGet(_ *tfe.Interp, a []tfe.Value) (tfe.Value, error) {
 	v, _ := c.lookupData("msdp", a)
-	return gtfparser.Str(flatten(v)), nil
+	return tfe.Str(flatten(v)), nil
 }
-func (c *Client) fnMsspGet(_ *gtfparser.Interp, a []gtfparser.Value) (gtfparser.Value, error) {
+func (c *Client) fnMsspGet(_ *tfe.Interp, a []tfe.Value) (tfe.Value, error) {
 	v, _ := c.lookupData("mssp", a)
-	return gtfparser.Str(flatten(v)), nil
+	return tfe.Str(flatten(v)), nil
 }

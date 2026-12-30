@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/debug"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/display"
@@ -18,6 +17,7 @@ import (
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/head"
 	"github.com/waypointmu/waypointmu/swp/auth"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -38,20 +38,18 @@ func TestRemoteDevtoolsLive(t *testing.T) {
 	host, port, _ := strings.Cut(addr, ":")
 	home := t.TempDir()
 	t.Setenv("WPMU_HOME", home)
-	eng, err := New(Config{Term: vt.New(160, 60), Headless: true, HomeDir: home, NoRC: true, Quiet: true, NoUpdateCheck: true})
+	eng, err := New(Config{Term: vt.New(160, 60), Headless: true, HomeDir: home, NoRC: true, Quiet: true, NoUpdateCheck: true, DevtoolsRemote: debug.PolicyAdmin})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(eng.Close)
-	eng.Do(func(in *gtfparser.Interp) {
+	eng.Do(func(in *tfe.Interp) {
 		in.Exec("/set squatter_port=0")
 		in.Exec("/set squatter_bind=127.0.0.1")
 		in.Exec("/set squatter_dir=" + home + "/sq")
 		in.Exec("/set squatter_name=debug-live")
-		in.Exec("/set devtools_remote=admin")
 		in.Exec("/set squatter=on")
 		eng.squatCheck()
-		eng.debugPoll()
 		in.Exec("/addworld -Ttiny live " + host + " " + port)
 		in.Exec("/connect live")
 	})
@@ -62,8 +60,10 @@ func TestRemoteDevtoolsLive(t *testing.T) {
 	caps := display.GUICaps(140, 45, false)
 	var link *remote.Link
 	gh := gui.NewHead(gui.Options{ID: "client-engine", Emit: gui.EmitFunc(func(string, any) {}), Input: func(in head.Input) { link.Input(in) }})
-	link = remote.NewLink(remote.LinkConfig{URL: "wss://" + v(eng, "squatter_addr"), Key: key, PairCode: pairCode(t, eng, "admin"),
-		DeviceName: "client-engine", Fingerprint: v(eng, "squatter_fingerprint"), Sink: gh, Display: &caps, OnDevtools: rec.on})
+	if err := pairKey("wss://"+v(eng, "squatter_addr"), key, pairCode(t, eng, "admin"), "dbg"); err != nil {
+		t.Fatal(err)
+	}
+	link = remote.NewLink(remote.LinkConfig{URL: "wss://" + v(eng, "squatter_addr"), Key: key, DeviceName: "client-engine", Fingerprint: v(eng, "squatter_fingerprint"), Sink: gh, Display: &caps, OnDevtools: rec.on})
 	t.Cleanup(link.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -74,8 +74,8 @@ func TestRemoteDevtoolsLive(t *testing.T) {
 	if ans.Error != nil {
 		t.Fatal(ans.Error)
 	}
-	eng.Do(func(in *gtfparser.Interp) { in.Exec("/send -wlive connect " + login) })
-	eng.Do(func(in *gtfparser.Interp) { in.Exec("/send -wlive look") })
+	eng.Do(func(in *tfe.Interp) { in.Exec("/send -wlive connect " + login) })
+	eng.Do(func(in *tfe.Interp) { in.Exec("/send -wlive look") })
 
 	// the host world's Network frames reach the attached engine, and outgoing passwords are not in them
 	waitFor(t, "a network frame of the host's world", 20*time.Second, func() bool {

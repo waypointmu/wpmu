@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/waypointmu/waypointmu/lang/tf/boot"
 	"github.com/waypointmu/waypointmu/pkg"
 )
 
@@ -20,7 +21,7 @@ import (
 // release archives) must be exactly the signed releases: every file in the release's manifest, same
 // bytes, and nothing else. Each release the copy matches is one libNeeds accepts.
 func TestPinnedLibsMatchReleases(t *testing.T) {
-	pinned := map[string]string{"tf-lib": "5.0.8", "cairn-tf": "0.1.3", helpLibID: helpMinVersion, mudletLuaID: "5.1.2"}
+	pinned := map[string]string{boot.LibID: "0.1.0", helpLibID: helpMinVersion, mudletLuaID: "5.1.2"}
 	for _, n := range libNeeds {
 		ver, ok := pinned[n.ID]
 		if !ok {
@@ -73,26 +74,22 @@ func checkPinned(t *testing.T, id, ver string) {
 			return err
 		}
 		rel, _ := filepath.Rel(dir, p)
-		// local.tf is the site's own file, which TinyFugue's installer creates empty; it is not part of the release
-		if rel = filepath.ToSlash(rel); !listed[rel] && !(id == "tf-lib" && rel == "local.tf") {
+		if rel = filepath.ToSlash(rel); !listed[rel] {
 			t.Errorf("%s is not in the release", rel)
 		}
 		return nil
 	})
 }
 
-func TestFindTFLibOrder(t *testing.T) {
+func TestStdLibDirOrder(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("TFLIBDIR", "")
-	if d := findTFLib(Config{HomeDir: home}); d != "" && !strings.HasPrefix(d, "/usr") {
-		// an installed library next to the test binary or under /usr would also count; a fresh home has none
-		t.Fatalf("found %q with nothing installed", d)
+	t.Setenv("WPMU_HOME", "")
+	t.Setenv("TFLIBDIR", "/from/a/tinyfugue") // another program's: ignored
+	d := stdLibDir(Config{HomeDir: home})
+	if !strings.HasPrefix(d, home) || !fileExists(filepath.Join(d, "stdlib.tf")) {
+		t.Fatalf("the program's own library is not written under the data folder: %q", d)
 	}
-	t.Setenv("TFLIBDIR", "/from/env")
-	if d := findTFLib(Config{HomeDir: home}); d != "/from/env" {
-		t.Fatalf("TFLIBDIR ignored: %q", d)
-	}
-	if d := findTFLib(Config{HomeDir: home, LibDir: "/from/flag"}); d != "/from/flag" {
+	if d := stdLibDir(Config{HomeDir: home, LibDir: "/from/flag"}); d != "/from/flag" {
 		t.Fatalf("-L ignored: %q", d)
 	}
 }
@@ -102,11 +99,4 @@ func TestFetchLibsUsage(t *testing.T) {
 	if FetchLibsMain([]string{"--bogus"}, strings.NewReader(""), &out) != 2 || !strings.Contains(out.String(), "usage") {
 		t.Fatal(out.String())
 	}
-}
-
-// Without tf-lib the client starts and says so.
-func TestMissingLibraryNotice(t *testing.T) {
-	t.Setenv("TFLIBDIR", "")
-	c, scr, _ := newTestClient(t)
-	waitScreen(t, c, scr, "tf-lib) is not installed")
 }

@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/waypointmu/swp/wire"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/handoff"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
@@ -42,7 +42,7 @@ func (r *rig) squatterOn() {
 	r.t.Helper()
 	c := r.cur()
 	exec(c, "/set squatter_port=0", "/set squatter_bind=127.0.0.1", "/set squatter_dir="+r.home+"/sq", "/set squatter_name=gtftest", "/set squatter=on")
-	c.Do(func(*gtfparser.Interp) { c.squatCheck() })
+	c.Do(func(*tfe.Interp) { c.squatCheck() })
 	eventually(r.t, "squatter listening", func() bool { return v(c, "squatter_state") == "listening" })
 }
 
@@ -146,7 +146,7 @@ func TestRestartSquatterStateSurvivesAndClientResumes(t *testing.T) {
 	srv.Send([]byte("while away\r\n")) // arrives after the device left and before the restart
 	eventually(t, "the line in the scrollback", func() bool {
 		var n uint64
-		a.Do(func(*gtfparser.Interp) { n = a.sq.sq.SessionLastSeq(idW) })
+		a.Do(func(*tfe.Interp) { n = a.sq.sq.SessionLastSeq(idW) })
 		return n == last+1
 	})
 
@@ -190,7 +190,7 @@ func TestRestartSquatterStateSurvivesAndClientResumes(t *testing.T) {
 	}
 	// still one paired device; the carried connection works in both directions, numbers continue
 	var devs int
-	b.Do(func(*gtfparser.Interp) { d, _ := b.sq.sq.Devices(); devs = len(d) })
+	b.Do(func(*tfe.Interp) { d, _ := b.sq.sq.Devices(); devs = len(d) })
 	if devs != 1 {
 		t.Fatalf("%d paired devices after the restart", devs)
 	}

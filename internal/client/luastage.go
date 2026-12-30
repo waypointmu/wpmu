@@ -14,13 +14,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/keys"
 	"github.com/waypointmu/waypointmu/lang/lua"
 	"github.com/waypointmu/waypointmu/lang/lua/mudlet"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
 	"github.com/waypointmu/waypointmu/swp/proto"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/waypointmu/trigger"
 	"github.com/waypointmu/waypointmu/vfs"
 	"github.com/waypointmu/wpmu/internal/layout"
@@ -220,21 +220,21 @@ func (c *Client) luaWorld() string {
 	return ""
 }
 
-func (c *Client) luaOffNote(world string) gtfparser.Value {
+func (c *Client) luaOffNote(world string) tfe.Value {
 	if world == "" {
 		c.echoLine("% Lua is off (/scripts on to turn it back on).")
 	} else {
 		c.echoLine("% Lua is off for " + world + " (/scripts on -w " + world + ").")
 	}
-	return gtfparser.Int(0)
+	return tfe.Int(0)
 }
 
 // /lua <code>: run code in the current world's Lua state (its console environment).
-func (c *Client) cmdLua(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdLua(_ *tfe.Interp, args string) tfe.Value {
 	code := strings.TrimSpace(args)
 	if code == "" {
 		c.echoLine("% usage: /lua <code>")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	w := c.luaWorld()
 	rt := c.luaRuntime(w)
@@ -242,18 +242,18 @@ func (c *Client) cmdLua(_ *gtfparser.Interp, args string) gtfparser.Value {
 		return c.luaOffNote(w)
 	}
 	if err := rt.Exec(w, code); err != nil {
-		return gtfparser.Int(0) // the error was reported through Host.Log
+		return tfe.Int(0) // the error was reported through Host.Log
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // /loadlua <file>: load a script (its own private environment) into the current world's state. A
 // relative name resolves in ~/.wpmu/lua.
-func (c *Client) cmdLoadLua(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdLoadLua(_ *tfe.Interp, args string) tfe.Value {
 	name := strings.TrimSpace(args)
 	if name == "" {
 		c.echoLine("% usage: /loadlua <file>")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	w := c.luaWorld()
 	rt := c.luaRuntime(w)
@@ -261,14 +261,14 @@ func (c *Client) cmdLoadLua(_ *gtfparser.Interp, args string) gtfparser.Value {
 		return c.luaOffNote(w)
 	}
 	if err := rt.LoadFile(name); err != nil {
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	c.keepScript(userScript{World: w, Lang: "lua", Name: name})
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // /lua_reload: restart the current world's Lua state and load its scripts again.
-func (c *Client) cmdLuaReload(_ *gtfparser.Interp, _ string) gtfparser.Value {
+func (c *Client) cmdLuaReload(_ *tfe.Interp, _ string) tfe.Value {
 	w := c.luaWorld()
 	rt := c.luaRuntime(w)
 	if rt == nil {
@@ -276,15 +276,15 @@ func (c *Client) cmdLuaReload(_ *gtfparser.Interp, _ string) gtfparser.Value {
 	}
 	if err := rt.Reload(); err != nil {
 		c.echoLine("% /lua_reload: " + err.Error())
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // /scripts [on|off] [-w world]: the kill switch (docs/design/06-preferences-security.md). Off stops
 // every Lua state and JS runtime (or one world's) at once; TF macros the player wrote are not touched. It stays
 // off until /scripts on.
-func (c *Client) cmdScripts(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdScripts(_ *tfe.Interp, args string) tfe.Value {
 	f := strings.Fields(args)
 	verb, world := "", ""
 	for i := 0; i < len(f); i++ {
@@ -298,14 +298,14 @@ func (c *Client) cmdScripts(_ *gtfparser.Interp, args string) gtfparser.Value {
 			verb = f[i]
 		default:
 			c.echoLine("% usage: /scripts [on|off|timing] [-w world]")
-			return gtfparser.Int(0)
+			return tfe.Int(0)
 		}
 	}
 	sc := c.scripts()
 	// switching scripts back on is the player's alone
 	if verb == "on" && !tf.PlayerTyped(c, args, "scripts") {
 		c.echoLine(mpkg.NotTyped)
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	switch verb {
 	case "timing":
@@ -369,9 +369,9 @@ func (c *Client) cmdScripts(_ *gtfparser.Interp, args string) gtfparser.Value {
 		}
 	default:
 		c.echoLine("% usage: /scripts [on|off] [-w world]")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // luaCursor is the line the stages after TF act on. It carries the line's styled spans

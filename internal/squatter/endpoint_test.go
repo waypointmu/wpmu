@@ -27,7 +27,7 @@ func TestPairOfflineForARunningSquatter(t *testing.T) {
 	if st, _ := os.Stat(filepath.Join(r.cfg.Dir, EndpointFile)); st == nil || st.Mode().Perm() != 0o600 {
 		t.Fatalf("endpoint file mode %v", st)
 	}
-	info, running, err := PairOffline(r.cfg.Dir, "")
+	info, running, err := PairOffline(r.cfg.Dir, "", 0)
 	if err != nil || !running {
 		t.Fatalf("pair: %v running=%v", err, running)
 	}
@@ -43,7 +43,7 @@ func TestPairOfflineForARunningSquatter(t *testing.T) {
 		t.Fatalf("role %q", c.Role())
 	}
 	c.Close()
-	if _, _, err := PairOffline(r.cfg.Dir, "root"); err == nil {
+	if _, _, err := PairOffline(r.cfg.Dir, "root", 0); err == nil {
 		t.Fatal("a bad role was accepted")
 	}
 	r.sq.Stop()
@@ -56,10 +56,10 @@ func TestPairOfflineForARunningSquatter(t *testing.T) {
 // so and still shows the fingerprint the next start will use.
 func TestPairOfflineWithoutAnEngine(t *testing.T) {
 	dir := t.TempDir()
-	if _, _, err := PairOffline(filepath.Join(dir, "missing"), ""); err == nil {
+	if _, _, err := PairOffline(filepath.Join(dir, "missing"), "", 0); err == nil {
 		t.Fatal("a missing folder was accepted")
 	}
-	info, running, err := PairOffline(dir, "viewer")
+	info, running, err := PairOffline(dir, "viewer", 0)
 	if err != nil || running {
 		t.Fatalf("pair: %v running=%v", err, running)
 	}
@@ -74,7 +74,7 @@ func TestPairOfflineWithoutAnEngine(t *testing.T) {
 	// a stale record (its process is gone) is not a running engine
 	stale := Endpoint{PID: 999999, URL: "wss://x:1/tfsp"}
 	_ = os.WriteFile(filepath.Join(dir, EndpointFile), []byte(`{"pid":999999,"url":"`+stale.URL+`"}`), 0o600)
-	if _, running, _ := PairOffline(dir, ""); running {
+	if _, running, _ := PairOffline(dir, "", 0); running {
 		t.Fatal("a stale endpoint counted as running")
 	}
 }

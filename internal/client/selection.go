@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
@@ -167,11 +167,11 @@ func (c *Client) selectAndCopy(from, to [2]int) {
 // and, by OSC 52 from tmux, the attached terminal's clipboard: tmuxclip.go) and the local tool when
 // not over SSH; elsewhere a local tool or the system clipboard when not over SSH; else OSC 52
 // (wrapped for tmux or screen when inside one, and when allowed by %clipboard_osc52), else nothing.
-// The way is in %wpmu_clipboard.
+// The way is in %gtf_clipboard.
 func (c *Client) copyText(s string) string {
 	if copyHook != nil { // tests: never the real clipboard
 		path := copyHook(s)
-		c.in.SetVar("wpmu_clipboard", path)
+		c.in.SetVar("gtf_clipboard", path)
 		return path
 	}
 	var ways []string
@@ -205,12 +205,12 @@ func (c *Client) copyText(s string) string {
 	if len(ways) > 0 {
 		path = strings.Join(ways, " + ")
 	}
-	c.in.SetVar("wpmu_clipboard", path)
+	c.in.SetVar("gtf_clipboard", path)
 	return path
 }
 
 // /copy [lines N | selection | panel]: put text on the clipboard from the keyboard.
-func (c *Client) cmdCopy(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdCopy(_ *tfe.Interp, args string) tfe.Value {
 	what, rest, _ := strings.Cut(strings.TrimSpace(args), " ")
 	var text string
 	switch strings.ToLower(what) {
@@ -240,19 +240,19 @@ func (c *Client) cmdCopy(_ *gtfparser.Interp, args string) gtfparser.Value {
 		}
 	default:
 		c.echoLine("% usage: /copy [lines N | selection | panel]")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	if text == "" {
 		c.echoLine("% /copy: nothing to copy.")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	path := c.copyText(text)
 	if path == "none" {
 		c.termNote("% /copy: no way to reach the clipboard here.")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	c.termNote(fmt.Sprintf("%% Copied %d characters (%s).", len([]rune(text)), path))
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // scriptClipboard is wpmu.clipboard.set for Lua: the player's own scripts (the console, files

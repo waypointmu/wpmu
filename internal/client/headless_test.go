@@ -75,7 +75,10 @@ func TestHeadlessSquatterAcceptsAClient(t *testing.T) {
 	key, _ := auth.GenerateKey()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	pc, err := wire.Dial(ctx, url, wire.ClientOptions{Key: key, PairCode: code, DeviceName: "probe",
+	if err := pairKey(url, key, code, "probe"); err != nil {
+		t.Fatal(err)
+	}
+	pc, err := wire.Dial(ctx, url, wire.ClientOptions{Key: key, DeviceName: "probe",
 		PinnedFingerprint: fp, ExpectKind: proto.KindTFSquatterd})
 	if err != nil {
 		t.Fatalf("attach to headless wpmu: %v", err)

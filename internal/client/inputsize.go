@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 const inputSetting = "isize"
@@ -72,7 +72,7 @@ func (c *Client) setInputSize(n int) int {
 	return n
 }
 
-func (c *Client) cmdInputsize(_ *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdInputsize(_ *tfe.Interp, args string) tfe.Value {
 	arg := strings.TrimSpace(args)
 	now := c.ui.ISize
 	where := ""
@@ -82,7 +82,7 @@ func (c *Client) cmdInputsize(_ *gtfparser.Interp, args string) gtfparser.Value 
 	switch {
 	case arg == "":
 		c.out("% The input window is " + strconv.Itoa(now) + " lines" + where + ". Alt-Up and Alt-Down change it; /inputsize N, +N, -N or default.")
-		return gtfparser.Int(int64(now))
+		return tfe.Int(int64(now))
 	case arg == "default":
 		if c.fg() != nil {
 			delete(c.isz.temp, c.fg().World.Name)
@@ -91,17 +91,17 @@ func (c *Client) cmdInputsize(_ *gtfparser.Interp, args string) gtfparser.Value 
 			}
 		}
 		c.scheduleRender()
-		return gtfparser.Int(1)
+		return tfe.Int(1)
 	}
 	n, err := strconv.Atoi(arg)
 	if err != nil {
 		c.out("% /inputsize: N, +N, -N or default")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	if arg[0] == '+' || arg[0] == '-' {
 		n += now
 	}
-	return gtfparser.Int(int64(c.setInputSize(n)))
+	return tfe.Int(int64(c.setInputSize(n)))
 }
 
 var inputGrowKeys = map[string]int{

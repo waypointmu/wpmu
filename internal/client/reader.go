@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	gnet "github.com/waypointmu/waypointmu/net"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/readerfilter"
 )
 
@@ -192,20 +192,22 @@ func (c *Client) readerNote(format string, a ...any) {
 	}
 }
 
-// readerMacros runs after tf-lib is loaded: its /last macro (the last word of its arguments) would
-// shadow the /last command, so it is redefined to call wpmu_last, which keeps tf's meaning for anything
-// but the player typing /last or /last N.
+// readerMacros runs after the standard library is loaded: its /last macro (the last word of its arguments) would
+// shadow the /last command, which replaces it and keeps tf's meaning for anything but the player
+// typing /last or /last N.
 func (c *Client) readerMacros() {
-	if c.in.FindMacro("last") != nil {
-		c.in.Exec("/def -i last = /wpmu_last %{*}")
+	// The library's macro goes and the command is registered after it: a macro and a command of
+	// one name make the engine warn "conflicts with the builtin command".
+	if m := c.in.FindMacro("last"); m != nil {
+		c.in.UndefID(m.ID)
 	}
+	c.in.RegisterCommand("last", c.cmdLast)
 }
 
 // ---- commands ----
 
 func (c *Client) installReader() {
 	c.in.RegisterCommand("status", c.cmdStatus)
-	c.in.RegisterCommand("last", c.cmdLast)
 	c.in.RegisterCommand("wpmu_last", c.cmdLast)
 	c.in.RegisterCommand("room", c.cmdRoom)
 	c.in.RegisterCommand("vitals", c.cmdVitals)
@@ -213,9 +215,9 @@ func (c *Client) installReader() {
 	c.installReaderPlus()
 }
 
-func (c *Client) cmdBar(_ *gtfparser.Interp, _ string) gtfparser.Value {
+func (c *Client) cmdBar(_ *tfe.Interp, _ string) tfe.Value {
 	c.readerBar(true)
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // since says how long ago in words.
@@ -231,7 +233,7 @@ func since(d time.Duration) string {
 }
 
 // cmdStatus is /status: where you are, in plain lines.
-func (c *Client) cmdStatus(_ *gtfparser.Interp, _ string) gtfparser.Value {
+func (c *Client) cmdStatus(_ *tfe.Interp, _ string) tfe.Value {
 	s := c.fg()
 	if s == nil {
 		c.out("Status: no world is in the foreground. /connect or /listworlds starts one.")
@@ -245,7 +247,7 @@ func (c *Client) cmdStatus(_ *gtfparser.Interp, _ string) gtfparser.Value {
 			}
 		case s.dead():
 			conn = "disconnected"
-		case s.state != gtfparser.SockNew:
+		case s.state != tfe.SockNew:
 			conn = "connecting"
 		}
 		c.out("World: " + s.World.Name + ", " + conn + ".")
@@ -282,7 +284,7 @@ func (c *Client) cmdStatus(_ *gtfparser.Interp, _ string) gtfparser.Value {
 	} else {
 		c.out("Screen reader mode: off.")
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 func pl(n int, one, many string) string {
@@ -294,9 +296,9 @@ func pl(n int, one, many string) string {
 
 // cmdLast is /last [N]: the last N lines the game sent (default 1), as plain lines.
 //
-// tf-lib has a /last of its own (the last word of its arguments, used by its macros), so this is the
+// The standard library has a /last of its own (the last word of its arguments, used by its macros), so this is the
 // reader's only when the player typed it with no argument or one number; anything else is tf's.
-func (c *Client) cmdLast(in *gtfparser.Interp, args string) gtfparser.Value {
+func (c *Client) cmdLast(in *tfe.Interp, args string) tfe.Value {
 	n := 1
 	a := strings.TrimSpace(args)
 	v, err := strconv.Atoi(a)
@@ -316,12 +318,12 @@ func (c *Client) cmdLast(in *gtfparser.Interp, args string) gtfparser.Value {
 	}
 	if len(got) == 0 {
 		c.out("Last: nothing from the game yet.")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	for _, l := range got {
 		c.out(l)
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // gmcpMap is the GMCP package as a map, if the game sent one.
@@ -359,11 +361,11 @@ func gmcpText(v any) string {
 }
 
 // cmdRoom is /room: the room the game described with GMCP Room.Info, if it does.
-func (c *Client) cmdRoom(_ *gtfparser.Interp, _ string) gtfparser.Value {
+func (c *Client) cmdRoom(_ *tfe.Interp, _ string) tfe.Value {
 	m, ok := c.gmcpMap("Room.Info")
 	if !ok {
 		c.out("Room: not provided by this game.")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	if n := gmcpText(m["name"]); n != "" {
 		c.out("Room: " + n + ".")
@@ -379,15 +381,15 @@ func (c *Client) cmdRoom(_ *gtfparser.Interp, _ string) gtfparser.Value {
 		sort.Strings(ex)
 		c.out("Exits: " + strings.Join(ex, ", ") + ".")
 	}
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }
 
 // cmdVitals is /vitals: Char.Vitals as "name value" pairs.
-func (c *Client) cmdVitals(_ *gtfparser.Interp, _ string) gtfparser.Value {
+func (c *Client) cmdVitals(_ *tfe.Interp, _ string) tfe.Value {
 	m, ok := c.gmcpMap("Char.Vitals")
 	if !ok {
 		c.out("Vitals: not provided by this game.")
-		return gtfparser.Int(0)
+		return tfe.Int(0)
 	}
 	var keys []string
 	for k := range m {
@@ -399,5 +401,5 @@ func (c *Client) cmdVitals(_ *gtfparser.Interp, _ string) gtfparser.Value {
 		parts = append(parts, k+" "+gmcpText(m[k]))
 	}
 	c.out("Vitals: " + strings.Join(parts, ", ") + ".")
-	return gtfparser.Int(1)
+	return tfe.Int(1)
 }

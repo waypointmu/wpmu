@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/certpin"
+	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/ui/vt"
 )
 
@@ -73,7 +73,7 @@ func TestTLSVerifyPinInsecure(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(c.Close)
-	run := func(cmd string) { c.Do(func(in *gtfparser.Interp) { in.Exec(cmd) }) }
+	run := func(cmd string) { c.Do(func(in *tfe.Interp) { in.Exec(cmd) }) }
 
 	port, fp := selfSignedServer(t)
 	run("/addworld -x g 127.0.0.1 " + port)

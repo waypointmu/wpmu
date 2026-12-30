@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/certpin"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // tlscheck.go is the certificate policy of TLS worlds. TinyFugue never checks a certificate;
@@ -41,7 +41,7 @@ func (c *Client) pins() *certpin.Store {
 		}
 		st, err := certpin.Open(path)
 		if err != nil {
-			c.Post(func(*gtfparser.Interp) { c.echoLine("% " + err.Error()) })
+			c.Post(func(*tfe.Interp) { c.echoLine("% " + err.Error()) })
 		}
 		c.tls.store = st
 	})
@@ -65,7 +65,7 @@ func (c *Client) tlsCheck(w World) *certpin.Check {
 		name := w.Name
 		ck.OnFirstUse = func(fp string) {
 			first(fp)
-			c.Post(func(*gtfparser.Interp) {
+			c.Post(func(*tfe.Interp) {
 				c.worldNote(name, "% Pinned the TLS certificate of "+name+": SHA-256 "+fp+". A different certificate will be refused.")
 			})
 		}

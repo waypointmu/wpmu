@@ -8,23 +8,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/waypointmu/gtfparser"
 	"github.com/waypointmu/waypointmu/net/nettest"
 	"github.com/waypointmu/waypointmu/net/telnet"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // typedLine runs a command as the player typing it (a few commands answer differently to a script).
 func typedLine(c *Client, cmd string) []string {
 	var out []string
-	c.Do(func(*gtfparser.Interp) { c.capture = &out; c.keyboardKeys(cmd); c.afterTask() })
-	c.Do(func(*gtfparser.Interp) { c.keyboardKeys("\r"); c.afterTask(); c.capture = nil })
+	c.Do(func(*tfe.Interp) { c.capture = &out; c.keyboardKeys(cmd); c.afterTask() })
+	c.Do(func(*tfe.Interp) { c.keyboardKeys("\r"); c.afterTask(); c.capture = nil })
 	return out
 }
 
 // runCmd runs a command and returns what it printed as the client's own lines.
 func runCmd(c *Client, cmd string) []string {
 	var out []string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		c.capture = &out
 		in.Exec(cmd)
 		c.capture = nil
@@ -34,7 +34,7 @@ func runCmd(c *Client, cmd string) []string {
 
 func readerConnect(t *testing.T, c *Client, d *readerDialer, name string) *nettest.Server {
 	t.Helper()
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld " + name + " god pw localhost 4000")
 		in.Exec("/connect " + name)
 	})
@@ -82,12 +82,12 @@ func TestReaderFilterAndRaw(t *testing.T) {
 		t.Fatalf("raw 3: %q", raw)
 	}
 	// summary: the bar becomes a percentage
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/set reader_filter=summary"); c.Render() })
+	c.Do(func(in *tfe.Interp) { in.Exec("/set reader_filter=summary"); c.Render() })
 	if got := runCmd(c, "/raw 2"); !strings.Contains(got[1], "HP 50 percent") {
 		t.Fatalf("summary raw: %q", got)
 	}
 	// off: nothing but control characters
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/set reader_filter=off") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/set reader_filter=off") })
 	if got := runCmd(c, "/raw 3"); !strings.Contains(strings.Join(got, "|"), "Read as: the same.") {
 		t.Fatalf("off raw: %q", got)
 	}
@@ -97,12 +97,12 @@ func TestReaderFilterAndRaw(t *testing.T) {
 func TestReaderFilterLevelsOnScreen(t *testing.T) {
 	t.Setenv("WPMU_SCREENREADER", "")
 	c, tt, d := newReaderClient(t, "on")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/set reader_filter=off") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/set reader_filter=off") })
 	srv := readerConnect(t, c, d, "w")
 	c.Flush()
 	srv.Send([]byte("=====< Deck 1 >=====\r\n"))
 	waitRaw(t, c, tt, "=====< Deck 1 >=====")
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/set reader_filter=summary") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/set reader_filter=summary") })
 	c.Flush()
 	tt.reset()
 	srv.Send([]byte("hit\r\nhit\r\nhit\r\nend\r\n"))
@@ -121,7 +121,7 @@ func TestReaderActivity(t *testing.T) {
 	c.Flush()
 	b := readerConnect(t, c, d, "beta")
 	c.Flush()
-	c.Do(func(in *gtfparser.Interp) { in.Exec("/fg beta") })
+	c.Do(func(in *tfe.Interp) { in.Exec("/fg beta") })
 	c.Flush()
 	a.Send([]byte("one\r\ntwo\r\n"))
 	deadline := time.Now().Add(3 * time.Second)
@@ -151,7 +151,7 @@ func TestReaderEchoOff(t *testing.T) {
 	waitRaw(t, c, tt, "Typing is hidden now.")
 	waitRaw(t, c, tt, "Password:")
 	tt.reset()
-	c.Do(func(*gtfparser.Interp) { c.onKeys("hunter2secret\r") })
+	c.Do(func(*tfe.Interp) { c.onKeys("hunter2secret\r") })
 	srv.Expect([]byte("hunter2secret\r\n"))
 	waitRaw(t, c, tt, "Sent.")
 	srv.Send(nettest.IAC(telnet.WONT, telnet.OptEcho), []byte("Welcome\r\n"))
@@ -160,9 +160,9 @@ func TestReaderEchoOff(t *testing.T) {
 		t.Fatalf("the password reached the screen: %q", tt.bytes())
 	}
 	var hist, recall string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		hist = strings.Join(in.InputHistory(), "|")
-		recall = strings.Join(in.HistoryLines(gtfparser.HistInput, ""), "|")
+		recall = strings.Join(in.HistoryLines(tfe.HistInput, ""), "|")
 	})
 	if strings.Contains(hist, "hunter2") || strings.Contains(recall, "hunter2") {
 		t.Fatalf("kept: %q %q", hist, recall)
@@ -183,7 +183,7 @@ func TestReaderEchoOffQuietWhenOff(t *testing.T) {
 	srv.Send(nettest.IAC(telnet.WILL, telnet.OptEcho), []byte("Password: "))
 	srv.Expect(nettest.IAC(telnet.DO, telnet.OptEcho))
 	waitRaw(t, c, tt, "Password:")
-	c.Do(func(*gtfparser.Interp) { c.onKeys("x\r") })
+	c.Do(func(*tfe.Interp) { c.onKeys("x\r") })
 	srv.Expect([]byte("x\r\n"))
 	c.Flush()
 	if s := tt.bytes(); strings.Contains(s, "Typing is hidden") || strings.Contains(s, "Sent.") {
@@ -241,7 +241,7 @@ func TestReaderWidgetsAndAnnounce(t *testing.T) {
 		t.Fatalf("bad mode: %q", got)
 	}
 	var said []string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		c.capture = &said
 		c.announceWatch() // the first look only remembers
 		in.Exec("/set hp=12")
@@ -257,7 +257,7 @@ func TestReaderWidgetsAndAnnounce(t *testing.T) {
 	said = nil
 	now := time.Now().Add(10 * time.Second)
 	c.cfg.Now = func() time.Time { return now }
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		c.capture = &said
 		c.announceWatch()
 		in.Exec("/set hp=11")
@@ -278,7 +278,7 @@ func TestReaderDefaultKeys(t *testing.T) {
 	t.Setenv("WPMU_SCREENREADER", "")
 	c, _, _ := newReaderClient(t, "")
 	var f2, ctrl, user string
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		in.Exec("/def -q key_f5 = /echo mine") // the player's own: never replaced
 		in.Exec("/set screenreader=on")
 		c.readerSync()
@@ -293,7 +293,7 @@ func TestReaderDefaultKeys(t *testing.T) {
 	if f2 != "/status" || user != "/echo mine" || ctrl != "/readwidget" {
 		t.Fatalf("f2=%q f5=%q ctrl=%q", f2, user, ctrl)
 	}
-	c.Do(func(in *gtfparser.Interp) {
+	c.Do(func(in *tfe.Interp) {
 		if b := in.FindMacro("key_f2").Body; b != "/test 1" {
 			t.Errorf("f2 not given back: %q", b)
 		}
@@ -306,7 +306,7 @@ func TestReaderDefaultKeys(t *testing.T) {
 	runCmd(c2, "/set hp=7")
 	runCmd(c2, "/status_add hp:6")
 	var out []string
-	c2.Do(func(*gtfparser.Interp) {
+	c2.Do(func(*tfe.Interp) {
 		c2.readerSync()
 		c2.capture = &out
 		c2.onKeys("\x1b[17;5~")

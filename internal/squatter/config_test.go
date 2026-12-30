@@ -17,7 +17,7 @@ func TestConfigDefaults(t *testing.T) {
 		t.Fatal(w)
 	}
 	if c.Enabled || c.Port != 10328 || c.Bind != "0.0.0.0" || c.Dir != "/home/u/.wpmu/squatter" || c.Kind != KindTF || !c.TLS ||
-		c.PairRole != "admin" || c.PairTTL != 10*time.Minute || !c.Commands || c.MaxClients != 8 || c.Path() != "/tfsp" {
+		c.PairRole != "admin" || c.PairTTL != 5*time.Minute || !c.Commands || c.MaxClients != 8 || c.Path() != "/tfsp" {
 		t.Fatalf("%+v", c)
 	}
 	if !strings.Contains(c.ListeningNotice("10328"), "every interface") || !strings.Contains(c.ListeningNotice("10328"), "/relay pair") {

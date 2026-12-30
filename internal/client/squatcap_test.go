@@ -7,16 +7,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/waypointmu/gtfparser"
+	"github.com/waypointmu/waypointmu/tfe"
 )
 
 // SquatClient's quiet commands reach gtf when both are logged in as the same
 // character; gtf/squatcap.tf hides the markers and what lies between them.
 func TestSquatcapGag(t *testing.T) {
 	c, scr, d := newTestClient(t)
-	c.Do(func(in *gtfparser.Interp) {
-		in.Exec("/addworld w")
-		in.Exec("/connect w localhost 4000")
+	c.Do(func(in *tfe.Interp) {
+		in.Exec("/addworld w localhost 4000")
+		in.Exec("/connect w")
 	})
 	srv := <-d.srv
 	srv.Send([]byte("before\r\n" +
