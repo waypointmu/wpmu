@@ -706,9 +706,11 @@ func runServer(cfg Config, restoration *Restoration) int {
 		}
 	}
 	cfg.Door = s
-	cfg.Restore = restoration
+	if restoration != nil && !restoration.Full() {
+		cfg.Restore = restoration
+	}
 	c, err := New(cfg)
-	if err != nil && restoration != nil {
+	if err != nil && cfg.Restore != nil {
 		cfg.RestartLost = restartLost(err)
 		fmt.Fprintln(os.Stderr, "wpmu:", cfg.RestartLost)
 		restoration.CloseFiles()

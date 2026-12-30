@@ -116,6 +116,10 @@ func ProbeMain(spec *RestoreSpec, cfg Config) int {
 		report("error: " + err.Error())
 		return 1
 	}
+	if r.Full() {
+		report("ok") // nothing to restore; building a fresh client here would run the startup files
+		return 0
+	}
 	cfg.Term, cfg.Keys, cfg.Resized, cfg.Suspend = ui.Sink{W: max(r.term.W, 20), H: max(r.term.H, 5)}, nil, nil, nil
 	cfg.Restore = r
 	c, err := New(cfg)

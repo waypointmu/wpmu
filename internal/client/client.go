@@ -197,6 +197,8 @@ type Client struct {
 	snap         snapState                    // the foreground world's widgets as arranged and drawn (snapui.go)
 	mui          mudletUI                     // the foreground world's Mudlet windows as last drawn (mudletui.go)
 	xworld       string                       // world whose text/event is being processed
+	switches     int                          // withWorld calls now on the stack
+	fullRestart  bool                         // /restart --full is under way: nothing is carried
 	xsock        *Session                     // the session whose text/event is being processed (sockets.go)
 
 	panels        *panelState
@@ -1025,6 +1027,16 @@ func (c *Client) screenFor() *ui.Screen {
 		return c.fg().scr
 	}
 	return c.base
+}
+
+// echoWorld is echoLine on world's own screen, where it has one: a script's message belongs to its
+// world, not to whichever is in front when it runs.
+func (c *Client) echoWorld(world, text string) {
+	if s := c.sess(world); world != "" && s != nil {
+		c.echoTo(s.scr, "", text)
+		return
+	}
+	c.echoLine(text)
 }
 
 func (c *Client) echoLine(text string) {

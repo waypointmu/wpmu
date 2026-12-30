@@ -79,7 +79,7 @@ func (c *Client) lua() *luaStage {
 	// world, before the game has turned GMCP on
 	c.gpClient()
 	ls := &luaStage{homes: map[string]*vfs.Dir{}, mudlet: map[string]*mudlet.Layer{}}
-	ls.worlds = lua.NewWorlds(func(world string) lua.Host { return &luaHost{c: c} }, lua.Options{
+	ls.worlds = lua.NewWorlds(func(world string) lua.Host { return &luaHost{c: c, w: world} }, lua.Options{
 		Script:   c.ScriptLimits(),
 		Watchdog: c.run.loop.Watchdog(),
 		Front:    tf.FrontTUI, // wpmu.front
@@ -430,7 +430,10 @@ var (
 )
 
 // luaHost adapts the client to lang/lua's Host. Every method runs on the engine loop.
-type luaHost struct{ c *Client }
+type luaHost struct {
+	c *Client
+	w string // the world whose Lua state this is, where it is one's
+}
 
 func (h *luaHost) screenOf(world string) *Session { return h.c.sess(world) }
 
@@ -483,7 +486,7 @@ func (h *luaHost) Log(level lua.LogLevel, plugin, text string) {
 	case lua.LogWarn:
 		lv = "warn"
 	}
-	if h.c.devtoolsLog(lv, "lua", plugin, text) {
+	if h.c.devtoolsLog(h.w, lv, "lua", plugin, text) {
 		return
 	}
 	who := "lua"
@@ -492,11 +495,11 @@ func (h *luaHost) Log(level lua.LogLevel, plugin, text string) {
 	}
 	switch level {
 	case lua.LogError:
-		h.c.echoLine("% " + who + " error: " + text)
+		h.c.echoWorld(h.w, "% "+who+" error: "+text)
 	case lua.LogWarn:
-		h.c.echoLine("% " + who + " warning: " + text)
+		h.c.echoWorld(h.w, "% "+who+" warning: "+text)
 	default:
-		h.c.echoLine("% " + who + ": " + text)
+		h.c.echoWorld(h.w, "% "+who+": "+text)
 	}
 }
 

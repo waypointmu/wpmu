@@ -125,9 +125,11 @@ func (c *Client) jsStageGet() (*jsStage, error) {
 				AllowHTTP: http, UserAgent: "wpmu/" + Version})
 		},
 		Send: (&luaHost{c: c}).Send, // a package's api.send goes where a Lua package's does
-		Log:  func(level, pkg, text string) { c.jsLog(level, pkg, text) },
-		TF:   func(world, code string) error { return (&luaHost{c: c}).RunTF(world, code) },
-		WM:   func(world string) *wm.WM { return c.jsWM(st, world) },
+		Log:  func(level, pkg, text string) { c.jsLog("", level, pkg, text) },
+		// a world's own runtime (a timer in it): its world, whichever is in front
+		LogWorld: c.jsLog,
+		TF:       func(world, code string) error { return (&luaHost{c: c}).RunTF(world, code) },
+		WM:       func(world string) *wm.WM { return c.jsWM(st, world) },
 	})
 	if err != nil {
 		st.stores.Close()
@@ -165,8 +167,9 @@ func (c *Client) jsRunCommand(world, command string) {
 	_ = s.sendLine(text)
 }
 
-func (c *Client) jsLog(level, pkg, text string) {
-	if c.devtoolsLog(level, "js", pkg, text) {
+// jsLog shows a script's message on its world's screen; world "" is the one being processed.
+func (c *Client) jsLog(world, level, pkg, text string) {
+	if c.devtoolsLog(world, level, "js", pkg, text) {
 		return
 	}
 	who := "js"
@@ -175,11 +178,11 @@ func (c *Client) jsLog(level, pkg, text string) {
 	}
 	switch level {
 	case "error":
-		c.echoLine("% " + who + " error: " + text)
+		c.echoWorld(world, "% "+who+" error: "+text)
 	case "warn":
-		c.echoLine("% " + who + " warning: " + text)
+		c.echoWorld(world, "% "+who+" warning: "+text)
 	default:
-		c.echoLine("% " + who + ": " + text)
+		c.echoWorld(world, "% "+who+": "+text)
 	}
 }
 

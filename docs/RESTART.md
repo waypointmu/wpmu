@@ -9,7 +9,10 @@ rollback); where wpmu differs the reason is given.
 /restart          restart; refuses if some connection would end
 /restart -f       restart anyway: connections that cannot be carried are closed and reconnected
 /restart -n       only print what would be carried and what would end
-/reboot           TinyFugue's name for /restart
+/restart --full   start again from scratch: nothing is carried (no connections, no typed macros,
+                  variables or screens), as after /quit and starting wpmu again with the same
+                  arguments; with a connection open it needs -f. No file is deleted or changed for it.
+/reboot           TinyFugue's name for /restart (takes the same options)
 ```
 
 Under `go run`, `/restart` runs the same build again (it cannot compile the source) and says so.

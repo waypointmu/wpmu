@@ -101,7 +101,9 @@ func (c *Client) gnextClient() *gnext.Client {
 					c.gpSay(session, "% "+text)
 				}
 			},
-			OnError: func(session string, err error) { c.devtoolsLog("warn", "gmcp+", session, gpcell.Clean(err.Error())) },
+			OnError: func(session string, err error) {
+				c.devtoolsLog("", "warn", "gmcp+", session, gpcell.Clean(err.Error()))
+			},
 		}))
 	}
 	return c.gp.gnext

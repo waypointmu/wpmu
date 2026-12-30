@@ -415,13 +415,24 @@ func (c *Client) withWorld(s *Session, f func()) {
 	c.in.SetWorld(s.World.Name)
 	c.xworld = s.World.Name
 	c.xsock = s
+	front := c.fg()
+	c.switches++
 	defer func() {
+		c.switches--
 		c.xsock = oldxs
 		if oldS != nil {
 			old = oldS.World.Name
 		}
 		if oldxS != nil {
 			oldx = oldxS.World.Name
+		}
+		// A switch inside a run puts the context back. The outermost one hands over to what comes
+		// after the run, which is typed into the front: a /fg run by a trigger or hook stays.
+		if now := c.fg(); c.switches == 0 && now != front {
+			old = ""
+			if now != nil {
+				old = now.World.Name
+			}
 		}
 		c.in.SetWorld(old)
 		c.xworld = oldx

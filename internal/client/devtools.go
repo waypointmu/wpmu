@@ -43,11 +43,8 @@ func (c *Client) devtoolsEvent(world, name, source string, args ...any) {
 }
 
 // devtoolsLog records a script message in the Console. It reports whether the message belongs to
-// an evaluation DevTools is running, which shows it in its result instead of the game screen.
-func (c *Client) devtoolsLog(level, source, owner, text string) bool {
-	if c.dtEvaluating {
-		return true
-	}
+// an evaluation DevTools is running: that one is seen there only, not on the game screen.
+func (c *Client) devtoolsLog(world, level, source, owner, text string) bool {
 	lv := devtools.LevelInfo
 	switch level {
 	case "error":
@@ -59,8 +56,11 @@ func (c *Client) devtoolsLog(level, source, owner, text string) bool {
 	if i := strings.Index(text, "\nstack traceback:"); i >= 0 {
 		msg, stack = text[:i], devtools.ParseLuaStack(text[i:])
 	}
-	c.devtoolsHub().Log(devtools.LogEntry{Session: c.luaWorld(), Level: lv, Source: source, Owner: owner, Text: msg, Stack: stack})
-	return false
+	if world == "" {
+		world = c.luaWorld()
+	}
+	c.devtoolsHub().Log(devtools.LogEntry{Session: world, Level: lv, Source: source, Owner: owner, Text: msg, Stack: stack})
+	return c.dtEvaluating
 }
 
 // devtoolsConnected marks a new connection in the timeline and hands the tap the option states.

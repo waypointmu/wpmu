@@ -345,9 +345,11 @@ func Main(args []string) int {
 	if ui.CanSuspend { // a Windows console has no job control: /suspend then says it cannot
 		cfg.Suspend = tty.Suspend
 	}
-	cfg.Restore = restoration
+	if restoration != nil && !restoration.Full() {
+		cfg.Restore = restoration
+	}
 	c, err := New(cfg)
-	if err != nil && restoration != nil {
+	if err != nil && cfg.Restore != nil {
 		// the state could not be applied: say so and start fresh rather than leave the user without a client
 		cfg.RestartLost = restartLost(err)
 		fmt.Fprintln(os.Stderr, "wpmu:", cfg.RestartLost)

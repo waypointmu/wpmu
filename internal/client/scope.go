@@ -61,7 +61,7 @@ func (c *Client) perms() *perm.Manager {
 func (c *Client) permLogf(format string, args ...any) {
 	text := fmt.Sprintf(format, args...)
 	show := func() {
-		if !c.devtoolsLog("warn", "perm", "", text) {
+		if !c.devtoolsLog("", "warn", "perm", "", text) {
 			c.privateLine("% permissions: " + text)
 		}
 	}

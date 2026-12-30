@@ -67,12 +67,18 @@ func (p RestartPlan) String() string {
 }
 
 // RestartRefused is returned by Restart when sessions would end and force is false.
-type RestartRefused struct{ Plan RestartPlan }
+type RestartRefused struct {
+	Plan RestartPlan
+	Full bool // of /restart --full
+}
 
 func (e *RestartRefused) Error() string {
 	var names []string
 	for _, it := range e.Plan.Ends {
 		names = append(names, it.Name+" ("+it.Reason+")")
+	}
+	if e.Full {
+		return "these connections would end: " + strings.Join(names, ", ") + "; use /restart --full -f to restart anyway (they are closed)"
 	}
 	return "these connections would end: " + strings.Join(names, ", ") + "; use /restart -f to restart anyway (they are closed and reconnected)"
 }
@@ -90,6 +96,12 @@ func (c *Client) RestartPlan() RestartPlan {
 	for _, s := range c.order() {
 		it := RestartItem{Section: secSessions, Name: s.sockKey()}
 		switch {
+		case c.fullRestart:
+			if s.dead() {
+				continue
+			}
+			it.Reason = "a full restart carries nothing"
+			p.Ends = append(p.Ends, it)
 		case s.dead():
 			it.Kind = "closed"
 			p.Carried = append(p.Carried, it)
@@ -111,6 +123,13 @@ func (c *Client) RestartPlan() RestartPlan {
 	names, _ := registeredCarriers()
 	for i, cr := range cs {
 		car, ends := cr.RestartPlan(c)
+		if c.fullRestart {
+			for _, it := range car {
+				it.Reason = "a full restart carries nothing"
+				ends = append(ends, it)
+			}
+			car = nil
+		}
 		for _, it := range car {
 			it.Section = names[i]
 			p.Carried = append(p.Carried, it)
@@ -194,7 +213,7 @@ func (c *Client) Restart(force bool) (err error) {
 		return errors.New("a restart is already in progress")
 	}
 	if len(plan.Ends) > 0 && !force {
-		return &RestartRefused{plan}
+		return &RestartRefused{plan, c.fullRestart}
 	}
 	exe, argv, err := c.restartExe()
 	if err != nil {
@@ -265,10 +284,18 @@ func (c *Client) Restart(force bool) (err error) {
 	// what was processed may have ended a connection: look again
 	plan2 := c.RestartPlan()
 	if len(plan2.Ends) > len(plan.Ends) && !force {
-		return &RestartRefused{plan2}
+		return &RestartRefused{plan2, c.fullRestart}
 	}
 	plan = plan2
 	names, cs := registeredCarriers()
+	if c.fullRestart {
+		c.bufSave()                                    // the scrollback on disk, as a quit leaves it
+		if i := slices.Index(names, secDoor); i >= 0 { // only the background client's own sockets go on
+			names, cs = names[i:i+1], cs[i:i+1]
+		} else {
+			names, cs = nil, nil
+		}
+	}
 	for i, cr := range cs {
 		if err = cr.RestartQuiesce(c); err != nil {
 			return fmt.Errorf("%s: %v", names[i], err)
@@ -462,21 +489,25 @@ type ProbeRequest struct {
 	Timeout   time.Duration
 }
 
-// cmdRestart is /restart [-f] [-n].
+// cmdRestart is /restart [--full] [-f] [-n].
 func (c *Client) cmdRestart(in *tfe.Interp, args string) tfe.Value {
-	force, planOnly := false, false
+	force, planOnly, full := false, false, false
 	for a := range strings.FieldsSeq(args) {
 		switch a {
 		case "-f":
 			force = true
 		case "-n":
 			planOnly = true
+		case "--full":
+			full = true
 		default:
-			in.Warn("/restart: usage: /restart [-f] [-n]   (-f: restart even if connections would end, -n: only show what would happen)")
+			in.Warn("/restart: usage: /restart [--full] [-f] [-n]   (--full: start from scratch, carrying nothing; -f: restart even if connections would end; -n: only show what would happen)")
 			return tfe.Int(0)
 		}
 	}
+	c.fullRestart = full
 	plan := c.RestartPlan()
+	c.fullRestart = false
 	note := ""
 	if exe, _, err := c.restartExe(); err == nil && builtByGoRun(exe) {
 		note = "% /restart: wpmu was started with `go run`: /restart runs that same build again, changes to the source are not compiled. To get them, /quit and start it again."
@@ -495,7 +526,11 @@ func (c *Client) cmdRestart(in *tfe.Interp, args string) tfe.Value {
 	}
 	// The interpreter's state cannot be saved while this command's script runs.
 	v := tfe.Int(1)
-	in.AfterRun(func() { v = c.restartNow(in, force) })
+	in.AfterRun(func() {
+		c.fullRestart = full
+		defer func() { c.fullRestart = false }()
+		v = c.restartNow(in, force)
+	})
 	return v
 }
 

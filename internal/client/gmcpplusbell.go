@@ -63,6 +63,6 @@ func (c *Client) gpSoundAsk(s *Session, name string) {
 		return
 	}
 	if err := c.gnextClient().SetPart(name, gnext.PartSound, c.gpBellOn()); err != nil {
-		c.devtoolsLog("warn", "gmcp+", name, err.Error())
+		c.devtoolsLog("", "warn", "gmcp+", name, err.Error())
 	}
 }

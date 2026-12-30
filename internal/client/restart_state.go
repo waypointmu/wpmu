@@ -50,6 +50,7 @@ type terminalSection struct {
 	Termios []byte `json:"termios,omitempty"` // the settings to restore at exit (ui.TTY.State)
 	W       int    `json:"w,omitempty"`
 	H       int    `json:"h,omitempty"`
+	Full    bool   `json:"full,omitempty"` // /restart --full: no other section follows but a background client's sockets
 }
 
 type engineSection struct {
@@ -179,8 +180,12 @@ func (c *Client) saveCore(f *handoff.File, w *RestartWriter, plan RestartPlan) e
 	if t, ok := c.cfg.Term.(interface{ State() []byte }); ok {
 		ts.Termios = t.State()
 	}
+	ts.Full = c.fullRestart
 	if err := f.Set(secTerminal, 1, true, ts); err != nil {
 		return err
+	}
+	if c.fullRestart {
+		return nil // /restart --full: the terminal is all the new process is told
 	}
 	// engine
 	var eb bytes.Buffer
@@ -371,6 +376,10 @@ type Restoration struct {
 	files  []*os.File
 	term   terminalSection
 }
+
+// Full says that this was /restart --full: there is no state to restore, only a terminal (and a
+// background client's sockets) to take over.
+func (r *Restoration) Full() bool { return r.term.Full }
 
 // Termios returns the terminal settings to restore at exit (for ui.OpenTTYFrom); nil when none.
 func (r *Restoration) Termios() []byte { return r.term.Termios }

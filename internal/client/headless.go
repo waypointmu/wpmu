@@ -55,12 +55,14 @@ func runHeadless(cfg Config, restoration *Restoration) int {
 	cfg.Headless = true
 	cfg.Term = headlessTerm{cols: headlessCols, rows: headlessRows}
 	cfg.Keys, cfg.Resized, cfg.Suspend = nil, nil, nil
-	cfg.Restore = restoration
+	if restoration != nil && !restoration.Full() {
+		cfg.Restore = restoration
+	}
 	// the screens' text, in tf's own log format; restored sessions keep logging after /restart
 	cfg.Commands = append([]string{"/log -g " + filepath.Join(logDir, "output.log")}, cfg.Commands...)
 
 	c, err := New(cfg)
-	if err != nil && restoration != nil {
+	if err != nil && cfg.Restore != nil {
 		log.Warn("restart state unusable, starting fresh", "err", err)
 		restoration.CloseFiles()
 		cfg.Restore = nil
