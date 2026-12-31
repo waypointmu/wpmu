@@ -39,7 +39,7 @@ internal/update/     self-update: GitHub releases lookup, checksums, atomic repl
 internal/squatter/   squatter daemon + tf bridge built into wpmu (SquatClient pairs with it); the wpmu-specific
                      glue only: the protocol packages (wire/auth/proto/scrollback/tlsutil) are
                      github.com/waypointmu/waypointmu/swp/...; imports nothing from wpmu; only
-                     internal/client imports it (docs/SQUATTER.md)
+                     internal/client imports it (docs/RELAY.md)
 internal/relay/      relay mode for the browser client: the telnet-over-WebSocket bridge, its admin API, player
                      accounts and the dial firewall; imports nothing from wpmu; only
                      internal/client imports it
@@ -197,7 +197,7 @@ only then execs; any failure before the exec rolls everything back. `Client.Rest
 `RegisterRestartSection` lets other components carry their own descriptors and state.
 ## Squatter (remote clients)
 
-`squatter=on` makes wpmu serve SquatClient from inside the process (docs/SQUATTER.md). The listener and
+`squatter=on` makes wpmu serve SquatClient from inside the process (docs/RELAY.md). The listener and
 the wire protocol run on their own goroutines; they never touch the interpreter: the squatter calls the
 `squatter.Host` interface, implemented in `internal/client/squatter.go`, whose `Do`/`Post` run closures on
 the loop. The other direction is the tap: every line added to a world's `ui.Screen`

@@ -4,7 +4,7 @@ When a wpmu relay is shared (the squatter is on, `/relay on`), several clients c
 Control says which of them plays it: whose typed input and telnet replies reach the game, and whose scripts
 send the automatic lines (triggers, timers, hooks). Everyone else looks. This replaces the old
 `squatter_control` modes (`ask`, `polite`, `takeover`, `watch`), the commands `/allow`, `/deny`, `/takeback` and
-`/squatter trust`, the hook `SQUAT_CONTROL` and the wire messages `control.request` and `control.release`.
+`/relay trust`, the hook `SQUAT_CONTROL` and the wire messages `control.request` and `control.release`.
 None of those was ever built, and none exists. The design is waypointmu `docs/design/38-control-and-observing.md`;
 this page says what wpmu does.
 
@@ -212,7 +212,7 @@ attached. Never assume `control.set` changed anything; read `control.state`.
 
 ## Settings reference
 
-- Single-user relay: no variables; the timers are the defaults above. `squatter_naws` (see `docs/SQUATTER.md`) still
+- Single-user relay: no variables; the timers are the defaults above. `squatter_naws` (see `docs/RELAY.md`) still
   chooses which terminal width the game is told when several clients are attached.
 - Multi-user relay: `relay_control`, `relay_control_lease`, `relay_control_grace`, `relay_control_idle`.
 

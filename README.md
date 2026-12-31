@@ -75,7 +75,7 @@ The macOS build of screen (4.00.03, from 2006) is the weakest and gets 16 colour
 (`COLORTERM`, `WPMU_COLOR`, `NO_COLOR`, a UTF-8 locale), and tmux wants a few lines in `~/.tmux.conf`. The details are in
 [`docs/TMUX-AND-SCREEN.md`](docs/TMUX-AND-SCREEN.md).
 
-See `/help attach`, [`docs/SQUATTER.md`](docs/SQUATTER.md) and [`docs/SWP-GTF.md`](docs/SWP-GTF.md).
+See `/help attach`, [`docs/RELAY.md`](docs/RELAY.md) and [`docs/SWP-GTF.md`](docs/SWP-GTF.md).
 
 ### 3. A real screen, not just a scrolling terminal
 
@@ -249,7 +249,7 @@ The WaypointMU family is introduced at [waypointmu.net](https://waypointmu.net/)
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) layout, import rules and the merge checklist
 - [`docs/PROTOCOLS.md`](docs/PROTOCOLS.md), [`docs/LAYOUTS.md`](docs/LAYOUTS.md), [`docs/GMCPPLUS-PIXELS.md`](docs/GMCPPLUS-PIXELS.md) protocols, panels, graphical screens
-- [`docs/SQUATTER.md`](docs/SQUATTER.md), [`docs/SWP-GTF.md`](docs/SWP-GTF.md), [`docs/SQUATTER-CONTROL.md`](docs/SQUATTER-CONTROL.md) the relay and its protocol
+- [`docs/RELAY.md`](docs/RELAY.md), [`docs/SWP-GTF.md`](docs/SWP-GTF.md), [`docs/SQUATTER-CONTROL.md`](docs/SQUATTER-CONTROL.md) the relay and its protocol
 - [`docs/DETACH.md`](docs/DETACH.md) detach and come back; [`docs/TMUX-AND-SCREEN.md`](docs/TMUX-AND-SCREEN.md) running wpmu in tmux or screen; [`docs/REMOTE-CONTROL.md`](docs/REMOTE-CONTROL.md) letting a tool on this computer look into a running wpmu
 - [`docs/RESTART.md`](docs/RESTART.md), [`docs/INSTALL.md`](docs/INSTALL.md), [`docs/WINDOWS.md`](docs/WINDOWS.md)
 - [`docs/DEVELOPING.md`](docs/DEVELOPING.md) building, tests and the compatibility gate; [`docs/COMMAND-STATUS.md`](docs/COMMAND-STATUS.md), [`docs/ENGINE-REQUESTS.md`](docs/ENGINE-REQUESTS.md)

@@ -188,7 +188,7 @@ notification, an unknown required section refusing, an unknown optional one skip
 
 ## The squatter
 
-The squatter (`docs/SQUATTER.md`, `internal/squatter`, glued in `internal/client/restart_squatter*.go`) registers the carrier
+The squatter (`docs/RELAY.md`, `internal/squatter`, glued in `internal/client/restart_squatter*.go`) registers the carrier
 `squatter`. It has two layers, and the second falls back to the first.
 
 **State (always).** `squatter.Export` writes every session: id, metadata, the scrollback entries with their sequence numbers

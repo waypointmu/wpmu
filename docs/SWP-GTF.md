@@ -4,9 +4,9 @@
 
 Shared control between wpmu (WaypointMU, the squatter built into it) and SquatClient, negotiated on top of
 the protocol both already speak (SWP v1 and its tf-squatterd dialect TFSP, endpoint `/tfsp`; see the
-reference docs PROTOCOL.md, TF-SQUATTER.md in squatClientDaemon). Nothing here changes a byte for a
+reference docs PROTOCOL.md, TF-RELAY.md in squatClientDaemon). Nothing here changes a byte for a
 peer that does not ask for it. Implementation: `internal/squatter/ext_gtf.go`, `naws.go`, `worlds_x.go`;
-behaviour for owners: docs/SQUATTER.md.
+behaviour for owners: docs/RELAY.md.
 
 Key words MUST/SHOULD are meant literally for implementers of the peer side.
 
@@ -241,7 +241,7 @@ after a wpmu restart than before it. Revisions are opaque: compare for equality 
   `/renameworld`, `addworld()` all notify). `world` is absent for delete.
 * Persistence: a peer's edit rewrites the world file the way `/saveworld` does (the file named by the
   `WORLDFILE` macro, every world, mode 0600) unless `squatter_world_save=off`. Details and the backup rule
-  are in docs/SQUATTER.md.
+  are in docs/RELAY.md.
 * Audit: every accepted peer edit prints one line on wpmu's own screen only, never into a scrollback:
   `% squatter: phone (admin) updated world mush [host,port,password], world file saved` (field names,
   never values).
