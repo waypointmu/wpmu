@@ -266,6 +266,7 @@ itself changes this terminal only.
 * **Forwarded:** game text exactly as the game sent it, before this wpmu's triggers, gags, substitutions, highlights,
   Lua and JS (a line gagged here still reaches the display; it applies its own triggers), prompts, what you sent to the
   game (echo), and the session's state (connection status, GMCP/MSDP).
+* **Echoes are the viewer's choice:** the relay records and sends every `echo` line, and each client shows them or not by its own `%kecho` (`/kecho`, "Show what I type"), whoever typed them. An attached wpmu never shows its own sends from the relay: `%kecho` shows those as they are typed.
 * **Not forwarded:** what this wpmu's triggers, hooks and scripts print or add, wpmu's own messages and script errors
   (`% ...`, "not supported by this client"), the output of commands you type, `/recall` output (it carries its own
   `[hh:mm]` stamps, which would show twice next to the remote client's timestamps), the output of hooks that run at

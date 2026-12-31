@@ -52,12 +52,15 @@ type attachState struct {
 	target  string // host[:port] as given
 	host    string // the suffix of the local world names
 	state   string
+	sent    []attachSent // lines sent from here whose echo the engine still owes
 }
 
 // attachRemote is a local world shown for a session held by the engine.
 type attachRemote struct {
 	id   string // the engine's session id
 	name string // the session's world name there, as last told
+	// echoOff is that the game there turned echo off (a password prompt)
+	echoOff bool
 }
 
 func (c *Client) attachDir() string { return filepath.Join(wpmuHome(c.cfg.HomeDir), "attach") }
@@ -276,6 +279,9 @@ func (c *Client) attachDeliver(st *attachState, batch []head.Message) {
 			if s == nil {
 				continue
 			}
+			if p.Origin == line.Local && !c.attachShowsEcho(st, m.Session, p.Text()) {
+				continue
+			}
 			c.ui.AddLine(s.scr, spansToCells(protoSpans(p.Spans)))
 			s.lastRecv = c.cfg.Now()
 		}
@@ -338,6 +344,12 @@ func (c *Client) attachSession(st *attachState, info proto.SessionInfo) {
 		}
 	}
 	s.remote.name = info.Name
+	if off := info.RemoteEcho && info.State != proto.StateEnded; off != s.remote.echoOff {
+		// the game asked for a password there: typing is hidden and not kept here either
+		s.remote.echoOff = off
+		c.in.SetLocalEcho(s.sockKey(), !off)
+		c.scheduleRender()
+	}
 	if info.State == proto.StateEnded && !s.dead() {
 		s.endReason = info.EndReason
 		c.ui.AddLine(s.scr, ui.PlainCells("% the game connection ended on "+st.target+": "+orStr(info.EndDetail, info.EndReason), attrDim()))
@@ -350,6 +362,12 @@ func (c *Client) attachSend(s *Session, text string) error {
 	if c.att == nil {
 		return fmt.Errorf("not attached")
 	}
+	if !c.localEchoOf(s) {
+		// a password prompt: the engine must not record, echo or log it
+		c.att.link.SendSecret(s.remote.id, text)
+		return nil
+	}
+	c.att.noteSent(s.remote.id, text, c.cfg.Now())
 	if c.att.local != nil {
 		// the user's typed line always goes; a script's only while this display has the scripts
 		// focus (head.scripts auto; remote.Local drops it otherwise and says so once)
