@@ -71,9 +71,9 @@ func (c *Client) pkgManager() *mpkg.Manager {
 			}
 			return mudlet.TargetFor(rt)
 		},
-		JS:         c.jsPackageTarget,
-		TF:         clientTF{c},
-		Std:        mpkg.StdOptions{HTTP: gmcpkg.HTTPOptions{Client: c.cfg.HTTP}, Version: Version, Skins: true, Shipped: pkg.ShippedIDs(),
+		JS: c.jsPackageTarget,
+		TF: clientTF{c},
+		Std: mpkg.StdOptions{HTTP: gmcpkg.HTTPOptions{Client: c.cfg.HTTP}, Version: Version, Skins: true, Shipped: pkg.ShippedIDs(),
 			NoScreens: true}, // GMCP+ looks are drawn too; desktop-only extensions are left alone
 		Stopped:    c.scriptsDisabled,
 		Forget:     c.forgetPackageGrant,
@@ -226,6 +226,7 @@ func (c *Client) startClientWide() {
 			return
 		}
 	}
+	c.pkgManager().RefreshTrustOnce() // a revoked signing key reaches what is installed here
 	c.pkgManager().StartClientWide()
 }
 
