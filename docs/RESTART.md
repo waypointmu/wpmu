@@ -82,6 +82,7 @@ descriptors close-on-exec; it closes each inherited socket once it has its own c
 | TLS connections | carried, with no new handshake (see below) |
 | Dead sockets | zombies keep their place in `/listsockets` and their screen |
 | Interpreter | everything gtfparser's `SaveState` carries (see the engine's `docs/state-export.md`): variables, macros with their ids, triggers, hooks, bindings, worlds, histories, `/repeat` `/quote` `/at` processes with remaining times, `/limit`, status line, ... |
+| Pattern sets, queues | made again from the saved text (`restart_containers.go`): your own variables only. A `ring_new` queue comes back without its limit, a table as a plain list, and a set or queue held inside another container as a list; those need the engine |
 | Panels | layout definitions (rebuilt from their `/layout save` script), the active layout and per-world assignments, canvases (name and size) |
 | Alert | the status-line alert with its remaining time |
 | Per-world settings | `worldsets.tf` is read again, and the player's own choices of what games and packages may do stay as they were (a script's looser value is not taken over) |

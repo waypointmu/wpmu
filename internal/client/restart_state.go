@@ -466,9 +466,12 @@ func (c *Client) restore(r *Restoration) error {
 	if err := c.setupLibDir(); err != nil {
 		c.echoLine("% " + err.Error())
 	}
-	if err := c.in.LoadState(bytes.NewReader(es.State)); err != nil {
+	state, containers := takeContainers(es.State)
+	if err := c.in.LoadState(bytes.NewReader(state)); err != nil {
 		return fmt.Errorf("the interpreter state: %w", err)
 	}
+	c.remakeContainers(containers)
+	clear(state)
 	clear(es.State)
 	_ = c.in.EnableHookEvents(optionalHookEvents...) // a gtf state knows fewer optional events
 	c.enableControlHook()
