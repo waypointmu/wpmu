@@ -49,6 +49,8 @@ func (c *Client) gpRelayMux() *mux.Mux {
 				return len(c.gm.Supports(world)) > before
 			},
 			Unsupports: func(world string, entries []string) { _ = c.gm.RemoveSupportsAs(world, mux.Owner, entries...) },
+			// not a bare withdrawal, which the game announces as the screens closing
+			Greet: func(world string) error { return c.gm.Announce(world, gnext.Marker) },
 			Local: func(world, pkg string, data json.RawMessage) {
 				// after the caller: it may be this wpmu's own GNext client, mid-request
 				c.run.loop.Post(srcEngine, func() { _, _ = c.gm.Feed(world, []byte(pkg+" "+string(data))) })
