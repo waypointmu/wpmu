@@ -35,6 +35,8 @@ internal/ui/vt       small VT100/ANSI screen model used by tests (and by scripts
 internal/readerfilter the speech filter for reader mode: pure plain-text rules over one line (off, plain, summary)
 internal/update/     self-update: GitHub releases lookup, checksums, atomic replacement of the binary and
                      library directory, install record (used by /update and wpmu --update)
+internal/online/     Waypoint Online: signing in through the website, and listing this relay in the account
+                     (/online; docs/RELAY.md)
 internal/squatter/   the relay built into wpmu (/relay); the wpmu-specific
                      glue only: the protocol packages (wire/auth/proto/scrollback/tlsutil) are
                      github.com/waypointmu/waypointmu/swp/...; imports nothing from wpmu; only
@@ -68,7 +70,7 @@ in wpmu and is loaded on top of it.
 cmd/wpmu          -> internal/client
 internal/client  -> internal/ui, github.com/waypointmu/waypointmu/net(/...), internal/layout, internal/update, internal/handoff, help, the engine module
 internal/handoff -> nothing internal
-internal/client  -> internal/ui, github.com/waypointmu/waypointmu/{net,swp}(/...), internal/layout, internal/squatter, help, the engine module
+internal/client  -> internal/ui, github.com/waypointmu/waypointmu/{net,swp}(/...), internal/layout, internal/squatter, internal/online, help, the engine module
 internal/squatter -> github.com/waypointmu/waypointmu/swp/... only (no wpmu package, no engine)
 internal/ui      -> internal/layout, internal/readerfilter
 internal/readerfilter -> nothing internal
@@ -80,6 +82,7 @@ internal/layout  -> nothing internal
 internal/keyname -> nothing internal
 internal/raster  -> nothing internal
 (internal/client also imports internal/keyname and internal/raster)
+internal/online  -> nothing internal (internal/client imports it); of the waypointmu module only swp/account
 internal/relay   -> nothing internal (internal/client imports it); of the waypointmu module only head, head/control and swp/proto (the control lock)
 internal/registry -> nothing internal (internal/client imports it)
 internal/update  -> nothing internal

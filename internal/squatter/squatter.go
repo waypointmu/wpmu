@@ -109,6 +109,10 @@ type Options struct {
 	// LocalHead is the hub id of the local terminal's head ("" when headless): the scripts focus
 	// when squatter_naws chose the terminal's width.
 	LocalHead head.ID
+	// Account says whether a device may now pair with the relay passphrase (signed in, not
+	// disconnected), and the one web origin a browser's pairing is taken from. Nil: never. Called
+	// on network goroutines.
+	Account func() (origin string, ok bool)
 }
 
 // TLSMigrator is TLS whose live connections can be handed to another process. The squatter imports no gtf
@@ -134,6 +138,7 @@ type Squatter struct {
 	version string
 	active  atomic.Bool
 	tlsm    TLSMigrator
+	account func() (string, bool)
 
 	mu       sync.Mutex // config, listener, registry
 	cfg      Config
@@ -214,7 +219,7 @@ func New(h Host, o Options) *Squatter {
 	if v == "" {
 		v = "dev"
 	}
-	s := &Squatter{host: h, log: l, version: v, tlsm: o.TLS, state: StateOff, cfg: DefaultConfig(o.Home),
+	s := &Squatter{host: h, log: l, version: v, tlsm: o.TLS, account: o.Account, state: StateOff, cfg: DefaultConfig(o.Home),
 		sessions: map[string]*session{}, peers: map[uint64]*peerInfo{}, announce: map[string]bool{},
 		ntimers: map[string]*time.Timer{}, nsent: map[string]int{}, local: localState{cols: 80, rows: 24}, heads: o.Heads, localHead: o.LocalHead}
 	if s.heads != nil {
@@ -375,6 +380,10 @@ func (s *Squatter) start(cfg Config) (*running, error) {
 			return nil, err
 		}
 		tcfg = tlsutil.ServerConfig(cert)
+		// the certificate for browsers is an extra: a relay whose apps work must not stop over it
+		if err := addWebCert(tcfg, cfg); err != nil {
+			s.host.Notice("% squatter: " + err.Error() + " (browsers are shown the relay's own certificate)")
+		}
 		fp = tlsutil.CertFingerprint(cert)
 	}
 	s.mu.Lock()
@@ -430,7 +439,8 @@ func (s *Squatter) serve(cfg Config, as *auth.Store, tcfg *tls.Config, fp string
 		feats = append(feats, wire.FeatureExec)
 	}
 	sc := wire.ServerConfig{Backend: &backend{s: s}, Auth: as, ServerName: "gtf/" + s.version, Logger: s.log,
-		MaxClients: cfg.MaxClients, Path: cfg.Path(), Instance: cfg.Name, Zlink: cfg.Zlink, PublicURL: cfg.PublicURL}
+		MaxClients: cfg.MaxClients, Path: cfg.Path(), Instance: cfg.Name, Zlink: cfg.Zlink, PublicURL: cfg.publicURL(portOf(raw.Addr().String())),
+		AccountPairing: s.accountPairing(cfg)}
 	sc.TrustedProxies, _ = proxyPrefixes(cfg.TrustedProxies)
 	if fp != "" {
 		sc.TLSBinding = []byte(fp)
@@ -579,6 +589,7 @@ type DeviceInfo struct {
 	DeviceID, Name, Role string
 	Created, LastSeen    time.Time
 	Online               bool
+	Via                  string // "account": paired with the relay passphrase
 }
 
 func (s *Squatter) store() *auth.Store {
@@ -610,7 +621,7 @@ func (s *Squatter) Devices() ([]DeviceInfo, error) {
 		if role == "" {
 			role = "admin"
 		}
-		out = append(out, DeviceInfo{d.DeviceID, d.Name, role, time.UnixMilli(d.CreatedAt), time.UnixMilli(d.LastSeen), online[d.DeviceID]})
+		out = append(out, DeviceInfo{d.DeviceID, d.Name, role, time.UnixMilli(d.CreatedAt), time.UnixMilli(d.LastSeen), online[d.DeviceID], d.Via})
 	}
 	return out, nil
 }
@@ -782,6 +793,9 @@ func (s *Squatter) StatusLines() []string {
 			out = append(out, "  fingerprint: "+fp)
 		}
 		out = append(out, "  name:        "+cfg.Name, "  state dir:   "+cfg.Dir)
+		if cfg.Address != "" {
+			out = append(out, "  address:     "+cfg.publicURL(portOf(s.Addr())))
+		}
 		out = append(out, fmt.Sprintf("  clients:     %d connected, %d sessions", s.NumPeers(), s.NumSessions()))
 	}
 	return out

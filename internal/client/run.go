@@ -97,6 +97,9 @@ const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--s
                                    options: --allow <perm> --env <NAME> --encoding latin1 (wpmu --run --help)
        wpmu --pair [role]          a one-time pairing code for the squatter of the wpmu running here
                                    (wpmu --headless has no screen for /pair; see wpmu --pair --help)
+       wpmu --online status|login [--code]|logout|disconnect|connect
+                                   Waypoint Online for the relay of this computer: list it in your account
+       wpmu --relay-passphrase [off]   the passphrase your devices pair with from your account
        wpmu -r [-d] [pid|name]     come back to a wpmu in the background (/detach, or its window was
                                    closed); -d takes it over from the terminal that has it
        wpmu --list                 list the running wpmus and nothing else (also: -rl)
@@ -166,6 +169,10 @@ func Main(args []string) int {
 			return UninstallLibsMain(cfg, args[i+1:], os.Stdout)
 		case a == "--pair":
 			return PairMain(args[i+1:], os.Stdout, os.Stderr)
+		case a == "--online":
+			return OnlineMain(args[i+1:], os.Stdin, os.Stdout, os.Stderr)
+		case a == "--relay-passphrase":
+			return PassphraseMain(args[i+1:], os.Stdin, os.Stdout, os.Stderr)
 		case a == "--update":
 			return RunUpdateCLI(args[i+1:])
 		case a == "-h" || a == "--help" || a == "-?":

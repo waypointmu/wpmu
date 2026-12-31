@@ -46,6 +46,7 @@ import (
 	"github.com/waypointmu/waypointmu/tfe/gtflib"
 	"github.com/waypointmu/waypointmu/world"
 	"github.com/waypointmu/wpmu/internal/layout"
+	"github.com/waypointmu/wpmu/internal/online"
 	"github.com/waypointmu/wpmu/internal/raster"
 	"github.com/waypointmu/wpmu/internal/ui"
 )
@@ -254,6 +255,10 @@ type Client struct {
 	transfers     map[string]*transferView // game package downloads, by world (transfer.go)
 	started       time.Time
 	done          chan struct{}
+	account       *online.Client // Waypoint Online (online.go)
+	stopSignIn    func()         // gives up the browser sign-in being waited for (nil: none)
+	signIn        *dialog        // the box waiting for a pasted sign-in code
+	signInPage    string         // and the address that gives it
 	doneOnce      sync.Once
 	libFound      pkg.Found
 	libShadows    []pkg.Shadow
@@ -704,6 +709,9 @@ func (c *Client) Start() {
 	}
 	go c.clockLoop()
 	go c.pollLoop()
+	if c.sq != nil {
+		go c.accountLoop()
+	}
 }
 
 // pollLoop notices panel bindings changed by timer-driven script work (/repeat,

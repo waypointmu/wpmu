@@ -81,8 +81,10 @@ func newSquatState(c *Client) *squatState {
 	if c.cfg.Headless {
 		local = ""
 	}
+	c.account = onlineClient(c.cfg.HomeDir)
 	st.sq = squatter.New(&squatHost{c: c}, squatter.Options{Version: strings.TrimPrefix(Version, "v"), Home: c.cfg.HomeDir, TLS: squatTLS{},
-		Heads: c.remoteHeadServer(), LocalHead: local})
+		Account: accountGate(c.account),
+		Heads:   c.remoteHeadServer(), LocalHead: local})
 	st.sq.SetNoLocal(c.cfg.Headless) // no terminal: its nominal width is no NAWS candidate (hostdisplays.go)
 	return st
 }
@@ -940,7 +942,7 @@ func (h *squatHost) Notice(text string) { h.c.privateLine(text) }
 // ---------------------------------------------------------------- commands
 
 // squatUsage is the one-line usage shown for a mistake; the full text is /help squatter.
-const squatUsage = `usage: /relay [status | on | off | list | who | kick <name> | unpair <name> | fingerprint | port <n> | bind <addr> | name <name> | pair [role]]`
+const squatUsage = `usage: /relay [status | on | off | list | who | kick <name> | unpair <name> | fingerprint | port <n> | bind <addr> | name <name> | pair [role] | passphrase [off] | address [host[:port]|off] | cert [<chain> <key>|off]]`
 
 // out prints the squatter's own output privately (see privateLine): it names the fingerprint, the
 // state directory and the paired devices, so it must not enter any scrollback.
@@ -1040,6 +1042,28 @@ func (c *Client) cmdSquatter(in *tfe.Interp, args string) tfe.Value {
 		return tfe.Int(1)
 	case "pair":
 		return c.cmdPair(in, strings.Join(f, " "))
+	case "passphrase":
+		if !c.typedBy(args, "relay") {
+			return tfe.Int(0)
+		}
+		return c.relayPassphrase(rest)
+	case "address", "cert":
+		if len(f) > 0 && !c.typedBy(args, "relay") {
+			return tfe.Int(0)
+		}
+		// every variable first, then one apply: a certificate without its key stops the listener
+		apply := func(nameValue ...string) {
+			for i := 0; i+1 < len(nameValue); i += 2 {
+				in.SetVar(nameValue[i], nameValue[i+1])
+			}
+			c.sq.sq.Retry()
+			c.sq.sig = ""
+			c.squatCheck()
+		}
+		if sub == "cert" {
+			return c.relayCert(f, apply)
+		}
+		return c.relayAddress(f, apply)
 	case "help", "?":
 		c.showHelp("squatter") // the full text is /help squatter
 		return tfe.Int(1)
@@ -1067,6 +1091,9 @@ func (c *Client) squatList() {
 			seen := "never"
 			if d.LastSeen.UnixMilli() > 0 {
 				seen = d.LastSeen.Format("2006-01-02 15:04")
+			}
+			if d.Via == "account" {
+				on += "  (paired with the passphrase)"
 			}
 			c.out(fmt.Sprintf("  %-20s %-9s %s  last seen %s%s", d.Name, d.Role, d.DeviceID[:min(8, len(d.DeviceID))], seen, on))
 		}

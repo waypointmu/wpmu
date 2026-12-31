@@ -24,6 +24,8 @@ The relay used to be called the squatter, so its settings keep the name `squatte
 | `squatter_max_sessions` | 32 | sessions held (oldest ended ones go first) |
 | `squatter_pair_ttl` | 300 | seconds a pairing code is valid (10 to 604800) |
 | `squatter_public_url` |  | the `wss://` address clients use, when a TLS proxy or a certificate they trust stands for the relay |
+| `squatter_address` |  | `host[:port]` your devices reach the relay at, listed in your account (`/relay address`); also the public URL when `squatter_public_url` is unset |
+| `squatter_web_cert`, `squatter_web_key` | unset | a certificate browsers trust, shown only to a browser asking for `squatter_address` (`/relay cert`) |
 | `squatter_trusted_proxies` |  | addresses or prefixes whose `X-Forwarded-For` is believed |
 | `squatter_pair_role` | admin | the role `/relay pair` gives: viewer, operator, admin |
 | `squatter_commands` | on | off = nothing a remote sends is run as a command |

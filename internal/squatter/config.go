@@ -42,6 +42,10 @@ const (
 	// behind a TLS proxy, or with a certificate the clients' systems trust: the address clients use
 	VarPublicURL      = "squatter_public_url"
 	VarTrustedProxies = "squatter_trusted_proxies" // addresses or prefixes whose X-Forwarded-For is believed
+	// for the account listing (/relay address, /relay cert)
+	VarAddress = "squatter_address"  // host[:port][/path] clients reach this relay at
+	VarWebCert = "squatter_web_cert" // a trusted certificate (chain) shown to browsers asking for that host
+	VarWebKey  = "squatter_web_key"
 
 	// output variables, written by the squatter (never read back)
 	VarState       = "squatter_state"
@@ -53,7 +57,7 @@ const (
 
 // ConfigVars are the configuration variables, in the order /squatter status shows them.
 var ConfigVars = []string{VarEnabled, VarPort, VarBind, VarName, VarDir, VarKind, VarTLS, VarCert, VarKey,
-	VarScrollback, VarMaxClients, VarMaxSessions, VarPairTTL, VarPairRole, VarCommands, VarGTF, VarNAWS, VarWorldSave, VarLocal, VarZlink, VarPublicURL, VarTrustedProxies}
+	VarScrollback, VarMaxClients, VarMaxSessions, VarPairTTL, VarPairRole, VarCommands, VarGTF, VarNAWS, VarWorldSave, VarLocal, VarZlink, VarPublicURL, VarTrustedProxies, VarAddress, VarWebCert, VarWebKey}
 
 // Defaults.
 const (
@@ -101,6 +105,9 @@ type Config struct {
 	Commands       bool
 	PublicURL      string // wss://name/path clients reach this relay at, through a proxy or not ("" none)
 	TrustedProxies string // comma-separated addresses or CIDR prefixes
+	Address        string // host[:port][/path] ("" none): published in the account, and the public URL when PublicURL is ""
+	WebCert        string // shown to browsers that ask for Address's host
+	WebKey         string
 	GTF            bool   // negotiate the gtf extension (docs/SWP-GTF.md)
 	NAWS           string // NAWSActive, NAWSMin, NAWSMax or NAWSLocal
 	WorldSave      bool   // save the world file after a peer changed a world
@@ -217,6 +224,22 @@ func ConfigFromVars(get func(string) string, home string) (Config, []string) {
 			warn = append(warn, fmt.Sprintf("%s: %v; ignored", VarTrustedProxies, err))
 		} else {
 			c.TrustedProxies = v
+		}
+	}
+	if v := strings.TrimSpace(get(VarAddress)); v != "" {
+		if _, err := ParseAddress(v); err != nil {
+			warn = append(warn, fmt.Sprintf("%s: %q is not host[:port]; ignored", VarAddress, v))
+		} else {
+			c.Address = v
+		}
+	}
+	for _, f := range []struct {
+		name string
+		dst  *string
+	}{{VarWebCert, &c.WebCert}, {VarWebKey, &c.WebKey}} {
+		strVar(f.name, f.dst)
+		if strings.HasPrefix(*f.dst, "~/") {
+			*f.dst = filepath.Join(home, (*f.dst)[2:])
 		}
 	}
 	boolVar(VarCommands, &c.Commands)

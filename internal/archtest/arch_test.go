@@ -41,7 +41,7 @@ var rules = []rule{
 	{prefix: "cmd/wpmu", allow: []string{"internal/client"}},
 	{prefix: "cmd/vtdump", allow: []string{"internal/ui/vt"}},
 	{prefix: "cmd/helpwiki", allow: []string{"help"}}, // builds the GitHub wiki pages from the help topics
-	{prefix: "internal/client", allow: []string{"internal/ui", "internal/layout", "internal/gpcell", "internal/cellpix", "internal/update", "internal/handoff", "internal/squatter", "internal/detach", "internal/keyname", "internal/raster", "internal/relay", "internal/registry", "internal/readerfilter", "help"}, engine: true, core: true},
+	{prefix: "internal/client", allow: []string{"internal/ui", "internal/layout", "internal/gpcell", "internal/cellpix", "internal/update", "internal/handoff", "internal/squatter", "internal/online", "internal/detach", "internal/keyname", "internal/raster", "internal/relay", "internal/registry", "internal/readerfilter", "help"}, engine: true, core: true},
 	{prefix: "internal/gpcell", allow: []string{"internal/ui", "internal/layout", "internal/svgpix", "internal/cellpix"}, core: true}, // GMCP+ screens in cells: no terminal I/O
 	{prefix: "internal/svgpix", allow: nil},                                      // package art (SVG) into pixels
 	{prefix: "internal/cellpix", allow: []string{"internal/svgpix"}, core: true}, // pixels into block characters
@@ -50,7 +50,9 @@ var rules = []rule{
 	{prefix: "internal/raster", allow: nil},               // vector sprites into pixels and cells (/sprite)
 	{prefix: "internal/detach", allow: nil},               // the doorway, its socket and who may use it; no wpmu package, no engine
 	{prefix: "internal/squatter", allow: nil, core: true}, // the squatter daemon glue: no wpmu package, no engine; the protocol is waypointmu/swp; only internal/client imports it
-	{prefix: "internal/registry", allow: nil},             // the session set and world index: generic, no wpmu package, no engine; only internal/client imports it
+	// Waypoint Online: sign-in and the account's relay list; only internal/client imports it, and of the waypointmu module only swp/account
+	{prefix: "internal/online", allow: nil, coreOnly: []string{"swp/account"}},
+	{prefix: "internal/registry", allow: nil}, // the session set and world index: generic, no wpmu package, no engine; only internal/client imports it
 	// the public relay: no wpmu package, no engine; only internal/client imports it. Its control of a player's windows is waypointmu's
 	// own state machine and wire (the lock the single-user relay uses too, docs/design/38), so it imports exactly head, head/control
 	// and swp/proto from the waypointmu module and nothing else of it.

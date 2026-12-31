@@ -76,6 +76,8 @@ reason, and is not retried until a variable changes or you type `/relay on`.
 
 ## Commands
 
+Account commands (`/online ...`, `/relay passphrase | address | cert`) are in "Through your account" below; those that change anything are refused to scripts and paired devices.
+
 | | |
 |---|---|
 | `/relay` or `status` | state, address, fingerprint, name, directory, number of clients and sessions |
@@ -121,6 +123,32 @@ SQUAT_PAIR" in gtfparser, listed in its CORE-CHANGES.md); wpmu needs an engine t
    revokes a device immediately (its connection is dropped and a reconnect is refused).
 5. Every attempt counts, against the address (five failures in five minutes lock it out for five
    minutes) and against the code (five tries burn it). A registered device is not locked out by others.
+
+## Through your account
+
+A relay on a wpmu signed in to Waypoint Online, with a relay passphrase set, is listed in the account. The player's other devices find it by name, ask the passphrase once, and get their own device key, as with a pairing code. Pairing codes work as before.
+
+```
+/relay on
+/online login                        sign in on the website (/online login --code over SSH)
+/relay passphrase                    asked twice in a box; wpmu --relay-passphrase for a headless relay
+/relay address myhost.example.net    where devices reach it (optional on a LAN or VPN)
+```
+
+**Listed** only while all of these hold: signed in, passphrase set, not `/online disconnect`ed, the relay on, and it has an address. A relay stays listed when wpmu quits. The account holds the relay's id and name, its addresses, its certificate fingerprint and when it was last heard from; never the passphrase, a key or a certificate. The relay never receives the account's token, and the account service is never told the passphrase. Listing does not make a relay reachable.
+
+**Addresses.** `/relay address <host[:port][/path]>` (`squatter_address`) is published as given; with no port it is the relay's own port, or 443 behind a proxy without `squatter_tls`. It is also the public URL (see "Behind a proxy"); `squatter_public_url` wins. Without it only a specific `squatter_bind`, or the Tailscale and private LAN addresses, are published: never a public address unasked.
+
+**Passphrase.** OPAQUE (RFC 9807) with Argon2id. The relay keeps `passphrase.json` (0600) in `squatter_dir`, a record that proves a passphrase without holding it. The exchange is bound to the relay's certificate, or to its public name, so a relay that pretends to be yours cannot pass it on; it gets one guess each time you type the passphrase to it. Whoever steals `passphrase.json` can guess offline and can then pose as your relay, so use several words. Guessing online: 5 failures per address (an IPv6 /64) in 15 minutes, 20 an hour and 60 a day in all, kept across restarts; setting the passphrase again clears the count.
+
+**Stopping.** `/relay passphrase off`, `/online disconnect`, `/online logout` and `/relay off` stop pairing from the account and unlist the relay. Devices already paired, and their connections, stay: `/relay list`, `/relay unpair <name>`. A new passphrase also keeps paired devices.
+
+**Browsers (the web client)** connect only with a certificate they trust for the name in `/relay address`. Either:
+
+1. `/relay cert chain.pem key.pem`. It is shown only to a client that asks for that name (SNI) with ALPN, as browsers do; apps keep being shown the relay's own certificate, so their pins hold. Renewed files are read again. The relay says at once if a browser would refuse it.
+2. A TLS proxy in front (Caddy, nginx, `tailscale serve`) and only `/relay address`. The proxy must pass the WebSocket upgrade on `/tfsp`; set `squatter_trusted_proxies`, or the guess limit counts every device as the proxy.
+
+A browser's passphrase exchange is taken only from the official web client's origin. Nothing about the certificate is sent to the service.
 
 ## Behind a proxy
 

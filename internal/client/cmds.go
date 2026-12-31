@@ -23,7 +23,7 @@ type (
 func (c *Client) install() {
 	in := c.in
 	for n, f := range map[string]cmdf{"panel": c.cmdPanel, "snapregion": c.cmdSnapRegion, "snapregions": c.cmdSnapRegion, "layout": c.cmdLayout, "canvas": c.cmdCanvas, "sprite": c.cmdSprite, "update": c.cmdUpdate, "fetch_libs": c.cmdFetchLibs, "paths": c.cmdPaths, "override": c.cmdOverride, "restart": c.cmdRestart, "reboot": c.cmdReboot,
-		"relay": c.cmdSquatter, "scrollback": c.cmdScrollback, "attach": c.cmdAttach, "detach": c.cmdDetach, "worldset": c.cmdWorldset,
+		"relay": c.cmdSquatter, "online": c.cmdOnline, "scrollback": c.cmdScrollback, "attach": c.cmdAttach, "detach": c.cmdDetach, "worldset": c.cmdWorldset,
 		"lua": c.cmdLua, "loadlua": c.cmdLoadLua, "lua_reload": c.cmdLuaReload, "scripts": c.cmdScripts, "js": c.cmdJS, "loadjs": c.cmdLoadJS,
 		"emoji": c.cmdEmoji, "speech": c.cmdSpeech, "devtools": c.cmdDevtools, "developertools": c.cmdDevtools, "emojitype": c.cmdEmojitype, "winnav": c.cmdWinnav, "hints": c.cmdHints, "copy": c.cmdCopy,
 		"charset": c.cmdCharset, "charset_menu": c.cmdCharsetMenu,

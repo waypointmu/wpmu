@@ -86,8 +86,8 @@ func (ep Endpoint) Alive() bool {
 
 // pairURL is the address a client should pair with.
 func pairURL(cfg Config, addr string) string {
-	if cfg.PublicURL != "" {
-		return cfg.PublicURL
+	if u := cfg.publicURL(portOf(addr)); u != "" {
+		return u
 	}
 	host, _ := os.Hostname()
 	if host == "" {
