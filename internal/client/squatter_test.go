@@ -39,7 +39,7 @@ func eventually(t *testing.T, what string, f func() bool) {
 	t.Fatalf("timed out waiting for %s", what)
 }
 
-// squatClient is a gtf client with the squatter switched on (loopback, an ephemeral port).
+// squatClient returns a client with the relay switched on (loopback, an ephemeral port).
 func squatClient(t *testing.T, extra ...string) (*Client, *vt.Screen, *fakeDialer) {
 	t.Helper()
 	c, scr, d := newTestClient(t)
@@ -192,7 +192,7 @@ func TestSquatterEndToEnd(t *testing.T) {
 	}
 	srv.Expect([]byte("look\r\n"))
 	got = readUntil(t, pc, func(l string) bool { return l == "echo:look" })
-	// an admin's /command runs in gtf's engine; the typed line is echoed (SquatClient shows what it typed through that echo) but gtf's own
+	// an admin's /command runs in gtf's engine; the typed line is echoed (a client shows what it typed through that echo) but gtf's own
 	// output for it (messages, errors, the /restart plan) is not forwarded to the devices
 	if err := pc.Send(ctx, id, "/set from_peer=hello"); err != nil {
 		t.Fatal(err)
@@ -717,7 +717,7 @@ func TestSquatterSeedSkipsTheClientsOwnText(t *testing.T) {
 	}
 }
 
-// What a device sees of a command it typed: the echo of the line (SquatClient shows what it typed through it) and nothing of gtf's own output
+// What a device sees of a command it typed: the echo of the line (a client shows what it typed through it) and nothing of gtf's own output
 // for it, neither an error nor the /restart plan, so none of it is stored in the session, replayed to the other devices or carried over a restart.
 func TestACommandADeviceTypedDoesNotForwardGtfsOutput(t *testing.T) {
 	c, scr, d := squatClient(t)

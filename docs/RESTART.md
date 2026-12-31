@@ -2,8 +2,8 @@
 
 `/restart` replaces the running wpmu with a fresh copy of its own binary (the same executable path, so a
 binary replaced on disk by an update is picked up) while every game connection stays open and the screen
-looks unchanged. The design follows squatClientDaemon's `docs/RELOAD.md` (state file, version map,
-rollback); where wpmu differs the reason is given.
+looks unchanged. The design is a state file, a version map and
+rollback.
 
 ```
 /restart          restart; refuses if some connection would end
@@ -109,9 +109,9 @@ descriptors close-on-exec; it closes each inherited socket once it has its own c
 
 ## TLS
 
-TLS sessions are carried, using squatClientDaemon's `tlsmigrate`, copied into `waypointmu/net/tlsmigrate` (a
+TLS sessions are carried, using `waypointmu/net/tlsmigrate` (a
 vendored `crypto/tls` from Go 1.24 with a small patch that exports and imports the record-layer state: traffic
-secrets or keys/IVs, sequence numbers, undecrypted and decrypted-but-unread bytes). The copy is the author's
+secrets or keys/IVs, sequence numbers, undecrypted and decrypted-but-unread bytes). It is the author's
 own GPL-3.0-or-later package plus the Go BSD-licensed vendored tree (its LICENSE/NOTICE/PATENTS are kept);
 `golang.org/x/crypto` is the one new module dependency. All `net.TLS` transports use it (a `tls.Config` it
 cannot express falls back to the standard library: such a session works but cannot be carried).
@@ -198,7 +198,7 @@ just paired. The section also records which world's connection each session mirr
 `DecodeState`s it (checks everything, a newer format is `ErrStateTooNew`, damage `ErrStateCorrupt`), `Activate`s the squatter
 and `ImportState`s before the first `Apply`, so nothing is seeded from the screens: the sessions keep their ids and numbers. A
 session whose game connection did not come through (`/restart -f`, a connection that was still being set up) is ended
-(`squatter_restarted`, still held, visible in SquatClient) and the reconnected world gets a session of its own. The paired
+(`squatter_restarted`, still held, visible to attached clients) and the reconnected world gets a session of its own. The paired
 devices and the TLS certificate are files in `squatter_dir` and are simply read again (same fingerprint, no pairing code needed);
 the settings come back with the variables, and the first `squatCheck` listens again. With `squatter_port=0` the old port is asked
 for first. A client that reconnects after a state-only restart attaches with its last sequence number and gets exactly the

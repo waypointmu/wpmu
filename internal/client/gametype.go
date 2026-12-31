@@ -19,7 +19,7 @@ import (
 // override is /worldset game_type; /gametype, gametype(), gametype_info() and wpmu.session read it.
 
 // gameTypeProbeDelay is how long after a connect line (the login, or one the player typed) the
-// version probe waits, as squatClient did; gameTypeProbeWait is how long its answer is waited for.
+// version probe waits; gameTypeProbeWait is how long its answer is waited for.
 var (
 	gameTypeProbeDelay = 3 * time.Second
 	gameTypeProbeWait  = 4 * time.Second

@@ -203,7 +203,7 @@ wired. Not built: mirrors of a session in the admin's own desktop client.
 
 ## Plain peers and `control.set`
 
-`control.set` (tf-squatterd, two axes and four presets) is retired. wpmu never changes anything because of it, and
+`control.set` (two axes and four presets) is retired. wpmu never changes anything because of it, and
 nothing we build sends it. It is still answered, for a third-party client that expects an answer: `control.get` and
 `control.set` reply with `control.state` saying `input: both` and `automation: tf`, with no error, so such a client is
 told the truth (everyone types, and wpmu's triggers run). A peer that agreed the wpmu extension also gets a `shared`

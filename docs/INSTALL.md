@@ -141,7 +141,7 @@ Settings live in `~/.wpmu/config.json` (`update_check`, `update_channel`); the l
 
 ## Releasing (maintainers)
 
-Tags follow the SquatClient daemon's convention: `v0.0.2-rel` is a final release (files and version `0.0.2`),
+Tags: `v0.0.2-rel` is a final release (files and version `0.0.2`),
 `v0.0.2-alpha1` / `-beta1` are pre-releases. Pushing such a tag runs `.github/workflows/release.yml`, which tests,
 builds every platform with `scripts/dist.sh` and publishes the tarballs plus `SHA256SUMS`.
 

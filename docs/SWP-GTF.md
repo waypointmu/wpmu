@@ -2,10 +2,10 @@
 
 > Control (sections 9 and 10) is described in [SQUATTER-CONTROL.md](SQUATTER-CONTROL.md): `/assume`, `/release`, the lock and the control records.
 
-Shared control between wpmu (WaypointMU, the squatter built into it) and SquatClient, negotiated on top of
-the protocol both already speak (SWP v1 and its tf-squatterd dialect TFSP, endpoint `/tfsp`; see the
-reference docs PROTOCOL.md, TF-RELAY.md in squatClientDaemon). Nothing here changes a byte for a
-peer that does not ask for it. Implementation: `internal/squatter/ext_gtf.go`, `naws.go`, `worlds_x.go`;
+Shared control between a wpmu relay and a client, negotiated on top of SWP v1 (TFSP dialect, kind
+`tf-squatterd`, endpoint `/tfsp`). Nothing here changes a byte for a peer that does not ask for it. WaypointMU
+apps and `wpmu /attach` do not ask for it today; they attach with `ext.head`.
+Implementation: `internal/squatter/ext_gtf.go`, `naws.go`, `worlds_x.go`;
 behaviour for owners: docs/RELAY.md.
 
 Key words MUST/SHOULD are meant literally for implementers of the peer side.
@@ -75,7 +75,7 @@ speak 1; the server answers with the highest version both support.
 
 ### 2.2 Simple form: `offer` / `negotiated`
 
-SquatClient's current placeholder is a flat list. wpmu accepts it as an alias (and answers both forms
+A flat list is also accepted as an alias (and answers both forms
 when `ext.gtf` is absent but `offer` is present):
 
 ```json
@@ -268,13 +268,13 @@ Reserved so that the negotiation and the namespace need no change later.
 * Feature flag `macros`; message family `macro.*` (`macro.list`, `macro.put`, `macro.delete`,
   `macro.changed`, `macro.get`), error `policy_denied`.
 * A macro definition (`/def` with its trigger, hook, gag, hilite or substitution options; variables the
-  user marks shared) is replicated between SquatClient and wpmu. Each carries a **scope**: `both` (default),
-  `local` (runs only in SquatClient: notifications, sounds, GUI scripts) or `remote` (runs only in wpmu).
-* **Exactly-once rule.** A `both` macro is *known* on both ends, so it works whether SquatClient is attached
+  user marks shared) is replicated between the client and wpmu. Each carries a **scope**: `both` (default),
+  `local` (runs only in the client: notifications, sounds, GUI scripts) or `remote` (runs only in wpmu).
+* **Exactly-once rule.** A `both` macro is *known* on both ends, so it works whether the client is attached
   to wpmu or connected straight to a game, but it *executes* on exactly one side: the side that owns the game
-  connection. While SquatClient is attached to wpmu that is wpmu; a trigger that sends text or echoes
-  therefore never fires twice. When SquatClient owns the connection it is SquatClient. `local` macros run
-  in SquatClient only and `remote` ones in wpmu only, regardless. The executing side is decided per
+  connection. While the client is attached to wpmu that is wpmu; a trigger that sends text or echoes
+  therefore never fires twice. When the client owns the connection it is the client. `local` macros run
+  in the client only and `remote` ones in wpmu only, regardless. The executing side is decided per
   connection, not per macro, and a client is told (in `gtf.presence`-like fashion) which side executes.
 * Versioning and conflicts reuse section 8: a macro has a `rev`; `macro.put` carries `baseRev`; a stale put
   is `conflict` with the current definition in `data.current`; deletions and renames follow `world.*`;
@@ -286,7 +286,7 @@ Reserved so that the negotiation and the namespace need no change later.
 ## 11. Next: layouts, panels and canvases for native widgets (sketch, not implemented)
 
 wpmu has layouts, panels and canvases (`/panel`, `/canvas`, `/layout`), drawn by its terminal UI. So that
-SquatClient can render native widgets instead of cells, stream the definition and the data it binds to,
+a client can render native widgets instead of cells, stream the definition and the data it binds to,
 not pixels:
 
 ```json
@@ -304,7 +304,7 @@ text with `{bar ...}`, `{gmcp:...}` placeholders) or maps `kind` to a native wid
 truth. Feature flag `layouts`. Macro/script sync is section 10; script upload keeps using `tf.exec` with
 `/load` (admin, under the execution policy).
 
-## 12. Checklist for SquatClient
+## 12. Checklist for a client
 
 1. Announce `ext.gtf` (or `offer:["gtf"]`) in hello; read `ext.gtf.features` from the welcome; use only agreed features.
 2. Echo lines: show `author`. Keep working when it is absent.

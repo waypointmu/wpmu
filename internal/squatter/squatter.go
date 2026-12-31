@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Rick Bird
 
-// Package squatter makes gtf act as a "squatter" (a session holder that SquatClient
-// pairs with) and as the "tf bridge": the listener, TLS identity, pairing and the SWP/TFSP
-// wire protocol run inside the gtf process and talk to gtf's sessions through the Host
-// interface. There is no helper process and no local IPC; every call into gtf is posted to
+// Package squatter is wpmu's relay (/relay): the listener, TLS identity, pairing and the
+// SWP/TFSP wire protocol run inside the wpmu process and talk to its sessions through the Host
+// interface. There is no helper process and no local IPC; every call into wpmu is posted to
 // the engine goroutine by the Host.
 //
-// The wire-level packages next to this one (wire, auth, tlsutil, proto, scrollback) are
-// copies of the reference implementation (github.com/itsnotyoutoday/squatClientDaemon,
-// same author and licence); this package is the gtf-specific part. It imports no gtf
-// package and no engine: internal/client wires it up.
+// The wire-level packages (wire, auth, tlsutil, proto, scrollback) are in
+// github.com/waypointmu/waypointmu/swp; this package is the wpmu-specific part. It imports no
+// wpmu package and no engine: internal/client wires it up.
 //
 // Threading: Apply, Stop, the session taps (Line, SessionOpened, ...) and the command
 // helpers are called on the engine goroutine. The wire.Backend methods run on network

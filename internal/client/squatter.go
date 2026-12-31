@@ -3,8 +3,8 @@
 
 package client
 
-// squatter.go connects internal/relay (the squatter daemon and tf bridge that SquatClient
-// pairs with) to the client: it reads the squatter_* variables, implements squatter.Host on
+// squatter.go connects internal/squatter (the relay that other clients pair with) to this
+// client: it reads the squatter_* variables, implements squatter.Host on
 // top of the client's Sessions, mirrors every world screen to the squatter through
 // ui.Screen.Tap, and defines /relay and /pair. Everything here runs on the engine
 // goroutine, except Host.Do/Post which are the doors the network goroutines use.
@@ -1104,7 +1104,7 @@ func (c *Client) squatWho() {
 	c.controlWho() // who controls each session (control.go)
 }
 
-// cmdPair creates a one-time pairing code and prints it the way `squatterd pair` does. The code is a
+// cmdPair creates a one-time pairing code and prints it. The code is a
 // secret: it is shown only to whoever ran the command (not recorded in history, logs or scrollback).
 func (c *Client) cmdPair(_ *tfe.Interp, args string) tfe.Value {
 	// a code lets another device in: the player's alone (or their startup files' and -c, which is

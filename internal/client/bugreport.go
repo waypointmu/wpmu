@@ -37,7 +37,7 @@ const bugErrorsMax = 50
 const bugNoScreenshot = "Screenshot: not available in wpmu (a terminal program cannot capture its terminal's window). " +
 	"Use your terminal's or system's screenshot and add it to the issue, or copy the screen as text."
 
-// The private route for a report that should not be public, as squatClient offered it.
+// The private route for a report that should not be public.
 const (
 	contactName = "Nveid"
 	contactHost = "startrekkin.net"

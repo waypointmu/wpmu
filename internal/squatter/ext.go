@@ -13,7 +13,7 @@ import (
 	"github.com/waypointmu/waypointmu/swp/wire"
 )
 
-// HandleExt implements the tf-squatterd (TFSP) extension messages that make sense inside gtf:
+// HandleExt implements the TFSP (kind "tf-squatterd") extension messages that make sense inside gtf:
 // control.get/set, world.list, gmcp.send, msdp.send, state.get and tf.exec. world.put/delete/rename
 // and tf.script.* are not supported (use tf.exec with /addworld, /load); they answer an error.
 func (b *backend) HandleExt(p wire.Peer, t, reqID string, raw []byte) (bool, error) {

@@ -6,8 +6,7 @@
 // running binary and its library directory. It does no network I/O of its own:
 // the HTTP client is injected (Client.HTTP) so tests use httptest.
 //
-// The design follows squatterd's self-update (same release convention: tags
-// vX.Y.Z-rel are final, vX.Y.Z-alphaN / -betaN are pre-releases), with one
-// difference: a wpmu release ships a binary AND a library directory, which are
+// Release convention: tags vX.Y.Z-rel are final, vX.Y.Z-alphaN / -betaN are
+// pre-releases. A wpmu release ships a binary and a library directory, which are
 // replaced together.
 package update

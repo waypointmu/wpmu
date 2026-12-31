@@ -3,8 +3,7 @@
 WaypointMU (binary `wpmu`) is a terminal MU* client that is compatible with TinyFugue (tf); it is its own program, not TinyFugue. It is
 **only the client**: the TinyFugue-compatible scripting language and its state live in the shared
 engine module [`github.com/waypointmu/gtfparser`](https://github.com/waypointmu/gtfparser),
-which this repository consumes as an ordinary pinned dependency (the same
-engine that backs SquatClient). The client attaches to the engine only through
+which this repository consumes as an ordinary pinned dependency. The client attaches to the engine only through
 its public extension points.
 
 ## Directory layout (enforced)
@@ -36,7 +35,7 @@ internal/ui/vt       small VT100/ANSI screen model used by tests (and by scripts
 internal/readerfilter the speech filter for reader mode: pure plain-text rules over one line (off, plain, summary)
 internal/update/     self-update: GitHub releases lookup, checksums, atomic replacement of the binary and
                      library directory, install record (used by /update and wpmu --update)
-internal/squatter/   squatter daemon + tf bridge built into wpmu (SquatClient pairs with it); the wpmu-specific
+internal/squatter/   the relay built into wpmu (/relay); the wpmu-specific
                      glue only: the protocol packages (wire/auth/proto/scrollback/tlsutil) are
                      github.com/waypointmu/waypointmu/swp/...; imports nothing from wpmu; only
                      internal/client imports it (docs/RELAY.md)
@@ -195,9 +194,9 @@ line state / TLS session export, panels), rehearses the restore in a probe child
 only then execs; any failure before the exec rolls everything back. `Client.RestartPlan` and
 `Client.Restart(force)` are the Go API (used by `/restart` and by whatever updates the binary);
 `RegisterRestartSection` lets other components carry their own descriptors and state.
-## Squatter (remote clients)
+## The relay (remote clients)
 
-`squatter=on` makes wpmu serve SquatClient from inside the process (docs/RELAY.md). The listener and
+`squatter=on` (`/relay on`) makes wpmu serve remote clients from inside the process (docs/RELAY.md). The listener and
 the wire protocol run on their own goroutines; they never touch the interpreter: the squatter calls the
 `squatter.Host` interface, implemented in `internal/client/squatter.go`, whose `Do`/`Post` run closures on
 the loop. The other direction is the tap: every line added to a world's `ui.Screen`

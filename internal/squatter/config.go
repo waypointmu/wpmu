@@ -57,7 +57,7 @@ var ConfigVars = []string{VarEnabled, VarPort, VarBind, VarName, VarDir, VarKind
 
 // Defaults.
 const (
-	DefaultPort        = 10328     // tf-squatterd's port; squatterd itself uses 10327
+	DefaultPort        = 10328     // the relay's usual port
 	DefaultBind        = "0.0.0.0" // every interface: the public address, a VPN (Tailscale) address and the LAN; plain ws:// (squatter_tls=off) defaults to loopback
 	DefaultScrollback  = 20000
 	DefaultMaxClients  = 8
@@ -76,8 +76,8 @@ const (
 
 // Server kinds (squatter_kind).
 const (
-	KindTF  = "tf"  // announce "tf-squatterd" on /tfsp: SquatClient treats gtf as a TinyFugue bridge
-	KindSWP = "swp" // announce plain squatterd on /swp
+	KindTF  = "tf"  // announce "tf-squatterd" on /tfsp, with the control, world and command features
+	KindSWP = "swp" // announce "squatterd" on /swp, sessions only
 )
 
 // Config is the effective configuration, read from the variables.

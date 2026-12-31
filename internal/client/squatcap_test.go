@@ -10,7 +10,7 @@ import (
 	"github.com/waypointmu/waypointmu/tfe"
 )
 
-// SquatClient's quiet commands reach gtf when both are logged in as the same
+// The object editor's quiet commands reach gtf when both are logged in as the same
 // character; gtf/squatcap.tf hides the markers and what lies between them.
 func TestSquatcapGag(t *testing.T) {
 	c, scr, d := newTestClient(t)

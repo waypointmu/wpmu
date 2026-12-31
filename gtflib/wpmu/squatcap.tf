@@ -1,6 +1,6 @@
-;;;; wpmu squatcap: hide the game's answers to SquatClient's behind-the-scenes commands.
+;;;; wpmu squatcap: hide the game's answers to the object editor's behind-the-scenes commands.
 ;;;;
-;;;; SquatClient's object editor (and its other quiet reads) send commands like
+;;;; The object editor (and other quiet reads) on a client send commands like
 ;;;; `think SQUATCAP-<token>-BEGIN', `&ATTR #12=...', `think SQUATCAP-<token>-END'. When wpmu
 ;;;; is logged in as the same character, the game sends those answers to every connection, so
 ;;;; wpmu sees them too. These triggers gag the marker lines and everything between a BEGIN and

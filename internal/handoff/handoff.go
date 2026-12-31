@@ -7,7 +7,7 @@
 // flag, a list saying which inherited descriptor belongs to which section and
 // item, and a checksum. What a section contains is its owner's business.
 //
-// The rules are those of squatClientDaemon's docs/RELOAD.md ("version map"):
+// The rules of the version map:
 //
 //  1. Reading older state always works: a section carries the version it was
 //     written with and its reader migrates it.
