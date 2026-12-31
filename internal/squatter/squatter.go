@@ -796,6 +796,9 @@ func (s *Squatter) StatusLines() []string {
 		if cfg.Address != "" {
 			out = append(out, "  address:     "+cfg.publicURL(portOf(s.Addr())))
 		}
+		if cfg.publicURL(portOf(s.Addr())) == "" {
+			out = append(out, "  web client:  cannot pair until /relay address <host[:port]> names this relay")
+		}
 		out = append(out, fmt.Sprintf("  clients:     %d connected, %d sessions", s.NumPeers(), s.NumSessions()))
 	}
 	return out

@@ -143,7 +143,7 @@ A relay on a wpmu signed in to Waypoint Online, with a relay passphrase set, is 
 
 **Stopping.** `/relay passphrase off`, `/online disconnect`, `/online logout` and `/relay off` stop pairing from the account and unlist the relay. Devices already paired, and their connections, stay: `/relay list`, `/relay unpair <name>`. A new passphrase also keeps paired devices.
 
-**Browsers (the web client)** connect only with a certificate they trust for the name in `/relay address`. Either:
+**Browsers (the web client)** need `/relay address` (or `squatter_public_url`), even on a LAN, and connect only with a certificate they trust for that name. Without the address they cannot pair; `/relay` and `/online status` say so. For the certificate, either:
 
 1. `/relay cert chain.pem key.pem`. It is shown only to a client that asks for that name (SNI) with ALPN, as browsers do; apps keep being shown the relay's own certificate, so their pins hold. Renewed files are read again. The relay says at once if a browser would refuse it.
 2. A TLS proxy in front (Caddy, nginx, `tailscale serve`) and only `/relay address`. The proxy must pass the WebSocket upgrade on `/tfsp`; set `squatter_trusted_proxies`, or the guess limit counts every device as the proxy.

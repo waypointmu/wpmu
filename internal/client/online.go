@@ -222,11 +222,15 @@ func (c *Client) accountRelayLines() []string {
 	} else {
 		out = append(out, "  this relay: listed as \""+l.Name+"\"")
 	}
+	named := c.sq.sq.Config().Address != "" || c.sq.sq.Config().PublicURL != ""
 	if len(l.Addresses) > 0 {
 		out = append(out, "  address published: "+strings.Join(l.Addresses, ", "))
-		if c.sq.sq.Config().Address == "" && c.sq.sq.Config().PublicURL == "" {
+		if !named {
 			out = append(out, "    (private addresses of this computer only; /relay address <host[:port]> names one that reaches it from anywhere)")
 		}
+	}
+	if !named {
+		out = append(out, "  web client: cannot pair until /relay address <host[:port]> names this relay (with a certificate browsers trust)")
 	}
 	return out
 }
