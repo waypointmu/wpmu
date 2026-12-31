@@ -31,6 +31,5 @@ the diff, commit and push.
 
 ## TinyFugue's manual
 
-`/help` does not use TinyFugue's manual (`tf-help` in the tf-lib library). The only text it takes from that library is TinyFugue's original
-copyright notice, which `/help copyright` prints after wpmu's own, because tf-lib is TinyFugue's library. Never copy or paraphrase the
+`/help` does not use TinyFugue's manual, and wpmu takes no text from TinyFugue's library. Never copy or paraphrase the
 manual into a topic.

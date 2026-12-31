@@ -2,7 +2,7 @@
 
 WaypointMU (binary `wpmu`) is a terminal MU* client that is compatible with TinyFugue (tf); it is its own program, not TinyFugue. It is
 **only the client**: the TinyFugue-compatible scripting language and its state live in the shared
-engine module [`github.com/waypointmu/gtfparser`](https://github.com/waypointmu/gtfparser),
+engine module [`github.com/waypointmu/gtfparser2`](https://github.com/waypointmu/gtfparser2),
 which this repository consumes as an ordinary pinned dependency. The client attaches to the engine only through
 its public extension points.
 
@@ -53,16 +53,16 @@ internal/keyname/    names of the byte sequences a terminal sends for a key
 internal/raster/     vector sprites into pixels and terminal cells (the experimental /sprite; untrusted input)
 internal/layout/     panel/layout system: templates, bindings, widgets, layout engine -> cell grids
 help/                wpmu's own help topics (topics/), merged with WaypointMU's shared help (the github.com/waypointmu/waypointmu/help module: the topics, renderer, search and wiki writer); see help/README.md
-gtflib/              wpmu-only scripts (wpmu-lib) loaded on top of the TinyFugue library; plain files, not compiled in (gtflib/wpmu/layout.tf, gtflib/wpmu/layouts/*.layout)
-testdata/libs/       the pinned copy of the signed tf-lib release, for tests, the compatibility gate and release archives
+gtflib/              wpmu-only scripts (wpmu-lib) loaded on top of the standard library (gtflib); plain files, not compiled in (gtflib/wpmu/layout.tf, gtflib/wpmu/layouts/*.layout)
+testdata/libs/       pinned copies of signed releases, for tests and the compatibility gate (tf-lib there is only compared with, never shipped)
 docs/                this file, PROTOCOLS.md, LAYOUTS.md, COMMAND-STATUS.md
 scripts/             compare_tf.py (screen diff vs real tf), e2e_evennia.py, env.sh
 ```
 
-TinyFugue's unmodified standard library and manual (`lib/tf/*.tf`: stdlib.tf, kbbind.tf, tfstatus.tf,
-tf-help, ..., copyright their authors, notices intact) are the `tf-lib` library from waypointmu-libs: never compiled into
-the binary (ruling R6), found on disk as internal/client/libs.go describes; `gtflib/wpmu/` holds only what is new
-in wpmu and is loaded on top of it.
+The standard library is `gtflib`, gtfparser2's own: it comes with the program (waypointmu `tfe/gtflib`) and is
+written under the data folder at start. TinyFugue's library (`tf-lib`) and `cairn-tf` are not used. The other
+libraries (`cairn-gtf`, `help`) are signed releases, never compiled into the binary (ruling R6), found on disk as
+internal/client/libs.go describes; `gtflib/wpmu/` holds only what is new in wpmu and is loaded on top.
 
 ### Allowed imports
 

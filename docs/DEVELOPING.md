@@ -16,9 +16,9 @@ doc 18), links no recognizer, and `/speech` says so.
 wpmu imports the shared engine module github.com/waypointmu/waypointmu (its connection stack is
 `waypointmu/net`) at a tagged release. To change both at once, use a `go.work` listing both checkouts.
 
-The scripting engine is a separate module, [gtfparser](https://github.com/waypointmu/gtfparser), pulled in as a
+The scripting engine is a separate module, [gtfparser2](https://github.com/waypointmu/gtfparser2), pulled in as a
 normal dependency (pinned in `go.mod`). To work on both repositories at once, a git-ignored `go.work`
-(`use ( . ../gtfparser )` with a sibling checkout) gives one compile with engine edits seen immediately. Any change
+(`use ( . ../gtfparser2 )` with a sibling checkout) gives one compile with engine edits seen immediately. Any change
 the client needs in the scripting engine is made in the engine repository, not here.
 
 

@@ -16,8 +16,7 @@ import (
 )
 
 // helpData holds what /help reads: the help package (the "help" library, a signed release), wpmu's own topics included; nothing of
-// the help is compiled in. TinyFugue's manual is not consulted
-// notice, shown by /help copyright after wpmu's own, because that library is TinyFugue's.
+// the help is compiled in. TinyFugue's manual is not consulted.
 type helpData struct {
 	ix  *wpmuhelp.Index
 	dir string // the help package it was read from

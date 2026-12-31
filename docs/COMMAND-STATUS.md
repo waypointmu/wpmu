@@ -14,9 +14,9 @@ pager, ...).
 | `/log /recall /recordline /limit /relimit /unlimit` | working (engine) | client feeds `RecordWorldLine`; `/limit` redraws through `LimitHost.Redraw` |
 | `/more /visual /scroll`, wrapping (`wrap wrapsize wrapspace wrappunct`), `isize`, `status_height` | working | variables are read from the engine each repaint; wrapping reproduces tf's Unicode line breaking |
 | `/status_add /status_rm /status_edit /status_clear /status_defaults` | working (engine) | client draws `StatusRows` (field attributes on values only) |
-| `/dokey /bind /unbind /input /kb*()` | working (engine) | keys come from `lib/tf/kbbind.tf` unmodified |
+| `/dokey /bind /unbind /input /kb*()` | working (engine) | keys come from gtflib's `kbbind.tf` (`kb-tf.tf` gives TinyFugue's) |
 | `/beep /localecho /suspend` | working | `/suspend` stops the process (SIGTSTP) and re-enters raw mode; server `WILL ECHO` hides input via `SetLocalEcho` |
-| `/help` | working | `tf-help` from the shared tf library, shown through `HelpHost` |
+| `/help` | working | the `help` package's topics, shown through `HelpHost` |
 | `/sh /quote /lcd /load /save /edit /def /hook /trigger ...` | engine | not client specific |
 | `/quit /exit /restrict` | working | |
 | `/watchdog /watchname` | engine | |

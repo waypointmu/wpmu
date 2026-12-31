@@ -43,11 +43,13 @@ install is left alone. `--uninstall` removes the program and library (never `~/.
 
 A release tarball unpacks to `wpmu-VERSION-os-arch/` with `bin/wpmu`, `bin/gtf` (a symlink to `wpmu`, the
 program's name from before the rename), `lib/wpmu/`, `install.sh`, `README.md`, `LICENSE`.
-Libraries are never compiled into the binary (waypointmu ruling R6). The TinyFugue library, wpmu's TF library, the help
-and the optional script libraries come from the signed WaypointMU package repository
-([waypointmu-packages](https://github.com/waypointmu/waypointmu-packages)) into `~/.wpmu/pkgs`. The installer offers to
-download them (`--no-fetch-libs` skips that); otherwise wpmu offers at its first start. `wpmu --fetch-libs [--yes]` does
-the same from the command line, and `wpmu --headless` refuses to start without `tf-lib`.
+The standard library, `gtflib`, comes with the program and is all wpmu needs to run; TinyFugue's library is not used
+and nothing downloads it. The other libraries (`cairn-gtf`, WaypointMU's library; the help; optional script
+libraries) are never compiled into the binary (waypointmu ruling R6): they come from the signed WaypointMU package
+repository ([waypointmu-packages](https://github.com/waypointmu/waypointmu-packages)) into `~/.wpmu/pkgs`. The
+installer offers to download them (`--no-fetch-libs` skips that); otherwise wpmu offers at its first start, and
+`wpmu --fetch-libs [--yes]` does the same from the command line. Without them wpmu still starts, `--headless`
+included, with no help pages and without WaypointMU's additions.
 
 ### Upgrading from gtf
 
@@ -63,7 +65,7 @@ and TinyFugue's files (`~/.tfrc`, `~/tiny.world`) are as they were.
 - **wpmu's own scripts** are one copy that matches the program's version: `$WPMU_LIBDIR`, or the folder beside the
   program (`../lib/wpmu`, marked by its `VERSION` or `install.json` file), then `~/.wpmu/lib/wpmu`, `~/lib/wpmu`,
   `/usr/local/lib/wpmu`, `/usr/lib/wpmu`. A folder that says it is another version is skipped.
-- **Signed packages** (`tf-lib`, `cairn-tf`, `help`, the desktop client's object editor, and others) are in
+- **Signed packages** (`cairn-gtf`, `help`, the desktop client's object editor, and others) are in
   `<folder>/pkgs/<name>/<version>/`, with `<folder>/packages.json` beside `pkgs/`: the index of what is installed there and
   what each package is for (its signed manifest, its platforms, who signed it). The folders are `~/.wpmu`,
   `/usr/local/share/waypointmu` and `/usr/share/waypointmu`. Each program uses only the packages that name it: wpmu the
@@ -80,8 +82,8 @@ and TinyFugue's files (`~/.tfrc`, `~/tiny.world`) are as they were.
 - **Update** of a root-owned wpmu asks before it elevates (pkexec on a desktop, sudo in a terminal) and only then.
 
 Put your own startup commands in `~/.tfrc` (wpmu also reads `~/tfrc`, `./.tfrc` and `./tfrc`; the file name is TinyFugue's), and
-anything meant for every user of a global install in `<libdir>/tf/local.tf`, the file the library loads (it survives updates and
-reinstalls; a `local.tf` at the top of `<libdir>` is kept too).
+anything meant for every user of a machine in `/etc/wpmu/common.rc` or `/etc/wpmu/tui.rc`. The standard library also
+loads a `local.tf` of your own from its folder, `~/.wpmu/shipped/gtflib/` (or the `-L` folder); updates keep it.
 
 ### Debian/Ubuntu and RedHat/Fedora packages
 

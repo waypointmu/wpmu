@@ -27,7 +27,7 @@
 # /restart (or /update -y -r) swaps to the new version without dropping your connections.
 # Re-running this script also upgrades (an up-to-date install is left alone).
 #
-# The libraries (the TinyFugue library, the help, wpmu's TF library) come from the signed WaypointMU
+# The libraries (cairn-gtf, the help) come from the signed WaypointMU
 # package repository into ~/.wpmu/libs: this script offers to fetch them, and wpmu offers at first start.
 #
 # Upgrading from gtf, the name before wpmu: its program and its library (PREFIX/lib/gtf) are removed once
@@ -368,7 +368,7 @@ case ":$PATH:" in
 esac
 # --- the standard libraries (for the user installing; others are offered them at their first start) ---------
 if [ "$scope" = user ] && "$bindir/wpmu" --help 2>&1 | grep -q -- '--fetch-libs'; then
-  if [ -z "$want_libs" ]; then yesno "Download the standard libraries now (TinyFugue library, help, wpmu's TF library)?" y; want_libs="$ANS"; fi
+  if [ -z "$want_libs" ]; then yesno "Download the libraries now (cairn-gtf, help)?" y; want_libs="$ANS"; fi
   if [ "$want_libs" = y ]; then
     "$bindir/wpmu" --fetch-libs --yes || say "The libraries could not be downloaded now; wpmu offers them again when it starts."
   fi

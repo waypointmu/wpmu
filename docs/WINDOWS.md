@@ -35,7 +35,7 @@ amd64 and arm64. This page records how, what differs from Unix, and what has bee
 | world list | `~/.wpmu/worlds.tf` (`~/tiny.world` while that exists alone) | `%APPDATA%\WaypointMU\worlds.tf`, written with `/` separators in `WORLDFILE` |
 | logs | `/log` paths as given; `--headless` in `<data>/logs` | the same |
 | libraries | release archive's `lib/wpmu`, or `<data>/libs` | the zip's `lib\wpmu` (with `install.json`), or `%APPDATA%\WaypointMU\libs` |
-| start-up library | cairn-tf in the libraries (`stdlib.wpmu-tui.tf` is loaded first) | the same, under `%APPDATA%\WaypointMU\libs\cairn-tf` |
+| start-up library | `gtflib` (comes with the program), then `cairn-gtf` from the libraries when installed | the same |
 | decisions (ledger) | `~/.wpmu/state.json` (lock file `state.json.lock`) | `%APPDATA%\WaypointMU\state.json`; the lock is a file created exclusively, so it works the same on Windows |
 | installer | `install.sh` | none: the zip (below) |
 | self-update | replaces binary and library | reports the new version; installing in place returns `update.ErrWindows` (a running .exe cannot be replaced yet) |
@@ -47,7 +47,7 @@ amd64 and arm64. This page records how, what differs from Unix, and what has bee
 `scripts/dist.sh VERSION windows amd64|arm64` (also `scripts/package.sh --windows VERSION GOARCH`,
 `make dist-windows`, and `make dist-all`) writes `dist/wpmu-VERSION-windows-<arch>.zip`:
 `bin\wpmu.exe`, `lib\wpmu\` with wpmu's own scripts, `share\waypointmu\libs\` with the signed base libraries
-(tf-lib, cairn-tf, help; the first start installs them, nothing is compiled in), `lib\wpmu\install.json`,
+(cairn-gtf, help; the first start installs them, nothing is compiled in), `lib\wpmu\install.json`,
 `README.md`, `LICENSE`.
 `SHA256SUMS` lists the zips too.
 

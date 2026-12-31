@@ -15,13 +15,13 @@ waypoint between you and the game, holding the connection and relaying you to it
 
 ### 1. Feels like TinyFugue, runs its scripts
 
-- **Full scripting compatibility.** It reads and runs TinyFugue scripts and library files. The screen is laid
-  out like TinyFugue's (output window, status line, input window), the default key bindings are the same
-  (TinyFugue's own `kbbind.tf` runs unmodified), and TinyFugue's commands, macros, triggers, hooks and
-  functions work as they do there. TinyFugue's standard library is used unmodified. The scripting engine is
-  the separate [gtfparser](https://github.com/waypointmu/gtfparser) module.
+- **Scripting compatibility.** It reads and runs TinyFugue scripts. The screen is laid out like TinyFugue's
+  (output window, status line, input window), and TinyFugue's commands, macros, triggers, hooks and functions
+  work as they do there. The default keys are modern ones; `/require kb-tf.tf` gives TinyFugue's. TinyFugue's
+  own library is not used: the engine and its standard library, `gtflib`, are the separate
+  [gtfparser2](https://github.com/waypointmu/gtfparser2) module and come with the program.
 - **One engine family.** wpmu uses the same engine modules as the WaypointMU Client
-  ([waypointmu](https://github.com/waypointmu/waypointmu) for connections, packages and GMCP+, gtfparser for
+  ([waypointmu](https://github.com/waypointmu/waypointmu) for connections, packages and GMCP+, gtfparser2 for
   scripting), so what a game sends and what a package does is the same in wpmu and in the desktop client, and
   the two can work together through a relay (below).
 - **Modern connections.** Telnet with GMCP, MSDP, MSSP, MCCP2, NAWS, TTYPE/MTTS, CHARSET, EOR/GA and TLS.
