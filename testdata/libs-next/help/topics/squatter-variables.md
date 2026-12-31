@@ -18,7 +18,7 @@ The relay used to be called the squatter, so its settings keep the name `squatte
 | `squatter_dir` | ~/.wpmu/squatter | certificate, paired devices, pairing codes |
 | `squatter_tls` | on | off = plain ws:// (loopback only) |
 | `squatter_cert`, `squatter_key` | unset | your own certificate and key (both or neither) |
-| `squatter_kind` | tf | tf = a TinyFugue-style squatter on /tfsp (the WaypointMU Client enables control, worlds and exec); swp = a plain squatter on /swp, sessions only |
+| `squatter_kind` | tf | only `tf` is supported: the relay serves WaypointMU apps and `/attach` on /tfsp |
 | `squatter_scrollback` | 20000 | entries kept per session for replay |
 | `squatter_max_clients` | 8 | simultaneous clients |
 | `squatter_max_sessions` | 32 | sessions held (oldest ended ones go first) |

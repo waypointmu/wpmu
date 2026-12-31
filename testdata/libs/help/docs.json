@@ -600,6 +600,19 @@
       ]
     },
     {
+      "name": "cmd-internal",
+      "title": "Internal commands",
+      "file": "topics/cmd-internal.md",
+      "section": "Commands",
+      "order": 100,
+      "keywords": [
+        "internal commands",
+        "/loadcall",
+        "/tfe_capture",
+        "/~yield_to_host"
+      ]
+    },
+    {
       "name": "cmd-interop",
       "title": "/interop",
       "file": "topics/cmd-interop.md",
@@ -880,6 +893,19 @@
       "order": 100,
       "keywords": [
         "/ondone"
+      ]
+    },
+    {
+      "name": "cmd-online",
+      "title": "The /online command",
+      "file": "topics/cmd-online.md",
+      "section": "Commands",
+      "order": 101,
+      "keywords": [
+        "/online",
+        "online",
+        "waypoint online",
+        "account relays"
       ]
     },
     {

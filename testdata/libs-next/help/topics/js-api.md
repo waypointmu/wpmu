@@ -145,7 +145,7 @@ See [[Security and permissions]].
 
 ## Not available yet
 
-`wpmu.commands.add`, `wpmu.head.on`, `wpmu.pkg.asset`, `wpmu.pkg.info`, `wpmu.session.send` and `wpmu.ui.notice` exist so scripts can test for them, but calling one throws an error. (To send to a world from a script, use `wpmu.sessions.send`.)
+`wpmu.commands.add`, `wpmu.head.on`, `wpmu.pkg.asset`, `wpmu.pkg.info`, `wpmu.session.send` and `wpmu.ui.notice` exist so scripts can test for them, but calling one throws an error. (To send a line from your own script or `/js`, use `wpmu.send(text)` or `wpmu.send(text, world)`; a package cannot call it.)
 
 ## More calls
 

@@ -17,10 +17,11 @@ The latest changes to the clients and to this help. [[client]] describes the cli
 * New for scripts: [[Lists, maps and containers]], [[/try]], [[/async and /await]], [[/on and /emit]], [[/foreach]], [[/ref]],
   [[Script security]] (jails and ranks), and breakpoints for TF macros in the Developer Tools.
 * Gone: `/rwho`, `/finger`, `/spell_line`, `/signal`, saved histories by script.
-* **Upgrading a script that loads old tf-lib files.** These have no replacement, and `/require` or `/load` of one now says
-  "No such file or directory": `changes.tf`, `color.tf`, `cylon.tf`, `factoral.tf`, `finger.tf`, `hanoi.tf`, `kb-old.tf`,
-  `kb-os2.tf`, `kb_badterm.tf`, `kbstack.tf`, `local-eg.tf`, `rwho.tf`, `self.tf`, `spc-page.tf`, `spell.tf`, `testcolor.tf`.
-  Remove those lines. `psh.tf` is gone too, but `/psh` itself is now always there: remove the `/require psh.tf`.
+* **Upgrading a script that loads old tf-lib files.** These have no replacement: `changes.tf`, `color.tf`, `cylon.tf`,
+  `factoral.tf`, `finger.tf`, `hanoi.tf`, `kb-old.tf`, `kb-os2.tf`, `kb_badterm.tf`, `kbstack.tf`, `local-eg.tf`, `rwho.tf`,
+  `self.tf`, `spc-page.tf`, `spell.tf`, `testcolor.tf`. Remove the lines that load them (`color.tf` alone still loads
+  without a word: the engine has the colours). wpmu also says so when a script asks for one. `psh.tf` is gone too, but
+  `/psh` itself is now always there: remove the `/require psh.tf`.
 * The start-up hook is `GTF_BOOT_DONE` and the variable `gtf_front`; the earlier `WPMU_BOOT_DONE` and `wpmu_front` still work.
 
 ## The help

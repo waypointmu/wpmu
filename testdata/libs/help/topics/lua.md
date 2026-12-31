@@ -97,10 +97,6 @@ Every call into a script (a trigger, a handler, a timer tick, loading a file) ru
 
 In wpmu a world can run Mudlet's Lua library instead of the plain `wpmu` API, so scripts and packages written for Mudlet work there. See [[Mudlet compatibility]].
 
-## The old name
-
-Scripts written for the earlier squat clients used a table called `squat`. It is still there as another name for `wpmu`, but it is deprecated: change your scripts to `wpmu`, because `squat` will be removed in a later release.
-
 ## See also
 
 [[The Lua API]], [[/lua]], [[JavaScript scripting]], [[Mudlet compatibility]], [[Storing data]], [[Security and permissions]].

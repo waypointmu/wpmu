@@ -15,9 +15,12 @@ only: tui
 /restart -n       only say what would be carried and what would end
 /restart -f       restart anyway; what cannot be
                   carried is reconnected
+/restart --full   start from scratch: keep nothing
 ```
 
 `/reboot`, TinyFugue's name for it, does the same (`-y` is accepted and changes nothing).
+
+`/restart --full` is a complete fresh start, as if you had quit and started wpmu again with the same options: no connection, typed macro, variable, timer, jail or screen is carried over, and your startup files run again. With a game connected it refuses; `/restart --full -f` closes the connections and restarts. It deletes and changes none of your files (worlds, settings, scripts, logs).
 
 `/update -y -r` installs a new version and restarts into it in one step — [[Updating wpmu]].
 

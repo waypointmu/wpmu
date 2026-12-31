@@ -15,7 +15,8 @@ The relay used to be called the squatter. The command is now `/relay`, but its s
 
 ```
 /relay on             start it; it says which address it listens on
-/relay pair           print a one-time pairing code (add a role or a time: /relay pair viewer 30m)
+/relay pair           print a one-time pairing code
+/relay pair viewer 30m  the same, with a role and a time
 ```
 
 Then pair from the other display with this machine's address, port 10328 and the code, and check that the fingerprint it shows is the one wpmu printed. The same steps, in detail: [[Relay quick start]].

@@ -9,8 +9,8 @@
   "files": [
     {
       "path": "docs.json",
-      "sha256": "f62b2f0d4a9ef63c6c21c62fd069cd1c81a828a9c2e0087a4a2cd316295f14f3",
-      "size": 81158
+      "sha256": "a3dccbea5ec1f2a04e14c4738b3fdf59b9f2c9caa08b020194510f50d5f2f03b",
+      "size": 81737
     },
     {
       "path": "tf-manual-topics.txt",
@@ -263,6 +263,11 @@
       "size": 1075
     },
     {
+      "path": "topics/cmd-internal.md",
+      "sha256": "a1053c6f0d71b6f955bb8eb5fb2e242ef80deb2a919426f45b052cd95015c1d2",
+      "size": 826
+    },
+    {
       "path": "topics/cmd-interop.md",
       "sha256": "27f43582db0b82e016f677c7467fa2149d64543f07044a3c9b8f6618db3c572a",
       "size": 592
@@ -383,6 +388,11 @@
       "size": 615
     },
     {
+      "path": "topics/cmd-online.md",
+      "sha256": "35a43ca39c1e4fe45ba6b0bb8d7bd660d9411e48d323282ca93e6fc99b9c9d0d",
+      "size": 2864
+    },
+    {
       "path": "topics/cmd-override.md",
       "sha256": "daa596ba082f1be5a7c1e2265f08b87fe288ff79a384f6cbd9e50a08a446d476",
       "size": 1733
@@ -474,8 +484,8 @@
     },
     {
       "path": "topics/cmd-relay.md",
-      "sha256": "0548486cf0b20c77f4dcfcb5124bed6f758eb149a3ae9791943c8c2aa7cf8fbc",
-      "size": 3329
+      "sha256": "1d59e2d64057268073347deae7a5d01aedca5ffce6324366da69dd383f889c8a",
+      "size": 3529
     },
     {
       "path": "topics/cmd-relaymap.md",
@@ -744,8 +754,8 @@
     },
     {
       "path": "topics/commands-index.md",
-      "sha256": "fdb957a8ad5c21b5365f63e3c5cf3d71d737a6c19fa072a7bc036b4e950f9418",
-      "size": 5772
+      "sha256": "0ca5d1a6b45d304e19f46ffbebece94ba89b44322008a6ceb78798b0125b288e",
+      "size": 5917
     },
     {
       "path": "topics/compat.md",
@@ -1179,8 +1189,8 @@
     },
     {
       "path": "topics/lua.md",
-      "sha256": "bd40f5357a5e54adc4200fc16590eaaf36534b94b233758f6722d3fac13baf6a",
-      "size": 4832
+      "sha256": "4c28e68350d886407bdcdfc6f2cf0c3ca8a361dec5b78f097b66c5f663a29271",
+      "size": 4588
     },
     {
       "path": "topics/mouse-tmux.md",
@@ -1304,13 +1314,13 @@
     },
     {
       "path": "topics/squatter-variables.md",
-      "sha256": "51fc3b07fc231ab3223d33f5cc1715e2a8fa8a7df06f049f261b46c4e59d2545",
-      "size": 4039
+      "sha256": "9c6b31902a5197294c849aaeec7294ba1e83426d437ca07cbebaee76dc3c2ce4",
+      "size": 4302
     },
     {
       "path": "topics/squatter.md",
-      "sha256": "09e75b5a97e8a8a87a36d365e0d558ceb1f3d036185ac555fbfbe724b3021166",
-      "size": 2279
+      "sha256": "33a01e11a19894d0205e39c70093cb7b6512607ab507ffb3396f812cff2d5acf",
+      "size": 2289
     },
     {
       "path": "topics/startup.md",
@@ -1369,8 +1379,8 @@
     },
     {
       "path": "topics/whats-new.md",
-      "sha256": "a9dd9fbd5ff9e3f49a04e44b3c99686982c2bd0fcda1dd5375809596573250ef",
-      "size": 3861
+      "sha256": "6890572fbcad84912ac43c818094a0d968a555fc8f99a7b2d2a8184b207da55d",
+      "size": 3925
     },
     {
       "path": "topics/windows-status.md",
@@ -1401,7 +1411,7 @@
     "name": "waypointmu"
   },
   "source": {
-    "commit": "7ac619e7ff2bd0b9fdce2ce16d1434f0f7c67eee",
+    "commit": "ba6a0e4f68ebe5f846a93812375c18bdd958cacb",
     "repo": "https://github.com/waypointmu/waypointmu-libs"
   },
   "targets": [
@@ -1412,5 +1422,5 @@
     }
   ],
   "title": "WaypointMU help",
-  "version": "0.4.1"
+  "version": "0.4.4"
 }

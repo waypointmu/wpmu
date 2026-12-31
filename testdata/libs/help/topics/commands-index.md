@@ -23,7 +23,8 @@ What wpmu itself provides, with a pointer to the topic that explains it. Everyth
 | `/scrollback` | the scrollback kept on disk: status, clear, export | [[Kept scrollback]] |
 | `/update` | check for and install a new version | [[Updating wpmu]] |
 | `/version` | wpmu's version and copyright | [[Versions and update checks]] |
-| `/relay` | the remote relay: `on`, `off`, `list`, `who`, `doctor`, `kick`, `unpair`, `fingerprint`, `port`, `bind`, `name`, `pair` | [[squatter]] |
+| `/relay` | the remote relay: `on`, `off`, `list`, `who`, `doctor`, `kick`, `unpair`, `fingerprint`, `port`, `bind`, `name`, `pair`, `passphrase`, `address`, `cert` | [[squatter]] |
+| `/online` | Waypoint Online: sign in, list this relay in your account, attach to one of yours | [[/online]] |
 | `/relay pair` | print a one-time code to pair a device with the relay | [[squatter-pairing]] |
 | `/assume`, `/release` | take control of a relay session, give it back | [[/assume and /release]] |
 | `/registry verify` | check wpmu's list of connections | [[/registry]] |

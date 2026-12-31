@@ -15,7 +15,7 @@ Turns wpmu's remote relay on and off, and manages the devices paired with it. Th
 ```
 /relay [status]            whether it is on, and where it listens
 /relay on | off            start or stop it
-/relay pair [role] [time]  print a one-time pairing code (time: 90s, 5m, 1h)
+/relay pair [role] [time]  one-time pairing code (time: 90s, 5m, 1h)
 /relay list                connected clients and paired devices
 /relay who                 who is attached, what each views and
                            types in, and who controls
@@ -26,6 +26,9 @@ Turns wpmu's remote relay on and off, and manages the devices paired with it. Th
 /relay port number         the port it listens on
 /relay bind address        the address it listens on
 /relay name text           the name it shows to clients
+/relay passphrase [off]    what your devices pair with from your account
+/relay address [host|off]  where your account says the relay is
+/relay cert chain key|off  a certificate a browser trusts
 ```
 
 ## Details
@@ -64,4 +67,4 @@ Not a TinyFugue command: a WaypointMU addition.
 
 ## See also
 
-[[squatter]], [[squatter-pairing]], [[squatter-settings]], [[/attach]], [[/registry]], [[/assume and /release]]
+[[squatter]], [[/online]], [[squatter-pairing]], [[squatter-settings]], [[/attach]], [[/registry]], [[/assume and /release]]
