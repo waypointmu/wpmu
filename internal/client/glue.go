@@ -67,3 +67,14 @@ func (c *Client) loadGtfLib() {
 		}
 	}
 }
+
+// sayGoneLibs explains a /require or /load of a file of TinyFugue's library that has no
+// replacement. It adds a line to the engine's own error rather than gagging it (-ag), which would
+// also hide the failure from /try.
+func (c *Client) sayGoneLibs() {
+	const gone = "changes|cylon|factoral|finger|hanoi|kb-old|kb-os2|kb_badterm|kbstack|local-eg|rwho|self|spc-page|spell|testcolor"
+	c.in.Exec(`/def -i -F -q -mregexp -h'LOADFAIL ^(.*/tf-lib/)?(` + gone + `)[.]tf ' ~wpmu_gone_lib = ` +
+		`/echo -e %% %{P2}.tf was part of TinyFugue's library: it is no longer used and has no replacement.`)
+	c.in.Exec(`/def -i -F -q -mregexp -h'LOADFAIL ^(.*/tf-lib/)?psh[.]tf ' ~wpmu_gone_psh = ` +
+		`/echo -e %% psh.tf was part of TinyFugue's library and is no longer used: /psh is built in.`)
+}

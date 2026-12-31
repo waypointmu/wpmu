@@ -185,6 +185,7 @@ func (c *Client) bootStep(name string) {
 			return
 		}
 		c.loadGtfLib() // wpmu's own scripts (identity, layout, squatcap, startup.tf)
+		c.sayGoneLibs()
 		c.setWorldFile()
 		if c.boot.Cairn() { // the saved worlds before the startup files (step 5)
 			c.runStartupMacro()
