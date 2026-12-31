@@ -157,7 +157,8 @@ func (c *Client) gpSyncSurface() {
 	// a moving drawing gets a new time when its next frame is due; in between, whatever else
 	// redraws the client (typing above all) shows the frame that is drawn already
 	now := c.cfg.Now()
-	due := v.result.Animating && !now.Before(v.next)
+	watched := c.watched()
+	due := v.result.Animating && watched && !now.Before(v.next)
 	if due || v.clock == 0 {
 		v.clock = now.UnixMilli()
 	}
@@ -234,7 +235,11 @@ func (c *Client) gpSyncSurface() {
 	// moving drawings: one frame at a time, only while what is drawn here moves, and never more
 	// than a fifth of the time spent drawing them. The terminal writes only the cells that
 	// changed; the input line is not redrawn for it.
-	if res.Animating && !now.Before(v.next) {
+	// (and only while somebody can see it: watched.go)
+	if res.Animating {
+		c.tmuxWatch()
+	}
+	if res.Animating && watched && !now.Before(v.next) {
 		wait := min(max(frameTime, 4*v.took), 2*time.Second)
 		v.next = now.Add(wait)
 		time.AfterFunc(wait, c.scheduleRender)

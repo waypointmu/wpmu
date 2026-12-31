@@ -98,6 +98,9 @@ func (t doorTerm) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// Shown reports whether a terminal takes what is drawn (watched.go).
+func (t doorTerm) Shown() bool { return t.s.live() != nil }
+
 // Size is the window's, and the last one while there is none.
 func (t doorTerm) Size() (int, int) {
 	s := t.s

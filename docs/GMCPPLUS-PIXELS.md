@@ -51,7 +51,11 @@ and below it are squeezed (to 62% at the least; 56% while a script has raised th
   short names go on while they cover a tenth of the picture. The marks stand for the rest.
 - Cells: `internal/cellpix.Convert` picks the block character and two colours. Replace it, or set
   `gpcell.Pixels.Convert`, to try another method. `gpcell.Pixels.Load` takes another form of art than SVG.
-- Only what changed is painted again.
+- Only what changed is painted again: each changed rectangle on its own, the layers of a drawing that
+  did not move put back from a kept raster, and a cell whose pixels came out the same keeps its character.
+- Drawings stand still while nobody can see the screen: the client in the background or stopped, a
+  headless one, DevTools zoomed, or a tmux pane no tmux client has in sight (asked every few seconds).
+  A window that only lost the focus still moves.
 
 ## A screen with no art
 

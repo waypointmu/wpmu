@@ -49,9 +49,10 @@ func tmuxOption(scope, name string) string {
 // tmuxState caches what tmux said; the mouse is asked again after tmuxTTL (the player may turn it on
 // in tmux while wpmu runs).
 type tmuxState struct {
-	mouseAt time.Time
-	mouse   bool
-	hinted  bool // the set-clipboard hint was shown
+	away, watching bool // whether the pane is out of sight, and asked about (watched.go)
+	mouseAt        time.Time
+	mouse          bool
+	hinted         bool // the set-clipboard hint was shown
 }
 
 const tmuxTTL = 15 * time.Second

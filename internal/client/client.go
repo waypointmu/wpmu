@@ -739,7 +739,11 @@ func (c *Client) pollPanels() {
 		return
 	}
 	c.checkLayoutDeps()
-	c.scheduleRender()
+	// nothing to repaint while no terminal takes it: getting one back redraws (detach.go).
+	// Headless and reader mode have other things that ride on a repaint.
+	if c.shown() || c.cfg.Headless || c.readerOn() {
+		c.scheduleRender()
+	}
 }
 
 func (c *Client) clockLoop() {

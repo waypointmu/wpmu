@@ -74,6 +74,12 @@ type Pixels struct {
 	means []svgpix.RGB
 	last  map[itemKey]int
 	key   pixKey
+	// What lets a frame with something moving redo only what moved (redraw.go): the layers each
+	// drawing had last, the raster under the first that changes, and the pixels about to be
+	// painted over.
+	layers map[image.Rectangle][]uint64
+	bases  map[image.Rectangle]*base
+	old    []svgpix.RGB
 
 	// Painted is how many cells the last frame painted again.
 	Painted int
@@ -103,6 +109,10 @@ type itemKey struct {
 type paintItem struct {
 	itemKey
 	paint func(*svgpix.Image)
+	// A drawing also says what it is made of: layers[i] stands for everything its first i+1
+	// layers paint, and part paints layers from to to (not included).
+	layers []uint64
+	part   func(im *svgpix.Image, from, to int)
 }
 
 type word struct {
@@ -305,6 +315,13 @@ func (c *composer) drawing(f pixFrame, b bands, box layout.Rect, listable bool) 
 	}
 	// nothing of a drawing shows outside it
 	held := b.rect(f.ViewBox)
+	// what every layer is painted with, ahead of the layers themselves
+	for _, s := range b.list {
+		maphash.WriteComparable(&h, s)
+	}
+	maphash.WriteComparable(&h, [2]float64{b.ox, b.kx})
+	maphash.WriteComparable(&h, held)
+	var cum []uint64
 	start := len(c.words)
 	for _, l := range f.Layers {
 		if l.SVG == "" || l.Hidden {
@@ -315,11 +332,13 @@ func (c *composer) drawing(f pixFrame, b bands, box layout.Rect, listable bool) 
 			continue
 		}
 		h.WriteString(l.SVG)
+		maphash.WriteComparable(&h, l.Place != nil)
 		if l.Place != nil {
 			h.WriteString(l.Place.Transform)
 			maphash.WriteComparable(&h, l.Place.Opacity)
 		}
 		layers, docs = append(layers, l), append(docs, d)
+		cum = append(cum, h.Sum64())
 		if !strings.Contains(l.SVG, "<text") {
 			continue
 		}
@@ -367,11 +386,7 @@ func (c *composer) drawing(f pixFrame, b bands, box layout.Rect, listable bool) 
 	}
 	first, last := b.list[0], b.list[len(b.list)-1]
 	all := frect{b.x(f.ViewBox[0]) - 2, first.p0 - 2, b.x(f.ViewBox[0]+f.ViewBox[2]) + 2, last.p1 + 2}
-	for _, s := range b.list {
-		maphash.WriteComparable(&h, s)
-	}
-	maphash.WriteComparable(&h, [2]float64{b.ox, b.kx})
-	c.items = append(c.items, paintItem{itemKey{all.pixels(), h.Sum64()}, func(im *svgpix.Image) {
+	part := func(im *svgpix.Image, from, to int) {
 		x0, y0, x1, y1 := im.Bounds()
 		defer im.Clip(x0, y0, x1, y1)
 		left, right := max(int(math.Floor(held.x0)), x0), min(int(math.Ceil(held.x1)), x1)
@@ -387,15 +402,17 @@ func (c *composer) drawing(f pixFrame, b bands, box layout.Rect, listable bool) 
 				continue
 			}
 			im.Clip(left, max(top, y0), right, min(bottom, y1))
-			for j, d := range docs {
+			for j := from; j < to; j++ {
 				o := options(layers[j], b, s)
 				o.Image = c.imageFor(f)
 				if o.Alpha != 1e-9 {
-					d.Draw(im, o)
+					docs[j].Draw(im, o)
 				}
 			}
 		}
-	}})
+	}
+	c.items = append(c.items, paintItem{itemKey: itemKey{all.pixels(), h.Sum64()},
+		paint: func(im *svgpix.Image) { part(im, 0, len(docs)) }, layers: cum, part: part})
 	return nil
 }
 
@@ -410,7 +427,7 @@ func (c *composer) shape(at frect, fill svgpix.RGB, radius float64, edge float64
 	maphash.WriteComparable(&h, at)
 	maphash.WriteComparable(&h, fill)
 	maphash.WriteComparable(&h, [2]float64{radius, edge})
-	c.items = append(c.items, paintItem{itemKey{at.pixels().Inset(-2), h.Sum64()}, func(im *svgpix.Image) {
+	c.items = append(c.items, paintItem{itemKey: itemKey{at.pixels().Inset(-2), h.Sum64()}, paint: func(im *svgpix.Image) {
 		polys := [][]svgpix.Point{poly}
 		if edge > 0 {
 			polys = svgpix.Stroke(polys, []bool{true}, edge, false)
@@ -934,76 +951,6 @@ func (c *composer) button(n *gplus.Node, room frect, cx ctx) {
 	}
 }
 
-// render paints what changed since the last frame and converts those cells.
-func (c *composer) render(bg svgpix.RGB, indexed bool) {
-	p := c.p
-	w, h := c.area.W, c.area.H
-	key := pixKey{w, h, bg, p.Tier, indexed, p.FontInk}
-	now := make(map[itemKey]int, len(c.items))
-	for _, it := range c.items {
-		now[it.itemKey]++
-	}
-	dirty := image.Rectangle{}
-	full := image.Rect(0, 0, w*sx, h*sy)
-	if key != p.key || p.last == nil {
-		dirty = full
-	} else {
-		for k, n := range now {
-			if p.last[k] != n {
-				dirty = dirty.Union(k.r)
-			}
-		}
-		for k, n := range p.last {
-			if now[k] != n {
-				dirty = dirty.Union(k.r)
-			}
-		}
-	}
-	p.key, p.last = key, now
-	dirty = dirty.Intersect(full)
-	p.Painted = 0
-	if dirty.Empty() {
-		return
-	}
-	cx0, cy0, cx1, cy1 := dirty.Min.X/sx, dirty.Min.Y/sy, (dirty.Max.X+sx-1)/sx, (dirty.Max.Y+sy-1)/sy
-	im := p.im
-	im.Clip(cx0*sx, cy0*sy, cx1*sx, cy1*sy)
-	im.Refill()
-	im.Fill(bg)
-	area := image.Rect(cx0*sx, cy0*sy, cx1*sx, cy1*sy)
-	for _, it := range c.items {
-		if it.r.Overlaps(area) {
-			if c.r.late() {
-				// what is not painted is painted by a later frame
-				c.r.degraded, p.last = true, nil
-				break
-			}
-			it.paint(im)
-		}
-	}
-	convert := p.Convert
-	if convert == nil {
-		convert = cellpix.Convert
-	}
-	o := cellpix.Options{Tier: p.Tier, Indexed: indexed, FontInk: p.FontInk}
-	var block cellpix.Block
-	for y := cy0; y < cy1; y++ {
-		for x := cx0; x < cx1; x++ {
-			var r, g, b int
-			for j := range sy {
-				row := im.Pix[(y*sy+j)*im.W+x*sx:][:sx]
-				copy(block[j*sx:], row)
-				for _, q := range row {
-					r, g, b = r+int(q.R), g+int(q.G), b+int(q.B)
-				}
-			}
-			p.cells[y*w+x] = convert(&block, o)
-			p.means[y*w+x] = svgpix.RGB{R: uint8(r / (sx * sy)), G: uint8(g / (sx * sy)), B: uint8(b / (sx * sy))}
-		}
-	}
-	p.Painted = (cx1 - cx0) * (cy1 - cy0)
-}
-
 func luma(c svgpix.RGB) int { return (299*int(c.R) + 587*int(c.G) + 114*int(c.B)) / 1000 }
 
 // legible is a text colour that reads on bg, as near c as it can be.
@@ -1516,7 +1463,7 @@ func (c *composer) viewscreen(n *gplus.Node, room frect, cx ctx) {
 	h.SetSeed(pixSeed)
 	maphash.WriteComparable(&h, at)
 	maphash.WriteComparable(&h, id)
-	c.items = append(c.items, paintItem{itemKey{at.Inset(-1), h.Sum64()}, func(im *svgpix.Image) {
+	c.items = append(c.items, paintItem{itemKey: itemKey{at.Inset(-1), h.Sum64()}, paint: func(im *svgpix.Image) {
 		sb := img.Bounds()
 		sw, sh := float64(sb.Dx()), float64(sb.Dy())
 		w, hh := float64(at.Dx()), float64(at.Dy())

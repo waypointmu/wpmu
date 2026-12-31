@@ -61,7 +61,7 @@ func (c *Client) cmdDetach(_ *tfe.Interp, args string) tfe.Value {
 func (c *Client) terminalReturned(notes []string) {
 	// the modes are off in a new terminal: the next frame asks for what it needs
 	c.mouseOn, c.mousePlain, c.motionOn, c.pointerShape = false, false, false, ""
-	c.tmux = tmuxState{hinted: c.tmux.hinted}
+	c.tmux = tmuxState{hinted: c.tmux.hinted, watching: c.tmux.watching}
 	c.termReset()
 	oldW, oldH := c.ui.W, c.ui.H
 	if w, h := c.cfg.Term.Size(); w != oldW || h != oldH {

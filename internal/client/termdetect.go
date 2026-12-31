@@ -177,6 +177,9 @@ func (c *Client) termFilter(s string) string {
 	if wasActive && !t.prober.Active() {
 		c.termProbeEnded()
 	}
+	if s != "" {
+		c.seen() // keys and focus reports come from somebody looking (watched.go)
+	}
 	if t.focusOn && strings.Contains(s, "\x1b[") {
 		if strings.Contains(s, "\x1b[I") {
 			s = strings.ReplaceAll(s, "\x1b[I", "")
