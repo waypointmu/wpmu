@@ -50,9 +50,9 @@ devices are kept**. Switching `squatter=off` drops everything the relay held.
 | `squatter_local` | `off` | explicit opt-in: `on` also forwards the client's own text (messages, script errors, `/recall` output, command output, what triggers, hooks and scripts print) to remote clients as `system` lines; notes about this terminal (`termNote`: mouse, tmux, clipboard, panel keys) never go. Off: only the game's stream as the game sent it (see "What remote clients see") |
 | `squatter_name` | the host name | the instance name announced in the welcome |
 | `squatter_dir` | `~/.wpmu/squatter` | state directory (mode 0700): TLS key and certificate, paired devices, pairing codes |
-| `squatter_kind` | `tf` | `tf`: announce kind `tf-squatterd` on `/tfsp`, with the control, world and command features (what WaypointMU apps and `/attach` use); `swp`: announce kind `squatterd` on `/swp`, sessions only |
 | `squatter_tls` | `on` | `off` serves plain `ws://`, only allowed with a loopback `squatter_bind` |
 | `squatter_cert`, `squatter_key` | unset | use this certificate and key instead of the generated one (both or neither) |
+| `squatter_kind` | `tf` | only `tf` is supported: the relay announces kind `tf-squatterd` on `/tfsp`, which WaypointMU apps and `/attach` use. Any other value is warned about and ignored |
 | `squatter_scrollback` | `20000` | entries kept per session for replay (memory only) |
 | `squatter_max_clients` | `8` | simultaneous clients |
 | `squatter_max_sessions` | `32` | sessions held; the oldest *ended* ones are forgotten first |
@@ -182,7 +182,6 @@ The wire protocol is SWP v1 (kind `tf-squatterd`, endpoint `/tfsp`), implemented
 | **session.connect** | `world.ref` = a world defined in wpmu (autologin applies, as `/connect`), or `host`+`port`(+`tls`) for an ad-hoc connection, which becomes a temporary world named after `world.name` (made unique with `-2`, `-3`.. and limited to letters, digits and `-_.:[]`; without a usable name `(unnamedN)`). Always opened **in the background** (`/connect -b`) |
 | **disconnect / dismiss** | `/dc` equivalent; dismiss only for ended sessions |
 | **GMCP / MSDP** | received packages become `gmcp` / `msdp` entries and are kept as the latest-value snapshot (`state`, sent after every attach and on `state.get`); `gmcp.send` / `msdp.send` go through the connection's negotiated protocol (an error if the game never negotiated it). wpmu's own scripts see the same data (`gmcp_get()`, `/def -hGMCP`) |
-| **control.\*** | `control.set` is retired: nothing changes because of it, and nothing we build sends it. It is still answered for third-party clients: `control.get` and `control.set` reply with the real state (`input: both`, `automation: tf`) and no error. Who actually controls a session comes from `/assume`, `/release` and the lock frames; see [SQUATTER-CONTROL.md](SQUATTER-CONTROL.md). Peers with the wpmu extension also get the shared state in `shared` |
 | **session.tf.fg** | true for the session of the world wpmu's own terminal shows (the foreground world); changes with `/fg`, and a `session.state` goes out when it does |
 | **world.list** | wpmu's world database (never passwords: `passSet` only, never macro files). Peers with the extension also get each world's `rev` |
 | **tf.exec** | admin only, `squatter_commands=on`: one line starting with `/`, run on the engine goroutine with its output captured and returned (`ok=false` when the command reported an error or the command is unknown); nothing is displayed locally or recorded |
@@ -201,7 +200,7 @@ the local user types and the replies. A script a remote admin runs can of course
 
 ### Not implemented (answered with an error or ignored)
 
-`world.put`, `world.delete`, `world.rename` for a peer that did not negotiate the wpmu extension (answered `unsupported`; use `tf.exec` with `/addworld`, `/unworld`, `/renameworld`; with the extension they work, see below), `tf.script.*` (`unsupported`; use `tf.exec` with `/load`), takeover/ask control, `reload.status` / `admin.reload`, named users and
+`world.put`, `world.delete`, `world.rename` for a peer that did not negotiate the wpmu extension (answered `unsupported`; use `tf.exec` with `/addworld`, `/unworld`, `/renameworld`; with the extension they work, see below), takeover/ask control, `reload.status` / `admin.reload`, named users and
 ssh-key logins (`user.*`, `admin.*`: the protocol code answers them, but wpmu only creates
 paired devices, so they have no accounts to work on), disk logs of sessions.
 

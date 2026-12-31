@@ -39,7 +39,7 @@ func pairCode(t *testing.T, c *Client, role string) string {
 // A peer that offers ext.head is a remote head on wpmu's hub: it gets the widget trees and its
 // clicks run the widgets' actions in the engine; its lines come from the squatter's ring.
 func TestSquatterServesARemoteGUIHead(t *testing.T) {
-	c, scr, d := squatClient(t)
+	c, scr, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
@@ -137,7 +137,7 @@ func gh2emit(mu *sync.Mutex, lines *[]string) gui.Emitter {
 // typing in them reaches the game, /attach suspend and resume replay what was missed, and /detach
 // leaves the session running in the engine.
 func TestAttachCommand(t *testing.T) {
-	eng, escr, d := squatClient(t)
+	eng, escr, d := relayClient(t)
 	eng.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")

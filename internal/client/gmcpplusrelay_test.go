@@ -21,7 +21,7 @@ import (
 )
 
 func TestGMCPPlusRelayWithItsOwnScreen(t *testing.T) {
-	c, _, d := squatClient(t)
+	c, _, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w localhost 4000")
 		in.Exec("/connect w")

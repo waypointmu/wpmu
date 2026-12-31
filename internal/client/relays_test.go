@@ -49,7 +49,7 @@ func dialed(t *testing.T, d *fakeDialer, what string) *nettest.Server {
 // /connect -r opens the world on the relay (the engine wpmu is attached to), and so does a plain
 // /connect with %connect_via, except for an address of this computer; -L stays here.
 func TestConnectOnTheRelay(t *testing.T) {
-	eng, _, d := squatClient(t)
+	eng, _, d := relayClient(t)
 	hc, text := attached(t, eng)
 
 	// a relay that is not paired is said so (asked first: a world still opening takes the foreground,
@@ -111,7 +111,7 @@ func TestConnectOnTheRelay(t *testing.T) {
 
 // A display asks the relay to reconnect an ended world (ext.head session.reconnect).
 func TestRelayReconnectsAWorldForADisplay(t *testing.T) {
-	eng, escr, d := squatClient(t)
+	eng, escr, d := relayClient(t)
 	eng.Do(func(in *tfe.Interp) { in.Exec("/connect localhost 4000") })
 	srv := <-d.srv
 	srv.Send([]byte("First visit\r\n"))

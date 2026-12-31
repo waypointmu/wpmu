@@ -41,7 +41,7 @@ const (
 
 // Extra error codes of the extension.
 const (
-	ErrUnsupported  = "unsupported"   // a message gtf does not implement for this peer (world.* without the extension, tf.script.*)
+	ErrUnsupported  = "unsupported"   // a message gtf does not implement for this peer (world.* without the extension)
 	ErrConflict     = "conflict"      // optimistic concurrency: the base revision is stale (data = current record)
 	ErrNotFound     = "not_found"     // no such world
 	ErrExists       = "exists"        // rename target exists
@@ -227,7 +227,7 @@ func (b *backend) welcomeGTF(p wire.Peer) (map[string]any, []string) {
 	s := b.s
 	cfg := s.Config()
 	ex, ok := p.(wire.Extender)
-	if !ok || !cfg.GTF || cfg.Kind != KindTF {
+	if !ok || !cfg.GTF {
 		return nil, nil
 	}
 	hv, minV, announced, offered, ok := parseAnnouncement(ex)

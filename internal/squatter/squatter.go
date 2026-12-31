@@ -425,7 +425,7 @@ func LoadCert(cfg Config) (tls.Certificate, error) {
 // serve starts the HTTP/WebSocket server on an already bound listener (also used to adopt a
 // listener inherited across a restart).
 func (s *Squatter) serve(cfg Config, as *auth.Store, tcfg *tls.Config, fp string, raw net.Listener) *running {
-	feats := []string{wire.FeatureTF, wire.FeatureControl, wire.FeatureWorlds, wire.FeatureState, wire.FeatureGmcp, wire.FeatureMsdp}
+	feats := []string{wire.FeatureTF, wire.FeatureWorlds, wire.FeatureState, wire.FeatureGmcp, wire.FeatureMsdp}
 	if cfg.Commands {
 		feats = append(feats, wire.FeatureExec)
 	}
@@ -435,12 +435,8 @@ func (s *Squatter) serve(cfg Config, as *auth.Store, tcfg *tls.Config, fp string
 	if fp != "" {
 		sc.TLSBinding = []byte(fp)
 	}
-	if cfg.Kind == KindTF {
-		sc.Kind = proto.KindTFSquatterd
-		sc.ExtraFeatures = feats
-	} else {
-		sc.ExtraFeatures = nil
-	}
+	sc.Kind = proto.KindTFSquatterd
+	sc.ExtraFeatures = feats
 	if id, err := LoadHolderID(cfg.Dir); err == nil {
 		sc.HolderID = id
 		s.holderID.Store(id)
@@ -781,7 +777,7 @@ func (s *Squatter) StatusLines() []string {
 		out = append(out, "  error:       "+e)
 	}
 	if st == StateListening {
-		out = append(out, "  listening:   "+s.Addr()+" ("+cfg.Path()+", "+map[bool]string{true: "TLS", false: "plain ws"}[cfg.TLS]+", "+cfg.Kind+" kind)")
+		out = append(out, "  listening:   "+s.Addr()+" ("+cfg.Path()+", "+map[bool]string{true: "TLS", false: "plain ws"}[cfg.TLS]+")")
 		if fp := s.Fingerprint(); fp != "" {
 			out = append(out, "  fingerprint: "+fp)
 		}

@@ -56,7 +56,7 @@ func worldIDOf(c *Client, name string) (id string) {
 }
 
 func TestHolderIDIsKeptAndAnnounced(t *testing.T) {
-	c, _, _ := squatClient(t)
+	c, _, _ := relayClient(t)
 	var holder, dir string
 	c.Do(func(*tfe.Interp) { holder, dir = c.sq.sq.HolderID(), c.sq.sq.Config().Dir })
 	if holder == "" {
@@ -87,7 +87,7 @@ func TestHolderIDIsKeptAndAnnounced(t *testing.T) {
 }
 
 func TestSquatterConnectByRecordIDAndFresh(t *testing.T) {
-	c, _, d := squatClient(t)
+	c, _, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) { in.Exec("/addworld trek god pw localhost 4000") })
 	id := worldIDOf(c, "trek")
 	if id == "" {
@@ -133,7 +133,7 @@ func TestSquatterConnectByRecordIDAndFresh(t *testing.T) {
 }
 
 func TestSquatterIDsOnlyForAPeerThatAgreed(t *testing.T) {
-	c, _, d := squatClient(t)
+	c, _, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) { in.Exec("/addworld trek god pw localhost 4000") })
 	id := worldIDOf(c, "trek")
 	newPeer, oldPeer := pairPeerIDs(t, c, false), pairPeerIDs(t, c, true)
@@ -163,7 +163,7 @@ func TestSquatterIDsOnlyForAPeerThatAgreed(t *testing.T) {
 }
 
 func TestWorldIDSurvivesRenameAndReload(t *testing.T) {
-	c, _, _ := squatClient(t)
+	c, _, _ := relayClient(t)
 	path := filepath.Join(t.TempDir(), "worlds.tf")
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld trek god pw localhost 4000")
@@ -199,7 +199,7 @@ func TestWorldIDSurvivesRenameAndReload(t *testing.T) {
 }
 
 func TestRelayBookCarriesIDsAndEditsByID(t *testing.T) {
-	c, _, _ := squatClient(t)
+	c, _, _ := relayClient(t)
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld trek god pw localhost 4000")
 		in.Exec("/addworld sf god pw localhost 4001")
@@ -258,7 +258,7 @@ func TestRelayBookCarriesIDsAndEditsByID(t *testing.T) {
 }
 
 func TestRelayDoctorWorldChecksAndIDs(t *testing.T) {
-	c, _, d := squatClient(t)
+	c, _, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) { in.Exec("/addworld trek god pw localhost 4000") })
 	pc := pairPeerIDs(t, c, false)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

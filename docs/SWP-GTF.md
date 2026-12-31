@@ -44,7 +44,7 @@ default 1), `features` (strings it can use).
 
 Server rules:
 
-1. No `ext.gtf` (and no valid `offer`, 2.2), `squatter_gtf=off`, `squatter_kind=swp`, a `v` that is not an
+1. No `ext.gtf` (and no valid `offer`, 2.2), `squatter_gtf=off`, a `v` that is not an
    integer >= 1, or malformed JSON: the server behaves exactly as if nothing was announced. The welcome has
    no `ext`.
 2. `minV` > the server's highest version: **mismatch**. The server answers
@@ -97,7 +97,7 @@ JSON field names, exactly: hello `ext` (object of objects), `offer` (array of st
 ### 2.3 What a plain peer sees
 
 Exactly today's behaviour: the same welcome (no `ext`, no `negotiated`), the same `line` entries (no
-`author`), `world.list` without `rev`, `control.state` without `shared`, `resize` accepted and ignored,
+`author`), `world.list` without `rev`, `resize` accepted and ignored,
 `world.put/delete/rename` answered with an error (`unsupported`, text names the extension), no `gtf.*`
 traffic and no `world.changed`. This is tested with a plain and an extension peer connected at once.
 
@@ -131,7 +131,7 @@ optional `data` member (JSON) with machine-readable detail.
 | `forbidden` | the device's role does not allow it |
 | `rate_limited` | too many messages |
 | `no_such_session` | unknown session id |
-| `unsupported` | wpmu does not implement this message for this peer (`world.*` without the `worlds` feature, `tf.script.*`) |
+| `unsupported` | wpmu does not implement this message for this peer (`world.*` without the `worlds` feature) |
 | `conflict` | optimistic concurrency failed; `data` = `{"current":<world or null>}` |
 | `not_found` | no such world |
 | `exists` | rename target exists |
@@ -246,15 +246,10 @@ after a wpmu restart than before it. Revisions are opaque: compare for equality 
   `% squatter: phone (admin) updated world mush [host,port,password], world file saved` (field names,
   never values).
 
-## 9. control.* for extension peers
+## 9. Control
 
-> `control.set` is retired (nothing changes because of it, nothing we build sends it). It is still answered, for a plain peer,
-> exactly as below. Control itself comes from `/assume`, `/release` and the lock; see [SQUATTER-CONTROL.md](SQUATTER-CONTROL.md).
-
-`control.get` / `control.set` still answer `input:"both"`, `automation:"tf"` (the real model: everyone
-types, wpmu's triggers run). For a peer with the extension the `control.state` also has
-`"shared":{"model":"shared","naws":"<policy>","cols":<width told to the game>,"attached":<n clients attached to the session>}`.
-`control.set` changes nothing and does not fail.
+There are no `control.get` / `control.set` / `control.state` messages. Who controls a session comes from
+`/assume`, `/release` and the lock frames; see [SQUATTER-CONTROL.md](SQUATTER-CONTROL.md).
 
 ## 10. Reserved: macro / trigger / gag sync (not implemented)
 
@@ -315,7 +310,7 @@ truth. Feature flag `layouts`. Macro/script sync is section 10; script upload ke
    `data.current` and retry; update from `world.changed`; show `saved`/`saveError`.
 6. Treat `unsupported` as "not available here", `policy_denied` as "the owner forbids this", `rate_limited`
    as back off.
-7. Do not send `control.set`: it is retired and changes nothing. Read `control.state`; use the lock for control.
+7. Use the lock for control.
 8. A peer must not send a feature message that was not agreed.
 
 ## 13. Examples

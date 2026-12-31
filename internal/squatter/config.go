@@ -76,8 +76,7 @@ const (
 
 // Server kinds (squatter_kind).
 const (
-	KindTF  = "tf"  // announce "tf-squatterd" on /tfsp, with the control, world and command features
-	KindSWP = "swp" // announce "squatterd" on /swp, sessions only
+	KindTF = "tf" // the only value of squatter_kind: "tf-squatterd" on /tfsp
 )
 
 // Config is the effective configuration, read from the variables.
@@ -91,7 +90,6 @@ type Config struct {
 	Bind           string
 	Name           string
 	Dir            string
-	Kind           string
 	TLS            bool
 	CertFile       string
 	KeyFile        string
@@ -121,7 +119,7 @@ func DefaultConfig(home string) Config {
 		name = "gtf"
 	}
 	return Config{Port: DefaultPort, Bind: DefaultBind, Name: name, Dir: filepath.Join(DataDir(home), "squatter"),
-		Kind: KindTF, TLS: true, Scrollback: DefaultScrollback, MaxClients: DefaultMaxClients,
+		TLS: true, Scrollback: DefaultScrollback, MaxClients: DefaultMaxClients,
 		MaxSessions: DefaultMaxSessions, PairTTL: DefaultPairTTL, PairRole: DefaultPairRole, Commands: true,
 		GTF: true, NAWS: NAWSActive, WorldSave: true}
 }
@@ -180,12 +178,8 @@ func ConfigFromVars(get func(string) string, home string) (Config, []string) {
 		}
 		c.Dir = v
 	}
-	if v := strings.ToLower(strings.TrimSpace(get(VarKind))); v != "" {
-		if v == KindTF || v == KindSWP {
-			c.Kind = v
-		} else {
-			warn = append(warn, fmt.Sprintf("%s: %q is not tf or swp; keeping %s", VarKind, v, c.Kind))
-		}
+	if v := strings.ToLower(strings.TrimSpace(get(VarKind))); v != "" && v != KindTF {
+		warn = append(warn, fmt.Sprintf("%s: %q is not supported; the relay serves /tfsp", VarKind, v))
 	}
 	boolVar(VarTLS, &c.TLS)
 	if strings.TrimSpace(get(VarBind)) == "" && !c.TLS {
@@ -296,11 +290,8 @@ func IsLoopback(bind string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// Path is the WebSocket endpoint of the configured kind.
+// Path is the WebSocket endpoint.
 func (c Config) Path() string {
-	if c.Kind == KindSWP {
-		return "/swp"
-	}
 	return "/tfsp"
 }
 

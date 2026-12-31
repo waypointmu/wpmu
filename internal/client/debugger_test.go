@@ -164,7 +164,7 @@ func remoteCall(t *testing.T, l *remote.Link, rec *dbgLinkRec, id int64, method 
 // Remote debugging is offered only while the host's policy allows it, and only to the heads it
 // names; a script cannot set the policy; evaluation from a remote DevTools runs on this host.
 func TestDevtoolsRemotePermissions(t *testing.T) {
-	c, _, _ := squatClient(t)
+	c, _, _ := relayClient(t)
 	off := dbgLink(t, c, "admin", &dbgLinkRec{})
 	if slices.Contains(off.Info().Features, remote.FeatDevtools) {
 		t.Fatal("devtools offered with the policy off")

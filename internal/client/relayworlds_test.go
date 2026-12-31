@@ -85,7 +85,7 @@ func findWorld(l wire.WorldsList, name string) (wire.RelayWorld, bool) {
 }
 
 func TestRelayWorldBookForDisplays(t *testing.T) {
-	c, _, d := squatClient(t)
+	c, _, d := relayClient(t)
 	gt := session.GameKinds[0].Type
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld trek localhost 4000")

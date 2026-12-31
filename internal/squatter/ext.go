@@ -14,16 +14,13 @@ import (
 )
 
 // HandleExt implements the TFSP (kind "tf-squatterd") extension messages that make sense inside gtf:
-// control.get/set, world.list, gmcp.send, msdp.send, state.get and tf.exec. world.put/delete/rename
-// and tf.script.* are not supported (use tf.exec with /addworld, /load); they answer an error.
+// world.list, gmcp.send, msdp.send, state.get and tf.exec. world.put/delete/rename need the gtf
+// extension; without it they answer an error (use tf.exec with /addworld).
 func (b *backend) HandleExt(p wire.Peer, t, reqID string, raw []byte) (bool, error) {
 	if hs := b.s.heads; hs != nil {
 		if handled, err := hs.HandleReq(p, t, reqID, raw); handled {
 			return true, err
 		}
-	}
-	if b.s.Config().Kind != KindTF {
-		return false, nil
 	}
 	g := b.s.gtfOf(p)
 	if g != nil {
@@ -38,10 +35,6 @@ func (b *backend) HandleExt(p wire.Peer, t, reqID string, raw []byte) (bool, err
 		}
 	}
 	switch t {
-	case wire.TControlGet:
-		return true, b.controlGet(p, reqID, raw)
-	case wire.TControlSet:
-		return true, b.controlSet(p, reqID, raw)
 	case wire.TWorldList:
 		return true, b.worldList(p, g, reqID)
 	case wire.TGmcpSend:
@@ -64,86 +57,8 @@ func (b *backend) HandleExt(p wire.Peer, t, reqID string, raw []byte) (bool, err
 	case wire.TWorldPut, wire.TWorldDelete, wire.TWorldRename:
 		return true, wire.Errf(ErrUnsupported, t+" is not available on this connection: editing worlds needs the gtf extension (feature \"worlds\", docs/SWP-GTF.md); "+
 			"an admin can run /addworld, /unworld or /renameworld with tf.exec")
-	case wire.TScriptPut, wire.TScriptList, wire.TScriptDelete:
-		return true, wire.Errf(ErrUnsupported, t+" is not supported by wpmu (an admin can run /load with tf.exec)")
 	}
 	return false, nil
-}
-
-// controlMsg: in gtf the local terminal and the remote clients type into the same sessions at the
-// same time ("both") and gtf's own triggers always run ("tf").
-func (ss *session) controlMsg(reqID string) wire.ControlStateMsg {
-	return wire.ControlStateMsg{V: proto.Version, T: wire.TControlState, ReqID: reqID, Session: ss.id,
-		Input: wire.ModeBoth, Automation: wire.ModeTF}
-}
-
-// controlFor builds the control.state answer for a peer: the compatible message for a plain peer;
-// for a gtf peer the same plus "shared", the real state of the shared-control model.
-func (ss *session) controlFor(g *gtfPeer, reqID string) any {
-	m := ss.controlMsg(reqID)
-	if g == nil {
-		return m
-	}
-	s := ss.s
-	n := ss.attachedCount()
-	return struct {
-		wire.ControlStateMsg
-		Shared map[string]any `json:"shared"`
-	}{m, map[string]any{"model": "shared", "naws": s.Config().NAWS, "cols": s.ReportedCols(ss.id), "attached": n}}
-}
-
-func (ss *session) attachedCount() int {
-	ss.mu.Lock()
-	defer ss.mu.Unlock()
-	return len(ss.attached)
-}
-
-func (b *backend) controlGet(p wire.Peer, reqID string, raw []byte) error {
-	var req wire.ControlGetReq
-	if err := json.Unmarshal(raw, &req); err != nil {
-		return wire.Errf(proto.ErrBadRequest, "bad control.get")
-	}
-	if req.Session != "" {
-		ss := b.s.session(req.Session)
-		if ss == nil {
-			return wire.Errf(proto.ErrNoSuchSession, "no such session")
-		}
-		p.Send(ss.controlFor(b.s.gtfOf(p), reqID))
-		return nil
-	}
-	g := b.s.gtfOf(p)
-	for _, ss := range b.s.sessionList() {
-		p.Send(ss.controlFor(g, reqID))
-	}
-	return nil
-}
-
-// controlSet always answers with the real state: gtf has one model (the local terminal and every
-// remote operator type into the sessions at the same time, gtf's own triggers always run), so a
-// request for another mode is not an error, it just does not change anything. A client reads the
-// reply to see what it got.
-func (b *backend) controlSet(p wire.Peer, reqID string, raw []byte) error {
-	if err := need(p, rankOperator, "changing control"); err != nil {
-		return err
-	}
-	var req wire.ControlSetReq
-	if err := json.Unmarshal(raw, &req); err != nil || req.Session == "" {
-		return wire.Errf(proto.ErrBadRequest, "bad control.set")
-	}
-	targets := b.s.sessionList()
-	if req.Session != "*" {
-		ss := b.s.session(req.Session)
-		if ss == nil {
-			return wire.Errf(proto.ErrNoSuchSession, "no such session")
-		}
-		targets = targets[:0]
-		targets = append(targets, ss)
-	}
-	g := b.s.gtfOf(p)
-	for _, ss := range targets {
-		p.Send(ss.controlFor(g, reqID))
-	}
-	return nil
 }
 
 func (b *backend) worldList(p wire.Peer, g *gtfPeer, reqID string) error {

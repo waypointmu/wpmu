@@ -32,7 +32,7 @@ func zdial(r *rig, zlink bool) *wire.Client {
 		r.t.Fatal(err)
 	}
 	c, err := wire.Dial(ctx, r.url, wire.ClientOptions{Key: ed25519.PrivateKey(key), DeviceName: "z",
-		PinnedFingerprint: r.fp, ExpectKind: r.expectKind(), InsecureLoopback: !r.cfg.TLS, Zlink: zlink})
+		PinnedFingerprint: r.fp, ExpectKind: proto.KindTFSquatterd, InsecureLoopback: !r.cfg.TLS, Zlink: zlink})
 	if err != nil {
 		r.t.Fatal(err)
 	}

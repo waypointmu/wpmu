@@ -169,7 +169,7 @@ func waitSessionGameType(t *testing.T, pc *wire.Client, id, want string) proto.S
 // The relay's detection is reported in SessionInfo: empty before anything is known, re-broadcast to an
 // attached display when detection finds a type or a saved override replaces it.
 func TestRelaySessionInfoCarriesGameType(t *testing.T) {
-	c, _, d := squatClient(t)
+	c, _, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w localhost 4000")
 		in.Exec("/connect w")

@@ -39,8 +39,8 @@ func eventually(t *testing.T, what string, f func() bool) {
 	t.Fatalf("timed out waiting for %s", what)
 }
 
-// squatClient returns a client with the relay switched on (loopback, an ephemeral port).
-func squatClient(t *testing.T, extra ...string) (*Client, *vt.Screen, *fakeDialer) {
+// relayClient returns a client with the relay switched on (loopback, an ephemeral port).
+func relayClient(t *testing.T, extra ...string) (*Client, *vt.Screen, *fakeDialer) {
 	t.Helper()
 	c, scr, d := newTestClient(t)
 	dir := t.TempDir() + "/sq"
@@ -139,7 +139,7 @@ func contains(ls []string, want string) bool {
 }
 
 func TestSquatterEndToEnd(t *testing.T) {
-	c, scr, d := squatClient(t)
+	c, scr, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/addworld w2 god pw localhost 4001")
@@ -339,7 +339,7 @@ func TestSquatterOffByDefaultAndVariablesApply(t *testing.T) {
 }
 
 func TestSquatterCommandsAndRuntimeChanges(t *testing.T) {
-	c, scr, _ := squatClient(t)
+	c, scr, _ := relayClient(t)
 	first := v(c, "squatter_addr")
 	if v(c, "squatter_fingerprint") == "" || v(c, "squatter_peers") != "0" || v(c, "squatter_error") != "" {
 		t.Fatal("status variables not set")
@@ -427,7 +427,7 @@ func TestSquatterCommandsAndRuntimeChanges(t *testing.T) {
 }
 
 func TestSquatterPortInUseIsReported(t *testing.T) {
-	c, scr, _ := squatClient(t)
+	c, scr, _ := relayClient(t)
 	_, port, _ := strings.Cut(v(c, "squatter_addr"), ":")
 	c2, scr2, _ := newTestClient(t)
 	c2.Do(func(in *tfe.Interp) {
@@ -500,7 +500,7 @@ func TestSquatterSeedsConnectionsThatExistWhenSwitchedOn(t *testing.T) {
 }
 
 func TestSquatterViewerCannotSendAndOperatorCommandsAreText(t *testing.T) {
-	c, _, d := squatClient(t)
+	c, _, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
@@ -526,7 +526,7 @@ func TestSquatterViewerCannotSendAndOperatorCommandsAreText(t *testing.T) {
 }
 
 func TestSquatterOnRetriesAfterError(t *testing.T) {
-	c, scr, _ := squatClient(t)
+	c, scr, _ := relayClient(t)
 	_, port, _ := strings.Cut(v(c, "squatter_addr"), ":")
 	c2, scr2, _ := newTestClient(t)
 	c2.Do(func(in *tfe.Interp) {
@@ -548,7 +548,7 @@ func TestSquatterOnRetriesAfterError(t *testing.T) {
 // neither by defining a trigger that fires later. The owner can lift it; the owner at the terminal never
 // is restricted.
 func TestPeerCodeIsRestrictedByDefault(t *testing.T) {
-	c, _, _ := squatClient(t)
+	c, _, _ := relayClient(t)
 	pc, _ := pairPeer(t, c, "admin", "laptop")
 	defer pc.Close()
 	ctx := context.Background()
@@ -630,7 +630,7 @@ func TestRestrictLevelDefaultsToFile(t *testing.T) {
 // Relay-local output stays local: the client's own text (script errors, "% ..." messages, command output, /recall, what a trigger prints while a
 // game line is handled) is not forwarded to remote clients, only game text; squatter_local=on is the opt-in that forwards it.
 func TestSquatterDoesNotForwardTheClientsOwnText(t *testing.T) {
-	c, scr, d := squatClient(t)
+	c, scr, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/def -t'alert*' trig = /echo trigger output")
@@ -720,7 +720,7 @@ func TestSquatterSeedSkipsTheClientsOwnText(t *testing.T) {
 // What a device sees of a command it typed: the echo of the line (a client shows what it typed through it) and nothing of gtf's own output
 // for it, neither an error nor the /restart plan, so none of it is stored in the session, replayed to the other devices or carried over a restart.
 func TestACommandADeviceTypedDoesNotForwardGtfsOutput(t *testing.T) {
-	c, scr, d := squatClient(t)
+	c, scr, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
@@ -762,7 +762,7 @@ func TestACommandADeviceTypedDoesNotForwardGtfsOutput(t *testing.T) {
 // this terminal: an attached display never gets them, not even with squatter_local=on, which does
 // forward the rest of the client's own text.
 func TestSquatterTerminalNotesStayLocal(t *testing.T) {
-	c, scr, d := squatClient(t, "/set squatter_local=on")
+	c, scr, d := relayClient(t, "/set squatter_local=on")
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")
@@ -862,7 +862,7 @@ func TestSquatterSeedSkipsTerminalNotes(t *testing.T) {
 // wpmu's triggers do (a gag, a substitution, a hilite, a line a trigger prints) changes only its
 // own screen.
 func TestSquatterForwardsTheRawGameStream(t *testing.T) {
-	c, scr, d := squatClient(t)
+	c, scr, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/def -t'secret*' -ag hush")
@@ -972,7 +972,7 @@ func TestSquatterAdhocConnectFindsOrReuses(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c, _, d := squatClient(t)
+			c, _, d := relayClient(t)
 			c.Do(func(in *tfe.Interp) {
 				for _, l := range tc.setup {
 					in.Exec(l)
@@ -1013,7 +1013,7 @@ func TestSquatterAdhocConnectFindsOrReuses(t *testing.T) {
 // inside the command deterministically (CONNECT and LOGIN run later, on the dial goroutine), so
 // this checks the selection with sessions of other worlds opened before and by a script call.
 func TestSquatterConnectReplyIsTheSessionThisCallMade(t *testing.T) {
-	c, _, d := squatClient(t)
+	c, _, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld other god pw localhost 4001")
 		in.Exec("/connect -b other")
@@ -1037,7 +1037,7 @@ func TestSquatterConnectReplyIsTheSessionThisCallMade(t *testing.T) {
 }
 
 func TestRelayDoctorListsSessions(t *testing.T) {
-	c, _, d := squatClient(t)
+	c, _, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) { in.Exec("/addworld trek god pw localhost 4000") })
 	pc, _ := pairPeer(t, c, "operator", "tester")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

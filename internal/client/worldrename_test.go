@@ -222,7 +222,7 @@ func TestDialogNoteWraps(t *testing.T) {
 // A display attached through the relay sees a world renamed on the relay without reconnecting:
 // session.state brings the new name, the attachment and the stream go on.
 func TestRenameSeenByAttachedDisplay(t *testing.T) {
-	c, scr, d := squatClient(t)
+	c, scr, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/connect w")

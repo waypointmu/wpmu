@@ -160,8 +160,6 @@ window -> relay   lock  {"op": "request|take|grant|release|keepalive|query|obser
 the connecting window's terminal type, MTTS (including the screen-reader bit), width and character set once, at connect.
 A change of controller does not renegotiate; when the game asks again, the current controller answers.
 
-The relay's `control.state` for plain peers is unchanged (below).
-
 ### Admin view and take-control
 
 A relay operator's administrator can look at a player's session, and take control of it, with a recorded reason.
@@ -200,15 +198,6 @@ Caveats, honestly: pausing the web client's own scripts while another client con
 (gtfparser) release that brings `SetWorldAutomationPaused` is out and wpmu's `go.mod` is bumped to it; until then a tab whose
 control moved still runs its triggers. The lost-game line on the web (the relay's `lost` frame and close 4410) is only partly
 wired. Not built: mirrors of a session in the admin's own desktop client.
-
-## Plain peers and `control.set`
-
-`control.set` (two axes and four presets) is retired. wpmu never changes anything because of it, and
-nothing we build sends it. It is still answered, for a third-party client that expects an answer: `control.get` and
-`control.set` reply with `control.state` saying `input: both` and `automation: tf`, with no error, so such a client is
-told the truth (everyone types, and wpmu's triggers run). A peer that agreed the wpmu extension also gets a `shared`
-object inside `control.state`: the model (`shared`), the width told to the game (`naws`, `cols`) and how many clients are
-attached. Never assume `control.set` changed anything; read `control.state`.
 
 ## Settings reference
 

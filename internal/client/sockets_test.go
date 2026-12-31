@@ -385,7 +385,7 @@ func TestRegistryVerifyTwoSessionsAndInvariants(t *testing.T) {
 // a peer that did not agree ids gets only name-based behaviour (fresh is ignored); and a session
 // the peer disconnects leaves the other one connected.
 func TestRelayFreshConnectMakesASessionOnTheSameRecord(t *testing.T) {
-	c, _, d := squatClient(t)
+	c, _, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) { in.Exec("/addworld trek god pw localhost 4000") })
 	id := worldIDOf(c, "trek")
 	pc, old := pairPeerIDs(t, c, false), pairPeerIDs(t, c, true)

@@ -18,6 +18,12 @@ import (
 	"github.com/waypointmu/waypointmu/swp/wire"
 )
 
+func (ss *session) attachedCount() int {
+	ss.mu.Lock()
+	defer ss.mu.Unlock()
+	return len(ss.attached)
+}
+
 func attachWait(t *testing.T, r *rig, c *wire.Client, id string) {
 	t.Helper()
 	if err := c.Attach(tctx(t), id, nil, 0); err != nil {
@@ -70,14 +76,6 @@ func TestNegotiation(t *testing.T) {
 	off := r.gtfPeer("operator", "off", hello(allFeatures...))
 	if _, _, ok := negotiated(t, off); ok {
 		t.Fatal("squatter_gtf=off must not negotiate")
-	}
-}
-
-func TestNegotiationSWPKind(t *testing.T) {
-	r := newRig(t, func(c *Config) { c.Kind = KindSWP })
-	c := r.gtfPeer("operator", "x", hello(allFeatures...))
-	if _, _, ok := negotiated(t, c); ok {
-		t.Fatal("the swp kind speaks plain SWP only")
 	}
 }
 
@@ -183,28 +181,9 @@ func TestPlainAndGTFPeersTogether(t *testing.T) {
 	if err != nil || len(ws) != 1 || ws[0].Rev != 0 || ws[0].MFile != "" {
 		t.Fatalf("plain world.list: %+v %v", ws, err)
 	}
-	cs, err := plain.ControlGet(ctx, id)
-	if err != nil || cs.Input != wire.ModeBoth {
-		t.Fatalf("%+v %v", cs, err)
-	}
 }
 
 func plain_(sp []proto.Span) string { return plain(sp) }
-
-func TestControlSharedState(t *testing.T) {
-	r := newRig(t, nil)
-	id := r.open("mud")
-	ss := r.sq.session(id)
-	plainJSON, _ := json.Marshal(ss.controlFor(nil, "r1"))
-	if strings.Contains(string(plainJSON), "shared") || !strings.Contains(string(plainJSON), `"input":"both"`) {
-		t.Fatalf("plain control.state must be today's: %s", plainJSON)
-	}
-	g := &gtfPeer{features: map[string]bool{FeatPresence: true}}
-	extJSON, _ := json.Marshal(ss.controlFor(g, "r1"))
-	if !strings.Contains(string(extJSON), `"shared":{`) || !strings.Contains(string(extJSON), `"model":"shared"`) || !strings.Contains(string(extJSON), `"input":"both"`) {
-		t.Fatalf("%s", extJSON)
-	}
-}
 
 // ---------------------------------------------------------------- presence and typing
 
@@ -899,7 +878,7 @@ func TestHelloOfferForm(t *testing.T) {
 			t.Fatal(err)
 		}
 		c, err := wire.Dial(ctx, r.url, wire.ClientOptions{Key: key, DeviceName: name,
-			PinnedFingerprint: r.fp, ExpectKind: r.expectKind(), Offer: offer})
+			PinnedFingerprint: r.fp, ExpectKind: proto.KindTFSquatterd, Offer: offer})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -935,7 +914,7 @@ func TestForegroundFlagAndAmbiguousDeviceNames(t *testing.T) {
 	r := newRig(t, nil)
 	s1 := r.open("alpha")
 	s2 := r.open("beta")
-	c, _ := r.paired("operator", "SquatClient on my host")
+	c, _ := r.paired("operator", "Phone on my host")
 	r.h.Do(func() { r.sq.LocalView(s2) })
 	fg := func(id string) bool {
 		l, err := c.List(tctx(t))
@@ -959,12 +938,12 @@ func TestForegroundFlagAndAmbiguousDeviceNames(t *testing.T) {
 	}
 	// a state message tells peers about the change
 	// names with spaces work for kick; a second device with the same name makes it ambiguous
-	c2, _ := r.paired("viewer", "SquatClient on my host")
+	c2, _ := r.paired("viewer", "Phone on my host")
 	waitFor(t, "two peers", func() bool { return r.sq.NumPeers() == 2 })
-	if _, err := r.sq.Kick("SquatClient on my host"); err == nil || !strings.Contains(err.Error(), "ambiguous") {
+	if _, err := r.sq.Kick("Phone on my host"); err == nil || !strings.Contains(err.Error(), "ambiguous") {
 		t.Fatalf("%v", err)
 	}
-	if _, err := r.sq.Unpair("squatclient on my host"); err == nil || !strings.Contains(err.Error(), "ambiguous") {
+	if _, err := r.sq.Unpair("phone on my host"); err == nil || !strings.Contains(err.Error(), "ambiguous") {
 		t.Fatalf("%v", err)
 	}
 	devs, _ := r.sq.Devices()
@@ -983,7 +962,7 @@ func TestForegroundFlagAndAmbiguousDeviceNames(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("unpaired device still connected")
 	}
-	if n, err := r.sq.Kick("SquatClient on my host"); err != nil || n != 1 {
+	if n, err := r.sq.Kick("Phone on my host"); err != nil || n != 1 {
 		t.Fatalf("%d %v", n, err)
 	}
 	if n, err := r.sq.Kick("nobody"); err != nil || n != 0 {

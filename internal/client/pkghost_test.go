@@ -153,7 +153,7 @@ pkgLabel = Geyser.Label:new({name = "pkgLabel", x = 0, y = 0, width = 300, heigh
 // world turns Mudlet mode on for it), the package's Geyser label reaches the window as a widget
 // tree, and the engine's /package sees the same state. A viewer may list but not install.
 func TestAttachedDisplaySeesRelayPackages(t *testing.T) {
-	c, scr, d := squatClient(t, `/set mudlet_lua_dir=`+pinnedMudletLua(t))
+	c, scr, d := relayClient(t, `/set mudlet_lua_dir=`+pinnedMudletLua(t))
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w localhost 4000")
 		in.Exec("/connect w")

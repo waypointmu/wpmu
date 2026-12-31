@@ -59,7 +59,7 @@ func wireLines(evs ...wire.Event) (out []string) {
 // and returns what the peer received and what wpmu's own input line shows.
 func relayRun(t *testing.T, wait string, segs []string, until string) (peer []string, c *Client, scr interface{ Dump() string }, srv *nettest.Server, pc *wire.Client, id string) {
 	t.Helper()
-	cl, vs, d := squatClient(t, "/set prompt_wait="+wait)
+	cl, vs, d := relayClient(t, "/set prompt_wait="+wait)
 	cl.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w localhost 4000")
 		in.Exec("/connect w")

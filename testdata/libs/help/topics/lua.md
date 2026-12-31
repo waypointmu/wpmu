@@ -99,7 +99,7 @@ In wpmu a world can run Mudlet's Lua library instead of the plain `wpmu` API, so
 
 ## The old name
 
-Older scripts use a table called `squat`. It is still there as another name for `wpmu`, but it is deprecated: change your scripts to `wpmu`, because `squat` will be removed in a later release.
+Scripts written for the earlier squat clients used a table called `squat`. It is still there as another name for `wpmu`, but it is deprecated: change your scripts to `wpmu`, because `squat` will be removed in a later release.
 
 ## See also
 

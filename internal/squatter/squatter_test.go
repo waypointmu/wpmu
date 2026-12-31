@@ -226,14 +226,7 @@ func (r *rig) dial(key ed25519.PrivateKey, code, name string) (*wire.Client, err
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	return wire.Dial(ctx, r.url, wire.ClientOptions{Key: key, DeviceName: name,
-		PinnedFingerprint: r.fp, ExpectKind: r.expectKind(), InsecureLoopback: !r.cfg.TLS})
-}
-
-func (r *rig) expectKind() string {
-	if r.cfg.Kind == KindSWP {
-		return proto.KindSquatterd
-	}
-	return proto.KindTFSquatterd
+		PinnedFingerprint: r.fp, ExpectKind: proto.KindTFSquatterd, InsecureLoopback: !r.cfg.TLS})
 }
 
 func (r *rig) paired(role, name string) (*wire.Client, ed25519.PrivateKey) {
@@ -628,14 +621,6 @@ func TestTFExtensions(t *testing.T) {
 	if err != nil || len(ws) != 1 || ws[0].Name != "mud" || !ws[0].PassSet || ws[0].MFile != "" {
 		t.Fatalf("%+v %v", ws, err)
 	}
-	cs, err := c.ControlGet(ctx, id)
-	if err != nil || cs.Input != wire.ModeBoth || cs.Automation != wire.ModeTF {
-		t.Fatalf("%+v %v", cs, err)
-	}
-	cs, err = c.ControlPreset(ctx, id, "takeover")
-	if err != nil || cs.Input != wire.ModeBoth {
-		t.Fatalf("control.set must answer with the real state: %+v %v", cs, err)
-	}
 	// GMCP / MSDP are recorded, snapshotted and replayed
 	r.h.Do(func() {
 		r.sq.Gmcp(id, "Char.Vitals", `{"hp":5}`)
@@ -650,10 +635,6 @@ func TestTFExtensions(t *testing.T) {
 	}
 	if err := c.SendMsdp(ctx, id, map[string]any{"REPORT": []any{"HEALTH"}}); err != nil {
 		t.Fatal(err)
-	}
-	var pe *wire.ProtoError
-	if _, err := c.PutScript(ctx, "a.tf", "/echo", false); !errors.As(err, &pe) || pe.Code != ErrUnsupported || strings.Contains(pe.Message, "/addworld") {
-		t.Fatalf("script upload: %v", err)
 	}
 	if err := c.Attach(ctx, id, nil, 0); err != nil {
 		t.Fatal(err)
@@ -670,24 +651,6 @@ func TestTFExtensions(t *testing.T) {
 	}
 	if !sawGmcp || !sawMsdp {
 		t.Fatalf("backlog lacks gmcp/msdp: %#v", evs)
-	}
-}
-
-func TestSWPKindHasNoTFExtensions(t *testing.T) {
-	r := newRig(t, func(c *Config) { c.Kind = KindSWP })
-	if r.cfg.Path() != "/swp" {
-		t.Fatal(r.cfg.Path())
-	}
-	r.open("mud")
-	c, _ := r.paired("admin", "p")
-	if c.Kind() != proto.KindSquatterd || c.HasFeature(wire.FeatureTF) {
-		t.Fatalf("kind %s features %v", c.Kind(), c.Features())
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
-	defer cancel()
-	// the frame is ignored by an SWP daemon (forward compatibility): no reply, the request times out
-	if _, err := c.Worlds(ctx); err == nil {
-		t.Fatal("swp kind answered world.list")
 	}
 }
 

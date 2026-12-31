@@ -16,7 +16,7 @@ func TestConfigDefaults(t *testing.T) {
 	if len(w) != 0 {
 		t.Fatal(w)
 	}
-	if c.Enabled || c.Port != 10328 || c.Bind != "0.0.0.0" || c.Dir != "/home/u/.wpmu/squatter" || c.Kind != KindTF || !c.TLS ||
+	if c.Enabled || c.Port != 10328 || c.Bind != "0.0.0.0" || c.Dir != "/home/u/.wpmu/squatter" || !c.TLS ||
 		c.PairRole != "admin" || c.PairTTL != 5*time.Minute || !c.Commands || c.MaxClients != 8 || c.Path() != "/tfsp" {
 		t.Fatalf("%+v", c)
 	}
@@ -36,15 +36,15 @@ func TestConfigDefaults(t *testing.T) {
 
 func TestConfigValues(t *testing.T) {
 	c, w := ConfigFromVars(vars(map[string]string{
-		VarEnabled: "on", VarPort: "4444", VarBind: "0.0.0.0", VarName: "box", VarDir: "~/sq", VarKind: "SWP", VarTLS: "off",
+		VarEnabled: "on", VarPort: "4444", VarBind: "0.0.0.0", VarName: "box", VarDir: "~/sq", VarTLS: "off",
 		VarScrollback: "500", VarMaxClients: "3", VarMaxSessions: "9", VarPairTTL: "60", VarPairRole: "Operator", VarCommands: "0",
 		VarCert: "/c", VarKey: "/k"}), "/h")
 	if len(w) != 0 {
 		t.Fatal(w)
 	}
-	if !c.Enabled || c.Port != 4444 || c.Bind != "0.0.0.0" || c.Name != "box" || c.Dir != "/h/sq" || c.Kind != KindSWP || c.TLS ||
+	if !c.Enabled || c.Port != 4444 || c.Bind != "0.0.0.0" || c.Name != "box" || c.Dir != "/h/sq" || c.TLS ||
 		c.Scrollback != 500 || c.MaxClients != 3 || c.MaxSessions != 9 || c.PairTTL != time.Minute || c.PairRole != "operator" ||
-		c.Commands || c.CertFile != "/c" || c.KeyFile != "/k" || c.Path() != "/swp" {
+		c.Commands || c.CertFile != "/c" || c.KeyFile != "/k" || c.Path() != "/tfsp" {
 		t.Fatalf("%+v", c)
 	}
 	if !strings.Contains(c.ListeningNotice("4444"), "port 4444") {

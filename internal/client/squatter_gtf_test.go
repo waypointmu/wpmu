@@ -105,7 +105,7 @@ func TestGTFWorldEditsAgainstTheEngine(t *testing.T) {
 	if err := os.WriteFile(file, []byte(hand), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	c, scr, _ := squatClient(t)
+	c, scr, _ := relayClient(t)
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/def WORLDFILE = " + file)
 		in.Exec(`/test addworld("old", "", "o.example", "1")`)
@@ -219,13 +219,13 @@ func TestGTFWorldEditsAgainstTheEngine(t *testing.T) {
 }
 
 func TestSquatterWorldSaveOffAndNoWorldfile(t *testing.T) {
-	c, _, _ := squatClient(t, "/set squatter_world_save=off")
+	c, _, _ := relayClient(t, "/set squatter_world_save=off")
 	pc := gtfPeer(t, c, "admin", "phone")
 	res, perr := put(t, pc, proto.TFWorld{Name: "a", Host: "h", Port: "1"}, 0, nil)
 	if perr != nil || res["saved"] != false {
 		t.Fatalf("%v %v", res, perr)
 	}
-	c2, _, _ := squatClient(t) // WORLDFILE not defined (NoRC, no stdlib macro)
+	c2, _, _ := relayClient(t) // WORLDFILE not defined (NoRC, no stdlib macro)
 	c2.Do(func(in *tfe.Interp) { in.Exec("/undef WORLDFILE") })
 	pc2 := gtfPeer(t, c2, "admin", "phone")
 	res, perr = put(t, pc2, proto.TFWorld{Name: "a", Host: "h", Port: "1"}, 0, nil)
@@ -276,7 +276,7 @@ func TestWriteWorldFileBackupsAndPrune(t *testing.T) {
 
 // The squatter_naws policy through the real client: the width the game connection holds follows it.
 func TestGTFNAWSThroughTheClient(t *testing.T) {
-	c, _, d := squatClient(t, "/set squatter_naws=active")
+	c, _, d := relayClient(t, "/set squatter_naws=active")
 	c.Do(func(in *tfe.Interp) { in.Exec("/addworld w god pw localhost 4000"); in.Exec("/connect w") })
 	srv := <-d.srv
 	srv.Expect([]byte("connect god pw\r\n"))
@@ -340,14 +340,14 @@ func squatterConfigFor(name, val string) (any, []string) {
 
 // G1: what the squatter's own commands print never enters a scrollback a paired device can replay.
 func TestSquatterCommandOutputIsNotReplayedToPeers(t *testing.T) {
-	c, scr, d := squatClient(t)
+	c, scr, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) { in.Exec("/addworld w god pw localhost 4000"); in.Exec("/connect w") })
 	srv := <-d.srv
 	srv.Expect([]byte("connect god pw\r\n"))
 	srv.Send([]byte("Welcome\r\n"))
 	waitScreen(t, c, scr, "Welcome")
 	viewer, _ := pairPeer(t, c, "viewer", "eyes")
-	adm, _ := pairPeer(t, c, "admin", "SquatClient on my host")
+	adm, _ := pairPeer(t, c, "admin", "Phone on my host")
 	dir := v(c, "squatter_dir")
 	fp := v(c, "squatter_fingerprint")
 	c.Do(func(in *tfe.Interp) {
@@ -380,7 +380,7 @@ loop:
 		}
 	}
 	text := strings.Join(all, "\n")
-	for _, secret := range []string{"listening", fp, dir, "eyes", "SquatClient on my host", "Paired devices", "Connected clients", "squatter:"} {
+	for _, secret := range []string{"listening", fp, dir, "eyes", "Phone on my host", "Paired devices", "Connected clients", "squatter:"} {
 		if strings.Contains(text, secret) {
 			t.Fatalf("replay contains %q:\n%s", secret, text)
 		}
@@ -397,15 +397,15 @@ loop:
 
 // G3: kick and unpair take the whole rest of the line (device names have spaces).
 func TestSquatterUnpairAndKickByNameWithSpaces(t *testing.T) {
-	c, scr, _ := squatClient(t)
-	_, _ = pairPeer(t, c, "operator", "SquatClient on my host")
-	_, _ = pairPeer(t, c, "operator", "SquatClient on other")
-	c.Do(func(in *tfe.Interp) { in.ExecFull("/relay kick SquatClient on") })
+	c, scr, _ := relayClient(t)
+	_, _ = pairPeer(t, c, "operator", "Phone on my host")
+	_, _ = pairPeer(t, c, "operator", "Phone on other")
+	c.Do(func(in *tfe.Interp) { in.ExecFull("/relay kick Phone on") })
 	c.Flush()
-	c.Do(func(in *tfe.Interp) { in.ExecFull("/relay kick SquatClient on my host") })
+	c.Do(func(in *tfe.Interp) { in.ExecFull("/relay kick Phone on my host") })
 	waitScreen(t, c, scr, "1 client(s) disconnected")
-	c.Do(func(in *tfe.Interp) { in.ExecFull("/relay unpair SquatClient on my host") })
-	waitScreen(t, c, scr, "unpaired SquatClient on my host")
+	c.Do(func(in *tfe.Interp) { in.ExecFull("/relay unpair Phone on my host") })
+	waitScreen(t, c, scr, "unpaired Phone on my host")
 	var n int
 	c.Do(func(*tfe.Interp) { d, _ := c.sq.sq.Devices(); n = len(d) })
 	if n != 1 {
@@ -415,7 +415,7 @@ func TestSquatterUnpairAndKickByNameWithSpaces(t *testing.T) {
 
 // G2 and G5: an ad hoc connect keeps the peer's name, and tf.fg tells the foreground world.
 func TestAdhocConnectKeepsNameAndFgFlag(t *testing.T) {
-	c, scr, d := squatClient(t)
+	c, scr, d := relayClient(t)
 	c.Do(func(in *tfe.Interp) { in.Exec("/addworld w god pw localhost 4000"); in.Exec("/connect w") })
 	srv := <-d.srv
 	srv.Expect([]byte("connect god pw\r\n"))
@@ -457,7 +457,7 @@ func TestAdhocConnectKeepsNameAndFgFlag(t *testing.T) {
 // /wrap N and /set wrapsize=N tell the game that width at once, over the width of whichever attached
 // pane squatter_naws picks; /set wrap=off gives the pane's width back; left alone, nothing changes.
 func TestGTFNAWSFollowsWrapSizeThroughTheClient(t *testing.T) {
-	c, _, d := squatClient(t, "/set squatter_naws=active")
+	c, _, d := relayClient(t, "/set squatter_naws=active")
 	c.Do(func(in *tfe.Interp) { in.Exec("/addworld w god pw localhost 4000"); in.Exec("/connect w") })
 	srv := <-d.srv
 	srv.Expect([]byte("connect god pw\r\n"))

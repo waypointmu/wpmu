@@ -72,7 +72,7 @@ type ctlRig struct {
 
 func newCtlRig(t *testing.T, extra ...string) *ctlRig {
 	t.Helper()
-	c, scr, d := squatClient(t, extra...)
+	c, scr, d := relayClient(t, extra...)
 	c.Do(func(in *tfe.Interp) {
 		in.Exec("/addworld w god pw localhost 4000")
 		in.Exec("/def -t'ping*' -w'w' trig = pong")
