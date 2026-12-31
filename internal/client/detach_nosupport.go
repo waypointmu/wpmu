@@ -13,6 +13,10 @@ import (
 
 const noDetach = "detaching is not available on this system"
 
+// secDoor names a section only a background client registers (detach_restart.go); restart.go looks
+// for it on every system.
+const secDoor = "door"
+
 func launchSplit(Config) (int, error) { return 0, errors.New(noDetach) }
 
 func reattachMain([]string) int {
