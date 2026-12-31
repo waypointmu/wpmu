@@ -73,7 +73,8 @@ func (c *Client) pkgManager() *mpkg.Manager {
 		},
 		JS:         c.jsPackageTarget,
 		TF:         clientTF{c},
-		Std:        mpkg.StdOptions{HTTP: gmcpkg.HTTPOptions{Client: c.cfg.HTTP}, Version: Version, Skins: true, Shipped: pkg.ShippedIDs()}, // GMCP+ looks are drawn too
+		Std:        mpkg.StdOptions{HTTP: gmcpkg.HTTPOptions{Client: c.cfg.HTTP}, Version: Version, Skins: true, Shipped: pkg.ShippedIDs(),
+			NoScreens: true}, // GMCP+ looks are drawn too; desktop-only extensions are left alone
 		Stopped:    c.scriptsDisabled,
 		Forget:     c.forgetPackageGrant,
 		Output:     c.pkgOutput,
