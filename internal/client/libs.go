@@ -183,13 +183,36 @@ func humanSize(n int64) string {
 	return fmt.Sprintf("%d bytes", n)
 }
 
-// describe lists the libraries about to be downloaded: a notice, not a licence agreement.
-func describe(w io.Writer, miss []pkg.Missing) {
-	fmt.Fprintln(w, "wpmu needs these libraries, which are not part of the program:")
+// describe lists the libraries about to be downloaded: a notice, not a licence agreement. One that
+// is installed already is said to be an update.
+func describe(w io.Writer, l libSource, miss []pkg.Missing) {
+	have := installedVersions(l)
+	updates := !slices.ContainsFunc(miss, func(m pkg.Missing) bool { return have[m.Need.ID] == "" })
+	if updates {
+		fmt.Fprintln(w, "Newer releases of libraries you have installed:")
+	} else {
+		fmt.Fprintln(w, "wpmu needs these libraries, which are not part of the program:")
+	}
 	for _, m := range miss {
 		describeOne(w, m)
+		if v := have[m.Need.ID]; v != "" {
+			fmt.Fprintf(w, "      an update of the %s you have\n", v)
+		}
 	}
 	fmt.Fprintln(w, "Each is checked against the repository's signatures before it is installed under "+filepath.Join(wpmuHome(""), "pkgs")+".")
+}
+
+// installedVersions is what is installed of the libraries, by id; empty if the source cannot say.
+func installedVersions(l libSource) map[string]string {
+	out := map[string]string{}
+	if n, ok := l.(interface{ Lock() (pkg.LockFile, error) }); ok {
+		if lock, err := n.Lock(); err == nil {
+			for id, x := range lock.Libs {
+				out[id] = x.Version
+			}
+		}
+	}
+	return out
 }
 
 func describeOne(w io.Writer, m pkg.Missing) {
@@ -340,7 +363,7 @@ func FetchLibsMain(args []string, in io.Reader, out io.Writer) int {
 		}
 		return 0
 	}
-	describe(out, miss)
+	describe(out, l, miss)
 	if !yes && !askYes(in, out, "Download now? [Y/n] ") {
 		fmt.Fprintln(out, "Nothing downloaded.")
 		return 1
@@ -451,9 +474,9 @@ func declineUpgrade(home string, n pkg.Need) {
 	f.Close()
 }
 
-// firstRunLibs runs before the terminal UI starts. It offers only cairn-gtf, WaypointMU's
-// library: R6 forbids compiling it in, and it is what offers every other library (from TF, inside
-// the screen, through /lib offer). Not offered when -L is given (the person manages their
+// firstRunLibs runs before the terminal UI starts, while cairn-gtf, WaypointMU's library, is not
+// installed: R6 forbids compiling it in. It asks once for it and for whatever else the start needs
+// (the help), so that the boot inside the screen has nothing left to ask. Not offered when -L is given (the person manages their
 // libraries), in a start mode that does not use it (--safe, --no-stdlib, --stdlib), or after a no
 // (recorded in the ledger, ~/.wpmu/state.json; /lib install cairn-gtf fetches it later). Network
 // errors and a no leave wpmu running in the fixed order.
@@ -477,31 +500,43 @@ func firstRunLibs(cfg Config, in io.Reader, out io.Writer) {
 	l := newLibSource(cfg.HomeDir)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	n := needFor(boot.LibID)
-	miss, err := l.Resolve(ctx, []pkg.Need{n})
+	needs := []pkg.Need{needFor(boot.LibID)}
+	for _, n := range startNeeds() {
+		if n.ID != boot.LibID && led.Lib(n.ID).Decision != ledger.Declined {
+			needs = append(needs, n)
+		}
+	}
+	miss, err := l.Resolve(ctx, needs)
 	switch {
 	case errors.Is(err, pkg.ErrNotFound): // not in the registry: nothing to offer
 		return
 	case err != nil:
 		fmt.Fprintln(out, "wpmu: cannot reach the library repository:", err)
 		return
-	case len(miss) == 0:
+	case !slices.ContainsFunc(miss, func(m pkg.Missing) bool { return m.Need.ID == boot.LibID }):
 		return
 	}
-	fmt.Fprintln(out, "wpmu starts from its library, cairn-gtf, which is not part of the program:")
-	describeOne(out, miss[0])
-	fmt.Fprintln(out, "It is checked against the repository's signatures before it is installed under "+filepath.Join(wpmuHome(""), "pkgs")+".")
-	fmt.Fprintln(out, "The other libraries are offered only when something first needs them.")
+	describe(out, l, miss)
+	fmt.Fprintln(out, "wpmu starts from cairn-gtf; other libraries are offered only when something first needs them.")
+	var ids []string
+	for _, m := range miss {
+		ids = append(ids, m.Need.ID)
+	}
+	decide := func(decision string) {
+		for _, id := range ids {
+			_ = led.SetLib(id, func(x *ledger.Lib) { x.Decision = decision; x.LastOffered = time.Now().Unix() })
+		}
+	}
 	if !askYes(in, out, "Download now? [Y/n] ") {
-		_ = led.SetLib(boot.LibID, func(x *ledger.Lib) { x.Decision = ledger.Declined; x.LastOffered = time.Now().Unix() })
-		fmt.Fprintln(out, "Not downloaded; wpmu starts without it. `/lib install cairn-gtf` fetches it later.")
+		decide(ledger.Declined)
+		fmt.Fprintln(out, "Not downloaded; wpmu starts without. `/lib install "+strings.Join(ids, " ")+"` fetches them later.")
 		return
 	}
 	if err := install(ctx, out, l, miss); err != nil {
 		fmt.Fprintln(out, "wpmu:", err)
 		return
 	}
-	_ = led.SetLib(boot.LibID, func(x *ledger.Lib) { x.Decision = ledger.Installed; x.LastOffered = time.Now().Unix() })
+	decide(ledger.Installed)
 }
 
 // checkLibs reports installed libraries whose files no longer match packages.json.
