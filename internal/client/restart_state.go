@@ -572,12 +572,26 @@ func (c *Client) restoreInterp(r *Restoration, es engineSection) error {
 	}
 	c.enableControlHook()
 	c.setLibVars()
+	c.loadMissedLibrary()
 	// the per-world settings are the client's own, not the interpreter's: read them as the start-up
 	// does (without them the next /worldset would write the file anew, losing every other line)
 	if !c.boot.Mode().NoRC && (c.cfg.RCFile != "" || !c.cfg.NoRC) && !r.Probe {
 		c.loadWorldsets()
 	}
 	return nil
+}
+
+// loadMissedLibrary loads WaypointMU's parts of the standard library into a restored session that never
+// had them: 0.5.0-beta.1 started without cairn-gtf when /update had installed the program alone, and
+// then /listworlds -g, /addworld's form, /lconnect and the panel keys are missing. A file that was
+// loaded is not loaded again (/load -o), and what the player defined under these names stays.
+func (c *Client) loadMissedLibrary() {
+	if c.libDir == "" || c.in.FindMacro("cairn__window") != nil {
+		return
+	}
+	for _, f := range []string{"cairn-names.tf", "cairn-connect.tf", "cairn-worlds.tf", "charset.tf", "cairn-tui.tf"} {
+		c.in.Exec("/load -o -q " + f)
+	}
 }
 
 // limitKeep returns the /limit filter of a world's screen, as newSession sets it.

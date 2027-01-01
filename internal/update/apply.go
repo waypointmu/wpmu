@@ -236,6 +236,9 @@ func (u *Updater) Update(ctx context.Context, rel Release) (Result, error) {
 		}
 		return res, err
 	}
+	// the signed libraries packed beside the program, where install.sh puts them too. Not fatal: the
+	// program checks their signatures itself, and downloads what is missing.
+	_ = ExtractTree(tgz, "share/waypointmu/libs", filepath.Join(filepath.Dir(u.ExePath), "..", "share", "waypointmu", "libs"))
 	_ = EnsureAlias(u.ExePath) // both names keep working after the update
 	res.Applied, res.Kept = true, kept
 	return res, nil

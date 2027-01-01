@@ -97,12 +97,11 @@ func TestAutoMouseWithTmuxMouseOn(t *testing.T) {
 	}
 }
 
-// Over SSH without tmux the clipboard wpmu could reach is only OSC 52, which many terminals refuse:
-// auto keeps the terminal's own selection.
+// Over SSH without tmux auto takes the mouse, so the wheel scrolls the history.
 func TestAutoMouseOverSSH(t *testing.T) {
-	on, _ := plainMouseState(t, map[string]string{"SSH_CONNECTION": "1 2 3 4"}, nil, true)
-	if on {
-		t.Fatal("mouse reporting on over SSH")
+	on, plain := plainMouseState(t, map[string]string{"SSH_CONNECTION": "1 2 3 4"}, nil, true)
+	if !on || !plain {
+		t.Fatalf("over SSH: wpmu mouse on %v plain %v", on, plain)
 	}
 }
 

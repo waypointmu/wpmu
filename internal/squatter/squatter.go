@@ -62,6 +62,10 @@ type ConnectTarget struct {
 	// has a live session (otherwise a repeated connect attaches to the live one).
 	RefID string
 	Fresh bool
+	// Type and GameType are the tf world type and the kind of game the peer has for Host and Port
+	// ("" none); they describe a record made for this request, never a saved world.
+	Type     string
+	GameType string
 }
 
 // Host is gtf as the squatter sees it. Do and Post may be called from any goroutine; every

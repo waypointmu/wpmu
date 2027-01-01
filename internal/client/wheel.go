@@ -71,8 +71,7 @@ func (c *Client) mouseEvent(b, x, y int) {
 // panel, a popup or a Mudlet label on screen.
 //
 // %mouse: auto (the default) asks for mouse reports while one of those is on screen, and over plain
-// output only where the terminal's own drag selection is not what the player uses anyway or wpmu's
-// copy surely reaches the player's clipboard (plainMouse). on keeps them on always; off never asks,
+// output where plainMouse says so. on keeps them on always; off never asks,
 // leaving the wheel and selection to the terminal. %cmcp_mouse off and a terminal that cannot report
 // the mouse (GNU screen, reader mode) keep them off too.
 func (c *Client) setMouse(want bool) {
@@ -121,8 +120,9 @@ func (c *Client) setMouse(want bool) {
 //   - inside tmux: only with tmux's `mouse` on. With it off the player selects with the terminal in
 //     every tmux window (Cmd+C on a Mac), and wpmu must not take that away; with it on a plain drag
 //     is tmux's anyway, and wpmu's copy goes through tmux (tmuxclip.go).
-//   - over SSH (no tmux): never. The clipboard that matters is on the player's machine, reachable
-//     only by OSC 52, which many terminals refuse (Terminal.app, iTerm2 by default).
+//   - over SSH (no tmux): on, so that the wheel scrolls. The player's clipboard is reachable only by
+//     OSC 52, which some terminals refuse (Terminal.app, iTerm2 by default): mouseNote says how to
+//     select with the terminal instead.
 //   - GNU screen: never (mouseAllowed).
 //   - locally: when a clipboard tool is there, as wpmu's copy then lands on the clipboard.
 func (c *Client) plainMouse() bool {
@@ -132,8 +132,10 @@ func (c *Client) plainMouse() bool {
 	switch {
 	case inTmux():
 		return c.tmuxMouseOn()
-	case os.Getenv("STY") != "", overSSH():
+	case os.Getenv("STY") != "":
 		return false
+	case overSSH():
+		return true
 	}
 	return localClipboard()
 }

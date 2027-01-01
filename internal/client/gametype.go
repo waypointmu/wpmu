@@ -27,7 +27,10 @@ var (
 
 // gameTypeStart gives a new connection its detector: the world's override and the TF type hint.
 func (c *Client) gameTypeStart(s *Session) {
-	v, _ := c.ws.book.Setting(s.World.Name, world.GameTypeSetting)
+	v, ok := c.ws.book.Setting(s.World.Name, world.GameTypeSetting)
+	if !ok {
+		v = s.World.Opts[world.GameTypeSetting] // what a peer's request said of its world (squatter.go)
+	}
 	s.gt = wsess.NewDetector(strings.ToLower(strings.TrimSpace(v)), s.World.Type)
 	s.gtLast = s.gt.Result()
 }

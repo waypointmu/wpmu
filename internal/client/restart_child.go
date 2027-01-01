@@ -4,11 +4,14 @@
 package client
 
 import (
+	"context"
 	"fmt"
+	"io"
 	"os"
 	"time"
 
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
+	"github.com/waypointmu/waypointmu/pkg"
 
 	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/registry"
@@ -101,6 +104,18 @@ func (c *Client) Abandon() {
 	go c.run.Close() // asynchronous: it may be called from the runner goroutine itself
 }
 
+// fetchStdLib downloads and installs the signed standard library, with every check --fetch-libs makes.
+func fetchStdLib(limit time.Duration) error {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	l := newLibSource("")
+	miss, err := l.Resolve(ctx, []pkg.Need{needFor(boot.LibID)})
+	if err != nil {
+		return err
+	}
+	return install(ctx, io.Discard, l, miss)
+}
+
 // ProbeMain is the rehearsal child (see spawnProbe): it reads the state file,
 // builds the whole client from it with the sockets adopted paused and a
 // terminal that discards everything, lets all of it go, and reports "ok" (or
@@ -120,9 +135,19 @@ func ProbeMain(spec *RestoreSpec, cfg Config) int {
 	}
 	// the program carries no standard library: it must be here before anything moves to it
 	seedShippedLibs(cfg)
+	var fetchErr error
+	if !cfg.Mode.Safe && stdLibDir(cfg) == "" {
+		// /update in the releases up to 0.5.0-beta.1 installs the program without the libraries packed beside it
+		// less than the old process waits for the report: it kills a child that is late
+		fetchErr = fetchStdLib(restartTimeout(cfg) * 3 / 4)
+	}
 	if !cfg.Mode.Safe && stdLibDir(cfg) == "" {
 		exe := exePath()
-		report("error: the standard library (" + boot.LibID + " 0.2 or newer) is not installed and did not come with this program; run `" + exe + " --fetch-libs`, then /restart again")
+		why := "could not be used after its download"
+		if fetchErr != nil {
+			why = "could not be downloaded: " + fetchErr.Error()
+		}
+		report("error: the standard library (" + boot.LibID + " 0.2 or newer) is not installed and " + why + "; run `" + exe + " --fetch-libs`, then /restart again")
 		return 1
 	}
 	if r.Full() {

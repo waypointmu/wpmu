@@ -21,6 +21,7 @@ import (
 	"github.com/waypointmu/waypointmu/front/remote"
 	"github.com/waypointmu/waypointmu/lang/tf"
 	"github.com/waypointmu/waypointmu/pkg/mpkg"
+	wsess "github.com/waypointmu/waypointmu/session"
 	"github.com/waypointmu/waypointmu/swp/proto"
 	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/detach"
@@ -718,6 +719,7 @@ func (c *Client) adhocWorld(t squatter.ConnectTarget) (name string, reuse *Sessi
 	// b. a temp world at this address
 	for _, n := range []string{base, label} {
 		if w, ok := c.in.World(n); ok && w.Temp && same(w) {
+			c.describeAdhoc(w.Name, t)
 			return w.Name, live(w.Name), false
 		}
 	}
@@ -733,7 +735,21 @@ func (c *Client) adhocWorld(t squatter.ConnectTarget) (name string, reuse *Sessi
 	if err != nil {
 		return "", nil, false
 	}
+	c.describeAdhoc(w.Name, t)
 	return w.Name, nil, false
+}
+
+// describeAdhoc gives a peer's world the types the peer has for it. They come from another machine, so
+// only what a type can be is taken.
+func (c *Client) describeAdhoc(name string, t squatter.ConnectTarget) {
+	tfType, game := t.Type, strings.ToLower(strings.TrimSpace(t.GameType))
+	if len(tfType) > 64 || !safeWord(tfType) {
+		tfType = ""
+	}
+	if game == "auto" || !wsess.ValidGameType(game) {
+		game = ""
+	}
+	c.in.DescribeTempWorld(name, tfType, game)
 }
 
 // liveSession is the squatter-visible session of the world called n that has not ended, or nil.

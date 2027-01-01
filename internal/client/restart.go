@@ -167,7 +167,7 @@ func (c *Client) restartExe() (string, []string, error) {
 	return exe, argv, nil
 }
 
-func (c *Client) restartTimeout() time.Duration {
+func restartTimeout(cfg Config) time.Duration {
 	if v := getenv("WPMU_RESTART_TIMEOUT"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil && d > 0 {
 			return d
@@ -177,8 +177,8 @@ func (c *Client) restartTimeout() time.Duration {
 			return time.Duration(secs * float64(time.Second))
 		}
 	}
-	if c.cfg.RestartTimeout > 0 {
-		return c.cfg.RestartTimeout
+	if cfg.RestartTimeout > 0 {
+		return cfg.RestartTimeout
 	}
 	return 10 * time.Second
 }
@@ -347,7 +347,7 @@ func (c *Client) Restart(force bool) (err error) {
 	}
 
 	// 3. rehearse in a child process
-	req := ProbeRequest{Exe: exe, Argv: argv, Env: os.Environ(), StatePath: statePath, Files: files, Timeout: c.restartTimeout()}
+	req := ProbeRequest{Exe: exe, Argv: argv, Env: os.Environ(), StatePath: statePath, Files: files, Timeout: restartTimeout(c.cfg)}
 	probe := c.cfg.RestartProbe
 	if probe == nil {
 		probe = spawnProbe

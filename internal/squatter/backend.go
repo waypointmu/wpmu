@@ -182,7 +182,7 @@ func (b *backend) Connect(ctx context.Context, p wire.Peer, req wire.ConnectReq)
 	var id string
 	var err error
 	if e := b.hostDo(func() {
-		id, err = b.s.host.Connect(ConnectTarget{Ref: w.Ref, Name: w.Name, Host: w.Host, Port: w.Port, TLS: w.TLS, RefID: w.RefID, Fresh: w.Fresh})
+		id, err = b.s.host.Connect(ConnectTarget{Ref: w.Ref, Name: w.Name, Host: w.Host, Port: w.Port, TLS: w.TLS, RefID: w.RefID, Fresh: w.Fresh, Type: w.Type, GameType: w.GameType})
 	}); e != nil {
 		return proto.SessionInfo{}, e
 	}
