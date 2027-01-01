@@ -266,6 +266,7 @@ func Main(args []string) int {
 	if note := migrateInstallDir(home, exePath()); note != "" {
 		cfg.MigrateNote = strings.TrimPrefix(cfg.MigrateNote+"\n"+note, "\n")
 	}
+	recordRun(&cfg)                                        // which wpmu ran last, before anything writes there
 	cfg.LibsNote = seedShippedLibs(cfg)                    // the libraries that came with the program, before anything looks for them
 	_, _ = defaultworlds.Seed(wpmuHome(cfg.HomeDir), home) // the default world, on a fresh install only
 	libsAsked := false
@@ -276,7 +277,9 @@ func Main(args []string) int {
 		if why == "" {
 			firstRunLibs(cfg, os.Stdin, os.Stdout) // asks, so before anything takes the terminal
 			libsAsked = true
+			handRun(cfg)
 			status, err := launchSplit(cfg)
+			os.Unsetenv(envLastRun)
 			if err == nil {
 				return status
 			}

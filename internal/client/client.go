@@ -117,6 +117,10 @@ type Config struct {
 	RestartExec  func(exe string, argv, env []string) error
 	// MigrateNote is Main's line about moving ~/.gtf to ~/.wpmu ("" = nothing moved, or not run).
 	MigrateNote string
+	// PreviousVersion is the wpmu that ran here before this start, "" when none is recorded: with
+	// UsedBefore that is 0.4.x or earlier, without it a first start (lastrun.go; set by Main).
+	PreviousVersion string
+	UsedBefore      bool
 	// LibsNote is Main's line about libraries that came with wpmu and could not be installed.
 	LibsNote string
 	// DiagLog is the diagnostics log (diaglog.go; Main opens it with OpenDiagLog). nil: none.
