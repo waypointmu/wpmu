@@ -51,6 +51,11 @@ installer offers to download them (`--no-fetch-libs` skips that); otherwise wpmu
 `wpmu --fetch-libs [--yes]` does the same from the command line. Without them wpmu still starts, `--headless`
 included, with no help pages and without WaypointMU's additions.
 
+### Upgrading from wpmu 0.4
+
+A running 0.4 session does not need to quit: after installing, type `/restart` in it. Connections stay open; see
+[RESTART.md](RESTART.md#coming-from-wpmu-04) for what is carried.
+
 ### Upgrading from gtf
 
 gtf was wpmu's name before. Run the installer: once wpmu is in place it removes the old `gtf` program and

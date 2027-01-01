@@ -223,8 +223,10 @@ func (c *Client) bootStep(name string) {
 		c.startupArt(c.artAt)
 	case boot.StepActivate:
 		// Lua starts per world (docs/design/08); client-wide packages start here
-		c.armChoices() // what runs from here on is not the player's own start-up
-		c.startClientWide()
+		c.armChoices()    // what runs from here on is not the player's own start-up
+		if c.upg == nil { // an upgrade's restart starts them with the carried scripts
+			c.startClientWide()
+		}
 	case boot.StepRestore:
 		c.restoreReady = true
 		if c.startCalled { // a late restore (after a start-up question): run it now

@@ -456,27 +456,19 @@ func (c *Client) restore(r *Restoration) error {
 	if err := r.optional(secClient, &cl); err != nil {
 		return err
 	}
-	// wpmu 0.4.x ran another script engine, whose state this one cannot read. Refusing here fails the
-	// rehearsal, so the old process keeps running and shows this.
-	if bytes.HasPrefix(es.State, []byte(`{"magic":"gtfparser-state"`)) {
-		return errors.New("a wpmu 0.4.x session cannot be carried into this version. " +
-			"To finish the upgrade, /save anything you only typed here (macros), then /quit and start wpmu again")
-	}
-	// the interpreter first: worlds, macros, variables, histories
-	if err := c.setupLibDir(); err != nil {
-		c.echoLine("% " + err.Error())
-	}
-	if err := c.in.LoadState(bytes.NewReader(es.State)); err != nil {
-		return fmt.Errorf("the interpreter state: %w", err)
-	}
-	clear(es.State)
-	_ = c.in.EnableHookEvents(optionalHookEvents...) // a gtf state knows fewer optional events
-	c.enableControlHook()
-	c.setLibVars()
-	// the per-world settings are the client's own, not the interpreter's: read them as the start-up
-	// does (without them the next /worldset would write the file anew, losing every other line)
-	if !c.boot.Mode().NoRC && (c.cfg.RCFile != "" || !c.cfg.NoRC) && !r.Probe {
-		c.loadWorldsets()
+	// wpmu 0.4.x ran another script engine: its state cannot be loaded, what is the player's own
+	// in it is defined again over a fresh start (upgrade04.go)
+	if bytes.HasPrefix(es.State, oldStateMagic) {
+		old, err := parseOldState(es.State)
+		if err != nil {
+			return fmt.Errorf("the state of wpmu 0.4: %w", err)
+		}
+		clear(es.State)
+		if err := c.upgradeFrom04(r, old); err != nil {
+			return err
+		}
+	} else if err := c.restoreInterp(r, es); err != nil {
+		return err
 	}
 	// screens
 	if st := us.Base; true {
@@ -529,7 +521,11 @@ func (c *Client) restore(r *Restoration) error {
 	if err := c.restorePanels(ps); err != nil {
 		return err
 	}
+	booted := c.userScripts
 	c.restoreChoices(cl) // before any package or script can run
+	if c.upg != nil {
+		c.upgradeScripts = booted
+	}
 	if cl.Started != 0 {
 		c.started = fromNano(cl.Started)
 	}
@@ -557,6 +553,26 @@ func (c *Client) restore(r *Restoration) error {
 		}
 	}
 	c.restored = r
+	return nil
+}
+
+// restoreInterp loads the interpreter's state: worlds, macros, variables, histories.
+func (c *Client) restoreInterp(r *Restoration, es engineSection) error {
+	if err := c.setupLibDir(); err != nil {
+		c.echoLine("% " + err.Error())
+	}
+	if err := c.in.LoadState(bytes.NewReader(es.State)); err != nil {
+		return fmt.Errorf("the interpreter state: %w", err)
+	}
+	clear(es.State)
+	_ = c.in.EnableHookEvents(optionalHookEvents...) // a gtf state knows fewer optional events
+	c.enableControlHook()
+	c.setLibVars()
+	// the per-world settings are the client's own, not the interpreter's: read them as the start-up
+	// does (without them the next /worldset would write the file anew, losing every other line)
+	if !c.boot.Mode().NoRC && (c.cfg.RCFile != "" || !c.cfg.NoRC) && !r.Probe {
+		c.loadWorldsets()
+	}
 	return nil
 }
 
@@ -636,6 +652,11 @@ func (c *Client) restoreSession(r *Restoration, rec sessionRec, wasFg bool) erro
 		})
 		if st.Cols != c.ui.W || st.Rows != c.ui.H {
 			s.resizeAfterRestore = true
+		}
+		// "the server echoes" (a password prompt: hide what is typed, keep it out of the
+		// histories) is not carried by the interpreter's state; the connection still knows
+		if conn.Enabled(telnet.OptEcho, telnet.Them) {
+			c.in.SetLocalEcho(s.sockKey(), false)
 		}
 	}
 	return nil

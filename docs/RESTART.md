@@ -108,6 +108,31 @@ descriptors close-on-exec; it closes each inherited socket once it has its own c
 * The old process's goroutines and memory (of course): `/restart` is also a way to shed them.
 * Windows and other platforms without a POSIX terminal: `Restart` returns `not supported on this platform`.
 
+## Coming from wpmu 0.4
+
+`/restart` in a running 0.4.x moves it to this version with its connections open; no quit is needed. 0.4 ran
+another script engine and another script library, so its interpreter state is not loaded
+(`internal/client/upgrade04.go`). Instead:
+
+* Connections (TLS and MCCP included), screens, panels, attached and relay clients and the background (`/detach`)
+  door are carried as at any restart. No connect hook runs again.
+* The new library, wpmu's scripts and your startup files are loaded as at a start. A startup file that connects
+  a world is refused during this (the connections are already open).
+* What was your own is defined again on top: macros (triggers, hooks, key bindings, aliases made with
+  `alias.tf`), variables, worlds (typed ones too, with their passwords, in memory only), the input, recall and
+  world histories, `/log` files, `/repeat` timers and the `/restrict` level. Installed packages start again by
+  themselves.
+* "Your own" is what differs from a stock 0.4 (`upgrade04_stock.txt`, made from the released programs). So a
+  stock macro you removed, or a variable you unset, comes back.
+* It is also written as commands to `~/.wpmu/upgrade-047.tf` (mode 0600), which nothing loads: copy what you want
+  to keep into your startup file. Passwords, and lines that may hold one, are left out of it.
+* Not carried: a `/quote` still running. With a library version the upgrade does not know (or your own copy of
+  `tf-lib`), your macros and variables (except the `squatter*` ones) and timers are not loaded; the file still
+  lists them.
+* Your macros may use something this version does not have; they fail when they run, not at the restart.
+
+If the rehearsal fails, the 0.4 process keeps running unchanged and says why.
+
 ## TLS
 
 TLS sessions are carried, using `waypointmu/net/tlsmigrate` (a
@@ -137,7 +162,7 @@ encoding, the new one after importing. A rehearsal drops its adopted sessions wi
 | section | v | required | content |
 |---|---|---|---|
 | `terminal` | 1 | yes | original termios (opaque, same OS/arch), size |
-| `engine` | 1 | yes | gtfparser `SaveState` document (its own versioned format) |
+| `engine` | 1 | yes | the interpreter's `SaveState` document (its own versioned format; 0.4's is read as above) |
 | `ui` | 1 | yes | base screen, per-world screens (`ScreenState`: lines as text + attribute runs, pager, wrap geometry), `UIState` |
 | `sessions` | 1 | yes | per world: state, options, partial line, prompt, ANSI colour state, GMCP/MSDP/MSSP store, `pueblo` and `decSeen` (markup decoder), `conn` (`kind` tcp/tls, descriptor slot, `HandoffState`: telnet machine state v1, UTF-8 carry, env, TLS blob), `reconnect`+`endReason` |
 | `panels` | 1 | no | layouts (as scripts), current/per-world/file assignment, canvases (name, size) |

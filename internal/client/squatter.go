@@ -114,6 +114,9 @@ func (c *Client) worldIDsCheck() {
 // squatCheck applies the squatter_* variables when any of them changed (and once at startup). It
 // is cheap: a dozen map lookups.
 func (c *Client) squatCheck() {
+	if c.upgradeBooting() {
+		return // the carried relay is taken over first
+	}
 	c.worldIDsCheck()
 	if c.sq == nil || c.closed.Load() {
 		return

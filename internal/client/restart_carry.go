@@ -123,7 +123,7 @@ func (c *Client) restartScripts() {
 		c.startClientWide()
 	}
 	for _, u := range slices.Clone(c.userScripts) {
-		if c.scriptsDisabled(u.World) {
+		if c.scriptsDisabled(u.World) || slices.Contains(c.upgradeScripts, u) {
 			continue
 		}
 		c.echoLine("% /restart: loading " + u.Name + " again.")

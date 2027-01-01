@@ -147,6 +147,10 @@ func (c *Client) connect(w World, o tfe.ConnectOptions) error { return c.connect
 // connectOrd is connect for a session of a given ordinal (0: decide). A restart reconnects the
 // further sessions of a world into the places they had (restart_child.go).
 func (c *Client) connectOrd(w World, o tfe.ConnectOptions, want int) error {
+	if c.upgradeBooting() {
+		c.echoLine("% " + w.Name + ": not connected by a startup file during the upgrade (connections are carried over).")
+		return nil
+	}
 	old := c.sess(w.Name)
 	if old != nil && old.World.Name != w.Name && !strings.EqualFold(old.World.Name, w.Name) {
 		old = nil // the name resolved to another world's script key

@@ -288,13 +288,16 @@ type Client struct {
 	ownStartup   bool // the player's startup files or -c commands are running
 
 	// restart state (restart*.go)
-	restarting   bool
-	restored     *Restoration
-	rc           rcState        // remote control (remotectl.go)
-	reconnect    []reconnectRec // sessions the old process could not carry: connect again at Start
-	uw           *widgetset.Set // the player's widget definitions and switches (userwidgets.go)
-	userScripts  []userScript   // what /loadlua and /loadjs loaded, for /restart to load again
-	pendingAlert time.Duration  // an alert carried over: its remaining time
+	restarting  bool
+	restored    *Restoration
+	upg         *upgrade04     // a /restart from wpmu 0.4 under way, until its report (upgrade04.go)
+	rc          rcState        // remote control (remotectl.go)
+	reconnect   []reconnectRec // sessions the old process could not carry: connect again at Start
+	uw          *widgetset.Set // the player's widget definitions and switches (userwidgets.go)
+	userScripts []userScript   // what /loadlua and /loadjs loaded, for /restart to load again
+	// what the startup files of an upgrade loaded, so that it is not loaded twice
+	upgradeScripts []userScript
+	pendingAlert   time.Duration // an alert carried over: its remaining time
 }
 
 // New builds a client. The interpreter is configured and its library loaded
@@ -675,6 +678,7 @@ func (c *Client) Start() {
 			c.permSettingsCheck() // speech_packages (scope.go)
 			c.termCheck()
 			c.cairnAfterRestore()
+			c.upgradeReport()
 			c.afterTask()
 		}) // the restored variables say whether to listen
 	} else {
@@ -1061,6 +1065,9 @@ func (c *Client) echoLine(text string) {
 
 func (c *Client) echoTo(scr *ui.Screen, attrs, text string) {
 	for ln := range strings.SplitSeq(strings.TrimRight(text, "\n"), "\n") {
+		if c.upg != nil {
+			c.upg.note(ln)
+		}
 		var cells []layout.Cell
 		if c.rcl.active > 0 && attrs == "" {
 			cells = c.recallCells(ln) // a line /recall prints: with the recalled line's attributes (recallattrs.go)

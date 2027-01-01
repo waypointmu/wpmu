@@ -205,6 +205,9 @@ func (u undo) run() {
 // inside Do or Post): it blocks that goroutine until the new process has
 // reported ready, at most about ten seconds.
 func (c *Client) Restart(force bool) (err error) {
+	if c.upgradeBooting() {
+		return errors.New("not while a startup file is running during an upgrade")
+	}
 	plan := c.RestartPlan()
 	if !plan.Supported {
 		return errors.New(plan.Why)
