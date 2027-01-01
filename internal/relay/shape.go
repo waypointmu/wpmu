@@ -108,6 +108,12 @@ var Roles = map[string]Role{
 	// JSON, client: a hash of the visitor's address); the answer says whether the platform took it.
 	"suggest": {Name: "suggest", Fields: []FieldDef{
 		req("ok", TBool), f("id", TText), f("error", TText)}},
+	// claim and games: several relays serving the same players (spread.go). claim is called: may this
+	// player open one more game, counted over every relay.
+	"claim": {Name: "claim", Fields: []FieldDef{
+		req("ok", TBool), f("reason", TText)}},
+	"games": {Name: "games", Fields: []FieldDef{
+		f("relay_id", TText), f("seq", TInt), f("games", TJSON)}},
 	"events": {Name: "events", Fields: []FieldDef{
 		f("id", TText), f("relay_id", TText), f("at", TTime), f("source", TText), f("kind", TText), f("account", TText),
 		f("device_hash", TText), f("world", TText), f("detail", TJSON)}},

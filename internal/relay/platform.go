@@ -630,7 +630,9 @@ func (b *Bridge) Start() (stop func()) {
 	b.startUploads(ctx.Done())
 	if b.cfg.Heartbeat > 0 {
 		every(b.cfg.Heartbeat, b.sendHeartbeat)
+		every(b.cfg.Heartbeat, b.sendGames)
 	}
+	go b.watchGames(ctx)
 	if b.cfg.EventLog != "" {
 		d := &eventDrain{b: b, path: b.cfg.EventLog}
 		every(2*time.Second, d.run)

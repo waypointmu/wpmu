@@ -52,8 +52,11 @@ var (
 var mccpIgnored sync.Once
 
 type Bridge struct {
-	cfg Config
-	log *slog.Logger
+	gamesDue chan struct{} // the list of games has changed (spread.go)
+	gamesMu  sync.Mutex    // one list is sent at a time
+	gamesSeq int64         // under gamesMu: the last list's number
+	cfg      Config
+	log      *slog.Logger
 
 	// dial opens the game connection; swapped in tests.
 	dial func(ctx context.Context, host string, port int, useTLS bool) (net.Conn, error)
@@ -102,7 +105,7 @@ func NewBridge(cfg Config, log *slog.Logger) *Bridge {
 	if log == nil {
 		log = slog.Default()
 	}
-	b := &Bridge{cfg: cfg, log: log, allowed: map[string]bool{}, fwd: map[string]bool{}, perIP: map[string]int{}, kindIP: map[string]int{}, sessions: map[string]*bridgeSession{}, caps: map[string]int{}, leaveGrace: defaultLeaveGrace}
+	b := &Bridge{cfg: cfg, log: log, allowed: map[string]bool{}, fwd: map[string]bool{}, perIP: map[string]int{}, kindIP: map[string]int{}, sessions: map[string]*bridgeSession{}, caps: map[string]int{}, leaveGrace: defaultLeaveGrace, gamesDue: make(chan struct{}, 1)}
 	b.maxClients.Store(int64(cfg.MaxClients))
 	b.maxPerIP.Store(int64(cfg.MaxPerIP))
 	b.maxSessions.Store(int64(cfg.MaxSessions))
@@ -480,6 +483,13 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if g != nil {
+		if no := b.claim(context.Background(), g, t, joinTag(r.URL.Query()), device); no != nil {
+			_ = conn.Close(no.code, no.msg)
+			return
+		}
+	}
+
 	dial := b.dial
 	if dial == nil {
 		dial = b.dialTarget
@@ -594,6 +604,7 @@ func (b *Bridge) serve(w http.ResponseWriter, r *http.Request) {
 	if prev != nil {
 		prev.close("replaced by a newer connection") // never leave a session no one can list or kick
 	}
+	b.gamesChanged()
 	go s.readGame()
 	if res, _ := s.attachAny(conn, done, opts, mode); res != attached {
 		conn.Close(websocket.StatusGoingAway, "the game connection ended") // it ended before it began
@@ -1157,6 +1168,7 @@ func (s *bridgeSession) closeWith(code websocket.StatusCode, reason string) {
 		delete(s.b.sessions, s.key)
 	}
 	s.b.mu.Unlock()
+	s.b.gamesChanged()
 }
 
 // Shutdown ends every game session, so that each one's end is in the event log, and admits no new
