@@ -21,7 +21,7 @@ import (
 // release archives) must be exactly the signed releases: every file in the release's manifest, same
 // bytes, and nothing else. Each release the copy matches is one libNeeds accepts.
 func TestPinnedLibsMatchReleases(t *testing.T) {
-	pinned := map[string]string{boot.LibID: "0.1.0", helpLibID: helpMinVersion, mudletLuaID: "5.1.2"}
+	pinned := map[string]string{boot.LibID: "0.2.0", helpLibID: helpMinVersion, mudletLuaID: "5.1.2"}
 	for _, n := range libNeeds {
 		ver, ok := pinned[n.ID]
 		if !ok {
@@ -86,8 +86,8 @@ func TestStdLibDirOrder(t *testing.T) {
 	t.Setenv("WPMU_HOME", "")
 	t.Setenv("TFLIBDIR", "/from/a/tinyfugue") // another program's: ignored
 	d := stdLibDir(Config{HomeDir: home})
-	if !strings.HasPrefix(d, home) || !fileExists(filepath.Join(d, "stdlib.tf")) {
-		t.Fatalf("the program's own library is not written under the data folder: %q", d)
+	if !fileExists(filepath.Join(d, "stdlib.tf")) {
+		t.Fatalf("no standard library: %q", d)
 	}
 	if d := stdLibDir(Config{HomeDir: home, LibDir: "/from/flag"}); d != "/from/flag" {
 		t.Fatalf("-L ignored: %q", d)

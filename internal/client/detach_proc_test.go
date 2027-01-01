@@ -63,7 +63,7 @@ func newDetachHome(t *testing.T) *detachHome {
 
 func (h *detachHome) env() []string {
 	return append([]string{"PATH=/usr/bin:/bin", "TERM=xterm-256color", "LANG=en_US.UTF-8", "HOME=" + h.home,
-		"WPMU_HOME=" + filepath.Join(h.home, "w"), "GTF_TEST_HELPER=main", "GORACE=" + os.Getenv("GORACE")}, h.extra...)
+		"WPMU_HOME=" + filepath.Join(h.home, "w"), "GTF_TEST_HELPER=main", "WPMU_TEST_STDLIB=" + testStdLib, "GORACE=" + os.Getenv("GORACE")}, h.extra...)
 }
 
 func (h *detachHome) run() string { return detach.RunDir(filepath.Join(h.home, "w")) }

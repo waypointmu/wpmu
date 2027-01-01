@@ -16,9 +16,15 @@ want() { # is this file one of the names asked for?
   return 1
 }
 here=$(cd "$(dirname "$0")/.." && pwd)
+# cairn-gtf holds the standard library from 0.2: a program that ships an older one has no commands
+need_std() {
+  ls "$dest"/cairn-gtf-0.1.*.mudcpk >/dev/null 2>&1 && ! ls "$dest"/cairn-gtf-0.[2-9]*.mudcpk >/dev/null 2>&1 || return 0
+  echo "shipped.sh: no cairn-gtf 0.2 or newer: publish it before building" >&2; exit 1
+}
 for d in "${WPMU_PACKAGES:-}" "$here/../packages/packages"; do
   [ -n "$d" ] && ls "$d"/*.mudcpk >/dev/null 2>&1 || continue
   for f in "$d"/*.mudcpk; do want "$(basename "$f")" "$@" && cp "$f" "$dest/"; done
+  need_std
   exit 0
 done
 # downloaded: the repository's own index (raw.githubusercontent.com has no API rate limit, unlike api.github.com on a shared CI runner)
@@ -39,3 +45,4 @@ for r in json.load(sys.stdin)["releases"]:
 done < "$dest/.list"
 rm -f "$dest/.list"
 ls "$dest"/*.mudcpk >/dev/null 2>&1 || { echo "shipped.sh: no packages found for $*" >&2; exit 1; }
+need_std

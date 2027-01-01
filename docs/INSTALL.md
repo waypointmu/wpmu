@@ -43,9 +43,9 @@ install is left alone. `--uninstall` removes the program and library (never `~/.
 
 A release tarball unpacks to `wpmu-VERSION-os-arch/` with `bin/wpmu`, `bin/gtf` (a symlink to `wpmu`, the
 program's name from before the rename), `lib/wpmu/`, `install.sh`, `README.md`, `LICENSE`.
-The standard library, `gtflib`, comes with the program and is all wpmu needs to run; TinyFugue's library is not used
-and nothing downloads it. The other libraries (`cairn-gtf`, WaypointMU's library; the help; optional script
-libraries) are never compiled into the binary (waypointmu ruling R6): they come from the signed WaypointMU package
+The standard library is the `cairn-gtf` package, and wpmu needs it to have its commands; TinyFugue's library is not
+used. A release archive ships it beside the program; without it (a build from source) run `wpmu --fetch-libs`. All
+libraries (`cairn-gtf`, the help, optional script libraries) are never compiled into the binary (waypointmu ruling R6): they come from the signed WaypointMU package
 repository ([waypointmu-packages](https://github.com/waypointmu/waypointmu-packages)) into `~/.wpmu/pkgs`. The
 installer offers to download them (`--no-fetch-libs` skips that); otherwise wpmu offers at its first start, and
 `wpmu --fetch-libs [--yes]` does the same from the command line. Without them wpmu still starts, `--headless`
@@ -88,7 +88,8 @@ and TinyFugue's files (`~/.tfrc`, `~/tiny.world`) are as they were.
 
 Put your own startup commands in `~/.tfrc` (wpmu also reads `~/tfrc`, `./.tfrc` and `./tfrc`; the file name is TinyFugue's), and
 anything meant for every user of a machine in `/etc/wpmu/common.rc` or `/etc/wpmu/tui.rc`. The standard library also
-loads a `local.tf` of your own from its folder, `~/.wpmu/shipped/gtflib/` (or the `-L` folder); updates keep it.
+loads a `local.tf` of your own from `~/.wpmu/lib/gtflib/` (files there are used in place of the packaged ones of the
+same name).
 
 ### Debian/Ubuntu and RedHat/Fedora packages
 

@@ -88,7 +88,7 @@ func (c *Client) upgradeFrom04(r *Restoration, old *oldState) (err error) {
 	// without its library the new program is no place to move a session to (seen by the rehearsal,
 	// which is what can still refuse)
 	if u.probe && c.cfg.LibDir == "" && (c.libDir == "" || !fileExists(filepath.Join(c.libDir, "stdlib.tf"))) {
-		return errors.New("this program's standard library did not load; run it once by itself to see why")
+		return errors.New("the standard library (cairn-gtf) did not load; run `wpmu --fetch-libs`, then /restart again")
 	}
 	// still booting: setting "squatter" again must not open a relay before the carried one is here
 	c.upgradeApply(r.bundle.File.Writer)

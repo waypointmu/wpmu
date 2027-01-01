@@ -27,6 +27,9 @@
 
 ;; The neutral library, WaypointMU's parts, then the front end's own.
 /load -o -q stdlib.tf
+;; stdlib.tf leaves the status line blank; fill it with underscores, as WaypointMU always has.
+;; The person's files load later and can set another %status_pad.
+/if (status_pad =~ " ") /set status_pad=_%; /endif
 /load -o -q cairn-names.tf
 /load -o -q cairn-connect.tf
 /load -o -q cairn-worlds.tf

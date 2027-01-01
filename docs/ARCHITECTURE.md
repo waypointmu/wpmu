@@ -59,8 +59,9 @@ docs/                this file, PROTOCOLS.md, LAYOUTS.md, COMMAND-STATUS.md
 scripts/             compare_tf.py (screen diff vs real tf), e2e_evennia.py, env.sh
 ```
 
-The standard library is `gtflib`, gtfparser2's own: it comes with the program (waypointmu `tfe/gtflib`) and is
-written under the data folder at start. TinyFugue's library (`tf-lib`) and `cairn-tf` are not used. The other
+No TF script is built into the program. The standard library is the `cairn-gtf` package: gtfparser2's `gtflib`
+and WaypointMU's parts over it, compiled (`cairn-gtf.gtfx`) with its sources. It is shipped beside the program or
+fetched, and updated like any library. TinyFugue's library (`tf-lib`) and `cairn-tf` are not used. All
 libraries (`cairn-gtf`, `help`) are signed releases, never compiled into the binary (ruling R6), found on disk as
 internal/client/libs.go describes; `gtflib/wpmu/` holds only what is new in wpmu and is loaded on top.
 

@@ -43,7 +43,6 @@ import (
 	"github.com/waypointmu/waypointmu/remotecontrol"
 	"github.com/waypointmu/waypointmu/speech"
 	"github.com/waypointmu/waypointmu/tfe"
-	"github.com/waypointmu/waypointmu/tfe/gtflib"
 	"github.com/waypointmu/waypointmu/world"
 	"github.com/waypointmu/wpmu/internal/layout"
 	"github.com/waypointmu/wpmu/internal/online"
@@ -458,12 +457,12 @@ func (c *Client) setupLibDir() error {
 	if dir == "" {
 		return nil
 	}
-	// -L's folder goes first; the library the program carries supplies what it lacks
+	// -L's folder goes first; the installed library supplies what it lacks
 	search := []string{dir}
-	own := filepath.Join(wpmuHome(c.cfg.HomeDir), "lib", gtflib.Name)
+	own := filepath.Join(wpmuHome(c.cfg.HomeDir), "lib", ownLibName)
 	if c.cfg.LibDir == "" {
 		search = []string{own, dir}
-	} else if d, err := gtflib.Install(wpmuHome(c.cfg.HomeDir)); err == nil {
+	} else if d := installedStdLib(c.cfg.HomeDir); d != "" {
 		search = []string{dir, own, d}
 	}
 	c.in.SetLibDirs(append(search, c.in.LibDirs()...), dir)

@@ -30,6 +30,16 @@ import (
 // itself with the real exec and the real rehearsal child (this same binary).
 
 func TestMain(m *testing.M) {
+	// no program carries TF script: where no cairn-gtf is installed, the tests (and the processes
+	// they start) run on the engine's own gtflib, from the module go.mod names
+	// (a child does not run in the module: it is told)
+	testStdLib = os.Getenv("WPMU_TEST_STDLIB")
+	if testStdLib == "" {
+		if out, err := osexec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/waypointmu/gtfparser2/v2").Output(); err == nil {
+			testStdLib = filepath.Join(strings.TrimSpace(string(out)), "gtflib")
+			os.Setenv("WPMU_TEST_STDLIB", testStdLib)
+		}
+	}
 	// Libraries live outside the binary (libs.go): tests use the copies in the repository.
 	if os.Getenv("WPMU_LIBDIR") == "" {
 		if d, err := filepath.Abs("../../gtflib"); err == nil {

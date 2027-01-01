@@ -5,13 +5,13 @@ package client
 
 // libs.go: script libraries.
 //
-// The standard library, gtflib (the engine's own, MIT), comes with the program (waypointmu
-// tfe/gtflib) and is written under the data folder at start. -L<dir> or, in developer mode,
-// $GTFLIB names another folder instead. TinyFugue's library (tf-lib) and cairn-tf are not used:
-// an installed copy stays on disk and is never loaded.
+// No TF script is part of the program. The standard library is cairn-gtf, which holds the engine's
+// gtflib and WaypointMU's parts over it; it is installed and updated like any library (shipped
+// beside the program, or fetched). -L<dir> or, in developer mode, $GTFLIB names another folder.
+// TinyFugue's library (tf-lib) and cairn-tf are not used: an installed copy stays on disk and is
+// never loaded.
 //
-// Everything else is a signed release from the registry, cairn-gtf (WaypointMU's library, the
-// boot layer) and the help first.
+// Every library is a signed release from the registry, cairn-gtf and the help first.
 //
 // wpmu's own scripts (wpmu-lib: identity.tf, layout.tf, squatcap.tf, startup.tf) are versioned
 // with wpmu itself, so they ship in wpmu's release archive (<prefix>/lib/wpmu/wpmu) rather than as
@@ -25,7 +25,6 @@ import (
 	"fmt"
 	"github.com/waypointmu/waypointmu/lang/tf/boot"
 	"github.com/waypointmu/waypointmu/ledger"
-	"github.com/waypointmu/waypointmu/tfe/gtflib"
 	"io"
 	"os"
 	"path/filepath"
@@ -41,7 +40,7 @@ import (
 // the registry. cairn-gtf and the help are offered at start; the others are on demand
 // (onDemandLibs).
 var libNeeds = []pkg.Need{
-	{ID: boot.LibID, Range: "^0.1.0"}, // cairn-gtf: WaypointMU's library, the boot layer (boot.go)
+	{ID: boot.LibID, Range: "^0.2.0"}, // cairn-gtf: the whole standard library and the boot layer (boot.go); 0.2 is the first that holds gtflib
 	// help: the help topics (help.go). A floor, never a ceiling: the first help that documents every wpmu command; any newer is
 	// accepted. Raise it when a command is added (testdata/libs/help is that release; TestEveryCommandHasAHelpPage reads testdata/libs-next/help, the next one).
 	{ID: helpLibID, Range: ">=" + helpMinVersion},
@@ -153,8 +152,14 @@ func libFound(home, id string) (pkg.Found, bool) {
 	return newLibs(home).Find(needFor(id))
 }
 
-// stdLibDir is the standard library's folder: -L, the developer's $GTFLIB, or gtflib as the
-// program carries it, written under the data folder. "" when it cannot be written.
+// ownLibName is the folder under lib/ holding a person's own files of the standard library.
+const ownLibName = "gtflib"
+
+// testStdLib is the standard library's folder when none is installed; only tests set it.
+var testStdLib string
+
+// stdLibDir is the standard library's folder: -L, the developer's $GTFLIB, else the installed
+// cairn-gtf, which holds all of it. "" when it is not installed.
 func stdLibDir(cfg Config) string {
 	if cfg.LibDir != "" {
 		return cfg.LibDir
@@ -162,16 +167,24 @@ func stdLibDir(cfg Config) string {
 	if d := override(cfg.HomeDir, "GTFLIB"); d != "" {
 		return d
 	}
-	d, err := gtflib.Install(wpmuHome(cfg.HomeDir))
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "wpmu: the standard library could not be written:", err)
-		return ""
+	return installedStdLib(cfg.HomeDir)
+}
+
+// installedStdLib is the installed cairn-gtf's folder, when it holds the whole library.
+func installedStdLib(home string) string {
+	holds := func(d string) bool { return fileExists(filepath.Join(d, boot.StdEntry)) }
+	if d, ok := findCairn(home); ok && holds(d) {
+		return d
 	}
-	return d
+	// a developer's cairn-gtf folder holds WaypointMU's parts only
+	if f, ok := newLibs(home).Find(needFor(boot.LibID)); ok && holds(f.Dir) {
+		return f.Dir
+	}
+	return testStdLib
 }
 
 // libsMissingNote is shown when there is no standard library.
-const libsMissingNote = "% The standard library (gtflib) could not be read, so TF compatibility is limited."
+const libsMissingNote = "% The standard library (" + boot.LibID + ") is not installed, so commands are missing: `wpmu --fetch-libs` (or /lib install " + boot.LibID + ") gets it; then start again."
 
 func humanSize(n int64) string {
 	switch {

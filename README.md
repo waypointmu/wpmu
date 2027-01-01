@@ -18,8 +18,9 @@ waypoint between you and the game, holding the connection and relaying you to it
 - **Scripting compatibility.** It reads and runs TinyFugue scripts. The screen is laid out like TinyFugue's
   (output window, status line, input window), and TinyFugue's commands, macros, triggers, hooks and functions
   work as they do there. The default keys are modern ones; `/require kb-tf.tf` gives TinyFugue's. TinyFugue's
-  own library is not used: the engine and its standard library, `gtflib`, are the separate
-  [gtfparser2](https://github.com/waypointmu/gtfparser2) module and come with the program.
+  own library is not used: the engine is the separate
+  [gtfparser2](https://github.com/waypointmu/gtfparser2) module, and its standard library is installed in the
+  `cairn-gtf` library package, not built into the program.
 - **One engine family.** wpmu uses the same engine modules as the WaypointMU Client
   ([waypointmu](https://github.com/waypointmu/waypointmu) for connections, packages and GMCP+, gtfparser2 for
   scripting), so what a game sends and what a package does is the same in wpmu and in the desktop client, and
@@ -261,7 +262,7 @@ GPL-3.0-or-later; see `LICENSE`.
 
 - TinyFugue (GPL-2.0-or-later) is the
   program wpmu is compatible with; wpmu is not affiliated with it. Its standard library is not used:
-  wpmu loads `gtflib`, the library of [gtfparser2](https://github.com/waypointmu/gtfparser2) (MIT), which
-  comes with the program. `/help copyright` shows the notices.
+  wpmu loads `gtflib`, the library of [gtfparser2](https://github.com/waypointmu/gtfparser2) (MIT), from
+  the installed `cairn-gtf` package. `/help copyright` shows the notices.
 - The [PCRE2](https://www.pcre.org/) project, whose regexp semantics the engine's `pcre`
   package follows.

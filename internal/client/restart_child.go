@@ -8,6 +8,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/waypointmu/waypointmu/lang/tf/boot"
+
 	"github.com/waypointmu/waypointmu/tfe"
 	"github.com/waypointmu/wpmu/internal/registry"
 	"github.com/waypointmu/wpmu/internal/ui"
@@ -114,6 +116,13 @@ func ProbeMain(spec *RestoreSpec, cfg Config) int {
 	r, err := LoadRestoration(*spec)
 	if err != nil {
 		report("error: " + err.Error())
+		return 1
+	}
+	// the program carries no standard library: it must be here before anything moves to it
+	seedShippedLibs(cfg)
+	if !cfg.Mode.Safe && stdLibDir(cfg) == "" {
+		exe := exePath()
+		report("error: the standard library (" + boot.LibID + " 0.2 or newer) is not installed and did not come with this program; run `" + exe + " --fetch-libs`, then /restart again")
 		return 1
 	}
 	if r.Full() {

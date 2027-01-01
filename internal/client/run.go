@@ -71,7 +71,7 @@ const usage = `usage: wpmu [--headless] [--safe|--no-stdlib|--no-rc|--no-ext|--s
   -s, --reader[=on|off|auto]  screen-reader mode: plain lines that only append, no panels or redraws, and games told
             MTTS "screen reader" (also /set screenreader=on|off|auto, $WPMU_SCREENREADER; default off)
   --no-buffer  keep no scrollback on disk (the buffer under the data folder's buffer/; /scrollback)
-  -L<dir>   use <dir> as the standard library's folder (default: gtflib, which comes with wpmu)
+  -L<dir>   use <dir> as the standard library's folder (default: the installed cairn-gtf)
 ` + bootUsage + `
 ` + remotecontrol.Usage + ` (default 47701)
   -f        do not load the personal config file (.tfrc)
