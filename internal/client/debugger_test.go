@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	gtf "github.com/waypointmu/gtfparser2/engine"
+	gtf "github.com/waypointmu/gtfparser2/v2/engine"
 	"github.com/waypointmu/waypointmu/debug"
 	"github.com/waypointmu/waypointmu/devtools"
 	"github.com/waypointmu/waypointmu/display"
