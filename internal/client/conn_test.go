@@ -5,8 +5,6 @@ package client
 
 import (
 	"context"
-	"regexp"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -93,11 +91,9 @@ func exec(c *Client, cmds ...string) {
 	})
 }
 
-var statusClock = regexp.MustCompile(` \d\d:\d\d\s*$`)
-
 func statusRow(scr *vt.Screen) string {
 	for _, l := range scr.Lines() {
-		if statusClock.MatchString(l) { // the library pads the status line with spaces
+		if strings.HasPrefix(l, "_") {
 			return l
 		}
 	}
@@ -136,7 +132,7 @@ func TestConnectRefusedMessages(t *testing.T) {
 	waitScreen(t, c, scr, "% Connection to (unnamed1) failed: 127.0.0.1 3: Connection refused")
 	mustContain(t, scr, "% Trying to connect to (unnamed1): 127.0.0.1 3.")
 	mustNotContain(t, scr, "No world", "---- World")
-	if st := statusRow(scr); !strings.HasPrefix(st, "         !(unnamed1)") {
+	if st := statusRow(scr); !strings.HasPrefix(st, "_________!(unnamed1)") {
 		t.Fatalf("status %q", st)
 	}
 	s := sockets(c)
@@ -193,7 +189,7 @@ func TestForeignCloseKeepsDeadSocketUntilReplaced(t *testing.T) {
 	waitScreen(t, c, scr, "hello")
 	srv.Close()
 	waitScreen(t, c, scr, "% Connection to A closed by foreign host.")
-	if st := statusRow(scr); !strings.HasPrefix(st, "         !A") {
+	if st := statusRow(scr); !strings.HasPrefix(st, "_________!A") {
 		t.Fatalf("status %q", st)
 	}
 	if s := sockets(c); len(s) != 1 || s[0].State != tfe.SockZombie {
@@ -284,7 +280,7 @@ func TestBackgroundConnectIsAlerted(t *testing.T) {
 	exec(c, "/connect -b B")
 	d.server(t, c, "B")
 	waitScreen(t, c, scr, "% Connected to B.")
-	if st := statusRow(scr); !strings.Contains(st, "A") || slices.Contains(strings.Fields(st), "B") {
+	if st := statusRow(scr); !strings.Contains(st, "A") || strings.Contains(st, "B_") {
 		t.Fatalf("status %q", st)
 	}
 	exec(c, "/fg B")

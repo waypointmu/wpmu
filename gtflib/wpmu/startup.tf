@@ -7,6 +7,10 @@
 
 /loaded wpmu/startup.tf
 
+;; The status line is filled with underscores, as in wpmu 0.4 and TinyFugue: gtflib's stdlib.tf
+;; blanks it. This runs before the personal config, which can set another %status_pad.
+/set status_pad=_
+
 ;; Load the world definitions file (the WORLDFILE macro: ~/tiny.world by default) so worlds saved
 ;; with /saveworld are there without a /loadworld line in the config. It runs after the config, so
 ;; worlds the config defines come first and still win the "connect to the first world" rule.

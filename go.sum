@@ -78,6 +78,8 @@ github.com/waypointmu/gtfparser2/v2 v2.0.0 h1:7e/zlthlwAr7f/ZLyofSadoy1SH/R73g1x
 github.com/waypointmu/gtfparser2/v2 v2.0.0/go.mod h1:MPPjIcNRrl1jFXAayz1LFLlLeBjKHLs2/wp2NaH4R/Y=
 github.com/waypointmu/waypointmu v0.4.20 h1:uDBTchkeu8udxTQaybHCnuVmBfP5Ez42Z3L3Zn1tOXs=
 github.com/waypointmu/waypointmu v0.4.20/go.mod h1:Uz4GjQQ+jDZSJlkB5kpTujNmWDOdV50zvO4uV7XN1oU=
+github.com/waypointmu/waypointmu v0.4.21-0.20270101015413-eb2418543fc4 h1:0OSk3zRWf3HGz0pHY7oUTCXK/uHe7Q/1Mmd8OGPH/8Q=
+github.com/waypointmu/waypointmu v0.4.21-0.20270101015413-eb2418543fc4/go.mod h1:Uz4GjQQ+jDZSJlkB5kpTujNmWDOdV50zvO4uV7XN1oU=
 github.com/waypointmu/waypointmu/help v0.0.30 h1:5FqknwtkWsqNPhbIP6BAUiAg9sQFcn/M1Un4JHIKoUs=
 github.com/waypointmu/waypointmu/help v0.0.30/go.mod h1:NDKICE6YXDomdgIOCwRmQZ6gnk8Q33zdTM1g9RKsneI=
 github.com/yosida95/uritemplate/v3 v3.0.2 h1:Ed3Oyj9yrmi9087+NczuL5BwkIc4wvTb5zIM+UJPGz4=

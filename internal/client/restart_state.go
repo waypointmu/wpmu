@@ -566,6 +566,10 @@ func (c *Client) restoreInterp(r *Restoration, es engineSection) error {
 	}
 	clear(es.State)
 	_ = c.in.EnableHookEvents(optionalHookEvents...) // a gtf state knows fewer optional events
+	// 0.5.0-beta.1 left the status line blank and its state carries that on: restore the underscores
+	if strings.Contains(r.bundle.File.Writer, " 0.5.0-beta.1 ") && c.in.Var("status_pad") == " " {
+		c.in.SetVar("status_pad", "_")
+	}
 	c.enableControlHook()
 	c.setLibVars()
 	// the per-world settings are the client's own, not the interpreter's: read them as the start-up

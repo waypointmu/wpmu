@@ -8,7 +8,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/waypointmu/gmcpkg v0.2.3
 	github.com/waypointmu/gtfparser2/v2 v2.0.0
-	github.com/waypointmu/waypointmu v0.4.20
+	github.com/waypointmu/waypointmu v0.4.21-0.20270101015413-eb2418543fc4
 	github.com/waypointmu/waypointmu/help v0.0.30
 	golang.org/x/crypto v0.61.0
 	golang.org/x/image v0.48.0

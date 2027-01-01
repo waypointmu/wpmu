@@ -101,7 +101,7 @@ func TestConnectGmcpPanelAndInput(t *testing.T) {
 	srv.Expect([]byte("look\r\n"))
 	waitScreen(t, c, scr, "look") // scrolled up in the input window
 	// the status line shows the world
-	waitScreen(t, c, scr, "         w     ")
+	waitScreen(t, c, scr, "w___")
 	// panels degrade on a narrow terminal and come back
 	scr.Resize(60, 30)
 	c.Do(func(*tfe.Interp) { c.onResize() })
@@ -134,7 +134,7 @@ func TestStartupLookAndTfKeys(t *testing.T) {
 		c.Do(func(*tfe.Interp) { l, y, x, dump = scr.Lines(), scr.Y, scr.X, scr.Dump() })
 	}
 	snap()
-	if !strings.HasPrefix(l[20], "         (no world)") || l[21] != "Xabc def" {
+	if !strings.HasPrefix(l[20], "_________(no world)") || l[21] != "Xabc def" {
 		t.Fatalf("\n%s", dump)
 	}
 	if y != 21 || x != 1 {
